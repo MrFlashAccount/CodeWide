@@ -68,6 +68,18 @@ const files = [
   { path: "file.ts", treePath: "file.ts", status: "modified", additions: 1, deletions: 1 },
 ];
 
+test("defers the closed Pierre tree and opens the retained files with a view-only command", async () => {
+  const page = await openReview();
+  try {
+    await send(page, "workspace", {compact: true, files, revision: "files", selectedPath: null, sidebarOpen: false});
+    assert.equal(await page.locator("#tree").evaluate((tree) => tree.childElementCount), 0);
+    await send(page, "workspaceView", {compact: true, selectedPath: "file.ts", sidebarOpen: true});
+    await expect(page.locator('button[data-item-path="file.ts"]')).toBeVisible();
+    await send(page, "workspaceView", {compact: true, selectedPath: null, sidebarOpen: false});
+    await expect(page.locator("dialog")).toBeHidden();
+  } finally { await page.close(); }
+});
+
 test("keeps file navigation while replacing unsupported content with a placeholder", async () => {
   const page = await openReview();
   try {
@@ -674,6 +686,18 @@ test("a long filename has its settled appearance when scrolled into view", async
   } finally {
     await page.close();
   }
+});
+
+test("defers the closed Pierre tree and opens the retained files with a view-only command", async () => {
+  const page = await openReview();
+  try {
+    await send(page, "workspace", {compact: true, files, revision: "files", selectedPath: null, sidebarOpen: false});
+    assert.equal(await page.locator("#tree").evaluate((tree) => tree.childElementCount), 0);
+    await send(page, "workspaceView", {compact: true, selectedPath: "file.ts", sidebarOpen: true});
+    await expect(page.locator('button[data-item-path="file.ts"]')).toBeVisible();
+    await send(page, "workspaceView", {compact: true, selectedPath: null, sidebarOpen: false});
+    await expect(page.locator("dialog")).toBeHidden();
+  } finally { await page.close(); }
 });
 
 test("keeps file navigation available in the mobile sheet and beside a pending diff", async () => {

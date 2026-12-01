@@ -85,6 +85,10 @@ export type CodeReviewInlineComment = {
 export type CodeReviewHostCommand =
   | BridgeCommand<"document", { document: CodeReviewDocument | null; requestId: number }>
   | BridgeCommand<"workspace", CodeReviewWorkspaceState>
+  | BridgeCommand<
+      "workspaceView",
+      Pick<CodeReviewWorkspaceState, "compact" | "selectedPath" | "sidebarOpen">
+    >
   | BridgeCommand<"comments", readonly CodeReviewInlineComment[]>
   /** The line the native composer is open on, highlighted as its anchor; `null` clears it. */
   | BridgeCommand<"selection", CodeReviewLineReference | null>
@@ -95,7 +99,7 @@ export type CodeReviewHostCommand =
   | BridgeCommand<"reveal", CodeReviewLineReference>;
 
 export type CodeReviewClientEvent =
-  | BridgeEvent<"ready">
+  | BridgeEvent<"ready", { workspaceView?: boolean }>
   | BridgeEvent<"commentTap", { id: string; requestId: number }>
   | BridgeEvent<"filesOpen", { open: boolean }>
   | BridgeEvent<"rendered", { renderMs: number; requestId: number }>

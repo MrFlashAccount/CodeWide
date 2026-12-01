@@ -4,14 +4,14 @@ import { useThreadRowActions } from "./threadRowActions";
 import { ThreadRowContent } from "./ThreadRowContent";
 import type { ThreadRowProps } from "./threadRowContract";
 import { ThreadRowWebMenu } from "./ThreadRowWebMenu";
-import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
+import { Platform } from "react-native";
+import { SwipeableThreadRow } from "./SwipeableThreadRow";
 import { useEvent } from "../../react/useEvent";
 import { ThreadRowMenu } from "./ThreadRowMenu";
 import { CommitOnChangeProbe } from "../../ui/CommitProbe";
 import { ThreadRowCommitBoundary } from "../diagnostics/ThreadNavigationCommit";
 import { copySessionId } from "../turnActions/turnActions";
 import { useAppNotice } from "../../ui/useAppNotice";
-import { styles } from "./ThreadRow.styles";
 import { ThreadSwipeAction, ThreadSwipeActions } from "./ThreadSwipeActions";
 import { ThreadRowLinkTrigger } from "./ThreadRowLinkTrigger";
 
@@ -84,17 +84,9 @@ export function ThreadRow(props: ThreadRowProps) {
       {!swipeEnabled ? (
         rowMenu
       ) : (
-        <Swipeable
-          childrenContainerStyle={styles.swipeChildren}
-          containerStyle={styles.swipeContainer}
-          dragOffsetFromLeftEdge={12}
-          dragOffsetFromRightEdge={12}
-          friction={1.8}
-          leftThreshold={48}
-          overshootLeft={false}
-          overshootRight={false}
-          ref={swipeableRef}
-          renderRightActions={() => (
+        <SwipeableThreadRow
+          key={rowKey}
+          renderActions={() => (
             <ThreadSwipeActions>
               <ThreadSwipeAction
                 icon="push-pin"
@@ -134,12 +126,14 @@ export function ThreadRow(props: ThreadRowProps) {
               />
             </ThreadSwipeActions>
           )}
-          rightThreshold={48}
+          swipeableRef={swipeableRef}
         >
           {rowMenu}
-        </Swipeable>
+        </SwipeableThreadRow>
       )}
-      <ThreadRowWebMenu actions={actions} props={props} />
+      {Platform.OS === "web" && actions.webContextVisible && (
+        <ThreadRowWebMenu actions={actions} props={props} />
+      )}
     </ThreadRowCommitBoundary>
   );
 }

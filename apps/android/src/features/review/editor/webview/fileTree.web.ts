@@ -31,6 +31,7 @@ export function createFileTree(host: HTMLElement, select: (path: string) => void
     throw new Error("Missing file search");
   }
   let files = new Map<string, CodeReviewFileItem>();
+  let indexedFiles: readonly CodeReviewFileItem[] | null = null;
   let selected: CodeReviewFileItem | undefined;
   let revision: string | null = null;
   const updateSearchStatus = () => {
@@ -112,24 +113,29 @@ export function createFileTree(host: HTMLElement, select: (path: string) => void
   const update = (state: CodeReviewWorkspaceState): void => {
     empty.textContent =
       state.filesComplete === false ? "No matches in the files loaded so far" : "No matching files";
-    const prior = files;
-    files = new Map(state.files.map((file) => [file.treePath, file]));
     selected = state.files.find((file) => file.path === state.selectedPath);
-    if (state.revision !== revision) {
-      revision = state.revision;
-      updateTreePaths(tree, prior, files);
-      tree.setGitStatus(state.files.map((file) => ({ path: file.treePath, status: file.status })));
-    }
-    if (
-      tree.getFileTreeContainer() === undefined ||
-      state.files.some(
-        (file) =>
-          badge(prior.get(file.treePath)) !== badge(file) ||
-          prior.get(file.treePath)?.additions !== file.additions ||
-          prior.get(file.treePath)?.deletions !== file.deletions,
-      )
-    ) {
-      tree.render({ containerWrapper: host });
+    if (indexedFiles !== state.files || revision !== state.revision) {
+      indexedFiles = state.files;
+      const prior = files;
+      files = new Map(state.files.map((file) => [file.treePath, file]));
+      if (state.revision !== revision) {
+        revision = state.revision;
+        updateTreePaths(tree, prior, files);
+        tree.setGitStatus(
+          state.files.map((file) => ({ path: file.treePath, status: file.status })),
+        );
+      }
+      if (
+        tree.getFileTreeContainer() === undefined ||
+        state.files.some(
+          (file) =>
+            badge(prior.get(file.treePath)) !== badge(file) ||
+            prior.get(file.treePath)?.additions !== file.additions ||
+            prior.get(file.treePath)?.deletions !== file.deletions,
+        )
+      ) {
+        tree.render({ containerWrapper: host });
+      }
     }
     syncSelection(tree, selected?.treePath);
     updateSearchStatus();

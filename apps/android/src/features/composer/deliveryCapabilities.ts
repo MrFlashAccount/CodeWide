@@ -1,3 +1,4 @@
+import type { composerTextKind } from "./composerSession";
 import type { StoredDraftAttachment } from "../../data/thread-ui-state-types";
 import type { VoiceInputRow } from "../../data/workspace-resource-database";
 import type { QueuedComposerEdit } from "./composerTypes";
@@ -15,7 +16,7 @@ export type ComposerDeliveryCapabilities = {
   } | null;
   currentTurnId: string | null;
   discardVoice: () => Promise<void>;
-  draft: string;
+  draftKind: ReturnType<typeof composerTextKind>;
   finishVoice: (sendAfter: boolean, preference?: ComposerSendPreference) => Promise<void>;
   goalSubmissionActive: boolean;
   onEditQueued:

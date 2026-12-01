@@ -1,4 +1,3 @@
-import { Platform } from "react-native";
 import { AppSheet } from "../../ui/AppSheet";
 import { MenuAction } from "../../ui/MenuAction";
 import { AppText as Text } from "../../ui/Typography";
@@ -27,58 +26,54 @@ export function ThreadRowWebMenu({
     webContextVisible,
   } = actions;
   return (
-    <>
-      {Platform.OS === "web" && webContextVisible && (
-        <AppSheet
-          contentProps={{ enableDynamicSizing: true, index: 0 }}
-          isOpen={webContextVisible}
-          onOpenChange={setWebContextVisible}
-        >
-          <Text style={styles.sheetTitle}>Thread</Text>
-          <MenuAction
-            icon="copy-outline"
-            onPress={() => {
-              setWebContextVisible(false);
-              void copySessionId(thread.id, showNotice).catch((error: unknown) => {
-                dialog.alert(
-                  "Copy failed",
-                  error instanceof Error ? error.message : "Could not copy session ID",
-                );
-              });
-            }}
-            subtitle=""
-            title="Copy session ID"
-          />
-          <MenuAction
-            icon="push-pin"
-            onPress={() => {
-              setWebContextVisible(false);
-              runThreadAction(onTogglePin, thread.pinned ? "Unpin" : "Pin");
-            }}
-            subtitle=""
-            title={thread.pinned ? "Unpin" : "Pin"}
-          />
-          <MenuAction
-            icon={readAction.icon}
-            onPress={() => {
-              setWebContextVisible(false);
-              runThreadAction(onToggleRead, readAction.label);
-            }}
-            subtitle=""
-            title={readAction.label}
-          />
-          <MenuAction
-            danger={thread.archived !== true}
-            icon={thread.archived === true ? "archive" : "archive-outline"}
-            onPress={() => {
-              setWebContextVisible(false);
-              runThreadAction(archiveAction, archiveLabel);
-            }}
-            subtitle=""
-            title={archiveLabel}
-          />
-        </AppSheet>
-      )}
-    </>
+    <AppSheet
+      contentProps={{ enableDynamicSizing: true, index: 0 }}
+      isOpen={webContextVisible}
+      onOpenChange={setWebContextVisible}
+    >
+      <Text style={styles.sheetTitle}>Thread</Text>
+      <MenuAction
+        icon="copy-outline"
+        onPress={() => {
+          setWebContextVisible(false);
+          void copySessionId(thread.id, showNotice).catch((error: unknown) => {
+            dialog.alert(
+              "Copy failed",
+              error instanceof Error ? error.message : "Could not copy session ID",
+            );
+          });
+        }}
+        subtitle=""
+        title="Copy session ID"
+      />
+      <MenuAction
+        icon="push-pin"
+        onPress={() => {
+          setWebContextVisible(false);
+          runThreadAction(onTogglePin, thread.pinned ? "Unpin" : "Pin");
+        }}
+        subtitle=""
+        title={thread.pinned ? "Unpin" : "Pin"}
+      />
+      <MenuAction
+        icon={readAction.icon}
+        onPress={() => {
+          setWebContextVisible(false);
+          runThreadAction(onToggleRead, readAction.label);
+        }}
+        subtitle=""
+        title={readAction.label}
+      />
+      <MenuAction
+        danger={thread.archived !== true}
+        icon={thread.archived === true ? "archive" : "archive-outline"}
+        onPress={() => {
+          setWebContextVisible(false);
+          runThreadAction(archiveAction, archiveLabel);
+        }}
+        subtitle=""
+        title={archiveLabel}
+      />
+    </AppSheet>
   );
 }

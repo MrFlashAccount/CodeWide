@@ -25,7 +25,7 @@ function delivery(overrides: Partial<ComposerDeliveryCapabilities> = {}): Compos
   return {
     attachments: [], cancelQueuedComposerEdit: jest.fn(), clearComposerText: jest.fn(),
     composerScope: "server:thread", continuation: null, currentTurnId: null,
-    discardVoice: jest.fn(async () => undefined), draft: "", finishVoice: jest.fn(async () => undefined),
+    discardVoice: jest.fn(async () => undefined), draftKind: "empty", finishVoice: jest.fn(async () => undefined),
     goalSubmissionActive: false, onEditQueued: undefined, onInterrupt: jest.fn(async () => undefined),
     pastedAttachmentPending: false, pauseGoalBeforeInterrupt: undefined, queuedComposerEdit: null,
     queuedComposerEditBusy: false, saveQueuedComposerEdit: jest.fn(), send: jest.fn(async () => undefined), sendAvailable: true,
@@ -141,7 +141,7 @@ it("uses Stop while running and does not resume on completion of Stop", async ()
   expect(activate).toHaveBeenCalledTimes(1);
 });
 
-it.each([{ draft: "my draft" }, { attachments: [{ id: "file", rootId: "files", path: "doc.txt", name: "doc.txt", kind: "file" as const }] }])(
+it.each([{ draftKind: "content" as const }, { attachments: [{ id: "file", rootId: "files", path: "doc.txt", name: "doc.txt", kind: "file" as const }] }])(
   "keeps Send for draft content %#", async content => {
     const activate = jest.fn();
     const send = jest.fn(async () => undefined);

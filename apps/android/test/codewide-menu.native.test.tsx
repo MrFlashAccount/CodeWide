@@ -1,7 +1,9 @@
 import { fireEvent, render, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Image, Text } from "react-native";
+import { Image, Pressable, Text } from "react-native";
 
+import { ActionMenu } from "../src/ui/ActionMenu.native";
+import { ComposerDeliveryMenu } from "../src/features/composer/ComposerDeliveryMenu.native";
 import { CodeWideMenu } from "../src/ui/CodeWideMenu.native";
 
 // WHY: Compose slots cannot mount in Node. Replace only the Expo native host;
@@ -134,3 +136,81 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     expect(view.UNSAFE_queryAllByType(Image)).toHaveLength(0);
   },
 );
+
+it("mounts the native popup only while the menu is open and retains the trigger", () => {
+  const change = jest.fn();
+  const select = jest.fn();
+  const view = render(
+    <ActionMenu
+      accessibilityLabel="Options"
+      actions={[
+        { id: "pin", label: "Pin", keepOpen: true },
+        { id: "apply", label: "Apply" },
+      ]}
+      onOpenChange={change}
+      onSelect={select}
+      triggerSize={{ height: 48, width: 48 }}
+    >
+      <Pressable accessibilityRole="button">
+        <Text>Open</Text>
+      </Pressable>
+    </ActionMenu>,
+  );
+  const trigger = view.getByRole("button", { name: "Options" });
+  expect(view.queryAllByTestId("rn-bridge")).toHaveLength(0);
+  fireEvent.press(trigger);
+  expect(view.getByRole("button", { name: "Options" })).toBe(trigger);
+  fireEvent.press(view.getByRole("menuitem", { name: "Pin" }));
+  expect(view.getByRole("menuitem", { name: "Apply" })).toBeVisible();
+  fireEvent.press(view.getByRole("menuitem", { name: "Apply" }));
+  expect(select.mock.calls).toEqual([["pin"], ["apply"]]);
+  expect(change.mock.calls).toEqual([[true], [false]]);
+  expect(view.queryAllByTestId("rn-bridge")).toHaveLength(0);
+  expect(view.getByRole("button", { name: "Options" })).toBe(trigger);
+});
+
+it("adds the delivery menu only on long press and keeps the drag target mounted", () => {
+  const select = jest.fn();
+  const view = render(
+    <ComposerDeliveryMenu
+      actions={[{ id: "queue", label: "Queue" }]}
+      onOpen={jest.fn()}
+      onSelect={select}
+    >
+      <Pressable accessibilityRole="button" accessibilityLabel="Send">
+        <Text>Send</Text>
+      </Pressable>
+    </ComposerDeliveryMenu>,
+  );
+  const trigger = view.getByRole("button", { name: "Send" });
+  expect(view.queryByTestId("rn-bridge")).toBeNull();
+  fireEvent(trigger, "longPress");
+  fireEvent.press(view.getByRole("menuitem", { name: "Queue" }));
+  expect(select).toHaveBeenCalledWith("queue");
+  expect(view.queryByTestId("rn-bridge")).toBeNull();
+  expect(view.getByRole("button", { name: "Send" })).toBe(trigger);
+});
+
+it("anchors a variable-width popup to the current trigger layout after release and resize", () => {
+  const view = render(
+    <ActionMenu
+      accessibilityLabel="Options"
+      actions={[{ id: "apply", label: "Apply" }]}
+      onSelect={jest.fn()}
+    >
+      <Pressable accessibilityRole="button">
+        <Text>Open</Text>
+      </Pressable>
+    </ActionMenu>,
+  );
+  const trigger = view.getByRole("button", { name: "Options" });
+  fireEvent.press(trigger);
+  const anchor = view.UNSAFE_getByProps({ pointerEvents: "box-none" });
+  for (const width of [96, 144]) {
+    fireEvent(anchor, "layout", { nativeEvent: { layout: { height: 40, width, x: 0, y: 0 } } });
+    expect(view.UNSAFE_getByType(CodeWideMenu).props.triggerSize).toEqual({ height: 40, width });
+    expect(view.getByRole("button", { name: "Options" })).toBe(trigger);
+  }
+  fireEvent.press(view.getByRole("menuitem", { name: "Apply" }));
+  expect(view.queryByTestId("rn-bridge")).toBeNull();
+});

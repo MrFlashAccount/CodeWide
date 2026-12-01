@@ -53,17 +53,39 @@ type AppSheetProps = {
   onOpenChange: (isOpen: boolean) => void;
 };
 
-export function AppSheet({
-  children,
-  contentProps,
-  isOpen,
-  onDismissRequest,
-  onOpenChange,
-}: AppSheetProps) {
+/** Keeps window geometry and back navigation attached only through presentation and dismissal. */
+export function AppSheet(props: AppSheetProps): React.JSX.Element | null {
+  const [nativeSheetReady, setNativeSheetReady] = useState(false);
+  if (!props.isOpen && !nativeSheetReady) {
+    return null;
+  }
+  return (
+    <PresentedAppSheet
+      {...props}
+      nativeSheetReady={nativeSheetReady}
+      setNativeSheetReady={setNativeSheetReady}
+    />
+  );
+}
+
+type PresentedSheetProps = AppSheetProps & {
+  readonly nativeSheetReady: boolean;
+  readonly setNativeSheetReady: (ready: boolean) => void;
+};
+
+function PresentedAppSheet(props: PresentedSheetProps) {
+  const {
+    children,
+    contentProps,
+    isOpen,
+    nativeSheetReady,
+    onDismissRequest,
+    onOpenChange,
+    setNativeSheetReady,
+  } = props;
   const { width: windowWidth } = useWindowDimensions();
   const width = Math.min(windowWidth, APP_SHEET_MAX_WIDTH);
   const sheetRef = useRef<ModalBottomSheetRef>(null);
-  const [nativeSheetReady, setNativeSheetReady] = useState(false);
   const closeSheet = useEvent(() => {
     onOpenChange(false);
   });
@@ -107,11 +129,7 @@ export function AppSheet({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, nativeSheetReady]);
-
-  if (!isOpen && !nativeSheetReady) {
-    return null;
-  }
+  }, [isOpen, nativeSheetReady, setNativeSheetReady]);
 
   return (
     <Host colorScheme="dark" pointerEvents="none" style={{ position: "absolute", width }}>

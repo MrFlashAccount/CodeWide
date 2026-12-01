@@ -1,4 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
+import { DeviceEventEmitter } from "react-native";
 import { Gesture, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import * as Haptics from "expo-haptics";
@@ -33,6 +34,51 @@ function mount(options: Options = ENABLED) {
   }
   return { view, discard, steer, press, longPress, swipe };
 }
+
+it("keeps the send button mounted without rendering either hidden swipe icon at rest", () => {
+  const { view } = mount();
+  const button = view.getByRole("button", { name: "Send message" });
+  expect(view.queryByText("trash-outline")).toBeNull();
+  expect(view.queryByText("navigate-outline")).toBeNull();
+  expect(button).toBeVisible();
+});
+
+it.each([
+  { x: -20, y: 0, visible: "trash-outline", hidden: "navigate-outline" },
+  { x: 0, y: -20, visible: "navigate-outline", hidden: "trash-outline" },
+])(
+  "shows only the locked $visible direction until the gesture is cancelled",
+  ({ x, y, visible, hidden }) => {
+    const { view, discard, steer } = mount();
+    const { handlerTag } = getByGestureTestId("composer-send-pan");
+    const event = { handlerTag, numberOfPointers: 1, translationX: x, translationY: y };
+    act(() => {
+      DeviceEventEmitter.emit("onGestureHandlerStateChange", {
+        ...event,
+        oldState: State.UNDETERMINED,
+        state: State.BEGAN,
+      });
+      DeviceEventEmitter.emit("onGestureHandlerStateChange", {
+        ...event,
+        oldState: State.BEGAN,
+        state: State.ACTIVE,
+      });
+      DeviceEventEmitter.emit("onGestureHandlerEvent", { ...event, state: State.ACTIVE });
+    });
+    expect(view.getByText(visible)).toBeOnTheScreen();
+    expect(view.queryByText(hidden)).toBeNull();
+    act(() =>
+      DeviceEventEmitter.emit("onGestureHandlerStateChange", {
+        ...event,
+        oldState: State.ACTIVE,
+        state: State.CANCELLED,
+      }),
+    );
+    expect(view.queryByText(visible)).toBeNull();
+    expect(discard).not.toHaveBeenCalled();
+    expect(steer).not.toHaveBeenCalled();
+  },
+);
 
 it("discards on a left swipe after Android's zero-translation activation", () => {
   const f = mount();

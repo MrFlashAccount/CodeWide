@@ -25,7 +25,7 @@ import type {
 import type { ComposerSendPreference } from "./deliveryMode";
 import type { ComposerMarkdownInputHandle } from "./input/ComposerMarkdownInput.types";
 import type { ComposerMention } from "./input/composer-mentions";
-import type { ComposerTextSnapshot } from "./composerSession";
+import type { ComposerSessionBinding, ComposerTextSnapshot } from "./composerSession";
 import type { ComposerControlsState } from "./settings/controlsOverlay";
 
 /** Capabilities and state required by the complete V1 composer surface. */
@@ -53,9 +53,9 @@ export type ComposerFeatureProps = {
   detailCursor?: number;
   discardComposer: () => void;
   dismissComposerKeyboardForOverlay: () => void;
-  draft: string;
   draftConnectionId: string | null;
   draftSelectionRef: { current: DraftSelection };
+  draftSession: Pick<ComposerSessionBinding, "read" | "subscribe">;
   draftThreadId: string | null;
   editingQueuedMessage: boolean;
   fileAttachmentEnabled: boolean;

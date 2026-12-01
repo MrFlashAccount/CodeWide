@@ -5,7 +5,7 @@ import { ComposerMarkdownInput } from "../src/features/composer/input/ComposerMa
 import { colors, touchTarget, typeScale } from "../src/theme";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useComposerSession } from "../src/features/composer/composerSession";
+import { useComposerSession, useComposerValue } from "../src/features/composer/composerSession";
 import { TEST_COMPOSER_PREFERENCES } from "./composer-session-fixture";
 
 const mockEditor = {
@@ -365,12 +365,12 @@ function PasteSendHarness({
         onChangeValue={session.updateText}
         placeholder="Message"
         search={async () => []}
-        value={session.snapshot.plainText}
+        value={useComposerValue(session, (state) => state.plainText)}
       />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Send"
-        disabled={session.snapshot.plainText.trim() === ""}
+        disabled={useComposerValue(session, (state) => state.plainText.trim() === "")}
         onPress={() => {
           onSend(session.read().markdown);
           session.updateText({ markdown: "", plainText: "" });

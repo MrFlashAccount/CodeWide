@@ -15,7 +15,7 @@ function delivery(
     composerScope,
     currentTurnId: null,
     discardVoice: jest.fn(async () => undefined),
-    draft: "The same message https://example.test/thread",
+    draftKind: "content",
     finishVoice: jest.fn(async () => undefined),
     goalSubmissionActive: false,
     onEditQueued: undefined,
@@ -64,7 +64,7 @@ it("does not interrupt the same turn again after the first request succeeds", as
   const send = jest.fn(async () => undefined);
   const firstTurn = delivery("server:first", send, {
     currentTurnId: "turn:first",
-    draft: "",
+    draftKind: "empty",
     onInterrupt: interrupt,
     threadLifecycleActive: true,
   });
@@ -95,7 +95,7 @@ it("pauses an active goal before interrupting its current turn", async () => {
   const hook = renderHook(useComposerDeliveryActions, {
     initialProps: delivery("server:goal", send, {
       currentTurnId: "turn:goal",
-      draft: "",
+      draftKind: "empty",
       onInterrupt: interrupt,
       pauseGoalBeforeInterrupt,
       threadLifecycleActive: true,
@@ -123,7 +123,7 @@ it("does not interrupt when pausing the active goal fails", async () => {
       jest.fn(async () => undefined),
       {
         currentTurnId: "turn:goal",
-        draft: "",
+        draftKind: "empty",
         onInterrupt: interrupt,
         pauseGoalBeforeInterrupt,
         threadLifecycleActive: true,

@@ -1,6 +1,7 @@
 import type { RenderBlock } from "@codewide/renderers";
-import { useContext, useState, type ReactElement } from "react";
+import { useContext, type ReactElement } from "react";
 import { View } from "react-native";
+import { useConversationState } from "../../../ui/use-conversation-scope";
 import { useEvent } from "../../../react/useEvent";
 import { AppList } from "../../../ui/AppList";
 import { useAppListItemState } from "../../../ui/appListItemContext";
@@ -24,16 +25,7 @@ import type { TransferAccess } from "../../../data/private-transfer";
 
 type WebSearchBlock = RenderBlock & { readonly kind: "webSearch" };
 
-/** Keeps detailed historical activity outside the conversation scroll owner. */
-export function ActivityDetailSheet({
-  blocks,
-  getTransferAccess,
-  onClose,
-  onFixUnsupportedBlock,
-  turnKey,
-  turnStatus,
-  visible,
-}: {
+type ActivityDetailSheetProps = {
   blocks: readonly RenderBlock[];
   getTransferAccess?: () => Promise<TransferAccess>;
   onClose: () => void;
@@ -41,30 +33,15 @@ export function ActivityDetailSheet({
   turnKey: string;
   turnStatus: "completed" | "interrupted" | "failed" | "inProgress";
   visible: boolean;
-}): ReactElement {
-  const [webSearchBlock, setWebSearchBlock] = useState<WebSearchBlock | null>(null);
-  const openWebSearch = useEvent((block: WebSearchBlock) => {
-    setWebSearchBlock(block);
-  });
-  const closeWebSearch = useEvent(() => {
-    setWebSearchBlock(null);
-  });
+};
+
+/** Keeps detailed historical activity outside the conversation scroll owner. */
+export function ActivityDetailSheet(props: ActivityDetailSheetProps): ReactElement {
   const changeOpen = useEvent((open: boolean) => {
     if (!open) {
-      setWebSearchBlock(null);
-      onClose();
+      props.onClose();
     }
   });
-  const content = (
-    <ActivityDetailList
-      blocks={blocks}
-      onOpenWebSearch={openWebSearch}
-      turnKey={turnKey}
-      turnStatus={turnStatus}
-      {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
-      {...(onFixUnsupportedBlock === undefined ? {} : { onFixUnsupportedBlock })}
-    />
-  );
   return (
     <AppSheet
       contentProps={{
@@ -75,13 +52,42 @@ export function ActivityDetailSheet({
         index: 0,
         snapPoints: ["70%", "90%"],
       }}
-      isOpen={visible}
+      isOpen={props.visible}
       onOpenChange={changeOpen}
     >
-      <ActivityDetailHeader />
-      {content}
-      <WebSearchDetailSheet block={webSearchBlock} onClose={closeWebSearch} />
+      <PresentedActivityDetails key={props.turnKey} {...props} />
     </AppSheet>
+  );
+}
+
+function PresentedActivityDetails(props: ActivityDetailSheetProps): ReactElement {
+  const [webSearchBlock, setWebSearchBlock] = useConversationState<WebSearchBlock | null>(
+    props.visible ? "open" : "closing",
+    () => null,
+  );
+  const openWebSearch = useEvent((block: WebSearchBlock) => {
+    setWebSearchBlock(block);
+  });
+  const closeWebSearch = useEvent(() => {
+    setWebSearchBlock(null);
+  });
+  return (
+    <>
+      <ActivityDetailHeader />
+      <ActivityDetailList
+        blocks={props.blocks}
+        onOpenWebSearch={openWebSearch}
+        turnKey={props.turnKey}
+        turnStatus={props.turnStatus}
+        {...(props.getTransferAccess === undefined
+          ? {}
+          : { getTransferAccess: props.getTransferAccess })}
+        {...(props.onFixUnsupportedBlock === undefined
+          ? {}
+          : { onFixUnsupportedBlock: props.onFixUnsupportedBlock })}
+      />
+      <WebSearchDetailSheet block={webSearchBlock} onClose={closeWebSearch} />
+    </>
   );
 }
 

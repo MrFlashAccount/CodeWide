@@ -8,7 +8,8 @@ import { InlineIcon } from "../../ui/InlineIcon";
 import { AppText as Text } from "../../ui/Typography";
 import { ComposerAccessoryTray } from "./ComposerAccessoryTray";
 import { ComposerContextStrip } from "./ComposerContextStrip";
-import { ComposerEditor } from "./ComposerEditor";
+import { useComposerValue } from "./composerSession";
+import { SessionComposerEditor } from "./ComposerEditor";
 import { styles } from "./ComposerFeature.styles";
 import type { ComposerFeatureProps } from "./ComposerFeatureContract";
 import { ComposerMicrophone } from "./ComposerMicrophone";
@@ -61,7 +62,7 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                 Editing queue
               </Text>
               <Text numberOfLines={1} style={styles.queuedComposerEditPreview}>
-                {props.draft}
+                <QueuedDraftPreview draftSession={props.draftSession} />
               </Text>
               <Pressable
                 accessibilityLabel="Cancel queued message edit"
@@ -145,12 +146,12 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                   />
                 </Pressable>
               )}
-              <ComposerEditor
+              <SessionComposerEditor
                 attachments={props.attachments}
                 composerInputRef={props.composerInputRef}
                 composerScope={props.composerScope}
-                draft={props.draft}
                 draftSelectionRef={props.draftSelectionRef}
+                draftSession={props.draftSession}
                 editingQueuedMessage={props.editingQueuedMessage}
                 fileAttachmentEnabled={props.fileAttachmentEnabled}
                 getStableTransferAccess={props.getStableTransferAccess}
@@ -203,4 +204,8 @@ export function ComposerFeature(props: ComposerFeatureProps) {
       )}
     </ComposerDock>
   );
+}
+
+function QueuedDraftPreview(props: Pick<ComposerFeatureProps, "draftSession">) {
+  return useComposerValue(props.draftSession, (state) => state.plainText);
 }

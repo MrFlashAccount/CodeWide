@@ -27,7 +27,8 @@ export function createFileNavigation(
   if (panel === null || grip === null) {
     throw new Error("Missing review picker");
   }
-  const tree = createFileTree(editorElement("tree"), select);
+  let tree: ReturnType<typeof createFileTree> | undefined;
+  let displayed: CodeReviewWorkspaceState | undefined;
   const show = createFileSheet(panel, grip, () => {
     setOpen(false);
   });
@@ -59,26 +60,52 @@ export function createFileNavigation(
   })) {
     document.documentElement.style.setProperty("--review-" + key, value);
   }
+  const totals = editorElement("tree-totals");
+  const preview = editorElement("preview");
+  function visibleTree(state: CodeReviewWorkspaceState, prFiles: boolean) {
+    tree ??= createFileTree(editorElement("tree"), select);
+    if (treeChanged(displayed, state)) {
+      if (prFiles && displayed?.files !== state.files) {
+        totals.textContent = fileTotals(state.files);
+      }
+      tree.update(state);
+      displayed = state;
+    }
+    return tree;
+  }
   return (state: CodeReviewWorkspaceState) => {
     const opened = show(state.compact, state.sidebarOpen);
-    const totals = editorElement("tree-totals");
     const prFiles = state.files[0]?.review !== undefined;
-    editorElement("preview").toggleAttribute("data-review-actions", prFiles);
+    preview.toggleAttribute("data-review-actions", prFiles);
     totals.hidden = !prFiles;
-    if (prFiles && state.sidebarOpen) {
-      let additions = 0;
-      let deletions = 0;
-      for (const file of state.files) {
-        additions += file.additions;
-        deletions += file.deletions;
-      }
-      totals.textContent = `${String(state.files.length)} files loaded · +${String(additions)} −${String(deletions)}`;
+    if (!state.sidebarOpen) {
+      return;
     }
-    if (state.sidebarOpen) {
-      tree.update(state);
-    }
+    const currentTree = visibleTree(state, prFiles);
     if (opened) {
-      tree.reveal();
+      currentTree.reveal();
     }
   };
+}
+
+function treeChanged(
+  displayed: CodeReviewWorkspaceState | undefined,
+  state: CodeReviewWorkspaceState,
+): boolean {
+  return (
+    displayed?.files !== state.files ||
+    displayed.selectedPath !== state.selectedPath ||
+    displayed.filesComplete !== state.filesComplete ||
+    displayed.revision !== state.revision
+  );
+}
+
+function fileTotals(files: CodeReviewWorkspaceState["files"]): string {
+  let additions = 0;
+  let deletions = 0;
+  for (const file of files) {
+    additions += file.additions;
+    deletions += file.deletions;
+  }
+  return `${String(files.length)} files loaded · +${String(additions)} −${String(deletions)}`;
 }

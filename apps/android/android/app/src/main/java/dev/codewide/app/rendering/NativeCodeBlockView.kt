@@ -120,6 +120,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
   private var variant: String = "code"
   private var maxLines: Int = 0
   private var wrapLines = false
+  private var previousHighlight: NativeCodeHighlight? = null
   private var pendingTask: Future<*>? = null
   private var scheduledHighlight: Runnable? = null
   init {
@@ -172,6 +173,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
     val requestedLanguage = language
     val requestedVariant = variant
     val requestedSearch = searchQuery
+    val previous = previousHighlight
     textView.maxLines = if (maxLines > 0) maxLines else Int.MAX_VALUE
     gutterView.maxLines = textView.maxLines
     gutterView.visibility = if (requestedVariant == "diff") View.VISIBLE else View.GONE
@@ -193,7 +195,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
       pendingTask = EXECUTOR.submit {
         try {
           val startedAt = SystemClock.elapsedRealtimeNanos()
-          val highlighted = NativeCodeHighlighter.highlight(context, source, requestedLanguage, requestedVariant)
+          val highlighted = NativeCodeHighlighter.highlight(context, source, requestedLanguage, requestedVariant, previous)
           // Syntax spans are cached across views. Search owns a separate span
           // buffer so one focused message cannot highlight another bubble.
           val displayed = if (requestedSearch.isBlank()) highlighted.code else SpannableString(highlighted.code).apply {
@@ -204,6 +206,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
           val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt) / 1_000_000.0
           mainHandler.post {
             if (generation.get() == request) {
+              previousHighlight = highlighted.takeIf { it.prefix != null }
               textView.text = displayed
               gutterView.text = highlighted.gutter ?: ""
               updateCodeViewportWidth(width)
@@ -225,6 +228,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
   }
 
   fun release() {
+    previousHighlight = null
     generation.incrementAndGet()
     pendingTask?.cancel(true)
     scheduledHighlight?.let(mainHandler::removeCallbacks)

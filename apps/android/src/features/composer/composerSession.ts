@@ -1,7 +1,10 @@
+import { sameComposerAttachments, sameComposerPreferences } from "../../data/threadUiStateEquality";
 import type {
   StoredComposerPreferences,
   StoredDraftAttachment,
+  ThreadUiStateRow,
 } from "../../data/thread-ui-state-types";
+import type { Observable } from "@legendapp/state";
 import { useSyncExternalStore } from "react";
 import { useEvent } from "../../react/useEvent";
 import { useConversationState } from "../../ui/use-conversation-scope";
@@ -30,23 +33,68 @@ type ComposerSessionState = ComposerSessionSnapshot & {
 
 class ComposerSessionModel {
   private state: ComposerSessionState;
+  private projectedSource: ComposerSessionSource;
+  private persistedRow$: Observable<ThreadUiStateRow | null> | undefined;
   private readonly listeners = new Set<() => void>();
 
   constructor(projection: ProjectedComposerState) {
     this.state = createSession(projection);
+    this.projectedSource = this.source(undefined);
   }
 
   readonly read = (): ComposerSessionSnapshot => this.state;
 
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  };
+  // A new source makes memoized leaves read a changed render projection immediately.
+  // Local edits keep the source and notify only selectors whose value has changed.
+  project(
+    projection: ProjectedComposerState,
+    row$: Observable<ThreadUiStateRow | null> | undefined,
+  ): ComposerSessionSource {
+    const previous = this.state;
+    const plainText = row$?.peek()?.draftText ?? projection.plainText;
+    this.state = reconcileSession(
+      previous,
+      plainText === projection.plainText ? projection : { ...projection, plainText },
+    );
+    if (this.persistedRow$ !== row$ || projectionChanged(previous, this.state)) {
+      this.persistedRow$ = row$;
+      this.projectedSource = this.source(row$);
+    }
+    return this.projectedSource;
+  }
 
-  reconcile(projection: ProjectedComposerState): void {
-    this.state = reconcileSession(this.state, projection);
+  private source(row$: Observable<ThreadUiStateRow | null> | undefined): ComposerSessionSource {
+    let count = 0;
+    let disconnect: (() => void) | undefined;
+    const sync = () => {
+      const plainText = row$?.peek()?.draftText;
+      const previous = this.state;
+      if (plainText === undefined || previous.projected.plainText === plainText) {
+        return;
+      }
+      this.state = reconcileSession(previous, { ...previous.projected, plainText });
+      if (this.state.plainText !== previous.plainText) {
+        this.notifySubscribers();
+      }
+    };
+    return {
+      read: () => this.state,
+      subscribe: (listener) => {
+        this.listeners.add(listener);
+        count += 1;
+        if (count === 1) {
+          disconnect = row$?.onChange(sync);
+          sync();
+        }
+        return () => {
+          this.listeners.delete(listener);
+          count -= 1;
+          if (count === 0) {
+            disconnect?.();
+          }
+        };
+      },
+    };
   }
 
   updateAttachments(attachments: StoredDraftAttachment[]): void {
@@ -93,22 +141,26 @@ export type ComposerSessionOwner = {
   updateText: (text: ComposerTextSnapshot) => void;
 };
 
-/** Current UI binding plus an activation-safe owner capture. */
-export type ComposerSessionBinding = ComposerSessionOwner & {
-  capture: () => ComposerSessionOwner;
-  readonly snapshot: ComposerSessionSnapshot;
-  /** Notifies after any session change; `read` then returns the new snapshot. */
+/** Snapshot and subscription scoped to a single composer projection. */
+type ComposerSessionSource = {
+  readonly read: () => ComposerSessionSnapshot;
   readonly subscribe: (listener: () => void) => () => void;
 };
+
+/** Current UI binding plus an activation-safe owner capture. */
+export type ComposerSessionBinding = ComposerSessionOwner &
+  ComposerSessionSource & {
+    capture: () => ComposerSessionOwner;
+  };
 
 /** Reconciles durable projections into the single live composer session. */
 export function useComposerSession(
   scope: string,
   projection: ProjectedComposerState,
+  persistedRow$?: Observable<ThreadUiStateRow | null>,
 ): ComposerSessionBinding {
   const [model] = useConversationState(scope, () => new ComposerSessionModel(projection));
-  model.reconcile(projection);
-  const snapshot = useSyncExternalStore(model.subscribe, model.read, model.read);
+  const source = model.project(projection, persistedRow$);
   const owner: ComposerSessionOwner = {
     read: model.read,
     updateAttachments: (attachments) => {
@@ -121,20 +173,48 @@ export function useComposerSession(
       model.updateText(text);
     },
   };
-  const read = useEvent(owner.read);
   const updateAttachments = useEvent(owner.updateAttachments);
   const updatePreferences = useEvent(owner.updatePreferences);
   const updateText = useEvent(owner.updateText);
   const capture = useEvent(() => owner);
   return {
     capture,
-    read,
-    snapshot,
-    subscribe: model.subscribe,
+    read: source.read,
+    subscribe: source.subscribe,
     updateAttachments,
     updatePreferences,
     updateText,
   };
+}
+
+/** Reads one render dependency from the active session. */
+export function useComposerValue<Value>(
+  session: Pick<ComposerSessionBinding, "read" | "subscribe">,
+  select: (state: ComposerSessionSnapshot) => Value,
+): Value {
+  const snapshot = () => select(session.read());
+  return useSyncExternalStore(session.subscribe, snapshot, snapshot);
+}
+
+/** Send ignores whitespace, while Discard also acts on a whitespace-only draft. */
+export function composerTextKind({
+  plainText,
+}: ComposerSessionSnapshot): "empty" | "whitespace" | "content" {
+  if (plainText.length === 0) {
+    return "empty";
+  }
+  return plainText.trim().length === 0 ? "whitespace" : "content";
+}
+
+function projectionChanged(
+  previous: ComposerSessionSnapshot,
+  current: ComposerSessionSnapshot,
+): boolean {
+  return (
+    previous.plainText !== current.plainText ||
+    previous.preferences !== current.preferences ||
+    previous.attachments !== current.attachments
+  );
 }
 
 function createSession(projection: ProjectedComposerState): ComposerSessionState {
@@ -170,88 +250,9 @@ function reconcileSession(
   const preferences = acceptPreferences ? projection.preferences : current.preferences;
   return {
     attachments,
-    markdown: acceptText ? projection.plainText : current.markdown,
+    markdown: plainText === current.plainText ? current.markdown : plainText,
     plainText,
     preferences,
     projected: projection,
   };
-}
-
-/** Compares persisted preference values without relying on projection identity. */
-export function sameComposerPreferences(
-  left: StoredComposerPreferences,
-  right: StoredComposerPreferences,
-): boolean {
-  return (
-    left.effort === right.effort &&
-    left.model === right.model &&
-    left.permissions === right.permissions &&
-    left.personality === right.personality &&
-    sameServiceTier(left, right) &&
-    left.sendMode === right.sendMode &&
-    sameStrings(left.skillPaths, right.skillPaths)
-  );
-}
-
-function sameServiceTier(
-  left: StoredComposerPreferences,
-  right: StoredComposerPreferences,
-): boolean {
-  return left.serviceTier === right.serviceTier;
-}
-
-function sameStrings(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
-}
-
-/** Compares durable attachment values without relying on SQLite projection identity. */
-export function sameComposerAttachments(
-  left: readonly StoredDraftAttachment[],
-  right: readonly StoredDraftAttachment[],
-): boolean {
-  return (
-    left.length === right.length &&
-    left.every((attachment, index) => sameComposerAttachment(attachment, right[index]))
-  );
-}
-
-function sameComposerAttachment(
-  left: StoredDraftAttachment,
-  right: StoredDraftAttachment | undefined,
-): boolean {
-  return (
-    right !== undefined &&
-    left.id === right.id &&
-    left.kind === right.kind &&
-    left.name === right.name &&
-    left.path === right.path &&
-    left.rootId === right.rootId &&
-    sameAttachmentEditor(left.editor, right.editor) &&
-    sameAttachmentPreview(left.preview, right.preview)
-  );
-}
-
-function sameAttachmentEditor(
-  left: StoredDraftAttachment["editor"],
-  right: StoredDraftAttachment["editor"],
-): boolean {
-  return (
-    left === right ||
-    (left !== undefined && right !== undefined && left.revision === right.revision)
-  );
-}
-
-function sameAttachmentPreview(
-  left: StoredDraftAttachment["preview"],
-  right: StoredDraftAttachment["preview"],
-): boolean {
-  return (
-    left === right ||
-    (left !== undefined &&
-      right !== undefined &&
-      left.bytes === right.bytes &&
-      left.mimeType === right.mimeType &&
-      left.text === right.text &&
-      left.uri === right.uri)
-  );
 }

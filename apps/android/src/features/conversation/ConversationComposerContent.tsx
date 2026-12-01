@@ -73,9 +73,9 @@ export function createConversationComposerContent({
       dismissComposerKeyboardForOverlay={
         overlayScrollOwnershipBinding.dismissComposerKeyboardForOverlay
       }
-      draft={composerStateBinding.composerEditingBinding.draft}
       draftConnectionId={activation.draftConnectionId}
       draftSelectionRef={composerStateBinding.composerEditingBinding.draftSelectionRef}
+      draftSession={composerStateBinding.composerEditingBinding.composerSession}
       draftThreadId={activation.draftThreadId}
       editingQueuedMessage={composerDelivery.composerDeliveryBinding.editingQueuedMessage}
       fileAttachmentEnabled={composerCommands.composerAttachmentsBinding.fileAttachmentEnabled}

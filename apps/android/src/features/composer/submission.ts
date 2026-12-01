@@ -10,7 +10,7 @@ import { containsSkillInvocation } from "./skills/composer-skill-suggestions";
 import type { ComposerSubmissionCapabilities } from "./submissionCapabilities";
 import { mergeFailedComposerAttachments, mergeFailedComposerText } from "./submissionRecovery";
 import { composerTextForSubmission } from "./composerSubmissionText";
-import { sameComposerAttachments, sameComposerPreferences } from "./composerSession";
+import { sameComposerAttachments, sameComposerPreferences } from "../../data/threadUiStateEquality";
 
 type InterruptRequest =
   | { readonly status: "idle" }
@@ -272,7 +272,7 @@ export function useComposerDeliveryActions({
   continuation,
   currentTurnId,
   discardVoice,
-  draft,
+  draftKind,
   finishVoice,
   goalSubmissionActive,
   onEditQueued,
@@ -387,7 +387,7 @@ export function useComposerDeliveryActions({
 
   const emptyAction = isEmptyComposerAction({
     attachments,
-    draft,
+    draftKind,
     editingQueuedMessage,
     goalSubmissionActive,
     voicePhase,
@@ -414,15 +414,15 @@ export function useComposerDeliveryActions({
       !stoppingResponse &&
       !resumingResponse &&
       (goalSubmissionActive
-        ? draft.trim() === ""
-        : draft.trim() === "" && attachments.length === 0));
+        ? draftKind !== "content"
+        : draftKind !== "content" && attachments.length === 0));
 
   const composerDiscardEnabled =
     editingQueuedMessage ||
     voicePhase !== "idle" ||
     voiceRetryAvailable ||
     voiceError !== null ||
-    draft !== "";
+    draftKind !== "empty";
 
   const discardComposer = useEvent(() => {
     if (editingQueuedMessage) {
@@ -488,13 +488,13 @@ export function useComposerDeliveryActions({
 
 function isEmptyComposerAction({
   attachments,
-  draft,
+  draftKind,
   editingQueuedMessage,
   goalSubmissionActive,
   voicePhase,
 }: Pick<
   ComposerDeliveryCapabilities,
-  "attachments" | "draft" | "goalSubmissionActive" | "voicePhase"
+  "attachments" | "draftKind" | "goalSubmissionActive" | "voicePhase"
 > & {
   readonly editingQueuedMessage: boolean;
 }): boolean {
@@ -502,7 +502,7 @@ function isEmptyComposerAction({
     !editingQueuedMessage &&
     !goalSubmissionActive &&
     voicePhase === "idle" &&
-    draft.trim() === "" &&
+    draftKind !== "content" &&
     attachments.length === 0
   );
 }

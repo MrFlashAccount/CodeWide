@@ -61,7 +61,7 @@ it("loads the goal into composer, sends an objective-only edit and restores the 
   const hook = renderHook(useEditing, { initialProps: props });
   act(() => hook.result.current.openGoalEdit(goal));
   expect(hook.result.current.goalAttachmentVisible).toBe(true);
-  expect(hook.result.current.draft).toBe(goal.objective);
+  expect(hook.result.current.composerSession.read().plainText).toBe(goal.objective);
   expect(hook.result.current.attachments).toEqual([]);
   act(() => hook.result.current.updateDraft("Verify and ship"));
   await act(async () => { await hook.result.current.send(); });
@@ -69,7 +69,7 @@ it("loads the goal into composer, sends an objective-only edit and restores the 
   expect(props.setGoal).toHaveBeenCalledWith({ objective: "Verify and ship", status: "blocked", tokenBudget: 20000 });
   expect(props.onSend).not.toHaveBeenCalled();
   expect(props.saveDraft).not.toHaveBeenCalled();
-  expect(hook.result.current.draft).toBe("My unfinished message");
+  expect(hook.result.current.composerSession.read().plainText).toBe("My unfinished message");
   expect(hook.result.current.attachments).toBe(state.status === "ready" ? state.value.attachments : null);
 });
 
@@ -80,7 +80,7 @@ it("cancelling goal mode restores the message and does not update the goal", () 
   act(() => hook.result.current.openGoalEdit(goal));
   act(() => hook.result.current.updateDraft("An unfinished edit"));
   act(() => hook.result.current.closeGoalAttachment());
-  expect(hook.result.current.draft).toBe("New text not yet persisted");
+  expect(hook.result.current.composerSession.read().plainText).toBe("New text not yet persisted");
   expect(props.setGoal).not.toHaveBeenCalled();
   expect(props.saveDraft).toHaveBeenCalledTimes(1);
 });
@@ -92,12 +92,12 @@ it("a rejected edit keeps its text available for retry without modifying the mes
   act(() => hook.result.current.openGoalEdit(goal));
   act(() => hook.result.current.updateDraft("Retry this objective"));
   await act(async () => { await hook.result.current.send(); });
-  await waitFor(() => expect(hook.result.current.draft).toBe("Retry this objective"));
+  await waitFor(() => expect(hook.result.current.composerSession.read().plainText).toBe("Retry this objective"));
   expect(getAppDialogRequest()).toMatchObject({ title: "Could not update goal", message: "Goal update rejected" });
   expect(hook.result.current.goalAttachmentVisible).toBe(true);
   expect(props.saveDraft).not.toHaveBeenCalled();
   await act(async () => { await hook.result.current.send(); });
-  await waitFor(() => expect(hook.result.current.draft).toBe("My unfinished message"));
+  await waitFor(() => expect(hook.result.current.composerSession.read().plainText).toBe("My unfinished message"));
   expect(props.onSend).not.toHaveBeenCalled();
 });
 
@@ -124,7 +124,7 @@ it("settlement in the previous chat cannot close the new chat's goal editor", as
   act(() => hook.result.current.openGoalEdit({ ...goal, objective: "Second goal", threadId: "second" }));
   await act(async () => pending.resolve(goal));
   expect(hook.result.current.goalAttachmentVisible).toBe(true);
-  expect(hook.result.current.draft).toBe("Second goal");
+  expect(hook.result.current.composerSession.read().plainText).toBe("Second goal");
   expect(second.setGoal).not.toHaveBeenCalled();
 });
 
@@ -138,5 +138,5 @@ it("does not discard text typed after Send while the goal update is pending", as
   act(() => hook.result.current.updateDraft("New typing"));
   await act(async () => pending.resolve(goal));
   expect(hook.result.current.goalAttachmentVisible).toBe(true);
-  expect(hook.result.current.draft).toBe("New typing");
+  expect(hook.result.current.composerSession.read().plainText).toBe("New typing");
 });

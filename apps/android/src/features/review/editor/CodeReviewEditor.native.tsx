@@ -60,7 +60,13 @@ export function CodeReviewEditor({
   const requestId = useRef(0);
   const sequence = useRef(0);
   const revealedReference = useRef<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState<Extract<CodeReviewClientEvent, { type: "ready" }> | null>(
+    null,
+  );
+  const publishedFiles = useRef<Pick<
+    CodeReviewEditorProps,
+    "files" | "filesComplete" | "workspaceRevision"
+  > | null>(null);
   const [error, setError] = useState<{ message: string; revision: string | null } | null>(null);
 
   const send = (message: CodeReviewHostMessage) => {
@@ -75,14 +81,14 @@ export function CodeReviewEditor({
   };
 
   useEffect(() => {
-    if (!ready) {
+    if (ready === null) {
       return;
     }
     send({ command: "settings", payload: { mode, showLineNumbers, wrapLines } });
   }, [ready, mode, showLineNumbers, wrapLines]);
 
   useEffect(() => {
-    if (!ready) {
+    if (ready === null) {
       return;
     }
     const nextRequestId = requestId.current + 1;
@@ -91,38 +97,44 @@ export function CodeReviewEditor({
   }, [ready, document]);
 
   useEffect(() => {
-    if (!ready) {
+    if (ready === null) {
       return;
     }
     send({ command: "comments", payload: comments });
   }, [ready, comments]);
 
   useEffect(() => {
-    if (!ready) {
+    if (ready === null) {
       return;
     }
-    send({
-      command: "workspace",
-      payload: {
-        compact,
-        files,
-        filesComplete,
-        revision: workspaceRevision,
-        selectedPath,
-        sidebarOpen,
-      },
-    });
+    const previous = publishedFiles.current;
+    const view = { compact, selectedPath, sidebarOpen };
+    if (
+      ready.workspaceView === true &&
+      previous !== null &&
+      previous.workspaceRevision === workspaceRevision &&
+      previous.filesComplete === filesComplete &&
+      sameFileRows(previous.files, files)
+    ) {
+      send({ command: "workspaceView", payload: view });
+    } else {
+      send({
+        command: "workspace",
+        payload: { ...view, files, filesComplete, revision: workspaceRevision },
+      });
+    }
+    publishedFiles.current = { files, filesComplete, workspaceRevision };
   }, [ready, files, filesComplete, workspaceRevision, selectedPath, sidebarOpen, compact]);
 
   useEffect(() => {
-    if (!ready) {
+    if (ready === null) {
       return;
     }
     send({ command: "selection", payload: selectedReference });
   }, [ready, selectedReference]);
 
   useEffect(() => {
-    if (!ready || revealReference === null) {
+    if (ready === null || revealReference === null) {
       revealedReference.current = null;
       return;
     }
@@ -149,7 +161,8 @@ export function CodeReviewEditor({
       return;
     }
     if (message.type === "ready") {
-      setReady(true);
+      publishedFiles.current = null;
+      setReady(message);
       return;
     }
     if (message.type === "filesOpen") {
@@ -212,7 +225,7 @@ export function CodeReviewEditor({
         }}
         onLoadStart={() => {
           revealedReference.current = null;
-          setReady(false);
+          setReady(null);
         }}
         onMessage={receive}
         onShouldStartLoadWithRequest={({ url }) => url.startsWith("file:///android_asset/")}
@@ -225,15 +238,15 @@ export function CodeReviewEditor({
         testID="code-review-editor"
       />
       {compact && sidebarOpen && <KeyboardDockSpacer />}
-      {visibleError === null && selectedPath !== null && !ready && (
+      {visibleError === null && selectedPath !== null && ready === null && (
         <View accessibilityLiveRegion="polite" pointerEvents="none" style={styles.loading}>
           <ActivityIndicator color={colors.accent} />
           <Text style={styles.loadingText}>Loading file…</Text>
         </View>
       )}
-      {visibleError !== null && !(compact && sidebarOpen && ready) && (
+      {visibleError !== null && !(compact && sidebarOpen && ready !== null) && (
         <View pointerEvents="box-none" style={styles.errorLayer}>
-          {ready && !compact && sidebarOpen && (
+          {ready !== null && !compact && sidebarOpen && (
             <View pointerEvents="none" style={styles.sidebarSpace} />
           )}
           <View style={styles.error}>
@@ -253,6 +266,41 @@ export function CodeReviewEditor({
   );
 }
 
+// The workspace revision describes the tree paths and change counts. The mapped
+// source path and review badges can change independently of that revision.
+function sameFileRows(
+  previous: CodeReviewEditorProps["files"],
+  next: CodeReviewEditorProps["files"],
+): boolean {
+  return (
+    previous === next ||
+    (previous.length === next.length &&
+      previous.every((row, index) => {
+        const other = next[index];
+        return (
+          other !== undefined &&
+          sameFileChange(row, other) &&
+          row.countsAreNet === other.countsAreNet &&
+          row.sourceOnly === other.sourceOnly &&
+          row.review?.drafts === other.review?.drafts
+        );
+      }))
+  );
+}
+
+function sameFileChange(
+  row: CodeReviewEditorProps["files"][number],
+  other: CodeReviewEditorProps["files"][number],
+): boolean {
+  return (
+    row.path === other.path &&
+    row.treePath === other.treePath &&
+    row.additions === other.additions &&
+    row.deletions === other.deletions &&
+    row.status === other.status
+  );
+}
+
 // WHY: The WebView event adapter validates one discriminated message atomically before exposing
 // it as CodeReviewClientEvent; partial per-event decoders could accept inconsistent envelopes.
 // oxlint-disable-next-line eslint/complexity
@@ -268,7 +316,11 @@ function parseClientEvent(value: string): CodeReviewClientEvent | null {
     return null;
   }
   if (event.type === "ready") {
-    return { type: "ready", version: CODE_REVIEW_BRIDGE_VERSION };
+    return {
+      type: "ready",
+      version: CODE_REVIEW_BRIDGE_VERSION,
+      workspaceView: event.workspaceView === true,
+    };
   }
   if (event.type === "filesOpen" && typeof event.open === "boolean") {
     return { open: event.open, type: "filesOpen", version: CODE_REVIEW_BRIDGE_VERSION };
@@ -286,7 +338,12 @@ function parseClientEvent(value: string): CodeReviewClientEvent | null {
     };
   }
   if (event.type === "fileSelect" && typeof event.path === "string") {
-    return { path: event.path, requestId, type: "fileSelect", version: CODE_REVIEW_BRIDGE_VERSION };
+    return {
+      path: event.path,
+      requestId,
+      type: "fileSelect",
+      version: CODE_REVIEW_BRIDGE_VERSION,
+    };
   }
   if (event.type === "commentTap" && typeof event.id === "string") {
     return { id: event.id, requestId, type: "commentTap", version: CODE_REVIEW_BRIDGE_VERSION };

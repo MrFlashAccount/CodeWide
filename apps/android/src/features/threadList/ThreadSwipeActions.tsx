@@ -10,6 +10,11 @@ const THREAD_SWIPE_UNDERLAY_OVERLAP = radii.selected;
 
 const THREAD_SWIPE_ACTIONS_WIDTH = THREAD_SWIPE_ACTION_WIDTH * 3;
 
+/** Keeps the gesture bounds identical while actions are out of view. */
+export function ThreadSwipePlaceholder(): React.JSX.Element {
+  return <View style={styles.swipeActionsLayout} />;
+}
+
 export function ThreadSwipeActions({ children }: { children: ReactNode }) {
   return (
     <View style={styles.swipeActionsLayout}>

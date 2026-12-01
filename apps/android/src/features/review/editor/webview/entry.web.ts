@@ -135,6 +135,14 @@ function receiveHostMessage(data: string): void {
       currentComments = parsed.payload;
       refreshAnnotations();
       break;
+    case "workspaceView":
+      updateWorkspace({
+        ...currentWorkspace,
+        compact: parsed.payload.compact,
+        selectedPath: parsed.payload.selectedPath,
+        sidebarOpen: parsed.payload.sidebarOpen,
+      });
+      break;
     case "workspace":
       updateWorkspace(parsed.payload);
       break;
@@ -166,7 +174,21 @@ function showDocument(document: CodeReviewDocument | null, requestId: number): v
 }
 
 function isHostCommand(value: unknown): value is CodeReviewHostCommand {
-  return isHostEnvelope(value) && isHostCommandName(value.command);
+  if (!isHostEnvelope(value) || !isHostCommandName(value.command)) {
+    return false;
+  }
+  if (value.command !== "workspaceView") {
+    return true;
+  }
+  if (!isRecord(value.payload)) {
+    return false;
+  }
+  const { compact, selectedPath, sidebarOpen } = value.payload;
+  return (
+    typeof compact === "boolean" &&
+    typeof sidebarOpen === "boolean" &&
+    (selectedPath === null || typeof selectedPath === "string")
+  );
 }
 
 function isHostEnvelope(value: unknown): value is {
@@ -191,7 +213,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isHostCommandName(value: string): boolean {
-  return ["document", "settings", "comments", "workspace", "selection", "reveal"].includes(value);
+  return [
+    "document",
+    "settings",
+    "comments",
+    "workspace",
+    "workspaceView",
+    "selection",
+    "reveal",
+  ].includes(value);
 }
 
 function updateWorkspace(payload: CodeReviewWorkspaceState): void {
@@ -747,7 +777,7 @@ function startEditor(): void {
     fileRenderer?.cleanUp();
     diffRenderer?.cleanUp();
   });
-  post({ type: "ready" });
+  post({ type: "ready", workspaceView: true });
 }
 
 if (typeof window !== "undefined") {

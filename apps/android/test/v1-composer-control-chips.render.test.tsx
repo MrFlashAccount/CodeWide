@@ -119,7 +119,7 @@ jest.mock("../src/ui/TurnControlMenus", () => {
 
 import { NativeCommandRejectedError } from "../src/data/nativeCommandSettlement";
 import type { ThreadSettings, TurnControlsValue } from "../src/data/turn-controls-types";
-import { useComposerSession } from "../src/features/composer/composerSession";
+import { useComposerSession, useComposerValue } from "../src/features/composer/composerSession";
 import { EMPTY_COMPOSER_PREFERENCES } from "../src/features/composer/draft";
 import { useComposerSettings } from "../src/features/composer/settings";
 import { ComposerControlChips } from "../src/features/composer/settings/ComposerControlChips";
@@ -241,7 +241,7 @@ function Harness({
     preferences: { ...EMPTY_COMPOSER_PREFERENCES, permissions },
   });
   const settings = useComposerSettings({
-    composerPreferences: session.snapshot.preferences,
+    composerPreferences: useComposerValue(session, (state) => state.preferences),
     composerScope: "scope",
     composerSession: session,
     controlsResourceId: CONTROLS_ID,

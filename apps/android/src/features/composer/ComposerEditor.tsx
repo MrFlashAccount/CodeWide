@@ -1,3 +1,4 @@
+import { useComposerValue } from "./composerSession";
 import { MAX_TURN_ATTACHMENTS } from "@codewide/sync-client";
 import { PrivateImageAccessProvider } from "../../rendering/use-private-image-uri";
 import { AUTO_ATTACH_PASTE_MIN_CHARS } from "./attachments/largePasteCapture";
@@ -17,7 +18,6 @@ type Props = Pick<
   | "pastedAttachmentPending"
   | "attachments"
   | "handleComposerLargePaste"
-  | "draft"
   | "handleComposerTextChange"
   | "draftSelectionRef"
   | "pendingVoiceSelection"
@@ -28,7 +28,17 @@ type Props = Pick<
   | "editingQueuedMessage"
   | "voiceBackend"
   | "voiceResource"
->;
+> & { draft: string };
+
+type SessionEditorProps = Omit<Props, "draft"> & Pick<ComposerFeatureProps, "draftSession">;
+
+/** Subscribes only the editor to text as it changes within the same draft. */
+export function SessionComposerEditor(props: SessionEditorProps): React.JSX.Element {
+  const { draftSession, ...editor } = props;
+  const draft = useComposerValue(draftSession, (state) => state.plainText);
+  return <ComposerEditor {...editor} draft={draft} />;
+}
+
 export function ComposerEditor({
   attachments,
   composerInputRef,

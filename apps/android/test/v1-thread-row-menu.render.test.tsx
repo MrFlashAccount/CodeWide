@@ -139,8 +139,12 @@ it("offers mark as unread in the native menu and swipe for a read thread", () =>
   act(longPressRow);
   fireEvent.press(view.getByRole("menuitem", { name: "Mark as unread" }));
   expect(toggleRead).toHaveBeenCalledTimes(1);
-  const unreadSwipe = render(view.UNSAFE_getByType(Swipeable).props.renderRightActions());
+  const unreadSwipe = within(view.getByTestId("thread-swipe-actions"));
+  expect(unreadSwipe.queryByRole("button", { name: "Unread thread" })).toBeNull();
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableOpenStartDrag"]());
   fireEvent.press(unreadSwipe.getByRole("button", { name: "Unread thread" }));
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableClose"]());
+  expect(unreadSwipe.queryByRole("button", { name: "Unread thread" })).toBeNull();
   expect(toggleRead).toHaveBeenCalledTimes(2);
 });
 
@@ -150,8 +154,12 @@ it("offers mark as read in the native menu and swipe for an unread thread", () =
   act(longPressRow);
   fireEvent.press(view.getByRole("menuitem", { name: "Mark as read" }));
   expect(toggleRead).toHaveBeenCalledTimes(1);
-  const readSwipe = render(view.UNSAFE_getByType(Swipeable).props.renderRightActions());
+  const readSwipe = within(view.getByTestId("thread-swipe-actions"));
+  expect(readSwipe.queryByRole("button", { name: "Read thread" })).toBeNull();
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableOpenStartDrag"]());
   fireEvent.press(readSwipe.getByRole("button", { name: "Read thread" }));
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableClose"]());
+  expect(readSwipe.queryByRole("button", { name: "Read thread" })).toBeNull();
   expect(toggleRead).toHaveBeenCalledTimes(2);
 });
 
@@ -162,11 +170,12 @@ it("mounts no Compose hosts or popup items for idle rows, including overscan", (
         {Array.from({ length: 24 }, (_, index) => (
           <ThreadRow
             key={index}
+            onTogglePin={pin}
             link={{
               dismissTo: false,
               href: {
-                pathname: "/threads/[connectionId]/[threadId]",
                 params: { connectionId: "server", threadId: "first" },
+                pathname: "/threads/[connectionId]/[threadId]",
               },
             }}
             onNavigate={press}
@@ -181,6 +190,10 @@ it("mounts no Compose hosts or popup items for idle rows, including overscan", (
   // The idle-row native-host budget is zero regardless of the virtualizer's pool size.
   expect(view.queryAllByTestId("compose-host")).toHaveLength(0);
   expect(view.queryAllByRole("menuitem")).toHaveLength(0);
+  expect(view.getAllByTestId("thread-swipe-actions")).toHaveLength(24);
+  expect(view.queryAllByRole("button", { name: /thread$/ })).toHaveLength(0);
+  act(() => view.UNSAFE_getAllByType(Swipeable)[0]?.props["onSwipeableOpenStartDrag"]());
+  expect(view.getAllByRole("button", { name: /thread$/ })).toHaveLength(3);
 });
 
 it("opens from the real row, preserves its instance, selects and removes the popup", () => {

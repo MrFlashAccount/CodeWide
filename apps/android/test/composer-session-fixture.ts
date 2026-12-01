@@ -28,26 +28,31 @@ export function composerSessionFixture(
     plainText,
     preferences,
   };
+  const listeners = new Set<() => void>();
+  const publish = (next: ComposerSessionSnapshot) => {
+    current = next;
+    for (const listener of listeners) listener();
+  };
   const owner: ComposerSessionOwner = {
     read: () => current,
     updateAttachments: (attachments: StoredDraftAttachment[]) => {
-      current = { ...current, attachments };
+      publish({ ...current, attachments });
     },
     updatePreferences: (apply) => {
-      current = {
-        ...current,
-        preferences: apply(current.preferences),
-      };
+      publish({ ...current, preferences: apply(current.preferences) });
     },
     updateText: (text) => {
-      current = { ...current, ...text };
+      publish({ ...current, ...text });
     },
   };
   return {
     ...owner,
     capture: () => owner,
-    get snapshot() {
-      return current;
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }
