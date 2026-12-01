@@ -25,7 +25,7 @@ jest.mock("react-native-enriched-markdown", () => {
     ) {
       React.useImperativeHandle(ref, () => ({
         focus: jest.fn(),
-        getMarkdown: async () => Promise.resolve(""),
+        getMarkdown: async () => "",
         setSelection: jest.fn(),
         setValue: jest.fn(),
       }));
@@ -101,7 +101,7 @@ it("draws the code excerpt with both line numbers, marks the anchored line and f
   const { view } = await renderVisibleDiscussion({ conversation: enriched(false) });
   const excerpt = await view.findByTestId("review-thread-rt-1-excerpt");
 
-  expect(excerpt.props.accessibilityLabel).toBe(
+  expect(excerpt.props["accessibilityLabel"]).toBe(
     "Code at crates/companion-core/src/vcs/plugin.rs lines 212 to 214",
   );
   const code = within(excerpt);
@@ -187,15 +187,15 @@ it("resolves once, keeping the label while pending, then folds the thread", asyn
   await waitFor(() => {
     expect(view.queryByTestId("review-thread-rt-1-excerpt")).toBeNull();
   });
-  expect(view.getByTestId("review-thread-rt-1-toggle").props.accessibilityState).toEqual({
+  expect(view.getByTestId("review-thread-rt-1-toggle").props["accessibilityState"]).toEqual({
     expanded: false,
   });
 });
 
 it("shows the forge's reason and lets the user try again when resolving fails", async () => {
-  const resolveReviewThread: Resolve = jest.fn(async () =>
-    Promise.reject(new RpcResponseError(-32_083, "The forge refused to resolve")),
-  );
+  const resolveReviewThread: Resolve = jest.fn(async () => {
+    throw new RpcResponseError(-32_083, "The forge refused to resolve");
+  });
   const { view } = await renderVisibleDiscussion({
     capabilityOverrides: { resolveReviewThread },
     conversation: enriched(true),

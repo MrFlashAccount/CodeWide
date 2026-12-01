@@ -62,7 +62,7 @@ describe("thread navigation metrics", () => {
     });
     markThreadNavigationStage("server-1", "thread-1", "hydration_start");
     markThreadNavigationStage("server-1", "thread-1", "hydration_result", {
-      values: { rpcMs: 28, itemCount: 3 },
+      values: { itemCount: 3, rpcMs: 28 },
       tags: { outcome: "success" },
     });
     markThreadNavigationStage("server-1", "thread-1", "hydration_result", {
@@ -72,7 +72,7 @@ describe("thread navigation metrics", () => {
     await flushTelemetry();
 
     const events = batches.flatMap((batch) => batch.events);
-    expect(events.map((event) => event.tags?.stage)).toEqual([
+    expect(events.map((event) => event.tags?.["stage"])).toEqual([
       "selection_requested",
       "selection_next_frame",
       "hydration_start",
@@ -84,7 +84,7 @@ describe("thread navigation metrics", () => {
       events.every((event) => event.sessionId === "thread-1" && event.threadId === "thread-1"),
     ).toBe(true);
     expect(events[3]).toMatchObject({
-      values: { rpcMs: 28, itemCount: 3 },
+      values: { itemCount: 3, rpcMs: 28 },
       tags: { outcome: "success" },
     });
     expect(JSON.stringify(events)).not.toMatch(/content|message|payload|prompt|response|text/u);
@@ -108,10 +108,10 @@ describe("thread navigation metrics", () => {
 
     const events = batches.flatMap((batch) => batch.events);
     expect(
-      events.filter((event) => event.requestId === firstId).map((event) => event.tags?.stage),
+      events.filter((event) => event.requestId === firstId).map((event) => event.tags?.["stage"]),
     ).toEqual(["selection_requested", "superseded"]);
     expect(
-      events.filter((event) => event.requestId === secondId).map((event) => event.tags?.stage),
+      events.filter((event) => event.requestId === secondId).map((event) => event.tags?.["stage"]),
     ).toEqual(["selection_requested", "next_frame"]);
   });
 
@@ -151,19 +151,19 @@ describe("thread navigation metrics", () => {
     const completed = markThreadNavigationStage("server-1", "thread-3", "next_frame");
     expect(completed).not.toBeNull();
     const profile = finalizeThreadNavigationProfile(completed!, {
-      durationMs: 42,
-      renderedFrames: 3,
       averageFrameMs: 14,
-      p95FrameMs: 24,
-      maxFrameMs: 24,
-      jankFrames: 1,
       droppedFrameEstimate: 1,
+      durationMs: 42,
       hermesProfile: {
-        format: "hermes-sampling-profile",
-        sizeBytes: 128,
         content: "{}",
         error: null,
+        format: "hermes-sampling-profile",
+        sizeBytes: 128,
       },
+      jankFrames: 1,
+      maxFrameMs: 24,
+      p95FrameMs: 24,
+      renderedFrames: 3,
     });
     await flushTelemetry();
 
@@ -173,13 +173,13 @@ describe("thread navigation metrics", () => {
       rowCommits: 3,
       uniqueRowsCommitted: 2,
       measures: expect.arrayContaining([
-        expect.objectContaining({ name: "react_workspace_commit", durationMs: 18 }),
+        expect.objectContaining({ durationMs: 18, name: "react_workspace_commit" }),
         expect.objectContaining({ name: "assemble_timeline" }),
       ]),
-      frames: { renderedFrames: 3, jankFrames: 1 },
+      frames: { jankFrames: 1, renderedFrames: 3 },
     });
     expect(getThreadNavigationProfileSnapshot()).toMatchObject({
-      last: { id: navigationId, frames: { p95FrameMs: 24 } },
+      last: { frames: { p95FrameMs: 24 }, id: navigationId },
     });
     const summary = batches
       .flatMap((batch) => batch.events)
@@ -189,8 +189,8 @@ describe("thread navigation metrics", () => {
       .filter((event) => event.name === "navigation.thread_measure");
     expect(summary).toMatchObject({
       requestId: navigationId,
-      values: { rowCommits: 3, uniqueRowsCommitted: 2, renderedFrames: 3, jankFrames: 1 },
-      tags: { status: "completed", frameTrace: "available" },
+      tags: { frameTrace: "available", status: "completed" },
+      values: { jankFrames: 1, renderedFrames: 3, rowCommits: 3, uniqueRowsCommitted: 2 },
     });
     expect(measures).toEqual(
       expect.arrayContaining([

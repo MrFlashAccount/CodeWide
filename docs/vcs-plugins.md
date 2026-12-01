@@ -196,6 +196,14 @@ returns provider identity plus the repository root or rejects the path with
 `companion/workspace/inspect`; the New Chat selector is hidden when no enabled
 provider claims the selected project with this capability.
 
+A provider may also advertise `workspace.storedSource@1` when it can resolve a
+saved project directory in repository storage while the working copy is absent.
+For a missing source the companion starts the plugin in its executable's parent
+directory and requires both capabilities before sending `workspace.inspect` or
+`workspace.create`. The absolute `workspace` parameter identifies the source.
+This applies only to creating an isolated checkout. Live changes and diffs still
+require an existing working directory.
+
 ### `workspace.create`
 
 The companion owns the public mutation and passes the selected provider an

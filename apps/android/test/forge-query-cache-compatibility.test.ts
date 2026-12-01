@@ -279,8 +279,8 @@ async function persistAndRestore(): Promise<{
   await expect
     .poll(() => {
       const payload: unknown = JSON.parse(memory.read() ?? "{}");
-      return isRecord(payload) && isRecord(payload.clientState)
-        ? payload.clientState.queries
+      return isRecord(payload) && isRecord(payload["clientState"])
+        ? payload["clientState"]["queries"]
         : null;
     })
     .toHaveLength(expectedQueries);
@@ -297,7 +297,7 @@ async function persistAndRestore(): Promise<{
     const kind = `${String(owner)}/${String(name)}`;
     restored.set(kind, [...(restored.get(kind) ?? []), query.state.data]);
   }
-  return { buster: isRecord(payload) ? payload.buster : null, restored };
+  return { buster: isRecord(payload) ? payload["buster"] : null, restored };
 }
 
 describe("forge query cache compatibility", () => {

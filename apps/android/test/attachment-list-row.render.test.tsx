@@ -8,20 +8,20 @@ it("keeps one fixed-height RN touch target across the attachment text and access
   const onPress = jest.fn();
   const view = render(
     <AttachmentListRow
-      title="report.png"
-      description="Codex · image"
       accessibilityLabel="Open attachment report.png"
-      position="only"
+      description="Codex · image"
       leading="image"
-      trailing="open"
       onPress={onPress}
+      position="only"
+      title="report.png"
+      trailing="open"
     />,
   );
   const row = view.getByRole("button", { name: "Open attachment report.png" });
   expect(view.getAllByRole("button")).toHaveLength(1);
-  expect(StyleSheet.flatten(row.props.style).height).toBe(listRowHeight.double);
-  expect(view.getByText("report.png").props.numberOfLines).toBe(1);
-  expect(view.getByText("Codex · image").props.numberOfLines).toBe(1);
+  expect(StyleSheet.flatten(row.props["style"]).height).toBe(listRowHeight.double);
+  expect(view.getByText("report.png").props["numberOfLines"]).toBe(1);
+  expect(view.getByText("Codex · image").props["numberOfLines"]).toBe(1);
   fireEvent.press(view.getByText("report.png"));
   fireEvent.press(view.getByText("image-outline"));
   fireEvent.press(view.getByText("open-outline"));
@@ -31,15 +31,15 @@ it("keeps one fixed-height RN touch target across the attachment text and access
 it("keeps long labels at the same row height without needing a trailing action", () => {
   const view = render(
     <AttachmentListRow
-      title={"very-long-file-name".repeat(20)}
-      description="You · file"
       accessibilityLabel="Open attachment"
-      position="last"
+      description="You · file"
       leading="file"
       onPress={jest.fn()}
+      position="last"
+      title={"very-long-file-name".repeat(20)}
     />,
   );
   const row = view.getByRole("button", { name: "Open attachment" });
-  expect(StyleSheet.flatten(row.props.style).height).toBe(listRowHeight.double);
+  expect(StyleSheet.flatten(row.props["style"]).height).toBe(listRowHeight.double);
   expect(view.getByText("You · file")).toBeVisible();
 });

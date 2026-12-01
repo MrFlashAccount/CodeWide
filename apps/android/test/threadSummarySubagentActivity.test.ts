@@ -28,7 +28,9 @@ describe("sub-agent activity on the root row", () => {
   });
 
   it("shows an idle root as running while its sub-agents run", () => {
-    expect(storedThreadToListItem(summary("root", { activeSubagents: true })).state).toBe("running");
+    expect(storedThreadToListItem(summary("root", { activeSubagents: true })).state).toBe(
+      "running",
+    );
     expect(storedThreadToListItem(summary("root")).state).toBeUndefined();
   });
 
@@ -37,15 +39,27 @@ describe("sub-agent activity on the root row", () => {
       method: "item/completed",
       params: {
         item: {
-          agentsStates: { "root:agent:a": { message: null, status }, "root:agent:b": { status: "notFound" } },
+          agentsStates: {
+            "root:agent:a": { message: null, status },
+            "root:agent:b": { status: "notFound" },
+          },
           type: "collabAgentToolCall",
         },
         threadId: "root",
       },
     });
-    expect(reportedSubagentStates(event("running"))).toEqual([{ active: true, threadId: "root:agent:a" }]);
-    expect(reportedSubagentStates(event("completed"))).toEqual([{ active: false, threadId: "root:agent:a" }]);
-    expect(reportedSubagentStates({ method: "item/completed", params: { item: { type: "commandExecution" } } })).toEqual([]);
+    expect(reportedSubagentStates(event("running"))).toEqual([
+      { active: true, threadId: "root:agent:a" },
+    ]);
+    expect(reportedSubagentStates(event("completed"))).toEqual([
+      { active: false, threadId: "root:agent:a" },
+    ]);
+    expect(
+      reportedSubagentStates({
+        method: "item/completed",
+        params: { item: { type: "commandExecution" } },
+      }),
+    ).toEqual([]);
   });
 
   it("applies reported states only from parents without the native Codex surface", () => {

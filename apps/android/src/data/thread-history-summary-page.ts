@@ -30,20 +30,20 @@ export function parseThreadHistorySummaryPage(
   anchorTurnId: string,
   requestedLimit: number,
 ): ThreadHistorySummaryPage {
-  if (!isRecord(value) || typeof value.hasMore !== "boolean") {
+  if (!isRecord(value) || typeof value["hasMore"] !== "boolean") {
     throw invalidPage("not a page");
   }
-  if (!isThreadHistorySourceWitness(value.sourceWitness)) {
+  if (!isThreadHistorySourceWitness(value["sourceWitness"])) {
     throw invalidPage("no source witness");
   }
-  const turns = parseHistoryTurns(value.data);
+  const turns = parseHistoryTurns(value["data"]);
   if (turns === null) {
     throw invalidPage("malformed turns");
   }
   if (turns.length > requestedLimit) {
     throw invalidPage("more turns than requested");
   }
-  if (value.hasMore && turns.length === 0) {
+  if (value["hasMore"] && turns.length === 0) {
     throw invalidPage("no progress");
   }
   const ids = new Set<string>([anchorTurnId]);
@@ -56,5 +56,5 @@ export function parseThreadHistorySummaryPage(
     }
     ids.add(turn.id);
   }
-  return { hasMore: value.hasMore, sourceWitness: value.sourceWitness, turns };
+  return { hasMore: value["hasMore"], sourceWitness: value["sourceWitness"], turns };
 }

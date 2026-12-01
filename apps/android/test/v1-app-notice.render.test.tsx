@@ -4,7 +4,9 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { appNoticeStore } from "../src/ui/appNoticeStore";
 import { AppNoticeViewport } from "../src/ui/AppNoticeViewport";
 
-afterEach(() => appNoticeStore.clear());
+afterEach(() => {
+  appNoticeStore.clear();
+});
 
 it("keeps a narrow top toast actionable while rendering the notice stack", () => {
   const open = jest.fn();

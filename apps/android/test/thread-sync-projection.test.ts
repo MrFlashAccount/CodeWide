@@ -6,7 +6,7 @@ import { projectThreadSummaryEvent } from "../src/data/thread-summary-projection
 import { summary } from "./fixtures/thread-summary";
 
 type Ports = Parameters<typeof createThreadSyncProjection>[0];
-function harness(initial = summary("worker", { status: { type: "active", activeFlags: [] } })) {
+function harness(initial = summary("worker", { status: { activeFlags: [], type: "active" } })) {
   let current: ReturnType<typeof summary> | null = initial;
   const catalog = {
     refreshInvalidatedThread: vi.fn(),
@@ -20,7 +20,9 @@ function harness(initial = summary("worker", { status: { type: "active", activeF
         () => current ?? undefined,
         event.cursor,
       );
-      if (mutation !== null) current = mutation.value;
+      if (mutation !== null) {
+        current = mutation.value;
+      }
     }
   });
   // WHY: The test exercises the real ordered projection through its catalog-facing
@@ -31,9 +33,9 @@ function harness(initial = summary("worker", { status: { type: "active", activeF
   const ports = {
     accountRateLimits: {},
     agentProviders: { applyChanged },
-    projects: { mergeProject },
     catalog,
     details: { applyEvents: async () => ({ checkpoint: Promise.resolve(), threads: new Map() }) },
+    projects: { mergeProject },
     resources: { threadResources: new Map() },
     summaries: { applyEvents },
     sync: {},
@@ -55,16 +57,16 @@ function progress(cursor: number, method = "companion/thread/progress"): SyncEve
   return {
     cursor,
     payload: {
-      method,
-      params: { threadId: "worker", archived: false, turnActive: true },
       codewideThreadPatch: {
-        version: 1,
-        threadId: "worker",
         operation: {
           kind: method === "companion/thread/invalidated" ? "threadInvalidated" : "threadProgress",
           summary: { activity: true, previewText: `Progress ${cursor}` },
         },
+        threadId: "worker",
+        version: 1,
       },
+      method,
+      params: { archived: false, threadId: "worker", turnActive: true },
     },
   };
 }
@@ -81,9 +83,9 @@ describe("event projection without catalog repair", () => {
     const lifecycle = (cursor: number, method: string, kind: string): SyncEvent => ({
       cursor,
       payload: {
+        codewideThreadPatch: { operation: { kind }, threadId: "worker", version: 1 },
         method,
         params: { threadId: "worker" },
-        codewideThreadPatch: { version: 1, threadId: "worker", operation: { kind } },
       },
     });
     await test.store.applyEvents("server", [
@@ -174,20 +176,20 @@ it("delivers qualified terminal output alongside the normalized thread projectio
   const receive = vi.fn();
   const release = terminalOutputEvents.subscribe({
     connectionId: "server",
-    threadId: "worker",
-    itemId: "command",
     emit: receive,
+    itemId: "command",
+    threadId: "worker",
   });
   const delta = {
     cursor: 1,
     payload: {
-      method: "item/commandExecution/outputDelta",
-      params: { threadId: "worker", itemId: "command", delta: "new output" },
       codewideThreadPatch: {
-        version: 1,
-        threadId: "worker",
         operation: { kind: "threadProgress" },
+        threadId: "worker",
+        version: 1,
       },
+      method: "item/commandExecution/outputDelta",
+      params: { delta: "new output", itemId: "command", threadId: "worker" },
     },
   };
   try {

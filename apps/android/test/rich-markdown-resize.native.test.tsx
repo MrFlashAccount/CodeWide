@@ -51,26 +51,35 @@ it.each([
   ["plain text", "The last paragraph.", false],
   ["table", source, true],
   ["code", "```ts\nconst answer = 42;\n```", true],
-])("shares bounded parser work between the bubble, document width and %s content", (_name, tail, fill) => {
-  const markdown = "x".repeat(TARGET_MARKDOWN_SEGMENT_CHARS) + "\n\n" + tail;
-  const segments = projectCompleteMarkdown(markdown);
-  expect(segments.length).toBeGreaterThan(1);
-  resetRichMarkdownCache();
-  const parse = jest.spyOn(markdownParser, "markedMarkdownRoot");
-  try {
-    expect(completeMarkdownLayout(markdown)).toBe(fill ? "fill" : "intrinsic");
-    const view = render(<CompleteMarkdown source={markdown} />, { wrapper: AppFullscreenOverlayProvider });
-    expect(StyleSheet.flatten(view.root.props.style).alignSelf).toBe(fill ? "stretch" : "flex-start");
-    expect(parse).toHaveBeenCalledTimes(segments.length);
-    for (const segment of segments) expect(parse).toHaveBeenCalledWith(segment);
-    view.unmount();
-    render(<CompleteMarkdown source={markdown} />, { wrapper: AppFullscreenOverlayProvider });
-    expect(parse).toHaveBeenCalledTimes(segments.length);
-  } finally {
-    parse.mockRestore();
+])(
+  "shares bounded parser work between the bubble, document width and %s content",
+  (_name, tail, fill) => {
+    const markdown = "x".repeat(TARGET_MARKDOWN_SEGMENT_CHARS) + "\n\n" + tail;
+    const segments = projectCompleteMarkdown(markdown);
+    expect(segments.length).toBeGreaterThan(1);
     resetRichMarkdownCache();
-  }
-});
+    const parse = jest.spyOn(markdownParser, "markedMarkdownRoot");
+    try {
+      expect(completeMarkdownLayout(markdown)).toBe(fill ? "fill" : "intrinsic");
+      const view = render(<CompleteMarkdown source={markdown} />, {
+        wrapper: AppFullscreenOverlayProvider,
+      });
+      expect(StyleSheet.flatten(view.root.props["style"]).alignSelf).toBe(
+        fill ? "stretch" : "flex-start",
+      );
+      expect(parse).toHaveBeenCalledTimes(segments.length);
+      for (const segment of segments) {
+        expect(parse).toHaveBeenCalledWith(segment);
+      }
+      view.unmount();
+      render(<CompleteMarkdown source={markdown} />, { wrapper: AppFullscreenOverlayProvider });
+      expect(parse).toHaveBeenCalledTimes(segments.length);
+    } finally {
+      parse.mockRestore();
+      resetRichMarkdownCache();
+    }
+  },
+);
 
 it("draws the prepared document even after its parser cache entry has been evicted", () => {
   const text = "A prepared paragraph";
@@ -99,7 +108,8 @@ it("renders repeated sibling paragraphs without duplicate keys when the document
 
 it("keeps repeated formatted spans and link targets distinct when a paragraph grows", () => {
   const open = jest.fn(() => true);
-  const paragraph = "[Docs](https://example.org/one) **One** [Docs](https://example.org/two) **Two**";
+  const paragraph =
+    "[Docs](https://example.org/one) **One** [Docs](https://example.org/two) **Two**";
   const draw = (source: string) => (
     <MarkdownWebLinkContext.Provider value={open}>
       <RichMarkdown source={source} streaming />
@@ -109,9 +119,13 @@ it("keeps repeated formatted spans and link targets distinct when a paragraph gr
   view.rerender(draw(paragraph + " and **Three**"));
   const links = view.getAllByRole("link");
   expect(links).toHaveLength(2);
-  for (const link of links) fireEvent.press(link);
+  for (const link of links) {
+    fireEvent.press(link);
+  }
   expect(open.mock.calls).toEqual([["https://example.org/one"], ["https://example.org/two"]]);
-  for (const word of ["One", "Two", "Three"]) expect(view.getByText(word)).toBeVisible();
+  for (const word of ["One", "Two", "Three"]) {
+    expect(view.getByText(word)).toBeVisible();
+  }
 });
 
 it("renders repeated quoted blocks, alert blocks and list paragraphs after an append", () => {
@@ -146,9 +160,9 @@ it("keeps native paragraph wrapping unless premeasurement is enabled inside its 
     );
     const expectNativeParagraph = () => {
       const text = view.getByText(paragraph);
-      expect(text.props.selectable).toBe(true);
-      expect(text.props.numberOfLines).toBeUndefined();
-      expect(StyleSheet.flatten(text.props.style)?.height).toBeUndefined();
+      expect(text.props["selectable"]).toBe(true);
+      expect(text.props["numberOfLines"]).toBeUndefined();
+      expect(StyleSheet.flatten(text.props["style"])?.height).toBeUndefined();
       expect(layout).not.toHaveBeenCalled();
     };
     expectNativeParagraph();
@@ -186,7 +200,7 @@ it("uses the Pretext line-breaking policy only inside a premeasured Android time
       </RichMarkdownPremeasurementProvider>,
     );
     expect(
-      view.getByText("A paragraph that wraps naturally").props.textBreakStrategy,
+      view.getByText("A paragraph that wraps naturally").props["textBreakStrategy"],
     ).toBeUndefined();
 
     view.rerender(
@@ -196,7 +210,7 @@ it("uses the Pretext line-breaking policy only inside a premeasured Android time
         </RichMarkdownPremeasurementBoundary>
       </RichMarkdownPremeasurementProvider>,
     );
-    expect(view.getByText("A paragraph that wraps naturally").props.textBreakStrategy).toBe(
+    expect(view.getByText("A paragraph that wraps naturally").props["textBreakStrategy"]).toBe(
       "simple",
     );
   } finally {
@@ -212,23 +226,27 @@ it.each([false, true])(
       .UNSAFE_getAllByType(View)
       .find(
         (node) =>
-          node.props.onLayout && StyleSheet.flatten(node.props.style)?.alignSelf === "stretch",
+          node.props["onLayout"] &&
+          StyleSheet.flatten(node.props["style"])?.alignSelf === "stretch",
       );
-    if (viewport === undefined) throw new Error("Table viewport missing");
+    if (viewport === undefined) {
+      throw new Error("Table viewport missing");
+    }
     const cell = view.getByText("Alpha");
     for (const width of widths) {
       fireEvent(viewport, "layout", {
-        nativeEvent: { layout: { x: 0, y: 0, width, height: 100 } },
+        nativeEvent: { layout: { height: 100, width, x: 0, y: 0 } },
       });
       // Parent layout must remain authoritative, even after a transient 4 dp allocation.
-      expect(StyleSheet.flatten(viewport.props.style).width).toBe("100%");
+      expect(StyleSheet.flatten(viewport.props["style"]).width).toBe("100%");
       expect(view.getByText("Alpha")).toBe(cell);
       const cells = view
         .UNSAFE_getAllByType(Text)
-        .filter((node) => StyleSheet.flatten(node.props.style)?.minWidth === 144);
+        .filter((node) => StyleSheet.flatten(node.props["style"])?.minWidth === 144);
       expect(cells).toHaveLength(4);
-      for (const node of cells)
-        expect(StyleSheet.flatten(node.props.style).width).toBe(Math.max(144, width / 2));
+      for (const node of cells) {
+        expect(StyleSheet.flatten(node.props["style"]).width).toBe(Math.max(144, width / 2));
+      }
     }
   },
 );
@@ -252,15 +270,18 @@ it.each([source, `> ${source.replaceAll("\n", "\n> ")}`, `- ${source.replaceAll(
         .UNSAFE_getAllByType(View)
         .find(
           (node) =>
-            node.props.onLayout && StyleSheet.flatten(node.props.style)?.alignSelf === "stretch",
+            node.props["onLayout"] &&
+            StyleSheet.flatten(node.props["style"])?.alignSelf === "stretch",
         );
-      if (viewport === undefined) throw new Error("Table viewport missing");
+      if (viewport === undefined) {
+        throw new Error("Table viewport missing");
+      }
       const inset = markdown.startsWith(">")
         ? markdownGeometry.richMarkdownGeometry.blockquoteInset
         : markdown.startsWith("-")
           ? markdownGeometry.richMarkdownGeometry.listInset
           : 0;
-      expect(StyleSheet.flatten(viewport.props.style).width).toBe(width - inset);
+      expect(StyleSheet.flatten(viewport.props["style"]).width).toBe(width - inset);
       expect(view.getByText("Alpha")).toBe(cell);
     }
   },
@@ -299,7 +320,7 @@ it.each([false, true])(
   (provided) => {
     const html =
       "<table><tr><th>Head</th><th>Other</th></tr><tr><td>Left</td><td>Right</td></tr></table>";
-    const content = <NativeMarkup html={html} code={code} image={image} link={link} />;
+    const content = <NativeMarkup code={code} html={html} image={image} link={link} />;
     const renderContent = (width: number) =>
       provided ? (
         <RichContentWidthProvider width={width}>{content}</RichContentWidthProvider>
@@ -312,18 +333,18 @@ it.each([false, true])(
       result.rerender(renderContent(width));
       const viewport = result.getByTestId("markup-table-viewport");
       fireEvent(viewport, "layout", {
-        nativeEvent: { layout: { x: 0, y: 0, width, height: 100 } },
+        nativeEvent: { layout: { height: 100, width, x: 0, y: 0 } },
       });
       expect(viewport).toHaveStyle({ width: provided ? width : "100%" });
       expect(result.getByTestId("markup-table-cell-1-0")).toBe(cell);
-      expect(StyleSheet.flatten(cell.parent?.parent?.props.style)).toMatchObject({
+      expect(StyleSheet.flatten(cell.parent?.parent?.props["style"])).toMatchObject({
         width: Math.max(120, width / 2),
       });
       const height = width < 400 ? 96 : 48;
       fireEvent(cell, "layout", {
         nativeEvent: { layout: { x: 0, y: 0, width: Math.max(120, width / 2), height } },
       });
-      expect(StyleSheet.flatten(cell.parent?.parent?.props.style)).toMatchObject({ height });
+      expect(StyleSheet.flatten(cell.parent?.parent?.props["style"])).toMatchObject({ height });
     }
   },
 );
@@ -340,8 +361,10 @@ it("propagates document viewport and reader width limits into an already mounted
     />
   );
   const view = render(content());
-  const root = view.UNSAFE_getAllByType(View).find((node) => node.props.onLayout);
-  if (root === undefined) throw new Error("Document viewport missing");
+  const root = view.UNSAFE_getAllByType(View).find((node) => node.props["onLayout"]);
+  if (root === undefined) {
+    throw new Error("Document viewport missing");
+  }
   for (const [width, maxWidth] of [
     [360, undefined],
     [720, undefined],
@@ -350,15 +373,18 @@ it("propagates document viewport and reader width limits into an already mounted
     [360, undefined],
   ] as const) {
     view.rerender(content(maxWidth));
-    fireEvent(root, "layout", { nativeEvent: { layout: { x: 0, y: 0, width, height: 800 } } });
+    fireEvent(root, "layout", { nativeEvent: { layout: { height: 800, width, x: 0, y: 0 } } });
     const table = view
       .UNSAFE_getAllByType(View)
       .find(
         (node) =>
-          node.props.onLayout && StyleSheet.flatten(node.props.style)?.alignSelf === "stretch",
+          node.props["onLayout"] &&
+          StyleSheet.flatten(node.props["style"])?.alignSelf === "stretch",
       );
-    if (table === undefined) throw new Error("Table viewport missing");
-    expect(StyleSheet.flatten(table.props.style).width).toBe(
+    if (table === undefined) {
+      throw new Error("Table viewport missing");
+    }
+    expect(StyleSheet.flatten(table.props["style"]).width).toBe(
       Math.min(width, maxWidth ?? width) - spacing.md * 2,
     );
     expect(view.getAllByText("Alpha")).toHaveLength(1);
@@ -367,7 +393,9 @@ it("propagates document viewport and reader width limits into an already mounted
 
 it("switches a completed plain chat table between Android layout and highlighted search results", () => {
   const [block] = markdownDocumentBlocks([source]);
-  if (!block) throw new Error("Missing fixture table");
+  if (!block) {
+    throw new Error("Missing fixture table");
+  }
   const table = (query: string, completedChat: boolean) => (
     <SearchHighlightQuery.Provider value={query}>
       <RichMarkdownDocumentBlockView block={block} completedChat={completedChat} />
@@ -376,11 +404,13 @@ it("switches a completed plain chat table between Android layout and highlighted
   const view = render(table("", false));
   expect(view.getByText("Alpha")).toBeTruthy();
   view.rerender(table("", true));
-  const native = view.UNSAFE_getAllByType(View).find((node) => node.props.onTableHeight);
-  if (!native) throw new Error("Completed table did not reach the Android view");
-  expect(native.props.grid.cells).toEqual(["Name", "Value", "Alpha", "One"]);
+  const native = view.UNSAFE_getAllByType(View).find((node) => node.props["onTableHeight"]);
+  if (!native) {
+    throw new Error("Completed table did not reach the Android view");
+  }
+  expect(native.props["grid"].cells).toEqual(["Name", "Value", "Alpha", "One"]);
   fireEvent(native, "tableHeight", { nativeEvent: { height: 123 } });
-  expect(StyleSheet.flatten(native.props.style).height).toBe(123);
+  expect(StyleSheet.flatten(native.props["style"]).height).toBe(123);
   view.rerender(table("alpha", true));
   expect(view.getByText("Alpha")).toHaveStyle({ backgroundColor: colors.warningContainer });
   view.rerender(table("", true));
@@ -389,49 +419,67 @@ it("switches a completed plain chat table between Android layout and highlighted
 
 it("keeps inline formatting in completed chat tables", () => {
   const [block] = markdownDocumentBlocks([source.replace("Alpha", "**Alpha**")]);
-  if (!block) throw new Error("Missing formatted table");
+  if (!block) {
+    throw new Error("Missing formatted table");
+  }
   const view = render(<RichMarkdownDocumentBlockView block={block} completedChat />);
   expect(view.getByText("Alpha")).toBeTruthy();
   expect(view.getByText("Alpha")).toHaveStyle({ fontFamily: productFonts.semibold });
 });
 
-it.each(["block", "document"] as const)("lays out recycled %s chat tables at the pane width on their first frame", (kind) => {
-  const markdown = source.replace("Alpha", "**Alpha**");
-  const [block] = markdownDocumentBlocks([markdown]);
-  if (!block) throw new Error("Missing formatted table");
-  const width$ = observablePrimitive<number | null>(559.6);
-  const table = (generation: number) => (
-    <ChatTableWidthContext.Provider value={width$}>
-      <View>
-        {kind === "block" ? (
-          <RichMarkdownDocumentBlockView key={generation} block={block} completedChat />
-        ) : (
-          <RichMarkdown key={generation} source={markdown} />
-        )}
-      </View>
-    </ChatTableWidthContext.Provider>
-  );
-  const view = render(table(0));
-  for (const [width, generation] of [[559.6, 0], [559.6, 1], [360, 1], [360, 2]] as const) {
-    act(() => {
-      width$.set(width);
+it.each(["block", "document"] as const)(
+  "lays out recycled %s chat tables at the pane width on their first frame",
+  (kind) => {
+    const markdown = source.replace("Alpha", "**Alpha**");
+    const [block] = markdownDocumentBlocks([markdown]);
+    if (!block) {
+      throw new Error("Missing formatted table");
+    }
+    const width$ = observablePrimitive<number | null>(559.6);
+    const table = (generation: number) => (
+      <ChatTableWidthContext.Provider value={width$}>
+        <View>
+          {kind === "block" ? (
+            <RichMarkdownDocumentBlockView block={block} completedChat key={generation} />
+          ) : (
+            <RichMarkdown key={generation} source={markdown} />
+          )}
+        </View>
+      </ChatTableWidthContext.Provider>
+    );
+    const view = render(table(0));
+    for (const [width, generation] of [
+      [559.6, 0],
+      [559.6, 1],
+      [360, 1],
+      [360, 2],
+    ] as const) {
+      act(() => {
+        width$.set(width);
+      });
+      view.rerender(table(generation));
+      expect(view.getByText("Value")).toHaveStyle({ width: Math.ceil(width) / 2 });
+    }
+    const viewport = view.UNSAFE_getAllByType(View).find((node) => node.props["onLayout"]);
+    if (!viewport) {
+      throw new Error("Table viewport missing");
+    }
+    fireEvent(viewport, "layout", {
+      nativeEvent: { layout: { height: 80, width: 344, x: 0, y: 0 } },
     });
-    view.rerender(table(generation));
-    expect(view.getByText("Value")).toHaveStyle({ width: Math.ceil(width) / 2 });
-  }
-  const viewport = view.UNSAFE_getAllByType(View).find((node) => node.props.onLayout);
-  if (!viewport) throw new Error("Table viewport missing");
-  fireEvent(viewport, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 344, height: 80 } } });
-  expect(view.getByText("Value")).toHaveStyle({ width: 172 });
-});
+    expect(view.getByText("Value")).toHaveStyle({ width: 172 });
+  },
+);
 
 it("honors the existing line layout inside a premeasured chat boundary", () => {
   const [block] = markdownDocumentBlocks([source]);
-  if (!block) throw new Error("Missing fixture table");
+  if (!block) {
+    throw new Error("Missing fixture table");
+  }
   const view = render(
     <RichMarkdownPremeasurementProvider enabled fontScale={1} width={280}>
       <RichMarkdownPremeasurementBoundary>
-        <RichMarkdownDocumentBlockView completedChat block={block} />
+        <RichMarkdownDocumentBlockView block={block} completedChat />
       </RichMarkdownPremeasurementBoundary>
     </RichMarkdownPremeasurementProvider>,
   );

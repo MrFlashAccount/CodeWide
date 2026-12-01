@@ -34,7 +34,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     Host,
     ModalBottomSheet,
     RNHostView: Container,
-    DropdownMenu: Object.assign(Container, { Trigger: Container, Items: Container }),
+    DropdownMenu: Object.assign(Container, { Items: Container, Trigger: Container }),
   };
 });
 
@@ -171,14 +171,14 @@ it("windows individual downloads within a day and opens actions only for the req
   const entries = Array.from({ length: 1000 }, (_, index): DownloadEntry => ({
     id: createDownloadId(now - index),
     name: `sample-${index}.txt`,
-    startedAt: now - index,
     source: { kind: "path", path: `/sample-${index}.txt` },
+    startedAt: now - index,
     state: {
-      status: "completed",
-      uri: `content://downloads/${index}`,
       bytes: 2048,
       completedAt: now,
       mimeType: "text/plain",
+      status: "completed",
+      uri: `content://downloads/${index}`,
     },
   }));
   manager.entries$.set(entries);
@@ -186,7 +186,7 @@ it("windows individual downloads within a day and opens actions only for the req
   try {
     const view = render(
       <Providers manager={manager}>
-        <DownloadsSheet openedAt={now} onClose={() => undefined} />
+        <DownloadsSheet onClose={() => undefined} openedAt={now} />
       </Providers>,
     );
     expect(view.getByText("sample-0.txt")).toBeTruthy();
@@ -198,7 +198,8 @@ it("windows individual downloads within a day and opens actions only for the req
     expect(sheet.getAllByTestId("compose-host")).toHaveLength(1);
     fireEvent.press(view.getByRole("menuitem", { name: "Select" }));
     expect(
-      view.getByRole("checkbox", { name: "sample-999.txt, 2 KB" }).props.accessibilityState.checked,
+      view.getByRole("checkbox", { name: "sample-999.txt, 2 KB" }).props["accessibilityState"]
+        .checked,
     ).toBe(true);
     expect(sheet.queryByTestId("compose-host")).toBeNull();
   } finally {
@@ -230,7 +231,7 @@ it("filters by filename and deletes only the checked downloads after confirmatio
   }
   const view = render(
     <Providers manager={manager}>
-      <DownloadsSheet openedAt={Date.now()} onClose={() => undefined} />
+      <DownloadsSheet onClose={() => undefined} openedAt={Date.now()} />
     </Providers>,
   );
   fireEvent.changeText(view.getByLabelText("Search downloads"), "missing");
@@ -241,10 +242,14 @@ it("filters by filename and deletes only the checked downloads after confirmatio
   fireEvent.press(view.getByRole("checkbox", { name: "report.txt, 2 KB" }));
   expect(view.getByText("2 selected")).toBeTruthy();
   fireEvent.press(view.getByLabelText("Delete selected downloads"));
-  act(() => invokeAppDialogAction("Cancel"));
+  act(() => {
+    invokeAppDialogAction("Cancel");
+  });
   expect(manager.entries$.peek()).toHaveLength(3);
   fireEvent.press(view.getByLabelText("Delete selected downloads"));
-  act(() => invokeAppDialogAction("Delete"));
+  act(() => {
+    invokeAppDialogAction("Delete");
+  });
   expect(manager.entries$.peek().map((entry) => entry.name)).toEqual(["plan.txt"]);
   fireEvent.press(view.getByLabelText("Clear download search"));
   expect(view.getByText("plan.txt")).toBeTruthy();

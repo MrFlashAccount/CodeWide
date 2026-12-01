@@ -25,15 +25,15 @@ function downloadUrl(installer: "relay" | "companion", version: string): string 
       encoding: "utf8",
       env: {
         ...process.env,
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
         CODEWIDE_TEST_CURL_LOG: log,
+        PATH: `${bin}:${process.env["PATH"] ?? ""}`,
         TMPDIR: root,
       },
     });
     expect(result.status).not.toBe(0);
     return readFileSync(log, "utf8").trim();
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 }
 

@@ -48,15 +48,19 @@ describe("running background tasks", () => {
     new RpcResponseError(-32_072, "Capability unsupported"),
   ])("shows nothing for a host or provider that cannot list them %#", async (error) => {
     await expect(
-      listRunningBackgroundTasks(async () => Promise.reject(error), "t"),
+      listRunningBackgroundTasks(async () => {
+        throw error;
+      }, "t"),
     ).resolves.toEqual([]);
   });
 
   it("surfaces any other failure", async () => {
     const failure = new RpcResponseError(-32_600, "thread not found: t");
-    await expect(listRunningBackgroundTasks(async () => Promise.reject(failure), "t")).rejects.toBe(
-      failure,
-    );
+    await expect(
+      listRunningBackgroundTasks(async () => {
+        throw failure;
+      }, "t"),
+    ).rejects.toBe(failure);
   });
 
   it("names the thread of an event that launches, ends or reports a background command", () => {

@@ -43,52 +43,52 @@ export function parseWorkspaceSupport(value: unknown): WorkspaceSupport | null {
   if (envelope === null || !("support" in envelope)) {
     throw new Error("Companion returned an invalid workspace capability response");
   }
-  if (envelope.support === null) {
+  if (envelope["support"] === null) {
     return null;
   }
-  const support = record(envelope.support);
+  const support = record(envelope["support"]);
   if (
     support === null ||
-    support.capability !== WORKSPACE_CREATE_CAPABILITY ||
-    typeof support.provider !== "string" ||
-    support.provider === "" ||
-    typeof support.displayName !== "string" ||
-    support.displayName === "" ||
-    typeof support.repositoryRoot !== "string" ||
-    support.repositoryRoot === ""
+    support["capability"] !== WORKSPACE_CREATE_CAPABILITY ||
+    typeof support["provider"] !== "string" ||
+    support["provider"] === "" ||
+    typeof support["displayName"] !== "string" ||
+    support["displayName"] === "" ||
+    typeof support["repositoryRoot"] !== "string" ||
+    support["repositoryRoot"] === ""
   ) {
     throw new Error("Companion returned invalid workspace capability metadata");
   }
   return {
     capability: WORKSPACE_CREATE_CAPABILITY,
-    displayName: support.displayName,
-    provider: support.provider,
-    repositoryRoot: support.repositoryRoot,
+    displayName: support["displayName"],
+    provider: support["provider"],
+    repositoryRoot: support["repositoryRoot"],
   };
 }
 
 export function parseCreatedWorkspace(value: unknown): CreatedWorkspace {
   const envelope = record(value);
-  const workspace = record(envelope?.workspace);
+  const workspace = record(envelope?.["workspace"]);
   if (
     workspace === null ||
-    workspace.capability !== WORKSPACE_CREATE_CAPABILITY ||
-    typeof workspace.provider !== "string" ||
-    workspace.provider === "" ||
-    typeof workspace.repositoryRoot !== "string" ||
-    workspace.repositoryRoot === "" ||
-    typeof workspace.cwd !== "string" ||
-    workspace.cwd === "" ||
-    typeof workspace.created !== "boolean"
+    workspace["capability"] !== WORKSPACE_CREATE_CAPABILITY ||
+    typeof workspace["provider"] !== "string" ||
+    workspace["provider"] === "" ||
+    typeof workspace["repositoryRoot"] !== "string" ||
+    workspace["repositoryRoot"] === "" ||
+    typeof workspace["cwd"] !== "string" ||
+    workspace["cwd"] === "" ||
+    typeof workspace["created"] !== "boolean"
   ) {
     throw new Error("Companion returned an invalid created workspace");
   }
   return {
     capability: WORKSPACE_CREATE_CAPABILITY,
-    created: workspace.created,
-    cwd: workspace.cwd,
-    provider: workspace.provider,
-    repositoryRoot: workspace.repositoryRoot,
+    created: workspace["created"],
+    cwd: workspace["cwd"],
+    provider: workspace["provider"],
+    repositoryRoot: workspace["repositoryRoot"],
   };
 }
 

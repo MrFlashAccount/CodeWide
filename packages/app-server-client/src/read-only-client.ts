@@ -60,8 +60,8 @@ export class ReadOnlyAppServerClient {
       const page = await this.listThreadsPage({
         cursor,
         limit: Math.min(100, maxThreads - threads.length),
-        sortKey: "updated_at",
         sortDirection: "desc",
+        sortKey: "updated_at",
       });
       threads.push(...page.data);
       cursor = page.nextCursor;
@@ -71,8 +71,8 @@ export class ReadOnlyAppServerClient {
 
   async readThread(threadId: string): Promise<Thread> {
     const response = await this.#request<ThreadReadResponse>("thread/read", {
-      threadId,
       includeTurns: true,
+      threadId,
     });
     return response.thread;
   }

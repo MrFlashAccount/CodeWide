@@ -31,10 +31,10 @@ function decode(value: string | null | undefined): DiffDisplay {
       return defaults;
     }
     return {
-      mode: parsed.mode === "split" ? "split" : "unified",
-      scrollPath: parsed.scrollPath === true,
-      showNumbers: parsed.showNumbers !== false,
-      wrapLines: parsed.wrapLines === true,
+      mode: parsed["mode"] === "split" ? "split" : "unified",
+      scrollPath: parsed["scrollPath"] === true,
+      showNumbers: parsed["showNumbers"] !== false,
+      wrapLines: parsed["wrapLines"] === true,
     };
   } catch {
     return defaults;

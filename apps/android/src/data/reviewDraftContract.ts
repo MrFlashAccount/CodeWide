@@ -92,30 +92,32 @@ export type DraftComment = DraftBase &
 
 function anchor(value: unknown, path: string): DraftAnchor {
   const entry = record(value, path);
-  if (entry.kind === "file") {
+  if (entry["kind"] === "file") {
     if (["startLine", "endLine", "side", "hunk"].some((name) => entry[name] !== undefined)) {
       throw new ForgeWireError(path);
     }
-    return { kind: "file", path: nonEmptyText(entry.path, `${path}.path`) };
+    return { kind: "file", path: nonEmptyText(entry["path"], `${path}.path`) };
   }
-  if (entry.kind !== undefined) {
+  if (entry["kind"] !== undefined) {
     throw new ForgeWireError(path);
   }
-  const startLine = count(entry.startLine, `${path}.startLine`);
-  const endLine = count(entry.endLine, `${path}.endLine`);
+  const startLine = count(entry["startLine"], `${path}.startLine`);
+  const endLine = count(entry["endLine"], `${path}.endLine`);
   const hunk =
-    entry.hunk === undefined || entry.hunk === null ? null : record(entry.hunk, `${path}.hunk`);
+    entry["hunk"] === undefined || entry["hunk"] === null
+      ? null
+      : record(entry["hunk"], `${path}.hunk`);
   return {
     endLine: Math.max(startLine, endLine),
     hunk:
       hunk === null
         ? null
         : {
-            fingerprint: hunkFingerprint(hunk.fingerprint, `${path}.hunk.fingerprint`),
-            id: hunkId(hunk.id, `${path}.hunk.id`),
+            fingerprint: hunkFingerprint(hunk["fingerprint"], `${path}.hunk.fingerprint`),
+            id: hunkId(hunk["id"], `${path}.hunk.id`),
           },
-    path: nonEmptyText(entry.path, `${path}.path`),
-    side: oneOf(entry.side, ["new", "old"], `${path}.side`),
+    path: nonEmptyText(entry["path"], `${path}.path`),
+    side: oneOf(entry["side"], ["new", "old"], `${path}.side`),
     startLine,
   };
 }
@@ -123,18 +125,18 @@ function anchor(value: unknown, path: string): DraftAnchor {
 function agentAxis(value: unknown, path: string): AgentAxis {
   const axis = record(value, path);
   return {
-    error: axis.error === undefined ? null : optionalText(axis.error, `${path}.error`),
-    state: oneOf(axis.state, ["pending", "sent", "failed"], `${path}.state`),
-    targetThreadId: threadId(axis.targetThreadId, `${path}.targetThreadId`),
+    error: axis["error"] === undefined ? null : optionalText(axis["error"], `${path}.error`),
+    state: oneOf(axis["state"], ["pending", "sent", "failed"], `${path}.state`),
+    targetThreadId: threadId(axis["targetThreadId"], `${path}.targetThreadId`),
   };
 }
 
 function prAxis(value: unknown, path: string): PrAxis {
   const axis = record(value, path);
   return {
-    error: axis.error === undefined ? null : optionalText(axis.error, `${path}.error`),
+    error: axis["error"] === undefined ? null : optionalText(axis["error"], `${path}.error`),
     state: oneOf(
-      axis.state,
+      axis["state"],
       ["pending", "submitting", "published", "failed", "outdated"],
       `${path}.state`,
     ),
@@ -144,43 +146,43 @@ function prAxis(value: unknown, path: string): PrAxis {
 /** Decodes one draft and rejects an axis combination its source cannot have. */
 function draftComment(value: unknown, path: string): DraftComment {
   const draft = record(value, path);
-  const revision = record(draft.revision, `${path}.revision`);
-  const author = record(draft.author, `${path}.author`);
+  const revision = record(draft["revision"], `${path}.revision`);
+  const author = record(draft["author"], `${path}.author`);
   const base: DraftBase = {
-    anchor: anchor(draft.anchor, `${path}.anchor`),
+    anchor: anchor(draft["anchor"], `${path}.anchor`),
     author:
-      oneOf(author.kind, ["user", "agent"], `${path}.author.kind`) === "agent"
-        ? { kind: "agent", threadId: threadId(author.threadId, `${path}.author.threadId`) }
+      oneOf(author["kind"], ["user", "agent"], `${path}.author.kind`) === "agent"
+        ? { kind: "agent", threadId: threadId(author["threadId"], `${path}.author.threadId`) }
         : { kind: "user" },
-    body: text(draft.body, `${path}.body`),
-    createdAt: text(draft.createdAt, `${path}.createdAt`),
-    id: draftId(draft.id, `${path}.id`),
+    body: text(draft["body"], `${path}.body`),
+    createdAt: text(draft["createdAt"], `${path}.createdAt`),
+    id: draftId(draft["id"], `${path}.id`),
     revision: {
-      revision: text(revision.revision, `${path}.revision.revision`),
-      source: diffSource(revision.source, `${path}.revision.source`),
+      revision: text(revision["revision"], `${path}.revision.revision`),
+      source: diffSource(revision["source"], `${path}.revision.source`),
     },
-    updatedAt: text(draft.updatedAt, `${path}.updatedAt`),
-    version: count(draft.version, `${path}.version`),
+    updatedAt: text(draft["updatedAt"], `${path}.updatedAt`),
+    version: count(draft["version"], `${path}.version`),
   };
   const sourceKind = base.revision.source.kind;
-  const destination = oneOf(draft.destination, ["agent", "pr", "both"], `${path}.destination`);
+  const destination = oneOf(draft["destination"], ["agent", "pr", "both"], `${path}.destination`);
   if (sourceKind !== "pullRequest") {
     if (destination !== "agent") {
       throw new ForgeWireError(`${path}.destination`);
     }
-    return { ...base, agent: agentAxis(draft.agent, `${path}.agent`), destination, sourceKind };
+    return { ...base, agent: agentAxis(draft["agent"], `${path}.agent`), destination, sourceKind };
   }
   if (destination === "agent") {
-    return { ...base, agent: agentAxis(draft.agent, `${path}.agent`), destination, sourceKind };
+    return { ...base, agent: agentAxis(draft["agent"], `${path}.agent`), destination, sourceKind };
   }
   if (destination === "pr") {
-    return { ...base, destination, pr: prAxis(draft.pr, `${path}.pr`), sourceKind };
+    return { ...base, destination, pr: prAxis(draft["pr"], `${path}.pr`), sourceKind };
   }
   return {
     ...base,
-    agent: agentAxis(draft.agent, `${path}.agent`),
+    agent: agentAxis(draft["agent"], `${path}.agent`),
     destination,
-    pr: prAxis(draft.pr, `${path}.pr`),
+    pr: prAxis(draft["pr"], `${path}.pr`),
     sourceKind,
   };
 }
@@ -196,8 +198,8 @@ export function parseDrafts(value: unknown): DraftsSnapshot | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
     return {
-      drafts: list(result.drafts, "drafts", draftComment),
-      revision: text(result.revision, "revision"),
+      drafts: list(result["drafts"], "drafts", draftComment),
+      revision: text(result["revision"], "revision"),
     };
   });
 }
@@ -217,12 +219,12 @@ export type SendToAgentOutcome = readonly {
 /** Parses `companion/review/draft/sendToAgent`. */
 export function parseSendToAgent(value: unknown): SendToAgentOutcome | null {
   return decodeOrNull(() =>
-    list(record(value, "result").drafts, "drafts", (item, path) => {
+    list(record(value, "result")["drafts"], "drafts", (item, path) => {
       const entry = record(item, path);
       return {
-        agent: oneOf(entry.agent, ["sent", "failed"], `${path}.agent`),
-        draftId: draftId(entry.draftId, `${path}.draftId`),
-        error: optionalText(entry.error, `${path}.error`),
+        agent: oneOf(entry["agent"], ["sent", "failed"], `${path}.agent`),
+        draftId: draftId(entry["draftId"], `${path}.draftId`),
+        error: optionalText(entry["error"], `${path}.error`),
       };
     }),
   );
@@ -253,19 +255,19 @@ export type DraftPutParams = {
 export function parseDraftPutParams(value: unknown): DraftPutParams | null {
   return decodeOrNull(() => {
     const params = record(value, "params");
-    const draft = record(params.draft, "params.draft");
-    const revision = record(draft.revision, "params.draft.revision");
+    const draft = record(params["draft"], "params.draft");
+    const revision = record(draft["revision"], "params.draft.revision");
     const base = {
-      anchor: anchor(draft.anchor, "params.draft.anchor"),
-      body: text(draft.body, "params.draft.body"),
-      id: draftId(draft.id, "params.draft.id"),
+      anchor: anchor(draft["anchor"], "params.draft.anchor"),
+      body: text(draft["body"], "params.draft.body"),
+      id: draftId(draft["id"], "params.draft.id"),
       revision: {
-        revision: text(revision.revision, "params.draft.revision.revision"),
-        source: diffSource(revision.source, "params.draft.revision.source"),
+        revision: text(revision["revision"], "params.draft.revision.revision"),
+        source: diffSource(revision["source"], "params.draft.revision.source"),
       },
     };
     const destination = oneOf(
-      draft.destination,
+      draft["destination"],
       ["agent", "pr", "both"],
       "params.draft.destination",
     );
@@ -275,14 +277,14 @@ export function parseDraftPutParams(value: unknown): DraftPutParams | null {
         : {
             ...base,
             destination,
-            targetThreadId: threadId(draft.targetThreadId, "params.draft.targetThreadId"),
+            targetThreadId: threadId(draft["targetThreadId"], "params.draft.targetThreadId"),
           };
     return {
       draft: input,
       expectedVersion:
-        params.expectedVersion === null
+        params["expectedVersion"] === null
           ? null
-          : count(params.expectedVersion, "params.expectedVersion"),
+          : count(params["expectedVersion"], "params.expectedVersion"),
     };
   });
 }

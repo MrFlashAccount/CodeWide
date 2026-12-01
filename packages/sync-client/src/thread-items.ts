@@ -34,8 +34,12 @@ function reconcileItems(
   incoming: readonly ThreadItem[],
   preserveLifecycle: boolean,
 ): ThreadItem[] {
-  if (cached.length === 0) return incoming.slice();
-  if (incoming.length === 0) return cached.slice();
+  if (cached.length === 0) {
+    return incoming.slice();
+  }
+  if (incoming.length === 0) {
+    return cached.slice();
+  }
 
   const result = cached.slice();
   const matched = new Set<number>();
@@ -43,13 +47,14 @@ function reconcileItems(
   const trailing: ThreadItem[] = [];
 
   for (const item of incoming) {
-    let index = result.findIndex((candidate, candidateIndex) => (
-      !matched.has(candidateIndex) && candidate.id === item.id
-    ));
+    let index = result.findIndex(
+      (candidate, candidateIndex) => !matched.has(candidateIndex) && candidate.id === item.id,
+    );
     if (index === -1 && isChatBoundary(item)) {
-      index = result.findIndex((candidate, candidateIndex) => (
-        !matched.has(candidateIndex) && sameLogicalBoundary(candidate, item)
-      ));
+      index = result.findIndex(
+        (candidate, candidateIndex) =>
+          !matched.has(candidateIndex) && sameLogicalBoundary(candidate, item),
+      );
     }
     if (index === -1) {
       (item.type === "userMessage" ? leading : trailing).push(item);
@@ -63,28 +68,43 @@ function reconcileItems(
 }
 
 function isChatBoundary(item: ThreadItem): boolean {
-  return item.type === "userMessage" || item.type === "agentMessage" || item.type === "contextCompaction";
+  return (
+    item.type === "userMessage" || item.type === "agentMessage" || item.type === "contextCompaction"
+  );
 }
 
 function sameLogicalBoundary(left: ThreadItem, right: ThreadItem): boolean {
   // A compaction has no content: the n-th compaction of a turn is the same one
   // whatever id a summary or full projection gave it.
-  if (left.type === "contextCompaction" && right.type === "contextCompaction") return true;
+  if (left.type === "contextCompaction" && right.type === "contextCompaction") {
+    return true;
+  }
   if (left.type === "userMessage" && right.type === "userMessage") {
-    if (nonEmpty(left.clientId) !== null && left.clientId === right.clientId) return true;
+    if (nonEmpty(left.clientId) !== null && left.clientId === right.clientId) {
+      return true;
+    }
     return userMessageFingerprint(left) === userMessageFingerprint(right);
   }
-  if (left.type !== "agentMessage" || right.type !== "agentMessage") return false;
+  if (left.type !== "agentMessage" || right.type !== "agentMessage") {
+    return false;
+  }
   // Async questions share final_answer with the eventual result, but each
   // message owns a separate interaction. Only its item id may reconcile it.
-  if (left.delivery === "async" || right.delivery === "async") return false;
-  return left.text === right.text
-    || (left.phase === "final_answer" && right.phase === "final_answer");
+  if (left.delivery === "async" || right.delivery === "async") {
+    return false;
+  }
+  return (
+    left.text === right.text || (left.phase === "final_answer" && right.phase === "final_answer")
+  );
 }
 
 function preserveUserClientId(incoming: ThreadItem, cached: ThreadItem): ThreadItem {
-  if (incoming.type !== "userMessage" || cached.type !== "userMessage") return incoming;
-  if (nonEmpty(incoming.clientId) !== null) return incoming;
+  if (incoming.type !== "userMessage" || cached.type !== "userMessage") {
+    return incoming;
+  }
+  if (nonEmpty(incoming.clientId) !== null) {
+    return incoming;
+  }
   const clientId = nonEmpty(cached.clientId);
   return clientId === null ? incoming : { ...incoming, clientId };
 }
@@ -126,15 +146,17 @@ function preserveActiveAgentText(
   return { ...incoming, text: cached.text };
 }
 
-function withProjectedPreTurn<Item extends ThreadItem>(item: Item): Item & { codewidePreTurn: true } {
-  return Object.assign({}, item, { codewidePreTurn: true as const });
+function withProjectedPreTurn<Item extends ThreadItem>(
+  item: Item,
+): Item & { codewidePreTurn: true } {
+  return { ...item, codewidePreTurn: true as const };
 }
 
 function withProjectedLifecycle<Item extends ThreadItem>(
   item: Item,
   phase: "completed" | "started",
 ): Item & { codewideLifecyclePhase: "completed" | "started" } {
-  return Object.assign({}, item, { codewideLifecyclePhase: phase });
+  return { ...item, codewideLifecyclePhase: phase };
 }
 
 function projectedPreTurn(item: ThreadItem): boolean {
@@ -142,14 +164,16 @@ function projectedPreTurn(item: ThreadItem): boolean {
 }
 
 function projectedLifecyclePhase(item: ThreadItem): "completed" | "started" | null {
-  if (!("codewideLifecyclePhase" in item)) return null;
+  if (!("codewideLifecyclePhase" in item)) {
+    return null;
+  }
   const phase = item.codewideLifecyclePhase;
   return phase === "started" || phase === "completed" ? phase : null;
 }
 
 function userMessageFingerprint(item: Extract<ThreadItem, { type: "userMessage" }>): string {
   const text = item.content
-    .flatMap((part) => part.type === "text" ? [part.text] : [])
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
     .join("\n")
     .trim();
   return text === "" ? JSON.stringify(item.content) : text;

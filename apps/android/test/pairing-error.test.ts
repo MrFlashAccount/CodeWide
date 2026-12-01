@@ -10,8 +10,10 @@ describe("humanPairingError", () => {
   });
 
   it("keeps rejected pairing codes distinct from transport failures", () => {
-    expect(humanPairingError(new Error("Pairing failed (401). Generate a fresh one-time token on the host."))).toBe(
-      "This connection code is invalid or has already been used.",
-    );
+    expect(
+      humanPairingError(
+        new Error("Pairing failed (401). Generate a fresh one-time token on the host."),
+      ),
+    ).toBe("This connection code is invalid or has already been used.");
   });
 });

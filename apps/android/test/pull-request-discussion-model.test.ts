@@ -212,7 +212,7 @@ describe("discussion issues and summary", () => {
         entries: conversationArcanum.entries.filter(
           (entry) =>
             !("thread" in entry) ||
-            !String((entry.thread as { id: string }).id).startsWith("is-open"),
+            !String((entry["thread"] as { id: string }).id).startsWith("is-open"),
         ),
       }),
     );

@@ -9,8 +9,8 @@ const incident = {
   stack: ["com.facebook.react.views.scroll.ReactScrollView.setContentOffset:1336"],
   toOffsetPx: 0,
   unixMs: 1_790_424_339_000,
-  viewTag: 101,
   viewportHeightPx: 983,
+  viewTag: 101,
 };
 
 describe("native timeline scroll report boundary", () => {
@@ -54,7 +54,7 @@ const geometry = {
   alpha: 1,
   contentAlpha: 1,
   contentChildren: 4,
-  contentHeightPx: 19025,
+  contentHeightPx: 19_025,
   imeBottomPx: 0,
   kind: "geometry",
   offsetPx: 181,
@@ -63,8 +63,8 @@ const geometry = {
   shown: true,
   unixMs: 1_790_455_517_322,
   uptimeMs: 1234,
-  viewTag: 22782,
   viewportHeightPx: 1786,
+  viewTag: 22_782,
 };
 const frame = {
   deadlineMs: 16.7,
@@ -112,8 +112,8 @@ describe("detailed native timeline evidence", () => {
         captures: [
           {
             entries: [{ ...geometry, children: "PRIVATE" }, frame],
-            triggerSequence: 3,
             text: "PRIVATE",
+            triggerSequence: 3,
           },
         ],
       },
@@ -138,10 +138,10 @@ describe("detailed native timeline evidence", () => {
       },
     });
     expect(result).toMatchObject({
-      version: 2,
       appBuild: 222,
+      trace: { entries: [], frameCount: 0 },
       trackedViews: 0,
-      trace: { frameCount: 0, entries: [] },
+      version: 2,
     });
   });
 
@@ -172,7 +172,7 @@ describe("detailed native timeline evidence", () => {
       },
       {
         ...detailedReport.trace,
-        captures: [{ triggerSequence: 3, entries: Array.from({ length: 161 }, () => frame) }],
+        captures: [{ entries: Array.from({ length: 161 }, () => frame), triggerSequence: 3 }],
       },
     ]) {
       expect(parseNativeTimelineScrollReport({ ...detailedReport, trace })).toBeNull();

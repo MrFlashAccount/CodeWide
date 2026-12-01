@@ -1,7 +1,13 @@
 packages:
   - apps/*
   - packages/*
-  - android-modules/*
 
 allowBuilds:
   - expo-libghostty
+
+catalog:
+  '@sergeigarin/hygene': github:MrFlashAccount/hygiene#fbab1d2ee864541305697ee938ee7c8d22db54bc
+  fallow: 3.38.1
+  oxfmt: 0.75.0
+  oxlint: 1.79.0
+  oxlint-tsgolint: 7.0.2001

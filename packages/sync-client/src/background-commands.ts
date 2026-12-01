@@ -50,7 +50,9 @@ export function parseBackgroundCommand(value: unknown): BackgroundCommandProject
     case "unknown":
       return { description, startedAt, status: value.status, taskId };
     case "stopped":
-      return endedAt === null ? null : { description, endedAt, startedAt, status: "stopped", taskId };
+      return endedAt === null
+        ? null
+        : { description, endedAt, startedAt, status: "stopped", taskId };
     case "completed":
     case "failed": {
       const exitCode = "exitCode" in value ? exitCodeOf(value.exitCode) : null;

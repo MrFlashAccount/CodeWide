@@ -18,7 +18,7 @@ export function decodeAppLockPreferences(value: string | null | undefined): AppL
     if (record === null) {
       return DEFAULT_APP_LOCK_PREFERENCES;
     }
-    return { enabled: record.enabled === true };
+    return { enabled: record["enabled"] === true };
   } catch {
     return DEFAULT_APP_LOCK_PREFERENCES;
   }

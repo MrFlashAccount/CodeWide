@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { TimelineDateSequence } from "../src/presentation/conversation/timelineDates";
 
-const time = (day: number, hour: number, minute: number, second = 0) => new Date(2026, 8, day, hour, minute, second).getTime();
-const label = (timestamp: number) => new Date(timestamp).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+const time = (day: number, hour: number, minute: number, second = 0) =>
+  new Date(2026, 8, day, hour, minute, second).getTime();
+const label = (timestamp: number) =>
+  new Date(timestamp).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
 describe("adjacent message calendar boundaries", () => {
   it("places midnight before the response, not the following request", () => {

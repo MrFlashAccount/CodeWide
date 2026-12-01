@@ -235,7 +235,7 @@ function VirtualizedMarkdownGroup({
       </View>
     </RichMarkdownPremeasurementBoundary>
   );
-  const itemId = first.response.raw.id;
+  const itemId = first.response.raw["id"];
   const message = renderSearchMessage(itemId, content);
   if (!mountedStreaming && !first.streaming) {
     return message;

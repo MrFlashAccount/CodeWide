@@ -173,8 +173,16 @@ createRoot(document.getElementById("root")).render(window.probeOptions.keyboard 
       {
         name: "android-platform-with-dom-layout",
         setup(builder) {
-          builder.onResolve({ filter: /^(react-native-keyboard-controller|react-native-reanimated|@legendapp\/list\/keyboard)$/ }, ({ path }) => ({ path, namespace: "ime" }));
+          builder.onResolve(
+            {
+              filter:
+                /^(react-native-keyboard-controller|react-native-reanimated|@legendapp\/list\/keyboard)$/,
+            },
+            ({ path }) => ({ namespace: "ime", path }),
+          );
           const imeModules = {
+            "@legendapp/list/keyboard":
+              'export { LegendList as KeyboardAwareLegendList } from "@legendapp/list/react-native";',
             "react-native-keyboard-controller": `
               const reanimated = {
                 height: { get: () => -window.ime.height },
@@ -189,15 +197,14 @@ createRoot(document.getElementById("root")).render(window.probeOptions.keyboard 
               export const useAnimatedRef = () => useRef(null);
               export const useSharedValue = value => useRef({ value }).current;
               export const useScrollViewOffset = () => {};`,
-            "@legendapp/list/keyboard": 'export { LegendList as KeyboardAwareLegendList } from "@legendapp/list/react-native";',
           };
           builder.onLoad({ filter: /.*/, namespace: "ime" }, ({ path }) => ({
             contents: imeModules[path],
             resolveDir: fileURLToPath(new URL("../", import.meta.url)),
           }));
           builder.onResolve({ filter: /^react-native$/ }, () => ({
-            path: "native",
             namespace: "probe",
+            path: "native",
           }));
           builder.onLoad({ filter: /.*/, namespace: "probe" }, () => ({
             contents: `export * from "react-native-web";
@@ -211,7 +218,7 @@ export const Platform = { ...WebPlatform, OS: "android", select: values => value
       },
     ],
     bundle: true,
-    define: { "process.env.NODE_ENV": '"production"', __DEV__: "false", global: "globalThis" },
+    define: { __DEV__: "false", global: "globalThis", "process.env.NODE_ENV": '"production"' },
     format: "iife",
     logLevel: "silent",
     platform: "browser",
@@ -237,20 +244,26 @@ for (const extension of ["js", "mjs"]) {
     try {
       await page.setContent('<div id="root"></div>');
       await page.evaluate(() => {
-        window.probeOptions = { empty: true, delayedTarget: true };
+        window.probeOptions = { delayedTarget: true, empty: true };
         window.nativeFabricUIManager = {};
       });
       await page.addScriptTag({ content: scripts.get(extension) });
       await expect.poll(() => page.evaluate(() => window.probe?.snapshot().ready)).toBe(true);
       await page.evaluate(() => window.probe.hydrate());
-      await expect.poll(() => page.evaluate(() => window.probe.snapshot().scroll)).toBeGreaterThan(0);
-      await expect.poll(() => page.evaluate(() => window.probe.snapshot().distance)).toBeLessThanOrEqual(1);
+      await expect
+        .poll(() => page.evaluate(() => window.probe.snapshot().scroll))
+        .toBeGreaterThan(0);
+      await expect
+        .poll(() => page.evaluate(() => window.probe.snapshot().distance))
+        .toBeLessThanOrEqual(1);
       assert.equal(await page.evaluate(() => window.probe.snapshot().mountedOrigin), false);
       await page.evaluate(() => {
         window.probe.releaseBootstrap();
         window.probe.scrollToOrigin();
       });
-      await expect.poll(() => page.evaluate(() => window.probe.snapshot().mountedOrigin)).toBe(true);
+      await expect
+        .poll(() => page.evaluate(() => window.probe.snapshot().mountedOrigin))
+        .toBe(true);
     } finally {
       await page.close();
     }
@@ -260,14 +273,18 @@ for (const extension of ["js", "mjs"]) {
     const page = await browser.newPage();
     try {
       await page.setContent('<div id="root"></div>');
-      await page.evaluate(() => { window.probeOptions = { keyboard: true }; window.nativeFabricUIManager = {}; });
+      await page.evaluate(() => {
+        window.probeOptions = { keyboard: true };
+        window.nativeFabricUIManager = {};
+      });
       await page.addScriptTag({ content: scripts.get(extension) });
       const list = page.getByTestId("native-offset-probe");
-      const distance = () => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop);
-      const height = () => list.evaluate(el => el.clientHeight);
-      const offset = () => list.evaluate(el => el.scrollTop);
+      const distance = () =>
+        list.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+      const height = () => list.evaluate((el) => el.clientHeight);
+      const offset = () => list.evaluate((el) => el.scrollTop);
       const ime = (height, progress = height > 0 ? 1 : 0) =>
-        page.evaluate(value => window.setIme(value), { height, progress });
+        page.evaluate((value) => window.setIme(value), { height, progress });
       await expect.poll(height).toBe(1932);
       await expect.poll(distance).toBe(0);
       await ime(923);
@@ -275,7 +292,9 @@ for (const extension of ["js", "mjs"]) {
       await expect.poll(distance).toBe(0);
       // Scroll into history before dismissing. A valid reading offset survives both transitions.
       await list.dispatchEvent("pointerdown");
-      await list.evaluate(el => { el.scrollTop = 900; });
+      await list.evaluate((el) => {
+        el.scrollTop = 900;
+      });
       await expect.poll(offset).toBe(900);
       await expect.poll(() => page.evaluate(() => window.atTail())).toBe(false);
       await list.dispatchEvent("pointerup");
@@ -287,7 +306,9 @@ for (const extension of ["js", "mjs"]) {
       await expect.poll(offset).toBe(900);
       // Manually reach the open keyboard's end; hiding it must clamp to the new end.
       await list.dispatchEvent("pointerdown");
-      await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await list.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
       await expect.poll(distance).toBe(0);
       await expect.poll(() => page.evaluate(() => window.atTail())).toBe(true);
       await list.dispatchEvent("pointerup");

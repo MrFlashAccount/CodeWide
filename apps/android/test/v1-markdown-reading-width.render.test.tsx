@@ -21,16 +21,16 @@ function documentView(maxWidth?: number) {
 
 /** The width limit of the column the document's rows are laid into. */
 function columnMaxWidth(view: ReturnType<typeof render>): unknown {
-  const list = view.UNSAFE_getAllByType(View).find((node) => node.props.contentContainerStyle);
+  const list = view.UNSAFE_getAllByType(View).find((node) => node.props["contentContainerStyle"]);
   if (list === undefined) {
     throw new Error("Document list missing");
   }
-  return StyleSheet.flatten(list.props.contentContainerStyle).maxWidth;
+  return StyleSheet.flatten(list.props["contentContainerStyle"]).maxWidth;
 }
 
 it("narrows the document column to the reading width and widens it back", () => {
   const view = render(documentView());
-  const root = view.UNSAFE_getAllByType(View).find((node) => node.props.onLayout);
+  const root = view.UNSAFE_getAllByType(View).find((node) => node.props["onLayout"]);
   if (root === undefined) {
     throw new Error("Document viewport missing");
   }

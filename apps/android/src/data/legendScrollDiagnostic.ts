@@ -52,22 +52,22 @@ function hasGeometry(
   value: Record<string, unknown>,
 ): value is Record<string, unknown> & CommandGeometry {
   return (
-    finite(value.contentHeightPx) &&
-    finite(value.logicalOffsetPx) &&
-    finite(value.viewportHeightPx) &&
-    finite(value.rowCount) &&
-    value.rowCount >= 0 &&
-    Number.isSafeInteger(value.rowCount)
+    finite(value["contentHeightPx"]) &&
+    finite(value["logicalOffsetPx"]) &&
+    finite(value["viewportHeightPx"]) &&
+    finite(value["rowCount"]) &&
+    value["rowCount"] >= 0 &&
+    Number.isSafeInteger(value["rowCount"])
   );
 }
 
 function hasFlags(value: Record<string, unknown>): value is Record<string, unknown> & CommandFlags {
   return (
-    typeof value.animated === "boolean" &&
-    typeof value.initial === "boolean" &&
-    typeof value.initialPending === "boolean" &&
-    typeof value.maintainingEnd === "boolean" &&
-    typeof value.nativeCorrectionPending === "boolean"
+    typeof value["animated"] === "boolean" &&
+    typeof value["initial"] === "boolean" &&
+    typeof value["initialPending"] === "boolean" &&
+    typeof value["maintainingEnd"] === "boolean" &&
+    typeof value["nativeCorrectionPending"] === "boolean"
   );
 }
 
@@ -75,9 +75,9 @@ function hasCalculationFlags(
   value: Record<string, unknown>,
 ): value is Record<string, unknown> & CalculationFlags {
   return (
-    typeof value.dataChanged === "boolean" &&
-    typeof value.doMVCP === "boolean" &&
-    typeof value.forceFullItemPositions === "boolean"
+    typeof value["dataChanged"] === "boolean" &&
+    typeof value["doMVCP"] === "boolean" &&
+    typeof value["forceFullItemPositions"] === "boolean"
   );
 }
 
@@ -85,12 +85,12 @@ function hasCalculationNumbers(
   value: Record<string, unknown>,
 ): value is Record<string, unknown> & CalculationNumbers {
   return (
-    nonNegativeFinite(value.durationMs) &&
-    nonNegativeFinite(value.positionDurationMs) &&
-    safeIntegerAtLeast(value.positionStartIndex, -1) &&
-    safeIntegerAtLeast(value.rowCount, 0) &&
-    safeIntegerAtLeast(value.visibleEndIndex, -1) &&
-    safeIntegerAtLeast(value.visibleStartIndex, -1)
+    nonNegativeFinite(value["durationMs"]) &&
+    nonNegativeFinite(value["positionDurationMs"]) &&
+    safeIntegerAtLeast(value["positionStartIndex"], -1) &&
+    safeIntegerAtLeast(value["rowCount"], 0) &&
+    safeIntegerAtLeast(value["visibleEndIndex"], -1) &&
+    safeIntegerAtLeast(value["visibleStartIndex"], -1)
   );
 }
 
@@ -104,7 +104,7 @@ function parseLegendScrollDiagnostic(input: unknown): ParsedLegendScrollDiagnost
 function parseLegendScrollDiagnosticRecord(
   input: Record<string, unknown>,
 ): ParsedLegendScrollDiagnostic | null {
-  const parser = LEGEND_SCROLL_DIAGNOSTIC_PARSERS[String(input.phase)];
+  const parser = LEGEND_SCROLL_DIAGNOSTIC_PARSERS[String(input["phase"])];
   if (parser === undefined) {
     return null;
   }
@@ -149,8 +149,8 @@ function parseCommand(value: Record<string, unknown>): TimelineLibraryScrollComm
   if (
     !hasGeometry(value) ||
     !hasFlags(value) ||
-    !finite(value.offsetPx) ||
-    (value.phase !== "dispatch" && value.phase !== "retry")
+    !finite(value["offsetPx"]) ||
+    (value["phase"] !== "dispatch" && value["phase"] !== "retry")
   ) {
     return null;
   }
@@ -162,8 +162,8 @@ function parseCommand(value: Record<string, unknown>): TimelineLibraryScrollComm
     logicalOffsetPx: value.logicalOffsetPx,
     maintainingEnd: value.maintainingEnd,
     nativeCorrectionPending: value.nativeCorrectionPending,
-    offsetPx: value.offsetPx,
-    phase: value.phase,
+    offsetPx: value["offsetPx"],
+    phase: value["phase"],
     rowCount: value.rowCount,
     viewportHeightPx: value.viewportHeightPx,
   };
@@ -172,24 +172,24 @@ function parseCommand(value: Record<string, unknown>): TimelineLibraryScrollComm
 function parseAdjustment(value: Record<string, unknown>): TimelineLibraryScrollAdjustment | null {
   if (
     !hasGeometry(value) ||
-    !finite(value.clampCompensationPx) ||
-    !nullableFinite(value.lastNativeOffsetPx) ||
-    !nullableFinite(value.pendingDataAppliedPx) ||
-    !finite(value.requestedDeltaPx) ||
-    !finite(value.sentinelDeltaPx)
+    !finite(value["clampCompensationPx"]) ||
+    !nullableFinite(value["lastNativeOffsetPx"]) ||
+    !nullableFinite(value["pendingDataAppliedPx"]) ||
+    !finite(value["requestedDeltaPx"]) ||
+    !finite(value["sentinelDeltaPx"])
   ) {
     return null;
   }
   return {
-    clampCompensationPx: value.clampCompensationPx,
+    clampCompensationPx: value["clampCompensationPx"],
     contentHeightPx: value.contentHeightPx,
-    lastNativeOffsetPx: value.lastNativeOffsetPx,
+    lastNativeOffsetPx: value["lastNativeOffsetPx"],
     logicalOffsetPx: value.logicalOffsetPx,
-    pendingDataAppliedPx: value.pendingDataAppliedPx,
+    pendingDataAppliedPx: value["pendingDataAppliedPx"],
     phase: "adjustment",
-    requestedDeltaPx: value.requestedDeltaPx,
+    requestedDeltaPx: value["requestedDeltaPx"],
     rowCount: value.rowCount,
-    sentinelDeltaPx: value.sentinelDeltaPx,
+    sentinelDeltaPx: value["sentinelDeltaPx"],
     viewportHeightPx: value.viewportHeightPx,
   };
 }
@@ -214,21 +214,21 @@ function parseCalculation(value: Record<string, unknown>): TimelineLibraryPerfor
 
 function parseSizeBatch(value: Record<string, unknown>): TimelineLibraryPerformance | null {
   if (
-    !safeIntegerAtLeast(value.changedCount, 0) ||
-    !nonNegativeFinite(value.durationMs) ||
-    !safeIntegerAtLeast(value.measurementCount, 0) ||
-    typeof value.needsRecalculate !== "boolean" ||
-    !safeIntegerAtLeast(value.rowCount, 0)
+    !safeIntegerAtLeast(value["changedCount"], 0) ||
+    !nonNegativeFinite(value["durationMs"]) ||
+    !safeIntegerAtLeast(value["measurementCount"], 0) ||
+    typeof value["needsRecalculate"] !== "boolean" ||
+    !safeIntegerAtLeast(value["rowCount"], 0)
   ) {
     return null;
   }
   return {
-    changedCount: value.changedCount,
-    durationMs: value.durationMs,
-    measurementCount: value.measurementCount,
-    needsRecalculate: value.needsRecalculate,
+    changedCount: value["changedCount"],
+    durationMs: value["durationMs"],
+    measurementCount: value["measurementCount"],
+    needsRecalculate: value["needsRecalculate"],
     phase: "size-batch",
-    rowCount: value.rowCount,
+    rowCount: value["rowCount"],
   };
 }
 

@@ -4,7 +4,6 @@
  * adapters and components; only the transport is fake. Used by
  * `pull-requests-preview.browser.test.mjs` for layout checks and captures.
  */
-import { useSelector } from "@legendapp/state/react";
 import { Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { StyleSheet, View } from "react-native";
@@ -45,7 +44,9 @@ const detail = createPullRequestDetailWorkspaceAdapter({
   reportDroppedAction: () => undefined,
   review,
   // The preview has no companion media path; inline images need none.
-  transferAccess: async () => Promise.reject(new Error("The preview has no media access")),
+  transferAccess: async () => {
+    throw new Error("The preview has no media access");
+  },
 });
 const reviewTarget = createReviewTargetAdapter({
   ...authority,
@@ -57,7 +58,6 @@ const threads: Readonly<Record<string, { readonly status: string; readonly title
   "thread-forge-auth": { status: "Working", title: "Forge auth state" },
   "thread-review-91": { status: "Idle", title: "Review #91" },
 };
-
 
 /** The bottom bar uses the same count-free labels as the app. */
 function ModeBar(): React.JSX.Element {
@@ -77,10 +77,31 @@ function Catalog(): React.JSX.Element {
       <ConnectionForgeAccounts
         capabilities={pullRequests}
         connectionId="server"
-        page={selection === null
-          ? { kind: "list", open: setSelection, add: () => setSelection("connect") }
-          : selection === "connect" ? { kind: "connect", connectionId: "server", back: () => setSelection(null) }
-          : { kind: "account", selection, back: () => setSelection(null) }}
+        page={
+          selection === null
+            ? {
+                add: () => {
+                  setSelection("connect");
+                },
+                kind: "list",
+                open: setSelection,
+              }
+            : selection === "connect"
+              ? {
+                  back: () => {
+                    setSelection(null);
+                  },
+                  connectionId: "server",
+                  kind: "connect",
+                }
+              : {
+                  back: () => {
+                    setSelection(null);
+                  },
+                  kind: "account",
+                  selection,
+                }
+        }
         serverName="Workstation"
         snapshot={accounts}
       />
@@ -93,7 +114,9 @@ function Catalog(): React.JSX.Element {
         connectionId="server"
         forge={forge}
         onOpenPullRequest={() => undefined}
-        onOpenSettings={() => setShowAccounts(true)}
+        onOpenSettings={() => {
+          setShowAccounts(true);
+        }}
       />
       <ModeBar />
     </View>
@@ -178,23 +201,23 @@ function Screen({ tablet }: { readonly tablet: boolean }): React.JSX.Element | n
         connectionId="server"
         describeThread={(threadId) => threads[threadId] ?? null}
         forge={forge}
+        initialChangesView="files"
         isThreadUnread={() => false}
         navigation={{
           back: tablet ? null : () => undefined,
-          deferReviewChatScenario: async () => Promise.resolve(null),
-          openReviewChat: () => undefined,
           closeChanges: () => {
             setTab("overview");
           },
+          deferReviewChatScenario: async () => null,
           openChanges: () => {
             setTab("changes");
           },
+          openReviewChat: () => undefined,
           openThread: () => undefined,
         }}
         pullRequest={pullRequest}
         review={review}
         reviewCapabilities={reviewTarget}
-        initialChangesView="files"
         tab={tab}
         tablet={tablet}
         voiceRuntime={null}

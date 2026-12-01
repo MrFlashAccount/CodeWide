@@ -28,19 +28,19 @@ const inputKinds = ["builtin", "wired", "usb", "bluetooth", "ble"] as const;
 
 function decodeDevice(value: unknown): VoiceInputDevice {
   const dto = unknownRecord(value);
-  const kind = inputKinds.find((candidate) => candidate === dto?.kind);
+  const kind = inputKinds.find((candidate) => candidate === dto?.["kind"]);
   if (
     dto === null ||
     kind === undefined ||
-    typeof dto.id !== "number" ||
-    !Number.isSafeInteger(dto.id) ||
-    dto.id < 0 ||
-    typeof dto.label !== "string" ||
-    dto.label.length > MAX_DEVICE_LABEL_CHARACTERS
+    typeof dto["id"] !== "number" ||
+    !Number.isSafeInteger(dto["id"]) ||
+    dto["id"] < 0 ||
+    typeof dto["label"] !== "string" ||
+    dto["label"].length > MAX_DEVICE_LABEL_CHARACTERS
   ) {
     throw new Error("Invalid native microphone device");
   }
-  return { id: dto.id, kind, label: dto.label };
+  return { id: dto["id"], kind, label: dto["label"] };
 }
 
 function decodeBoolean(value: unknown): boolean {
@@ -61,23 +61,25 @@ function decodeFallback(value: unknown): VoiceInputSnapshot["fallback"] {
 export function decodeVoiceInputSnapshot(value: unknown): VoiceInputSnapshot {
   const dto = unknownRecord(value);
   const preference =
-    dto?.preference === "system" ? "system" : inputKinds.find((kind) => kind === dto?.preference);
+    dto?.["preference"] === "system"
+      ? "system"
+      : inputKinds.find((kind) => kind === dto?.["preference"]);
   if (
     dto === null ||
     preference === undefined ||
-    !Array.isArray(dto.devices) ||
-    dto.devices.length > MAX_CONNECTED_INPUTS
+    !Array.isArray(dto["devices"]) ||
+    dto["devices"].length > MAX_CONNECTED_INPUTS
   ) {
     throw new Error("Invalid native microphone route");
   }
   return {
-    active: decodeBoolean(dto.active),
-    bluetoothCoupled: decodeBoolean(dto.bluetoothCoupled),
-    devices: dto.devices.map(decodeDevice),
-    fallback: decodeFallback(dto.fallback),
-    muted: decodeBoolean(dto.muted),
+    active: decodeBoolean(dto["active"]),
+    bluetoothCoupled: decodeBoolean(dto["bluetoothCoupled"]),
+    devices: dto["devices"].map(decodeDevice),
+    fallback: decodeFallback(dto["fallback"]),
+    muted: decodeBoolean(dto["muted"]),
     preference,
-    routedInput: dto.routedInput === null ? null : decodeDevice(dto.routedInput),
+    routedInput: dto["routedInput"] === null ? null : decodeDevice(dto["routedInput"]),
   };
 }
 

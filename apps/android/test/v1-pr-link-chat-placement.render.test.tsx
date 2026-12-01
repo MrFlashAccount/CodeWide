@@ -1,7 +1,7 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { Button } from "react-native";
 import { forgeAccountKey, pullRequestKey } from "../src/data/forgeContract";
-import { type ForgeLinkTarget, type LinkServer } from "../src/data/forgeLinkTargets";
+import type { ForgeLinkTarget, LinkServer } from "../src/data/forgeLinkTargets";
 import { forgeResources } from "../src/data/forgeRuntime";
 import { threadId } from "../src/data/reviewContract";
 import { workspaceFeatures } from "../src/features/workspace/createWorkspaceFeatures";
@@ -25,10 +25,10 @@ jest.mock("../src/features/workspace/createWorkspaceFeatures", () => ({
 }));
 
 const servers: LinkServer[] = ["Studio", "Buddy"].map((id) => ({
-  id,
   displayName: id,
-  iconId: "desktop",
   enabled: true,
+  iconId: "desktop",
+  id,
   state: "live",
 }));
 const url = new URL("https://forge.test/octo/repo/7");
@@ -61,7 +61,12 @@ function Harness() {
   });
   return (
     <>
-      <Button title="Review chat" onPress={() => placement.open(null)} />
+      <Button
+        onPress={() => {
+          placement.open(null);
+        }}
+        title="Review chat"
+      />
       {placement.picker}
     </>
   );
@@ -81,34 +86,34 @@ beforeEach(() => {
 it("opens the existing linked thread on the second server before offering to create another", async () => {
   ensure.mockImplementation(async ({ connectionId }) =>
     connectionId === "Studio"
-      ? { kind: "needsWorkspace", candidates: [] }
-      : { kind: "ready", created: false, threadId: threadId("existing", "fixture") },
+      ? { candidates: [], kind: "needsWorkspace" }
+      : { created: false, kind: "ready", threadId: threadId("existing", "fixture") },
   );
   const view = render(<Harness />);
   fireEvent.press(view.getByRole("button", { name: /review chat/i }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(mockRouterHistory().at(-1)?.params).toMatchObject({
       connectionId: "Buddy",
-      threadId: "existing",
       reviewPullRequest: key,
-    }),
-  );
+      threadId: "existing",
+    });
+  });
   expect(openDraft).not.toHaveBeenCalled();
   expect(ensure.mock.calls.map(([, workspace]) => workspace.kind)).toEqual(["ask", "ask"]);
 });
 
 it("opens the draft on the chosen server with its own workspace suggestions", async () => {
   ensure.mockImplementation(async ({ connectionId }) => ({
-    kind: "needsWorkspace",
     candidates: [{ path: "/" + connectionId, reason: "repository" }],
+    kind: "needsWorkspace",
   }));
   const view = render(<Harness />);
   fireEvent.press(view.getByRole("button", { name: /review chat/i }));
   fireEvent.press(await view.findByRole("button", { name: "Buddy" }));
   expect(mockRouterHistory().at(-1)?.params).toMatchObject({
+    composeReview: "placed",
     connectionId: "Buddy",
     pullRequestKey: key,
-    composeReview: "placed",
   });
   expect(reviewChatRouteOptions("placed", { connectionId: "Buddy", pullRequest: key })).toEqual({
     composeReview: true,

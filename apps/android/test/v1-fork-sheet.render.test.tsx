@@ -27,7 +27,9 @@ jest.mock("../src/ui/AppSheet", () => {
 
 function provider(id: string): AgentProviderId {
   const parsed = parseAgentProviderId(id);
-  if (parsed === null) throw new Error(`invalid provider fixture ${id}`);
+  if (parsed === null) {
+    throw new Error(`invalid provider fixture ${id}`);
+  }
   return parsed;
 }
 
@@ -65,7 +67,12 @@ const catalog = [
 
 function thread(owner: string, capabilities: Record<string, boolean>) {
   return {
-    codewideAgent: { capabilities, primary: owner === "codex", provider: owner, providerName: owner },
+    codewideAgent: {
+      capabilities,
+      primary: owner === "codex",
+      provider: owner,
+      providerName: owner,
+    },
   };
 }
 
@@ -78,7 +85,7 @@ const codexSettings = { effort: "high", model: "gpt-5.5", serviceTier: null };
 function Wrapper(props: { readonly children: ReactNode }) {
   return (
     // WHY: the header reads the notice controller only for copy feedback, which these tests do not use.
-    <AppNoticeContext.Provider value={{ show: jest.fn() } as never}>
+    <AppNoticeContext.Provider value={{ show: jest.fn() }}>
       <View>{props.children}</View>
     </AppNoticeContext.Provider>
   );
@@ -91,7 +98,9 @@ function Conversation(props: {
   readonly thread: unknown;
 }) {
   const picker = useForkTargetPicker("scope");
-  const readOffer = (receive: (offer: ReturnType<typeof forkOffer>) => void) => receive(forkOffer(props.thread, props.settings, catalog));
+  const readOffer = (receive: (offer: ReturnType<typeof forkOffer>) => void) => {
+    receive(forkOffer(props.thread, props.settings, catalog));
+  };
   const timeline = useThreadTimelineActions(
     undefined,
     (turnId) => {
@@ -138,15 +147,15 @@ function openHeaderFork(screen: ReturnType<typeof render>) {
 function offeredModels(screen: ReturnType<typeof render>): unknown[] {
   return screen
     .queryAllByRole("button")
-    .filter((element) => element.props.accessibilityState?.selected !== undefined)
-    .map((element) => element.props.accessibilityLabel);
+    .filter((element) => element.props["accessibilityState"]?.selected !== undefined)
+    .map((element) => element.props["accessibilityLabel"]);
 }
 
 /** The "Who continues" cards: provider id and whether each is chosen or unavailable. */
 function agentCards(screen: ReturnType<typeof render>) {
   return screen.getAllByRole("radio").map((card) => ({
-    id: String(card.props.testID).replace("fork-agent-", ""),
-    state: card.props.accessibilityState,
+    id: String(card.props["testID"]).replace("fork-agent-", ""),
+    state: card.props["accessibilityState"],
   }));
 }
 
@@ -165,9 +174,13 @@ it("forks with the thread's own agent and settings and sends no target", async (
   );
   expect(screen.queryByTestId("fork-handoff-note")).toBeNull();
   fireEvent.press(screen.getByRole("button", { name: "Fork chat" }));
-  await waitFor(() =>
-    expect(fork).toHaveBeenCalledWith({ boundary: { kind: "all" }, ephemeral: false, target: null }),
-  );
+  await waitFor(() => {
+    expect(fork).toHaveBeenCalledWith({
+      boundary: { kind: "all" },
+      ephemeral: false,
+      target: null,
+    });
+  });
   expect(screen.queryByTestId("fork-sheet")).toBeNull();
 });
 
@@ -182,13 +195,13 @@ it("forks with another thinking level and Fast of the same model", async () => {
     "GPT-5.5 · Extra high thinking · Fast · full history",
   );
   fireEvent.press(screen.getByRole("button", { name: "Fork chat" }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(fork).toHaveBeenCalledWith({
       boundary: { kind: "all" },
       ephemeral: false,
       target: { effort: "xhigh", model: "gpt-5.5", provider: "codex", serviceTier: "priority" },
-    }),
-  );
+    });
+  });
 });
 
 it("keeps the chosen thinking level when switching to another model of the agent", async () => {
@@ -200,13 +213,13 @@ it("keeps the chosen thinking level when switching to another model of the agent
   // GPT-5.4 has no Fast tier.
   expect(screen.queryByRole("switch", { name: "Fast mode" })).toBeNull();
   fireEvent.press(screen.getByRole("button", { name: "Fork chat" }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(fork).toHaveBeenCalledWith({
       boundary: { kind: "all" },
       ephemeral: false,
       target: { effort: "high", model: "gpt-5.4", provider: "codex", serviceTier: null },
-    }),
-  );
+    });
+  });
 });
 
 it("forks into another agent from a summary with that agent's models only", async () => {
@@ -224,13 +237,13 @@ it("forks into another agent from a summary with that agent's models only", asyn
   // A model without thinking levels shows no slider.
   expect(screen.queryByLabelText(/Thinking level/u)).toBeNull();
   fireEvent.press(screen.getByRole("button", { name: "Fork into Claude" }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(fork).toHaveBeenCalledWith({
       boundary: { kind: "all" },
       ephemeral: false,
       target: { effort: null, model: "haiku", provider: "claude", serviceTier: null },
-    }),
-  );
+    });
+  });
 });
 
 it("returns to the plain fork when the user picks the thread's own agent again", async () => {
@@ -240,9 +253,13 @@ it("returns to the plain fork when the user picks the thread's own agent again",
   fireEvent.press(screen.getByTestId("fork-agent-codex"));
   expect(screen.queryByTestId("fork-handoff-note")).toBeNull();
   fireEvent.press(screen.getByRole("button", { name: "Fork chat" }));
-  await waitFor(() =>
-    expect(fork).toHaveBeenCalledWith({ boundary: { kind: "all" }, ephemeral: false, target: null }),
-  );
+  await waitFor(() => {
+    expect(fork).toHaveBeenCalledWith({
+      boundary: { kind: "all" },
+      ephemeral: false,
+      target: null,
+    });
+  });
 });
 
 it("opens the same sheet from a message and keeps its through-turn boundary", async () => {
@@ -251,13 +268,13 @@ it("opens the same sheet from a message and keeps its through-turn boundary", as
   expect(screen.getByTestId("fork-boundary")).toHaveTextContent("Up to this message");
   fireEvent.press(screen.getByTestId("fork-agent-claude"));
   fireEvent.press(screen.getByRole("button", { name: "Fork into Claude" }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(fork).toHaveBeenCalledWith({
       boundary: { kind: "through", turnId: "turn-7" },
       ephemeral: false,
       target: { effort: "high", model: "opus", provider: "claude", serviceTier: null },
-    }),
-  );
+    });
+  });
 });
 
 it("offers only the thread's own agent without a cross-provider fork", () => {
@@ -279,13 +296,13 @@ it("preselects another agent when the thread's agent cannot fork into itself", a
   ]);
   fireEvent.press(screen.getByTestId("fork-agent-claude"));
   fireEvent.press(screen.getByRole("button", { name: "Fork into Codex" }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(fork).toHaveBeenCalledWith({
       boundary: { kind: "all" },
       ephemeral: false,
       target: { effort: "medium", model: "gpt-5.5", provider: "codex", serviceTier: null },
-    }),
-  );
+    });
+  });
 });
 
 it("offers a legacy thread every agent with its current settings preselected", async () => {
@@ -295,7 +312,11 @@ it("offers a legacy thread every agent with its current settings preselected", a
   fireEvent.press(screen.getByRole("button", { name: "Choose model, GPT-5.5" }));
   fireEvent.press(screen.getByRole("button", { name: "GPT-5.5", selected: true }));
   fireEvent.press(screen.getByRole("button", { name: "Fork chat" }));
-  await waitFor(() =>
-    expect(fork).toHaveBeenCalledWith({ boundary: { kind: "all" }, ephemeral: false, target: null }),
-  );
+  await waitFor(() => {
+    expect(fork).toHaveBeenCalledWith({
+      boundary: { kind: "all" },
+      ephemeral: false,
+      target: null,
+    });
+  });
 });

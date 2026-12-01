@@ -30,8 +30,8 @@ function profile(resetsAt: number): AccountPoolProfile {
         credits: [
           {
             description: "Saved for later",
-            expiresAt: Math.floor(NOW / 1_000) + 3_600,
-            grantedAt: Math.floor(NOW / 1_000) - 300,
+            expiresAt: Math.floor(NOW / 1000) + 3600,
+            grantedAt: Math.floor(NOW / 1000) - 300,
             id: "later",
             resetType: "codexRateLimits",
             status: "available",
@@ -40,7 +40,7 @@ function profile(resetsAt: number): AccountPoolProfile {
           {
             description: null,
             expiresAt: null,
-            grantedAt: Math.floor(NOW / 1_000) - 100,
+            grantedAt: Math.floor(NOW / 1000) - 100,
             id: "no-expiry",
             resetType: "codexRateLimits",
             status: "available",
@@ -48,8 +48,8 @@ function profile(resetsAt: number): AccountPoolProfile {
           },
           {
             description: "Use this first",
-            expiresAt: Math.floor(NOW / 1_000) + 60,
-            grantedAt: Math.floor(NOW / 1_000) - 600,
+            expiresAt: Math.floor(NOW / 1000) + 60,
+            grantedAt: Math.floor(NOW / 1000) - 600,
             id: "earlier",
             resetType: "codexRateLimits",
             status: "available",
@@ -64,7 +64,7 @@ function profile(resetsAt: number): AccountPoolProfile {
         limitName: "Codex",
         planType: null,
         primary: {
-          resetsAt: Math.floor(NOW / 1_000) + 4 * 60 * 60,
+          resetsAt: Math.floor(NOW / 1000) + 4 * 60 * 60,
           usedPercent: 25,
           windowDurationMins: 300,
         },
@@ -75,7 +75,7 @@ function profile(resetsAt: number): AccountPoolProfile {
       rateLimitsByLimitId: null,
     },
     rateLimitsError: null,
-    rateLimitsUpdatedAt: Math.floor(NOW / 1_000),
+    rateLimitsUpdatedAt: Math.floor(NOW / 1000),
   };
 }
 
@@ -130,39 +130,39 @@ it("uses the warning color only below fifteen percent remaining", () => {
 
 it("expands reset windows inline and exposes the disclosure state", () => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const { view } = renderRow(profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60));
+  const { view } = renderRow(profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60));
   const disclosure = view.getByTestId("account-profile-account");
-  expect(disclosure.props.accessibilityState).toMatchObject({ expanded: false });
+  expect(disclosure.props["accessibilityState"]).toMatchObject({ expanded: false });
   expect(view.queryByText(/resets in/u)).toBeNull();
   expect(view.getByText(/Reset ×3/u)).toBeTruthy();
   expect(view.getByLabelText("Weekly 0% left. Five-hour 75% left")).toBeTruthy();
   expect(view.getByTestId("account-limit-rings-account")).toHaveStyle({ height: 36, width: 36 });
   const weeklyRing = view.getByTestId("account-limit-rings-account-weekly");
   const fiveHourRing = view.getByTestId("account-limit-rings-account-five-hour");
-  expect(weeklyRing.props.r).toBeGreaterThan(fiveHourRing.props.r);
+  expect(weeklyRing.props["r"]).toBeGreaterThan(fiveHourRing.props["r"]);
   for (const progressRing of [
     view.getByTestId("account-limit-rings-account-weekly-progress"),
     view.getByTestId("account-limit-rings-account-five-hour-progress"),
   ]) {
-    expect(progressRing.props.strokeWidth).toBe(2);
+    expect(progressRing.props["strokeWidth"]).toBe(2);
   }
   expect(view.queryByText("chevron-down")).toBeNull();
   expect(view.queryByTestId("account-reset-details-account")).toBeNull();
 
   fireEvent.press(disclosure);
 
-  expect(view.getByTestId("account-profile-account").props.accessibilityState).toMatchObject({
+  expect(view.getByTestId("account-profile-account").props["accessibilityState"]).toMatchObject({
     expanded: true,
   });
   expect(view.getByTestId("account-reset-details-account")).toBeTruthy();
   expect(view.getByText("Weekly window")).toBeTruthy();
   expect(view.getByText("5-hour window")).toBeTruthy();
-  expect(view.getByLabelText("Weekly window remaining").props.accessibilityValue).toEqual({
+  expect(view.getByLabelText("Weekly window remaining").props["accessibilityValue"]).toEqual({
     max: 100,
     min: 0,
     now: 0,
   });
-  expect(view.getByLabelText("5-hour window remaining").props.accessibilityValue).toEqual({
+  expect(view.getByLabelText("5-hour window remaining").props["accessibilityValue"]).toEqual({
     max: 100,
     min: 0,
     now: 75,
@@ -177,8 +177,8 @@ it("expands reset windows inline and exposes the disclosure state", () => {
   expect(view.queryByText("refresh")).toBeNull();
   expect(view.queryByText("Use")).toBeNull();
   const usableReset = view.getByLabelText("Use Earlier reset for account@example.com");
-  expect(usableReset.props.accessibilityRole).toBe("button");
-  expect(StyleSheet.flatten(usableReset.props.style)).toMatchObject({ minHeight: 48 });
+  expect(usableReset.props["accessibilityRole"]).toBe("button");
+  expect(StyleSheet.flatten(usableReset.props["style"])).toMatchObject({ minHeight: 48 });
   expect(view.getByTestId("account-reset-details-surface-account")).toHaveStyle({
     paddingHorizontal: 16,
     paddingTop: 12,
@@ -186,15 +186,15 @@ it("expands reset windows inline and exposes the disclosure state", () => {
   for (const slot of ["secondary", "primary"]) {
     const meter = view.getByTestId(`account-reset-window-meter-${slot}`);
     const descendants = meter
-      .findAll((node) => typeof node.props.testID === "string")
-      .map((node) => node.props.testID);
+      .findAll((node) => typeof node.props["testID"] === "string")
+      .map((node) => node.props["testID"]);
     expect(descendants.indexOf(`account-reset-window-progress-${slot}`)).toBeLessThan(
       descendants.indexOf(`account-reset-window-remaining-${slot}`),
     );
   }
   expect(view.getByText(/Expires in 1m/u)).toBeTruthy();
   expect(view.getByText("Does not expire")).toBeTruthy();
-  expect(view.getAllByTestId(/account-banked-reset-/u).map((row) => row.props.testID)).toEqual([
+  expect(view.getAllByTestId(/account-banked-reset-/u).map((row) => row.props["testID"])).toEqual([
     "account-banked-reset-earlier",
     "account-banked-reset-later",
     "account-banked-reset-no-expiry",
@@ -206,7 +206,7 @@ it.each([
   [false, colors.textDim],
 ] as const)("shows active=%s beside the account name", (active, color) => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const account = profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60);
+  const account = profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60);
   account.active = active;
   account.exhaustedUntil = null;
   if (account.rateLimits === null || account.rateLimits.rateLimits.secondary === null) {
@@ -225,7 +225,7 @@ it.each([
 
 it("prefers the exact metered Pro tier over the coarse account summary", () => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const account = profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60);
+  const account = profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60);
   if (account.rateLimits === null) {
     throw new Error("rate-limit fixture is missing");
   }
@@ -239,7 +239,7 @@ it("prefers the exact metered Pro tier over the coarse account summary", () => {
 
 it("renders Add account as the final compact list row", () => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const account = profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60);
+  const account = profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60);
   const accountPool = snapshot(account);
   const view = render(
     <AccountPoolEditor
@@ -263,14 +263,14 @@ it("renders Add account as the final compact list row", () => {
   );
 
   const buttons = view.getAllByRole("button");
-  expect(buttons.at(-1)?.props.testID).toBe("add-pool-account");
+  expect(buttons.at(-1)?.props["testID"]).toBe("add-pool-account");
   expect(view.getByTestId("add-pool-account")).toHaveStyle({ height: 56 });
   // An older Companion does not name the pool's provider.
   expect(view.getByText("Add account")).toBeTruthy();
 });
 
 function poolEditor(capabilities: readonly string[]) {
-  const accountPool = snapshot(profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60));
+  const accountPool = snapshot(profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60));
   const value = parseAgentProvidersResult({
     hostCapabilities: {},
     providers: [
@@ -294,7 +294,9 @@ function poolEditor(capabilities: readonly string[]) {
       },
     ],
   });
-  if (value === null) throw new Error("fixture must parse");
+  if (value === null) {
+    throw new Error("fixture must parse");
+  }
   const state$ = observable<Record<string, AgentProvidersState>>({
     server: { status: "ready", value },
   });
@@ -336,7 +338,7 @@ it("shows no pool when no provider declares one", () => {
 
 it("omits the inner ring and five-hour detail when that limit is unavailable", () => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const account = profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60);
+  const account = profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60);
   if (account.rateLimits === null) {
     throw new Error("rate-limit fixture is missing");
   }
@@ -352,7 +354,7 @@ it("omits the inner ring and five-hour detail when that limit is unavailable", (
 
 it("uses the selected banked reset through the account-pool capability", () => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const account = profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60);
+  const account = profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60);
   const onConsumeResetCredit = jest.fn(() =>
     Promise.resolve({ accountPool: snapshot(account), outcome: "reset" as const }),
   );
@@ -384,12 +386,12 @@ it("uses the selected banked reset through the account-pool capability", () => {
 
 it("does not offer Use for an expired banked reset", () => {
   jest.useFakeTimers().setSystemTime(NOW);
-  const account = profile(Math.floor(NOW / 1_000) + 7 * 24 * 60 * 60);
+  const account = profile(Math.floor(NOW / 1000) + 7 * 24 * 60 * 60);
   const credits = account.rateLimits?.rateLimitResetCredits?.credits;
   if (credits === null || credits === undefined || credits[2] === undefined) {
     throw new Error("banked reset fixture is missing");
   }
-  credits[2].expiresAt = Math.floor(NOW / 1_000) - 1;
+  credits[2].expiresAt = Math.floor(NOW / 1000) - 1;
   const { view } = renderRow(account);
 
   fireEvent.press(view.getByTestId("account-profile-account"));
@@ -401,14 +403,14 @@ it("does not offer Use for an expired banked reset", () => {
 
 it("tells an account the server cannot use without expanding it, and hides its saved limits", () => {
   const account = {
-    ...profile(Math.floor(NOW / 1_000) + 3_600),
+    ...profile(Math.floor(NOW / 1000) + 3600),
     exhaustedUntil: null,
     rateLimitsError: "account pool storage failed: invalid auth.json",
   };
   const { view } = renderRow(account);
   const row = view.getByTestId("account-profile-account");
-  expect(row.props.accessibilityLabel).toContain("Account unavailable");
-  expect(row.props.accessibilityLabel).toContain("Limits unavailable");
+  expect(row.props["accessibilityLabel"]).toContain("Account unavailable");
+  expect(row.props["accessibilityLabel"]).toContain("Limits unavailable");
   expect(view.getByText(/^Unavailable · Pro · Primary/u)).toBeOnTheScreen();
   expect(view.getByTestId("account-status-account")).toHaveStyle({ backgroundColor: colors.red });
   // Twelve-day-old figures are not drawn as current shares.

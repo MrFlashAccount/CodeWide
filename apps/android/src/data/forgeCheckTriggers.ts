@@ -194,10 +194,10 @@ async function launch(
     });
     const result = decodeOrNull(() => {
       const ack = record(raw, "result");
-      nonEmptyText(ack.runId, "runId");
+      nonEmptyText(ack["runId"], "runId");
       return {
-        message: optionalText(ack.message, "message"),
-        openUrl: optionalText(ack.openUrl ?? null, "openUrl"),
+        message: optionalText(ack["message"], "message"),
+        openUrl: optionalText(ack["openUrl"] ?? null, "openUrl"),
       };
     });
     if (result === null) {
@@ -272,7 +272,7 @@ const CHECK_KEY_FROM_END = -2;
 function receiptOf(mutation: Mutation): TriggerRun | null {
   const actionId = mutation.options.mutationKey?.at(-1);
   const checkId = mutation.options.mutationKey?.at(CHECK_KEY_FROM_END);
-  const label = mutation.meta?.triggerLabel;
+  const label = mutation.meta?.["triggerLabel"];
   if (typeof actionId !== "string" || typeof label !== "string" || typeof checkId !== "string") {
     return null;
   }

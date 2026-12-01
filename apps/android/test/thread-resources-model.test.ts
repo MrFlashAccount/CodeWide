@@ -5,20 +5,20 @@ import type { ThreadResourcesRow } from "../src/data/workspace-resource-database
 
 function row(id: string, updatedAt: number): ThreadResourcesRow {
   return {
-    id,
     connectionId: "server",
-    threadId: id,
+    error: null,
+    id,
     status: "ready",
+    threadId: id,
+    updatedAt,
     value: {
-      threadId: id,
-      revision: `${updatedAt}`,
+      attachments: [],
+      changes: [],
       changeScope: "session",
       changeScopes: ["session"],
-      changes: [],
-      attachments: [],
+      revision: `${updatedAt}`,
+      threadId: id,
     },
-    error: null,
-    updatedAt,
   };
 }
 
@@ -53,9 +53,15 @@ describe("Legend thread resources model", () => {
 
   it("keeps the ready value while a new connection revision refreshes", async () => {
     const model = createThreadResourcesModel();
-    await model.resource("one", "syncing", async () => model.put(row("one", 1))).peek();
+    await model
+      .resource("one", "syncing", async () => {
+        model.put(row("one", 1));
+      })
+      .peek();
     let resolveRefresh!: () => void;
-    const refresh = new Promise<void>((resolve) => { resolveRefresh = resolve; });
+    const refresh = new Promise<void>((resolve) => {
+      resolveRefresh = resolve;
+    });
 
     model.resource("one", "live", async () => {
       await refresh;
@@ -64,7 +70,9 @@ describe("Legend thread resources model", () => {
 
     expect(model.get("one")?.updatedAt).toBe(1);
     resolveRefresh();
-    await vi.waitFor(() => expect(model.get("one")?.updatedAt).toBe(2));
+    await vi.waitFor(() => {
+      expect(model.get("one")?.updatedAt).toBe(2);
+    });
   });
 
   it("reconciles equal resource content across refresh rows", () => {

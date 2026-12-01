@@ -42,7 +42,11 @@ it("navigates to the canonical linked-thread destination through the parent tabs
   });
 
   expect(mockNavigate).toHaveBeenCalledWith({
-    params: { connectionId: "server", threadId: "linked-thread", reviewPullRequest: fixturePullRequest() },
+    params: {
+      connectionId: "server",
+      reviewPullRequest: fixturePullRequest(),
+      threadId: "linked-thread",
+    },
     pathname: "/threads/[connectionId]/[threadId]",
   });
 });

@@ -54,7 +54,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 });
 // WHY: Non-Android resolution still requires the external community sheet to be inert in Node.
 jest.mock("@expo/ui/community/bottom-sheet", () => {
-  const { View: NativeView, ScrollView } =
+  const { ScrollView, View: NativeView } =
     jest.requireActual<typeof import("react-native")>("react-native");
   return {
     BottomSheet: ({ children }: { children: ReactNode }) => <NativeView>{children}</NativeView>,
@@ -88,10 +88,12 @@ jest.mock("../src/features/workspace/createWorkspaceFeatures", () => ({
   workspaceFeatures: {
     composer: { sendText: (...args: unknown[]) => mockSendText(...args) },
     projects: {
-      addProject: async () => Promise.reject(new Error("not part of this test")),
-      listProjects: async () => Promise.resolve([]),
-      readDirectory: async () => Promise.resolve([]),
-      readProjectHome: async () => Promise.resolve("/home/me"),
+      addProject: async () => {
+        throw new Error("not part of this test");
+      },
+      listProjects: async () => [],
+      readDirectory: async () => [],
+      readProjectHome: async () => "/home/me",
     },
     pullRequestDetail: {
       ensureReviewChat: (...args: unknown[]) => mockEnsureReviewChat(...args),
@@ -109,7 +111,6 @@ jest.mock("../src/features/conversation/ConversationWorkspace", () => ({
     destination,
     onClose,
   }: {
-    readonly onClose: () => void;
     readonly destination:
       | { readonly kind: "thread" }
       | {
@@ -117,6 +118,7 @@ jest.mock("../src/features/conversation/ConversationWorkspace", () => ({
           readonly draft: { readonly cwd: string | null; readonly id: string };
           readonly kind: "draft";
         };
+    readonly onClose: () => void;
   }) =>
     destination.kind !== "draft" || destination.admission.kind !== "hosted" ? null : (
       <MockHostedDraft
@@ -167,7 +169,7 @@ jest.mock("../src/services/workspace/workspaceRouteResources", () => ({
     },
     openBrowser: () => undefined,
     pendingRequests: [],
-    recovery: { createUnsupportedFixThread: async () => Promise.resolve() },
+    recovery: { createUnsupportedFixThread: async () => {} },
     runtime: { threadSummaries: null },
     viewportWidth: 1600,
   }),
@@ -242,8 +244,8 @@ function MockHostedDraft({
 function selectedRowTitles(view: ReturnType<typeof render>): string[] {
   return view
     .UNSAFE_getAllByType(AppListRow)
-    .filter((row) => row.props.selected === true)
-    .map((row) => String(row.props.title));
+    .filter((row) => row.props["selected"] === true)
+    .map((row) => String(row.props["title"]));
 }
 
 const suggested = {
@@ -367,7 +369,7 @@ it("opens an existing chat directly, without a draft or a suggestion request", (
 });
 
 it("holds a scenario without a chat in the draft and starts it in the confirmed project", async () => {
-  const start = jest.fn(async (_path: string) => Promise.resolve("scenario-thread"));
+  const start = jest.fn(async (_path: string) => "scenario-thread");
   routeScreenScenario.request = {
     candidates: [{ path: "/work/widget-pr", reason: "pullRequestBranch" }],
     label: "Review PR",
@@ -394,7 +396,7 @@ it("holds a scenario without a chat in the draft and starts it in the confirmed 
 
 it("keeps a scenario's start disabled until a project is chosen, and keeps a refusal in the draft", async () => {
   const start = jest
-    .fn(async (_path: string) => Promise.resolve("scenario-thread"))
+    .fn(async (_path: string) => "scenario-thread")
     .mockRejectedValueOnce(new Error("the workspace is not a project or a known thread directory"));
   routeScreenScenario.request = { candidates: [], label: "Address comments", start };
   const view = render(<PullRequestRoute tab="overview" />);
@@ -430,7 +432,7 @@ it("keeps a scenario's start disabled until a project is chosen, and keeps a ref
 });
 
 it("discards a waiting scenario when the draft closes", async () => {
-  const start = jest.fn(async (_path: string) => Promise.resolve("scenario-thread"));
+  const start = jest.fn(async (_path: string) => "scenario-thread");
   routeScreenScenario.request = {
     candidates: [{ path: "/work/widget-pr", reason: "pullRequestBranch" }],
     label: "Review PR",

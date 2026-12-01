@@ -2,12 +2,12 @@ import { expect, it, vi } from "vitest";
 import { readTerminalCommand } from "../src/data/readTerminalCommand";
 
 const item = {
-  id: "command",
-  type: "commandExecution",
-  command: "watch",
-  status: "completed",
   aggregatedOutput: "all output",
+  command: "watch",
   exitCode: 0,
+  id: "command",
+  status: "completed",
+  type: "commandExecution",
 };
 const signal = new AbortController().signal;
 
@@ -15,11 +15,11 @@ it("finds a completed command outside the visible history window without reading
   const call = vi
     .fn()
     .mockResolvedValueOnce({
-      data: [{ id: "recent", status: "completed", items: [] }],
+      data: [{ id: "recent", items: [], status: "completed" }],
       nextCursor: "older",
     })
     .mockResolvedValueOnce({
-      data: [{ id: "origin", status: "completed", items: [item] }],
+      data: [{ id: "origin", items: [item], status: "completed" }],
       nextCursor: null,
     });
   expect(
@@ -41,7 +41,7 @@ it("finds a completed command outside the visible history window without reading
 it("does not mistake an incomplete item or missing output for a completed history result", async () => {
   for (const items of [[], [{ ...item, status: "inProgress" }]]) {
     const call = vi.fn(async () => ({
-      data: [{ id: "turn", status: "completed", items }],
+      data: [{ id: "turn", items, status: "completed" }],
       nextCursor: null,
     }));
     expect(

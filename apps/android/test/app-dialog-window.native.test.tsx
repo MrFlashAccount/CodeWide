@@ -27,10 +27,10 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   );
   return {
     AlertDialog: MaterialAlertDialog,
-    Host: ({ children }: { children: ReactNode }) => <View>{children}</View>,
     BasicAlertDialog: ({ children }: { children: ReactNode; onDismissRequest(): void }) => (
       <View>{children}</View>
     ),
+    Host: ({ children }: { children: ReactNode }) => <View>{children}</View>,
     RNHostView: ({ children }: { children: ReactNode; matchContents: boolean }) => (
       <View>{children}</View>
     ),
@@ -44,13 +44,13 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 });
 
 const request: AppDialogRequest = {
-  title: "Download failed",
-  message: "Storage write failed",
   actions: [
-    { text: "Cancel", style: "cancel" },
+    { style: "cancel", text: "Cancel" },
     { text: "Retry" },
-    { text: "Delete", style: "destructive" },
+    { style: "destructive", text: "Delete" },
   ],
+  message: "Storage write failed",
+  title: "Download failed",
 };
 
 afterEach(() => jest.restoreAllMocks());
@@ -60,7 +60,9 @@ it("copies the diagnostic without closing the error window and suppresses duplic
   const copy = jest.spyOn(Clipboard, "setStringAsync").mockImplementation(
     () =>
       new Promise<boolean>((resolve) => {
-        complete = () => resolve(true);
+        complete = () => {
+          resolve(true);
+        };
       }),
   );
   const onAction = jest.fn();
@@ -69,16 +71,18 @@ it("copies the diagnostic without closing the error window and suppresses duplic
   const view = render(
     <AppDialogSurface
       isOpen
-      request={{ ...request, diagnostic }}
       onAction={onAction}
       onDismiss={onDismiss}
+      request={{ ...request, diagnostic }}
     />,
   );
   fireEvent.press(view.getByRole("button", { name: "Copy error" }));
   fireEvent.press(view.getByRole("button", { name: "Copy error" }));
   expect(copy).toHaveBeenCalledTimes(1);
   expect(copy).toHaveBeenCalledWith(diagnostic);
-  await act(async () => complete());
+  await act(async () => {
+    complete();
+  });
   expect(view.getByText("Copied")).toBeVisible();
   expect(onAction).not.toHaveBeenCalled();
   expect(onDismiss).not.toHaveBeenCalled();
@@ -93,15 +97,19 @@ it("keeps the report and retry available if the clipboard fails", async () => {
   const view = render(
     <AppDialogSurface
       isOpen
-      request={{ ...request, diagnostic: "EBADF stack" }}
       onAction={jest.fn()}
       onDismiss={jest.fn()}
+      request={{ ...request, diagnostic: "EBADF stack" }}
     />,
   );
   fireEvent.press(view.getByRole("button", { name: "Copy error" }));
-  await waitFor(() => expect(view.getByText("Could not copy. Tap to retry.")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("Could not copy. Tap to retry.")).toBeVisible();
+  });
   fireEvent.press(view.getByRole("button", { name: "Copy error" }));
-  await waitFor(() => expect(view.getByText("Copied")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("Copied")).toBeVisible();
+  });
   expect(copy).toHaveBeenLastCalledWith("EBADF stack");
 });
 
@@ -109,10 +117,10 @@ it("places the complete error and every action inside a native dialog window", (
   const onAction = jest.fn();
   const onDismiss = jest.fn();
   const view = render(
-    <AppDialogSurface isOpen request={request} onAction={onAction} onDismiss={onDismiss} />,
+    <AppDialogSurface isOpen onAction={onAction} onDismiss={onDismiss} request={request} />,
   );
   const window = view.UNSAFE_getByType(BasicAlertDialog);
-  expect(window.findByType(RNHostView).props.matchContents).toBe(true);
+  expect(window.findByType(RNHostView).props["matchContents"]).toBe(true);
   expect(view.getByText(request.title)).toBeVisible();
   expect(view.getByText("Storage write failed")).toBeVisible();
   for (const action of request.actions) {
@@ -157,23 +165,23 @@ it("removes the native window on dismissal and can show a later request", () => 
   const onAction = jest.fn();
   const onDismiss = jest.fn();
   const view = render(
-    <AppDialogSurface isOpen={false} request={request} onAction={onAction} onDismiss={onDismiss} />,
+    <AppDialogSurface isOpen={false} onAction={onAction} onDismiss={onDismiss} request={request} />,
   );
   expect(view.UNSAFE_queryAllByType(BasicAlertDialog)).toHaveLength(0);
   view.rerender(
-    <AppDialogSurface isOpen request={request} onAction={onAction} onDismiss={onDismiss} />,
+    <AppDialogSurface isOpen onAction={onAction} onDismiss={onDismiss} request={request} />,
   );
   expect(view.UNSAFE_queryAllByType(BasicAlertDialog)).toHaveLength(1);
   view.rerender(
-    <AppDialogSurface isOpen={false} request={request} onAction={onAction} onDismiss={onDismiss} />,
+    <AppDialogSurface isOpen={false} onAction={onAction} onDismiss={onDismiss} request={request} />,
   );
   expect(view.UNSAFE_queryAllByType(BasicAlertDialog)).toHaveLength(0);
   view.rerender(
     <AppDialogSurface
       isOpen
-      request={{ title: "Saved", actions: [{ text: "OK" }] }}
       onAction={onAction}
       onDismiss={onDismiss}
+      request={{ actions: [{ text: "OK" }], title: "Saved" }}
     />,
   );
   expect(view.getByText("Saved")).toBeVisible();

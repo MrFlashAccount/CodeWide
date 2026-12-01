@@ -8,7 +8,7 @@ import {
   type ThreadListFabVisibility,
 } from "../src/features/threadList/threadListFabVisibility";
 
-const MAX_OFFSET = 2_000;
+const MAX_OFFSET = 2000;
 const START = 600;
 
 function scrollThrough(

@@ -14,24 +14,24 @@ type Turn = Thread["turns"][number];
 function turn(id: string, startedAt: number, clientId?: string): Turn {
   return {
     id,
+    items: clientId === undefined ? [] : [{ clientId, content: [], type: "userMessage" }],
     startedAt,
-    items: clientId === undefined ? [] : [{ type: "userMessage", clientId, content: [] }],
   } as unknown as Turn;
 }
 
 function delivery(commandId: string, createdAt: number): ProjectedThreadChatDelivery {
   return {
-    connectionId: "server",
+    attachments: [],
+    attempts: 1,
     commandId,
+    connectionId: "server",
+    createdAt,
+    lastError: "offline",
     method: "turn/start",
-    threadId: "thread",
+    state: "failed",
     targetCommandId: null,
     text: commandId,
-    attachments: [],
-    state: "failed",
-    attempts: 1,
-    lastError: "offline",
-    createdAt,
+    threadId: "thread",
     updatedAt: createdAt,
   };
 }
@@ -44,15 +44,15 @@ function canonicalTextTurn(
 ): Turn {
   return {
     ...turn(id, startedAt),
-    status: "inProgress",
     items: [
       {
-        type: "userMessage",
-        id: `${id}-user`,
         clientId,
-        content: [{ type: "text", text, text_elements: [] }],
+        content: [{ text, text_elements: [], type: "text" }],
+        id: `${id}-user`,
+        type: "userMessage",
       },
     ],
+    status: "inProgress",
   } as unknown as Turn;
 }
 
@@ -62,42 +62,42 @@ describe("thread chat timeline projection", () => {
     (itemsView) => {
       const pending = {
         ...delivery("client-start", 12_000),
-        state: "sending" as const,
         lastError: null,
+        state: "sending" as const,
       };
       const shell: Turn = {
-        id: "started",
-        itemsView,
-        status: "inProgress",
-        error: null,
-        startedAt: null,
         completedAt: null,
         durationMs: null,
+        error: null,
+        id: "started",
         items: [
-          { type: "reasoning", id: "reasoning", summary: [], content: [" "] },
+          { content: [" "], id: "reasoning", summary: [], type: "reasoning" },
           {
             delivery: null,
-            questions: null,
-            type: "agentMessage",
             id: "agent",
-            text: "",
-            phase: null,
             memoryCitation: null,
+            phase: null,
+            questions: null,
+            text: "",
+            type: "agentMessage",
           },
         ],
+        itemsView,
+        startedAt: null,
+        status: "inProgress",
       };
       const range = { includesEarliest: true, includesLatest: true };
       expect(projectResidentThreadTimeline([shell], [pending], range)).toEqual([
-        { kind: "delivery", delivery: pending },
+        { delivery: pending, kind: "delivery" },
       ]);
       const canonical: Turn = {
         ...shell,
         items: [
           {
-            type: "userMessage",
-            id: "user",
             clientId: pending.commandId,
-            content: [{ type: "text", text: pending.text, text_elements: [] }],
+            content: [{ text: pending.text, text_elements: [], type: "text" }],
+            id: "user",
+            type: "userMessage",
           },
           ...shell.items,
         ],
@@ -111,28 +111,28 @@ describe("thread chat timeline projection", () => {
   it("preserves real reasoning and tool activity while another prompt is sending", () => {
     const pending = { ...delivery("client-start", 12_000), state: "sending" as const };
     const active: Turn = {
-      id: "active",
-      itemsView: "full",
-      status: "inProgress",
-      error: null,
-      startedAt: 1,
       completedAt: null,
       durationMs: null,
+      error: null,
+      id: "active",
       items: [
-        { type: "reasoning", id: "reasoning", summary: ["Checking the result"], content: [] },
+        { content: [], id: "reasoning", summary: ["Checking the result"], type: "reasoning" },
       ],
+      itemsView: "full",
+      startedAt: 1,
+      status: "inProgress",
     };
     const range = { includesEarliest: true, includesLatest: true };
     expect(projectResidentThreadTimeline([active], [pending], range)).toContainEqual({
       kind: "turn",
       turn: active,
     });
-    const tool: Turn = { ...active, items: [{ type: "contextCompaction", id: "compaction" }] };
+    const tool: Turn = { ...active, items: [{ id: "compaction", type: "contextCompaction" }] };
     expect(projectResidentThreadTimeline([tool], [pending], range)).toContainEqual({
       kind: "turn",
       turn: tool,
     });
-    const failed: Turn = { ...active, status: "failed", items: [] };
+    const failed: Turn = { ...active, items: [], status: "failed" };
     expect(projectResidentThreadTimeline([failed], [pending], range)).toContainEqual({
       kind: "turn",
       turn: failed,
@@ -144,22 +144,22 @@ describe("thread chat timeline projection", () => {
     (startedAt) => {
       const pending = {
         ...delivery("client-start", 12_000),
-        state: "sending" as const,
         lastError: null,
+        state: "sending" as const,
       };
       const started: Turn = {
+        completedAt: null,
+        durationMs: null,
+        error: null,
         id: "started",
         items: [],
         itemsView: "full",
-        status: "inProgress",
-        error: null,
         startedAt,
-        completedAt: null,
-        durationMs: null,
+        status: "inProgress",
       };
       const range = { includesEarliest: true, includesLatest: true };
       expect(projectResidentThreadTimeline([started], [pending], range)).toEqual([
-        { kind: "delivery", delivery: pending },
+        { delivery: pending, kind: "delivery" },
       ]);
       // The same projection commit hands off to the canonical user row; only
       // then can its otherwise-empty response surface show Thinking / Running.
@@ -167,10 +167,10 @@ describe("thread chat timeline projection", () => {
         ...started,
         items: [
           {
-            type: "userMessage",
-            id: "user",
             clientId: pending.commandId,
-            content: [{ type: "text", text: pending.text, text_elements: [] }],
+            content: [{ text: pending.text, text_elements: [], type: "text" }],
+            id: "user",
+            type: "userMessage",
           },
         ],
       };
@@ -183,14 +183,14 @@ describe("thread chat timeline projection", () => {
 
   it("does not confuse unloaded running content with an empty started turn", () => {
     const unloaded: Turn = {
+      completedAt: null,
+      durationMs: null,
+      error: null,
       id: "unloaded",
       items: [],
       itemsView: "notLoaded",
-      status: "inProgress",
-      error: null,
       startedAt: 1,
-      completedAt: null,
-      durationMs: null,
+      status: "inProgress",
     };
     expect(
       projectResidentThreadTimeline([unloaded], [], {
@@ -204,7 +204,7 @@ describe("thread chat timeline projection", () => {
         includesEarliest: true,
         includesLatest: true,
       }),
-    ).toEqual([{ kind: "delivery", delivery: pending }]);
+    ).toEqual([{ delivery: pending, kind: "delivery" }]);
     const canonical = canonicalTextTurn("canonical", pending.text, 2, pending.commandId);
     expect(
       projectResidentThreadTimeline([unloaded, canonical], [pending], {
@@ -222,33 +222,33 @@ describe("thread chat timeline projection", () => {
     (includesLatest) => {
       const pending = {
         ...delivery("sending-now", 12_000),
-        state: "queued" as const,
         lastError: null,
+        state: "queued" as const,
       };
       const range = { includesEarliest: false, includesLatest };
       const history = [turn("history", 10)];
       const initial = projectResidentThreadTimeline(history, [pending], range);
       expect(initial).toContainEqual(
-        expect.objectContaining({ kind: "delivery", delivery: pending }),
+        expect.objectContaining({ delivery: pending, kind: "delivery" }),
       );
       const responding: Turn = {
         ...turn("responding", 13),
-        status: "inProgress",
         items: [
           {
             delivery: null,
-            questions: null,
-            type: "agentMessage",
             id: "answer",
-            text: "Streaming answer",
-            phase: "commentary",
             memoryCitation: null,
+            phase: "commentary",
+            questions: null,
+            text: "Streaming answer",
+            type: "agentMessage",
           },
         ],
+        status: "inProgress",
       };
       const streaming = projectResidentThreadTimeline([...history, responding], [pending], range);
       expect(streaming).toContainEqual(
-        expect.objectContaining({ kind: "delivery", delivery: pending }),
+        expect.objectContaining({ delivery: pending, kind: "delivery" }),
       );
       expect(streaming).toContainEqual(expect.objectContaining({ kind: "turn", turn: responding }));
       const canonical = canonicalTextTurn("responding", pending.text, 13, pending.commandId);
@@ -263,20 +263,20 @@ describe("thread chat timeline projection", () => {
   it.each(["queued", "sending", "companionAccepted", "appServerAccepted", "uncertain"] as const)(
     "does not compare local pending visibility to the server clock: %s",
     (state) => {
-      const pending = { ...delivery("local-clock-behind", 1_000), state, lastError: null };
+      const pending = { ...delivery("local-clock-behind", 1000), lastError: null, state };
       expect(
         projectResidentThreadTimeline([turn("server-clock-ahead", 10)], [pending], {
           includesEarliest: false,
           includesLatest: true,
         }),
-      ).toContainEqual(expect.objectContaining({ kind: "delivery", delivery: pending }));
+      ).toContainEqual(expect.objectContaining({ delivery: pending, kind: "delivery" }));
     },
   );
 
   it("orders delivery rows at their creation time inside the resident flow", () => {
     const timeline = projectResidentThreadTimeline(
       [turn("before", 1), turn("after", 3)],
-      [delivery("local", 2_000)],
+      [delivery("local", 2000)],
       { includesEarliest: true, includesLatest: true },
     );
 
@@ -288,7 +288,7 @@ describe("thread chat timeline projection", () => {
   it("does not inject an old failed delivery into an unrelated resident tail", () => {
     const timeline = projectResidentThreadTimeline(
       [turn("tail-1", 10), turn("tail-2", 11)],
-      [delivery("old-failure", 2_000), delivery("new-failure", 12_000)],
+      [delivery("old-failure", 2000), delivery("new-failure", 12_000)],
       { includesEarliest: false, includesLatest: true },
     );
 
@@ -300,7 +300,7 @@ describe("thread chat timeline projection", () => {
   it("lets the authoritative turn replace the matching client-id delivery", () => {
     const timeline = projectResidentThreadTimeline(
       [turn("authoritative", 2, "client-42")],
-      [delivery("client-42", 2_000)],
+      [delivery("client-42", 2000)],
       { includesEarliest: true, includesLatest: true },
     );
 
@@ -313,10 +313,10 @@ describe("thread chat timeline projection", () => {
       [canonicalTextTurn("authoritative", "Test", 2)],
       [
         {
-          ...delivery("client-42", 2_000),
-          text: "Test",
-          state: "appServerAccepted",
+          ...delivery("client-42", 2000),
           lastError: null,
+          state: "appServerAccepted",
+          text: "Test",
         },
       ],
       { includesEarliest: true, includesLatest: true },
@@ -326,8 +326,8 @@ describe("thread chat timeline projection", () => {
     expect(timeline).toContainEqual(expect.objectContaining({ kind: "turn" }));
     expect(timeline).toContainEqual(
       expect.objectContaining({
-        kind: "delivery",
         delivery: expect.objectContaining({ commandId: "client-42" }),
+        kind: "delivery",
       }),
     );
   });
@@ -341,21 +341,21 @@ describe("thread chat timeline projection", () => {
   it("keeps authored text that quotes or discusses an environment context block", () => {
     const quoted = {
       ...turn("quoted", 2),
-      status: "completed",
       items: [
         {
-          type: "userMessage",
-          id: "quoted-message",
           clientId: null,
           content: [
             {
-              type: "text",
               text: "'''<environment_context>internal</environment_context>''' вот такая штука видна",
               text_elements: [],
+              type: "text",
             },
           ],
+          id: "quoted-message",
+          type: "userMessage",
         },
       ],
+      status: "completed",
     } as unknown as Turn;
 
     expect(
@@ -370,47 +370,47 @@ describe("thread chat timeline projection", () => {
 describe("thread chat metadata projection", () => {
   it("updates mutable metadata without replacing sealed turn content", () => {
     const turns = [
-      { id: "turn", status: "completed", items: [{ type: "agentMessage", text: "immutable" }] },
+      { id: "turn", items: [{ text: "immutable", type: "agentMessage" }], status: "completed" },
     ];
     const thread = {
-      id: "thread",
-      name: "Old name",
-      preview: "Old preview",
-      cwd: "/old",
-      updatedAt: 1,
-      recencyAt: 1,
-      status: { type: "idle" },
-      parentThreadId: null,
       agentNickname: null,
       agentRole: null,
+      cwd: "/old",
+      id: "thread",
+      name: "Old name",
+      parentThreadId: null,
+      preview: "Old preview",
+      recencyAt: 1,
+      status: { type: "idle" },
       turns,
+      updatedAt: 1,
     } as unknown as Thread;
     const summary = {
-      connectionId: "server",
-      remoteThreadId: "thread",
-      name: "Renamed",
-      preview: "Fresh preview",
-      cwd: "/new",
-      updatedAt: 5,
-      recencyAt: 6,
-      status: { type: "active", activeFlags: [] },
-      parentThreadId: "parent",
       agentNickname: "worker",
       agentRole: "explorer",
+      connectionId: "server",
+      cwd: "/new",
+      name: "Renamed",
+      parentThreadId: "parent",
+      preview: "Fresh preview",
+      recencyAt: 6,
+      remoteThreadId: "thread",
+      status: { activeFlags: [], type: "active" },
+      updatedAt: 5,
     } as StoredThreadSummary;
 
     const result = applyThreadSummaryMetadata(thread, summary);
 
     expect(result).toMatchObject({
-      name: "Renamed",
-      preview: "Fresh preview",
-      cwd: "/new",
-      updatedAt: 5,
-      recencyAt: 6,
-      status: { type: "idle" },
-      parentThreadId: "parent",
       agentNickname: "worker",
       agentRole: "explorer",
+      cwd: "/new",
+      name: "Renamed",
+      parentThreadId: "parent",
+      preview: "Fresh preview",
+      recencyAt: 6,
+      status: { type: "idle" },
+      updatedAt: 5,
     });
     expect(result.turns).toBe(thread.turns);
     expect(applyThreadSummaryMetadata(thread, summary)).toBe(result);

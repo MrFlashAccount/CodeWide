@@ -15,11 +15,11 @@ jest.mock("../src/data/remoteProjectCatalogCache", () => ({
   remoteProjectCatalogCache: { read: async () => [], write: async () => undefined },
 }));
 jest.mock("@expo/ui/community/bottom-sheet", () => {
-  const { View, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { ScrollView, View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     BottomSheet: ({ children }: { children: ReactNode }) => <View>{children}</View>,
-    BottomSheetView: View,
     BottomSheetScrollView: ScrollView,
+    BottomSheetView: View,
   };
 });
 
@@ -35,8 +35,12 @@ it("publishes pin/unpin acknowledgements to mounted management and sidebar consu
   let mutation = Promise.withResolvers<{ project: RemoteProject }>();
   const session = { rpc: jest.fn(), stop: jest.fn() };
   const rpc = jest.fn(async (_session, method) => {
-    if (method === "companion/project/list") return { data: [serverSnapshot] };
-    if (method === "companion/project/add") return mutation.promise;
+    if (method === "companion/project/list") {
+      return { data: [serverSnapshot] };
+    }
+    if (method === "companion/project/add") {
+      return mutation.promise;
+    }
     throw new Error("Unexpected project RPC");
   });
   const commands = createProjectsWorkspaceAdapter({
@@ -78,7 +82,9 @@ it("publishes pin/unpin acknowledgements to mounted management and sidebar consu
           accessibilityLabel="Toggle first project"
           onPress={() => {
             const project = management.availableSidebarProjects[0];
-            if (project !== undefined) void management.toggleSidebarProject(project);
+            if (project !== undefined) {
+              void management.toggleSidebarProject(project);
+            }
           }}
         >
           <Text>Toggle</Text>
@@ -87,7 +93,9 @@ it("publishes pin/unpin acknowledgements to mounted management and sidebar consu
           accessibilityLabel="Unpin first project"
           onPress={() => {
             const project = sidebar.pinnedSidebarProjects[0];
-            if (project !== undefined) void sidebar.sidebarProjectActions.unpin(project);
+            if (project !== undefined) {
+              void sidebar.sidebarProjectActions.unpin(project);
+            }
           }}
         >
           <Text>Unpin</Text>
@@ -109,12 +117,16 @@ it("publishes pin/unpin acknowledgements to mounted management and sidebar consu
     );
   }
   const view = render(<Harness state="live" />);
-  await waitFor(() => expect(view.getByText("Repo")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("Repo")).toBeVisible();
+  });
   expect(view.queryByText("Pinned")).toBeNull();
   fireEvent.press(view.getByLabelText("Toggle first project"));
   expect(view.queryByText("Pinned")).toBeNull();
   const pinned = { ...initial, lastUsedAt: 2, pinned: true };
-  await act(async () => mutation.resolve({ project: pinned }));
+  await act(async () => {
+    mutation.resolve({ project: pinned });
+  });
   expect(view.getByText("Pinned")).toBeVisible();
   expect(view.getByTestId("sidebar-pins")).toHaveTextContent("Repo");
   expect(rpc).toHaveBeenCalledWith(session, "companion/project/add", {
@@ -123,25 +135,35 @@ it("publishes pin/unpin acknowledgements to mounted management and sidebar consu
     pinned: true,
   });
 
-  await act(async () => view.rerender(<Harness state="syncing" />));
+  await act(async () => {
+    view.rerender(<Harness state="syncing" />);
+  });
   expect(view.getByText("Pinned")).toBeVisible();
   expect(view.getByTestId("sidebar-pins")).toHaveTextContent("Repo");
   serverSnapshot = pinned;
-  await act(async () => view.rerender(<Harness state="live" />));
+  await act(async () => {
+    view.rerender(<Harness state="live" />);
+  });
   mutation = Promise.withResolvers<{ project: RemoteProject }>();
   fireEvent.press(view.getByLabelText("Unpin first project"));
   expect(view.getByText("Pinned")).toBeVisible();
   const unpinned = { ...pinned, lastUsedAt: 3, pinned: false };
-  await act(async () => mutation.resolve({ project: unpinned }));
+  await act(async () => {
+    mutation.resolve({ project: unpinned });
+  });
   expect(view.queryByText("Pinned")).toBeNull();
-  expect(view.getByTestId("sidebar-pins").props.children).toBe("");
+  expect(view.getByTestId("sidebar-pins").props["children"]).toBe("");
   expect(rpc).toHaveBeenCalledWith(session, "companion/project/add", {
     name: "Repo",
     path: "/repo",
     pinned: false,
   });
-  await act(async () => view.rerender(<Harness state="syncing" />));
+  await act(async () => {
+    view.rerender(<Harness state="syncing" />);
+  });
   expect(view.queryByText("Pinned")).toBeNull();
   serverSnapshot = unpinned;
-  await act(async () => view.rerender(<Harness state="live" />));
+  await act(async () => {
+    view.rerender(<Harness state="live" />);
+  });
 });

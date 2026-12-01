@@ -216,8 +216,8 @@ describe("V1 feature gate coverage", () => {
           }),
           expect.objectContaining({
             from: "src/features/forbidden/private.ts",
-            to: "src/features/projects/privateSession.ts",
             rule: expect.objectContaining({ name: "v1-projects-private-modules-stay-local" }),
+            to: "src/features/projects/privateSession.ts",
           }),
           expect.objectContaining({
             from: "src/features/search/forbiddenFacade.ts",
@@ -227,23 +227,23 @@ describe("V1 feature gate coverage", () => {
           }),
           expect.objectContaining({
             from: "src/data/forbidden.ts",
-            to: "src/features/allowed/contracts.ts",
             rule: expect.objectContaining({ name: "v1-lower-owners-do-not-import-features" }),
+            to: "src/features/allowed/contracts.ts",
           }),
           expect.objectContaining({
             from: "src/native/forbidden.ts",
-            to: "src/features/allowed/contracts.ts",
             rule: expect.objectContaining({ name: "v1-lower-owners-do-not-import-features" }),
+            to: "src/features/allowed/contracts.ts",
           }),
           expect.objectContaining({
             from: "src/features/forbidden/v2.ts",
-            to: "src/v2/contract.ts",
             rule: expect.objectContaining({ name: "v1-does-not-import-v2" }),
+            to: "src/v2/contract.ts",
           }),
           expect.objectContaining({
             from: "app/legacy.tsx",
-            to: "src/v2/contract.ts",
             rule: expect.objectContaining({ name: "v1-does-not-import-v2" }),
+            to: "src/v2/contract.ts",
           }),
           expect.objectContaining({
             from: "src/features/cycle/a.ts",
@@ -251,22 +251,22 @@ describe("V1 feature gate coverage", () => {
           }),
           expect.objectContaining({
             from: "src/features/forbidden/root.ts",
-            to: "src/CodeWideScreen.tsx",
             rule: expect.objectContaining({ name: "v1-features-do-not-import-root-composition" }),
+            to: "src/CodeWideScreen.tsx",
           }),
           expect.objectContaining({
             from: "src/features/conversation/timeline/forbiddenGoal.tsx",
-            to: "src/features/goal/ThreadGoalChip.tsx",
             rule: expect.objectContaining({
               name: "v1-conversation-core-read-owners-do-not-import-feature-composition",
             }),
+            to: "src/features/goal/ThreadGoalChip.tsx",
           }),
           expect.objectContaining({
             from: "src/features/conversation/turns/forbiddenRequest.tsx",
-            to: "src/features/requests/RequestFeature.tsx",
             rule: expect.objectContaining({
               name: "v1-conversation-core-read-owners-do-not-import-feature-composition",
             }),
+            to: "src/features/requests/RequestFeature.tsx",
           }),
           expect.objectContaining({
             from: "src/services/forbidden/router.ts",
@@ -314,7 +314,7 @@ describe("V1 feature gate coverage", () => {
         ]),
       );
     } finally {
-      rmSync(fixture, { recursive: true, force: true });
+      rmSync(fixture, { force: true, recursive: true });
     }
   });
 });

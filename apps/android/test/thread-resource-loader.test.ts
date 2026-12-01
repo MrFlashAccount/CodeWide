@@ -14,14 +14,14 @@ const session: RpcClient = {
 function harness(respond: (method: string, params: unknown) => Promise<unknown>) {
   const rows = new Map<string, ThreadResourcesRow>();
   const resources: ReturnType<ThreadResourceAuthority["getResources"]> = {
-    threadResources: { get: (id) => rows.get(id) },
     putThreadResources: (row) => rows.set(row.id, { ...row, updatedAt: 1 }),
+    threadResources: { get: (id) => rows.get(id) },
   };
   const loader = createThreadResourceLoader({
     getResources: () => resources,
     getSession: () => session,
     readRecencyAt: async () => null,
-    rpcAfterAttach: async (_session, method, params) => await respond(method, params),
+    rpcAfterAttach: async (_session, method, params) => respond(method, params),
   });
   return { loader, rows };
 }
@@ -32,14 +32,14 @@ describe("V1 shared thread resource loader", () => {
     const calls: string[] = [];
     const { loader } = harness(async (method) => {
       calls.push(method);
-      return await response.promise;
+      return response.promise;
     });
     const first = loader.loadThreadResources("server", "thread");
     const duplicate = loader.loadThreadResources("server", "thread");
     const changes = loader.loadThreadResources("server", "thread", undefined, "changes");
     await Promise.resolve();
     expect(calls).toEqual(["companion/threadResources/read"]);
-    response.resolve({ threadId: "thread", revision: "r1", changes: [], attachments: [] });
+    response.resolve({ attachments: [], changes: [], revision: "r1", threadId: "thread" });
     const value = await first;
     expect(await duplicate).toBe(value);
     expect(await changes).toBe(value);
@@ -50,8 +50,10 @@ describe("V1 shared thread resource loader", () => {
     let calls = 0;
     const failure = new Error("resource unavailable");
     const { loader, rows } = harness(async () => {
-      if (++calls === 1) throw failure;
-      return { threadId: "thread", revision: "recovered", changes: [] };
+      if (++calls === 1) {
+        throw failure;
+      }
+      return { changes: [], revision: "recovered", threadId: "thread" };
     });
     await expect(loader.loadThreadResources("server", "thread", undefined, "changes")).rejects.toBe(
       failure,
@@ -73,9 +75,9 @@ describe("V1 shared thread resource loader", () => {
       requests.push({ method, params });
       return {
         attachments: [],
+        changes: [],
         changeScope: "branch",
         changeScopes: ["session", "lastTurn", "staged", "unstaged", "branch"],
-        changes: [],
         revision: "branch-r1",
         threadId: "thread",
       };

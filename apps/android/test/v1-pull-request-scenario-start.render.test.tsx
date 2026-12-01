@@ -55,8 +55,9 @@ function catalog() {
   return parsed;
 }
 
-const neverDeferred: DeferReviewChatScenario = async () =>
-  Promise.reject(new Error("a live review chat needs no draft"));
+const neverDeferred: DeferReviewChatScenario = async () => {
+  throw new Error("a live review chat needs no draft");
+};
 
 function renderActions(
   startScenario: PullRequestDetailWorkspaceCapabilities["startScenario"],
@@ -176,17 +177,15 @@ function firstAction(actions: ReturnType<typeof catalog>["actions"]) {
 it("defers a scenario without a review chat to the draft, then starts it in the confirmed project", async () => {
   const startScenario = jest.fn<ReturnType<StartScenario>, Parameters<StartScenario>>(
     async (_target, request) =>
-      Promise.resolve(
-        request.target.workspace.kind === "ask"
-          ? {
-              candidates: [
-                { path: "/work/widget-pr", reason: "pullRequestBranch" },
-                { path: "/work/widget", reason: "repository" },
-              ],
-              kind: "needsWorkspace",
-            }
-          : { created: true, kind: "started", threadId: canonicalThread },
-      ),
+      request.target.workspace.kind === "ask"
+        ? {
+            candidates: [
+              { path: "/work/widget-pr", reason: "pullRequestBranch" },
+              { path: "/work/widget", reason: "repository" },
+            ],
+            kind: "needsWorkspace",
+          }
+        : { created: true, kind: "started", threadId: canonicalThread },
   );
   const offered: unknown[] = [];
   const defer: DeferReviewChatScenario = async ({ candidates, label, start }) => {
@@ -223,11 +222,12 @@ it("defers a scenario without a review chat to the draft, then starts it in the 
 });
 
 it("leaves everything unchanged when the review-chat draft is dismissed", async () => {
-  const startScenario = jest.fn<ReturnType<StartScenario>, Parameters<StartScenario>>(async () =>
-    Promise.resolve({ candidates: [], kind: "needsWorkspace" }),
-  );
+  const startScenario = jest.fn<ReturnType<StartScenario>, Parameters<StartScenario>>(async () => ({
+    candidates: [],
+    kind: "needsWorkspace",
+  }));
   const defer = jest.fn<ReturnType<DeferReviewChatScenario>, Parameters<DeferReviewChatScenario>>(
-    async () => Promise.resolve(null),
+    async () => null,
   );
   const { actions, hook, model, onOpenThread } = renderActions(startScenario, defer);
 

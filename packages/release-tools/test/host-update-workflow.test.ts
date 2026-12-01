@@ -27,9 +27,9 @@ describe("host-update release trust", () => {
     );
     expect(macosRelease).toContain("HOST_UPDATE_P256_PUBLIC_KEY_SPKI:\n        required: true");
 
-    const buildStep = macosRelease.match(
-      /- name: Build ARM64 release app\n(?<body>[\s\S]*?)(?=\n      - name:)/,
-    )?.groups?.body;
+    const buildStep = /- name: Build ARM64 release app\n(?<body>[\s\S]*?)(?=\n {6}- name:)/.exec(
+      macosRelease,
+    )?.groups?.["body"];
     expect(buildStep).toBeDefined();
     expect(buildStep).toContain(
       "CODEWIDE_HOST_UPDATE_SIGNING_PUBLIC_KEY_SPKI: ${{ secrets.HOST_UPDATE_P256_PUBLIC_KEY_SPKI }}",
@@ -42,9 +42,9 @@ describe("host-update release trust", () => {
   it("keeps the host-update private signing key out of the macOS artifact build", () => {
     const releaseSet = readWorkflow("release-set.yml");
     const macosRelease = readWorkflow("macos-release.yml");
-    const buildStep = macosRelease.match(
-      /- name: Build ARM64 release app\n(?<body>[\s\S]*?)(?=\n      - name:)/,
-    )?.groups?.body;
+    const buildStep = /- name: Build ARM64 release app\n(?<body>[\s\S]*?)(?=\n {6}- name:)/.exec(
+      macosRelease,
+    )?.groups?.["body"];
 
     expect(buildStep).toBeDefined();
     expect(buildStep).not.toContain("HOST_UPDATE_P256_PRIVATE_KEY");
@@ -59,9 +59,9 @@ describe("host-update release trust", () => {
     const linuxRelease = readWorkflow("companion-linux-release.yml");
     const bundleBuilder = readRepoFile("scripts/build-companion-linux");
     const installerTest = readRepoFile("scripts/install-companion.test.sh");
-    const buildStep = linuxRelease.match(
-      /- name: Build portable bundle\n(?<body>[\s\S]*?)(?=\n      - name:)/,
-    )?.groups?.body;
+    const buildStep = /- name: Build portable bundle\n(?<body>[\s\S]*?)(?=\n {6}- name:)/.exec(
+      linuxRelease,
+    )?.groups?.["body"];
 
     expect(releaseSet).toContain(
       "host_update_key_id: ${{ vars.HOST_UPDATE_SIGNING_KEY_ID || 'host-update-v1' }}",
@@ -113,9 +113,7 @@ describe("host-update release trust", () => {
     expect(releaseCompanion).toContain("updateUnitSha256");
     expect(releaseCompanion).toContain("$UPDATE_UNIT_SHA256");
     expect(releaseCompanion).toContain('CODEWIDE_COMPANION_BUILD="$COMPANION_BUILD"');
-    expect(releaseCompanion).toContain(
-      'CODEWIDE_COMPANION_SOURCE_REVISION="$SOURCE_REVISION"',
-    );
+    expect(releaseCompanion).toContain('CODEWIDE_COMPANION_SOURCE_REVISION="$SOURCE_REVISION"');
     expect(releaseCompanion).not.toContain('sha256sum "$INSTALL_ROOT/codewide-companion"');
   });
 });

@@ -26,13 +26,13 @@ export async function loadLegacyThreadPins(
   );
   return rows.map((row) => {
     if (
-      typeof row.thread_id !== "string" ||
-      row.thread_id.length === 0 ||
-      row.thread_id.trim() !== row.thread_id
+      typeof row["thread_id"] !== "string" ||
+      row["thread_id"].length === 0 ||
+      row["thread_id"].trim() !== row["thread_id"]
     ) {
       throw new Error("Invalid legacy pinned thread identity");
     }
-    return row.thread_id;
+    return row["thread_id"];
   });
 }
 

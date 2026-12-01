@@ -94,21 +94,25 @@ describe("agent provider list", () => {
     // The deprecated `primary` flag is neither required nor read.
     const { primary: _deprecated, ...withoutPrimary } = providers.providers[1];
     expect(
-      parseAgentProvidersResult({ ...providers, providers: [providers.providers[0], withoutPrimary] })
-        ?.providers[1]?.id,
+      parseAgentProvidersResult({
+        ...providers,
+        providers: [providers.providers[0], withoutPrimary],
+      })?.providers[1]?.id,
     ).toBe("claude");
     expect(parseAgentProvidersResult(withClaude({ status: "sleeping" }))).toBeNull();
     expect(
       parseAgentProvidersResult(withClaude({ capabilities: null, status: "disabled" }))
         ?.providers[1]?.capabilities,
     ).toBeNull();
-    expect(parseAgentProvidersResult({ providers: "x", hostCapabilities: {} })).toBeNull();
+    expect(parseAgentProvidersResult({ hostCapabilities: {}, providers: "x" })).toBeNull();
   });
 
   it("presents provider status, not pool accounts, and only for several providers", () => {
     const ready = (value: unknown) => {
       const parsed = parseAgentProvidersResult(value);
-      if (parsed === null) throw new Error("fixture must parse");
+      if (parsed === null) {
+        throw new Error("fixture must parse");
+      }
       return { status: "ready" as const, value: parsed };
     };
     expect(agentProviderStatusLines(ready(providers)).map((line) => line.label)).toEqual([
@@ -134,7 +138,9 @@ describe("agent provider list", () => {
 
   it("reads host capabilities from the provider list", () => {
     const parsed = parseAgentProvidersResult(providers);
-    if (parsed === null) throw new Error("fixture must parse");
+    if (parsed === null) {
+      throw new Error("fixture must parse");
+    }
     expect(hostDeclaresCapability({ status: "ready", value: parsed }, "realtimeVoice")).toBe(true);
     expect(hostDeclaresCapability({ status: "ready", value: parsed }, "goals")).toBe(false);
     expect(hostDeclaresCapability(undefined, "realtimeVoice")).toBeNull();
@@ -151,9 +157,9 @@ describe("agent provider list", () => {
     });
     await Promise.all([resource.refresh("server"), resource.refresh("server")]);
     expect(rpcAfterAttach).toHaveBeenCalledTimes(1);
-    expect(resource.state$.server?.peek()?.status).toBe("ready");
+    expect(resource.state$["server"]?.peek()?.status).toBe("ready");
     expect(resource.applyChanged("server", withClaude({ status: "reconnecting" }))).toBe(true);
-    const state = resource.state$.server?.peek();
+    const state = resource.state$["server"]?.peek();
     expect(state?.status === "ready" ? state.value.providers[1]?.status : null).toBe(
       "reconnecting",
     );
@@ -162,12 +168,12 @@ describe("agent provider list", () => {
       throw new RpcResponseError(-32_601, "Method not found");
     };
     await resource.refresh("old");
-    expect(resource.state$.old?.peek()).toEqual({ status: "unsupported" });
+    expect(resource.state$["old"]?.peek()).toEqual({ status: "unsupported" });
     answer = async () => {
       throw new Error("offline");
     };
     await expect(resource.refresh("server")).rejects.toThrow("offline");
-    const failed = resource.state$.server?.peek();
+    const failed = resource.state$["server"]?.peek();
     expect(failed?.status).toBe("error");
     expect(failed?.status === "error" ? failed.value?.providers.length : null).toBe(2);
   });
@@ -193,12 +199,16 @@ describe("provider-level limits and the non-pool account", () => {
   };
   const state = (entry: Record<string, unknown>) => {
     const parsed = parseAgentProvidersResult(withClaude(entry));
-    if (parsed === null) throw new Error("fixture must parse");
+    if (parsed === null) {
+      throw new Error("fixture must parse");
+    }
     return { status: "ready" as const, value: parsed };
   };
   const claude = (entry: Record<string, unknown>) => {
     const value = state(entry).value.providers[1];
-    if (value === undefined) throw new Error("fixture has Claude");
+    if (value === undefined) {
+      throw new Error("fixture has Claude");
+    }
     return value;
   };
 
@@ -249,14 +259,14 @@ describe("provider-level limits and the non-pool account", () => {
       weeklyResetsAt: 1_850_000_000,
     };
     expect(
-      claude({ rateLimits: { updatedAt: 1_800_000_000, windows: [window], resets } }).limits,
+      claude({ rateLimits: { resets, updatedAt: 1_800_000_000, windows: [window] } }).limits,
     ).toEqual({ kind: "known", resets, updatedAt: 1_800_000_000, windows: [window] });
     expect(
       claude({
         rateLimits: {
+          resets: { ...resets, grants: "bad" },
           updatedAt: 1_800_000_000,
           windows: [window],
-          resets: { ...resets, grants: "bad" },
         },
       }).limits,
     ).toEqual({ kind: "known", resets: null, updatedAt: 1_800_000_000, windows: [window] });
@@ -315,7 +325,9 @@ describe("voice assistant model catalog", () => {
     const catalog = createVoiceAssistantModelCatalog(
       async () => connectionId,
       async (id) => {
-        if (fail) throw new Error("offline");
+        if (fail) {
+          throw new Error("offline");
+        }
         return [model(`${id}-model`)];
       },
     );

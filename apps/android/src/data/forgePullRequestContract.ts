@@ -188,14 +188,14 @@ const STATES = ["open", "draft", "merged", "closed"] as const;
 /** Decodes a checks summary. */
 function checkSummary(value: unknown, path: string): CheckSummary {
   const summary = record(value, path);
-  if (summary.state === "unavailable") {
-    return { reason: text(summary.reason, `${path}.reason`), state: "unavailable" };
+  if (summary["state"] === "unavailable") {
+    return { reason: text(summary["reason"], `${path}.reason`), state: "unavailable" };
   }
   return {
-    failing: count(summary.failing, `${path}.failing`),
-    passed: count(summary.passed, `${path}.passed`),
-    pending: count(summary.pending, `${path}.pending`),
-    state: oneOf(summary.state, ["passing", "failing", "pending", "none"], `${path}.state`),
+    failing: count(summary["failing"], `${path}.failing`),
+    passed: count(summary["passed"], `${path}.passed`),
+    pending: count(summary["pending"], `${path}.pending`),
+    state: oneOf(summary["state"], ["passing", "failing", "pending", "none"], `${path}.state`),
   };
 }
 
@@ -203,21 +203,23 @@ function checkItem(value: unknown, path: string): CheckItem {
   const item = record(value, path);
   return {
     activity:
-      (item.activity ?? null) === null
+      (item["activity"] ?? null) === null
         ? null
-        : oneOf(item.activity, ["inactive", "queued", "running"], `${path}.activity`),
-    checkId: nonEmptyText(item.checkId, `${path}.checkId`),
-    detailsUrl: optionalText(item.detailsUrl, `${path}.detailsUrl`),
-    durationSeconds: optionalCount(item.durationSeconds, `${path}.durationSeconds`),
-    name: text(item.name, `${path}.name`),
-    onDemand: (item.onDemand ?? null) === null ? null : flag(item.onDemand, `${path}.onDemand`),
-    required: (item.required ?? null) === null ? null : flag(item.required, `${path}.required`),
+        : oneOf(item["activity"], ["inactive", "queued", "running"], `${path}.activity`),
+    checkId: nonEmptyText(item["checkId"], `${path}.checkId`),
+    detailsUrl: optionalText(item["detailsUrl"], `${path}.detailsUrl`),
+    durationSeconds: optionalCount(item["durationSeconds"], `${path}.durationSeconds`),
+    name: text(item["name"], `${path}.name`),
+    onDemand:
+      (item["onDemand"] ?? null) === null ? null : flag(item["onDemand"], `${path}.onDemand`),
+    required:
+      (item["required"] ?? null) === null ? null : flag(item["required"], `${path}.required`),
     state: oneOf(
-      item.state,
+      item["state"],
       ["passed", "failed", "pending", "skipped", "cancelled"],
       `${path}.state`,
     ),
-    viewerUrl: optionalText(item.viewerUrl ?? null, `${path}.viewerUrl`),
+    viewerUrl: optionalText(item["viewerUrl"] ?? null, `${path}.viewerUrl`),
   };
 }
 
@@ -225,53 +227,53 @@ function checkItem(value: unknown, path: string): CheckItem {
 function activityPage(value: unknown, path: string): ActivityPage {
   const page = record(value, path);
   return {
-    items: list(page.items, `${path}.items`, (entry, itemPath) => {
+    items: list(page["items"], `${path}.items`, (entry, itemPath) => {
       const item = record(entry, itemPath);
       return {
-        author: text(item.author, `${itemPath}.author`),
-        body: text(item.body, `${itemPath}.body`),
-        createdAt: text(item.createdAt, `${itemPath}.createdAt`),
-        id: nonEmptyText(item.id, `${itemPath}.id`),
-        kind: oneOf(item.kind, ["comment", "review", "event"], `${itemPath}.kind`),
-        line: optionalCount(item.line, `${itemPath}.line`),
-        path: optionalText(item.path, `${itemPath}.path`),
-        reviewThreadId: optionalText(item.reviewThreadId, `${itemPath}.reviewThreadId`),
-        verdictLabel: optionalText(item.verdictLabel, `${itemPath}.verdictLabel`),
+        author: text(item["author"], `${itemPath}.author`),
+        body: text(item["body"], `${itemPath}.body`),
+        createdAt: text(item["createdAt"], `${itemPath}.createdAt`),
+        id: nonEmptyText(item["id"], `${itemPath}.id`),
+        kind: oneOf(item["kind"], ["comment", "review", "event"], `${itemPath}.kind`),
+        line: optionalCount(item["line"], `${itemPath}.line`),
+        path: optionalText(item["path"], `${itemPath}.path`),
+        reviewThreadId: optionalText(item["reviewThreadId"], `${itemPath}.reviewThreadId`),
+        verdictLabel: optionalText(item["verdictLabel"], `${itemPath}.verdictLabel`),
       };
     }),
-    nextCursor: optionalText(page.nextCursor, `${path}.nextCursor`),
+    nextCursor: optionalText(page["nextCursor"], `${path}.nextCursor`),
   };
 }
 
 function linkedThread(value: unknown, path: string): LinkedThread {
   const link = record(value, path);
   return {
-    source: oneOf(link.source, ["branch", "manual", "agent"], `${path}.source`),
-    threadId: threadId(link.threadId, `${path}.threadId`),
+    source: oneOf(link["source"], ["branch", "manual", "agent"], `${path}.source`),
+    threadId: threadId(link["threadId"], `${path}.threadId`),
   };
 }
 
 function row(value: unknown, path: string): PullRequestRow {
   const entry = record(value, path);
   return {
-    account: forgeAccountKey(entry.account, `${path}.account`),
-    attention: pullRequestReadAttention(entry.attention, `${path}.attention`),
-    author: text(entry.author, `${path}.author`),
-    checks: checkSummary(entry.checks, `${path}.checks`),
-    linkedThreadCount: count(entry.linkedThreadCount, `${path}.linkedThreadCount`),
-    localCheckout: flag(entry.localCheckout, `${path}.localCheckout`),
-    number: nonEmptyText(entry.number, `${path}.number`),
-    pullRequest: pullRequestKey(entry.pullRequest, `${path}.pullRequest`),
-    repository: nonEmptyText(entry.repository, `${path}.repository`),
-    reviewRequestedFromMe: flag(entry.reviewRequestedFromMe, `${path}.reviewRequestedFromMe`),
+    account: forgeAccountKey(entry["account"], `${path}.account`),
+    attention: pullRequestReadAttention(entry["attention"], `${path}.attention`),
+    author: text(entry["author"], `${path}.author`),
+    checks: checkSummary(entry["checks"], `${path}.checks`),
+    linkedThreadCount: count(entry["linkedThreadCount"], `${path}.linkedThreadCount`),
+    localCheckout: flag(entry["localCheckout"], `${path}.localCheckout`),
+    number: nonEmptyText(entry["number"], `${path}.number`),
+    pullRequest: pullRequestKey(entry["pullRequest"], `${path}.pullRequest`),
+    repository: nonEmptyText(entry["repository"], `${path}.repository`),
+    reviewRequestedFromMe: flag(entry["reviewRequestedFromMe"], `${path}.reviewRequestedFromMe`),
     reviewThreadId:
-      entry.reviewThreadId === null || entry.reviewThreadId === undefined
+      entry["reviewThreadId"] === null || entry["reviewThreadId"] === undefined
         ? null
-        : threadId(entry.reviewThreadId, `${path}.reviewThreadId`),
-    state: oneOf(entry.state, STATES, `${path}.state`),
-    title: text(entry.title, `${path}.title`),
-    updatedAt: text(entry.updatedAt, `${path}.updatedAt`),
-    webUrl: text(entry.webUrl, `${path}.webUrl`),
+        : threadId(entry["reviewThreadId"], `${path}.reviewThreadId`),
+    state: oneOf(entry["state"], STATES, `${path}.state`),
+    title: text(entry["title"], `${path}.title`),
+    updatedAt: text(entry["updatedAt"], `${path}.updatedAt`),
+    webUrl: text(entry["webUrl"], `${path}.webUrl`),
   };
 }
 
@@ -279,8 +281,8 @@ function row(value: unknown, path: string): PullRequestRow {
 export function pullRequestAttention(value: unknown, path: string): SupportedPullRequestAttention {
   const entry = record(value, path);
   return {
-    revision: attentionRevision(entry.revision, `${path}.revision`),
-    state: oneOf(entry.state, ["new", "seen"], `${path}.state`),
+    revision: attentionRevision(entry["revision"], `${path}.revision`),
+    state: oneOf(entry["state"], ["new", "seen"], `${path}.state`),
   };
 }
 
@@ -298,17 +300,17 @@ export function parsePullRequestListPage(value: unknown): PullRequestListPage | 
   return decodeOrNull(() => {
     const page = record(value, "result");
     return {
-      category: category(page.category, "category"),
-      fetchedAt: text(page.fetchedAt, "fetchedAt"),
-      nextCursor: optionalText(page.nextCursor, "nextCursor"),
-      repositories: textList(page.repositories, "repositories"),
-      sections: list(page.sections, "sections", (entry, path) => {
+      category: category(page["category"], "category"),
+      fetchedAt: text(page["fetchedAt"], "fetchedAt"),
+      nextCursor: optionalText(page["nextCursor"], "nextCursor"),
+      repositories: textList(page["repositories"], "repositories"),
+      sections: list(page["sections"], "sections", (entry, path) => {
         const section = record(entry, path);
         return {
-          account: accountState(section.account, `${path}.account`),
-          rows: list(section.rows, `${path}.rows`, row),
+          account: accountState(section["account"], `${path}.account`),
+          rows: list(section["rows"], `${path}.rows`, row),
           supportedCategories: list(
-            section.supportedCategories,
+            section["supportedCategories"],
             `${path}.supportedCategories`,
             category,
           ),
@@ -325,50 +327,52 @@ export function parsePullRequestOverview(
 ): PullRequestOverview | null {
   return decodeOrNull(() => {
     const overview = record(value, "result");
-    const merge = record(overview.merge, "merge");
-    const stats = record(overview.stats, "stats");
+    const merge = record(overview["merge"], "merge");
+    const stats = record(overview["stats"], "stats");
     const local =
-      overview.localCheckout === null ? null : record(overview.localCheckout, "localCheckout");
+      overview["localCheckout"] === null
+        ? null
+        : record(overview["localCheckout"], "localCheckout");
     return {
-      account: accountState(overview.account, "account"),
-      activity: activityPage(overview.activity, "activity"),
-      attention: pullRequestReadAttention(overview.attention, "attention"),
-      author: text(overview.author, "author"),
-      baseBranch: text(overview.baseBranch, "baseBranch"),
-      catalog: actionCatalog(overview.catalog, "catalog", reportDropped),
-      checkItems: list(overview.checkItems, "checkItems", checkItem),
-      checks: checkSummary(overview.checks, "checks"),
-      description: text(overview.description, "description"),
-      fetchedAt: text(overview.fetchedAt, "fetchedAt"),
-      headBranch: text(overview.headBranch, "headBranch"),
-      headRevision: headRevision(overview.headRevision, "headRevision"),
-      links: list(overview.links, "links", linkedThread),
+      account: accountState(overview["account"], "account"),
+      activity: activityPage(overview["activity"], "activity"),
+      attention: pullRequestReadAttention(overview["attention"], "attention"),
+      author: text(overview["author"], "author"),
+      baseBranch: text(overview["baseBranch"], "baseBranch"),
+      catalog: actionCatalog(overview["catalog"], "catalog", reportDropped),
+      checkItems: list(overview["checkItems"], "checkItems", checkItem),
+      checks: checkSummary(overview["checks"], "checks"),
+      description: text(overview["description"], "description"),
+      fetchedAt: text(overview["fetchedAt"], "fetchedAt"),
+      headBranch: text(overview["headBranch"], "headBranch"),
+      headRevision: headRevision(overview["headRevision"], "headRevision"),
+      links: list(overview["links"], "links", linkedThread),
       localCheckout:
         local === null
           ? null
           : {
-              branch: text(local.branch, "localCheckout.branch"),
-              workspace: nonEmptyText(local.workspace, "localCheckout.workspace"),
+              branch: text(local["branch"], "localCheckout.branch"),
+              workspace: nonEmptyText(local["workspace"], "localCheckout.workspace"),
             },
       merge: {
-        reason: optionalText(merge.reason, "merge.reason"),
-        state: oneOf(merge.state, ["ready", "blocked", "conflicts", "unknown"], "merge.state"),
+        reason: optionalText(merge["reason"], "merge.reason"),
+        state: oneOf(merge["state"], ["ready", "blocked", "conflicts", "unknown"], "merge.state"),
       },
-      number: nonEmptyText(overview.number, "number"),
-      pullRequest: pullRequestKey(overview.pullRequest, "pullRequest"),
-      repository: nonEmptyText(overview.repository, "repository"),
+      number: nonEmptyText(overview["number"], "number"),
+      pullRequest: pullRequestKey(overview["pullRequest"], "pullRequest"),
+      repository: nonEmptyText(overview["repository"], "repository"),
       reviewThread:
-        overview.reviewThread === null || overview.reviewThread === undefined
+        overview["reviewThread"] === null || overview["reviewThread"] === undefined
           ? null
-          : linkedThread(overview.reviewThread, "reviewThread"),
-      state: oneOf(overview.state, STATES, "state"),
+          : linkedThread(overview["reviewThread"], "reviewThread"),
+      state: oneOf(overview["state"], STATES, "state"),
       stats: {
-        additions: count(stats.additions, "stats.additions"),
-        deletions: count(stats.deletions, "stats.deletions"),
-        files: count(stats.files, "stats.files"),
+        additions: count(stats["additions"], "stats.additions"),
+        deletions: count(stats["deletions"], "stats.deletions"),
+        files: count(stats["files"], "stats.files"),
       },
-      title: text(overview.title, "title"),
-      webUrl: text(overview.webUrl, "webUrl"),
+      title: text(overview["title"], "title"),
+      webUrl: text(overview["webUrl"], "webUrl"),
     };
   });
 }
@@ -380,7 +384,7 @@ export function parseActivityPage(value: unknown): ActivityPage | null {
 
 /** Parses `companion/pullRequest/links/set`. */
 export function parseLinks(value: unknown): readonly LinkedThread[] | null {
-  return decodeOrNull(() => list(record(value, "result").links, "links", linkedThread));
+  return decodeOrNull(() => list(record(value, "result")["links"], "links", linkedThread));
 }
 
 /** One PR badge of a thread row. */
@@ -398,19 +402,20 @@ export function parsePullRequestLinks(
 ): Readonly<Record<string, readonly PullRequestBadge[]>> | null {
   return decodeOrNull(() => {
     const links = record(value, "result");
-    const icons = providerIcons(links.providerIcons);
+    const icons = providerIcons(links["providerIcons"]);
     const result: Record<string, readonly PullRequestBadge[]> = {};
-    for (const entry of list(links.threads, "threads", record)) {
-      result[threadId(entry.threadId, "threads.threadId")] = list(
-        entry.pullRequests,
+    for (const entry of list(links["threads"], "threads", record)) {
+      result[threadId(entry["threadId"], "threads.threadId")] = list(
+        entry["pullRequests"],
         "threads.pullRequests",
         (item, path) => {
           const badge = record(item, path);
           return {
-            icon: typeof badge.pluginId === "string" ? (icons.get(badge.pluginId) ?? null) : null,
-            number: nonEmptyText(badge.number, `${path}.number`),
-            pullRequest: pullRequestKey(badge.pullRequest, `${path}.pullRequest`),
-            state: oneOf(badge.state, STATES, `${path}.state`),
+            icon:
+              typeof badge["pluginId"] === "string" ? (icons.get(badge["pluginId"]) ?? null) : null,
+            number: nonEmptyText(badge["number"], `${path}.number`),
+            pullRequest: pullRequestKey(badge["pullRequest"], `${path}.pullRequest`),
+            state: oneOf(badge["state"], STATES, `${path}.state`),
           };
         },
       );

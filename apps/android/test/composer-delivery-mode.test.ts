@@ -25,8 +25,8 @@ describe("composer delivery mode", () => {
   it("keeps explicit queue and steer choices while a turn is active", () => {
     expect(resolveComposerSendMode("queue", true, "turn-active")).toEqual({ type: "queue" });
     expect(resolveComposerSendMode("steer", true, "turn-active")).toEqual({
-      type: "steer",
       expectedTurnId: "turn-active",
+      type: "steer",
     });
   });
 

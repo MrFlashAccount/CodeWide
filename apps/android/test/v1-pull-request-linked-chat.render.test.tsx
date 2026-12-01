@@ -132,7 +132,9 @@ function resizeWorkspace(desktop: boolean, viewportWidth: number): void {
   act(() => {
     mockDesktop = desktop;
     mockViewportWidth = viewportWidth;
-    mockWorkspaceListeners.forEach((listener) => listener());
+    mockWorkspaceListeners.forEach((listener) => {
+      listener();
+    });
   });
 }
 
@@ -250,9 +252,11 @@ it("shows the chat alone in fullscreen within the route tree and keeps every pan
   const conversation = view.getByTestId("canonical-conversation");
   const pullRequest = view.getByTestId("pull-request-primary-pane");
 
-  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", { nativeEvent: { actionName: "hide-leading" } });
+  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+    nativeEvent: { actionName: "hide-leading" },
+  });
   await waitFor(() => {
-    expect(view.getByLabelText("Resize panels")).toHaveAccessibilityValue({text:"Fullscreen"});
+    expect(view.getByLabelText("Resize panels")).toHaveAccessibilityValue({ text: "Fullscreen" });
   });
   expect(view.queryByTestId("catalog")).toBeNull();
   expect(view.getByTestId("catalog", { includeHiddenElements: true })).not.toBeVisible();
@@ -265,7 +269,9 @@ it("shows the chat alone in fullscreen within the route tree and keeps every pan
     within(view.getByTestId("pull-request-workspace")).getByTestId("canonical-conversation"),
   ).toBe(conversation);
 
-  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", { nativeEvent: { actionName: "show-split" } });
+  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+    nativeEvent: { actionName: "show-split" },
+  });
   await waitFor(() => {
     expect(view.getByTestId("pull-request-primary-pane")).toBeVisible();
   });
@@ -273,9 +279,11 @@ it("shows the chat alone in fullscreen within the route tree and keeps every pan
   expect(view.getByTestId("catalog", { includeHiddenElements: true })).not.toBeVisible();
   expect(view.getByTestId("canonical-conversation")).toBe(conversation);
 
-  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", { nativeEvent: { actionName: "hide-leading" } });
+  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+    nativeEvent: { actionName: "hide-leading" },
+  });
   await waitFor(() => {
-    expect(view.getByLabelText("Resize panels")).toHaveAccessibilityValue({text:"Fullscreen"});
+    expect(view.getByLabelText("Resize panels")).toHaveAccessibilityValue({ text: "Fullscreen" });
   });
   expect(view.queryByTestId("pull-request-primary-pane")).toBeNull();
   act(() => {
@@ -292,9 +300,11 @@ it("shows the chat alone in fullscreen within the route tree and keeps every pan
 it("returns to the PR when the fullscreen chat closes", async () => {
   const view = renderInWideFrame();
   await openLinkedThreadBeside(view);
-  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", { nativeEvent: { actionName: "hide-leading" } });
+  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+    nativeEvent: { actionName: "hide-leading" },
+  });
   await waitFor(() => {
-    expect(view.getByLabelText("Resize panels")).toHaveAccessibilityValue({text:"Fullscreen"});
+    expect(view.getByLabelText("Resize panels")).toHaveAccessibilityValue({ text: "Fullscreen" });
   });
   expect(view.queryByTestId("pull-request-primary-pane")).toBeNull();
 
@@ -311,9 +321,13 @@ it("restores either neighbour of a fullscreen PR without remounting its review c
   await openLinkedThreadBeside(view);
   const conversation = view.getByTestId("canonical-conversation");
 
-  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", { nativeEvent: { actionName: "hide-trailing" } });
+  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+    nativeEvent: { actionName: "hide-trailing" },
+  });
   await waitFor(() => {
-    expect(view.getByLabelText("Resize center and right panels")).toHaveAccessibilityValue({text:"Fullscreen"});
+    expect(view.getByLabelText("Resize center and right panels")).toHaveAccessibilityValue({
+      text: "Fullscreen",
+    });
   });
   expect(view.queryByTestId("catalog")).toBeNull();
   expect(view.queryByTestId("canonical-conversation")).toBeNull();
@@ -322,15 +336,21 @@ it("restores either neighbour of a fullscreen PR without remounting its review c
   );
 
   const choose = (handle: string, split: string): void => {
-    fireEvent(view.getByLabelText(handle), "accessibilityAction", { nativeEvent: { actionName: "activate" } });
+    fireEvent(view.getByLabelText(handle), "accessibilityAction", {
+      nativeEvent: { actionName: "activate" },
+    });
     fireEvent.press(view.getByLabelText(`Set panel split to ${split}`));
   };
   choose("Resize catalog and center panels", "40/60");
   expect(view.getByTestId("catalog")).toBeVisible();
   expect(view.queryByTestId("canonical-conversation")).toBeNull();
-  expect(view.getByTestId("canonical-conversation", { includeHiddenElements: true })).toBe(conversation);
+  expect(view.getByTestId("canonical-conversation", { includeHiddenElements: true })).toBe(
+    conversation,
+  );
 
-  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", { nativeEvent: { actionName: "hide-leading" } });
+  fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+    nativeEvent: { actionName: "hide-leading" },
+  });
   choose("Resize center and right panels", "70/30");
   expect(view.queryByTestId("catalog")).toBeNull();
   await waitFor(() => {
@@ -364,7 +384,7 @@ it("covers the PR with the compact draft and restores the PR pane on close", () 
     "importantForAccessibility",
     "no-hide-descendants",
   );
-  expect(view.getAllByRole("button").map((button) => button.props.accessibilityLabel)).toEqual([
+  expect(view.getAllByRole("button").map((button) => button.props["accessibilityLabel"])).toEqual([
     "Close review chat",
   ]);
 
@@ -390,7 +410,11 @@ it("opens a chat the overview names directly: prepares, then navigates on a phon
   fireEvent.press(view.getByTestId("open-existing-review-chat"));
 
   expect(order).toEqual(["prepare", "replace"]);
-  expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith("server", "existing-thread", "fpr1.github-91");
+  expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith(
+    "server",
+    "existing-thread",
+    "fpr1.github-91",
+  );
   expect(mockEnsureReviewChat).not.toHaveBeenCalled();
   expect(view.queryByTestId("pull-request-chat-draft")).toBeNull();
 });
@@ -418,7 +442,11 @@ it("navigates to a live linked chat the suggestion request finds, in order", asy
     await pending.promise;
   });
   await waitFor(() => {
-    expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith("server", "linked-thread", "fpr1.github-91");
+    expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith(
+      "server",
+      "linked-thread",
+      "fpr1.github-91",
+    );
   });
 
   expect(mockEnsureReviewChat).toHaveBeenCalledWith(
@@ -502,7 +530,11 @@ it("accepts only the latest concurrent review-chat attempt", async () => {
     await second.promise;
   });
   await waitFor(() => {
-    expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith("server", "latest-thread", "fpr1.github-91");
+    expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith(
+      "server",
+      "latest-thread",
+      "fpr1.github-91",
+    );
   });
   await act(async () => {
     first.resolve({ created: false, kind: "ready", threadId: "stale-thread" });
@@ -512,7 +544,11 @@ it("accepts only the latest concurrent review-chat attempt", async () => {
   expect(mockPrepareThreadLink).toHaveBeenCalledTimes(1);
   expect(mockPrepareThreadLink).toHaveBeenCalledWith("server:latest-thread");
   expect(mockReplaceWithLinkedThread).toHaveBeenCalledTimes(1);
-  expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith("server", "latest-thread", "fpr1.github-91");
+  expect(mockReplaceWithLinkedThread).toHaveBeenCalledWith(
+    "server",
+    "latest-thread",
+    "fpr1.github-91",
+  );
 });
 
 it("invalidates pending review chat work when the PR identity changes", async () => {

@@ -42,7 +42,7 @@ describe("V1 presentation contract", () => {
   it("uses the agreed 14/20 main text and three actual font weights", () => {
     expect(typeScale.body.fontSize).toBe(14);
     expect(typeScale.body.lineHeight).toBe(20);
-    expect(typeWeight).toEqual({ regular: "400", medium: "500", semibold: "600" });
+    expect(typeWeight).toEqual({ medium: "500", regular: "400", semibold: "600" });
     expect(typeScale.heading.fontSize).toBeGreaterThan(typeScale.title.fontSize);
     expect(typeScale.title.fontSize).toBeGreaterThan(typeScale.body.fontSize);
     expect(typeScale.body.fontSize).toBeGreaterThan(typeScale.label.fontSize);

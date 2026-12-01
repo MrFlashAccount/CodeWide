@@ -10,9 +10,9 @@ import {
 import type { StoredThreadSummary } from "../src/data/thread-summary-types";
 
 const request: ThreadSummaryViewRequest = {
+  archivedLimit: 2,
   connectionId: "server",
   recentLimit: 2,
-  archivedLimit: 2,
   selectedConnectionId: "server",
   selectedThreadId: "selected",
   subagentConnectionId: "server",
@@ -21,23 +21,23 @@ const request: ThreadSummaryViewRequest = {
 
 function summary(id: string, overrides: Partial<StoredThreadSummary> = {}): StoredThreadSummary {
   return {
-    connectionId: "server",
-    remoteThreadId: id,
-    parentThreadId: null,
-    name: id,
-    preview: id,
-    cwd: "/repo",
-    updatedAt: 1,
-    recencyAt: 1,
-    status: { type: "idle" },
-    pinned: false,
     archived: false,
-    pendingRequestCount: 0,
-    latestActivityCursor: 0,
-    lastSeenCursor: 0,
-    unread: 0,
-    provisionalThread: null,
+    connectionId: "server",
+    cwd: "/repo",
     deleteCommandId: null,
+    lastSeenCursor: 0,
+    latestActivityCursor: 0,
+    name: id,
+    parentThreadId: null,
+    pendingRequestCount: 0,
+    pinned: false,
+    preview: id,
+    provisionalThread: null,
+    recencyAt: 1,
+    remoteThreadId: id,
+    status: { type: "idle" },
+    unread: 0,
+    updatedAt: 1,
     ...overrides,
   };
 }
@@ -58,7 +58,7 @@ describe("Legend thread summary model", () => {
       snapshots.push(node.get());
     });
     model.publish([
-      { type: "update", value: summary("second", { recencyAt: 4, preview: "updated" }) },
+      { type: "update", value: summary("second", { preview: "updated", recencyAt: 4 }) },
     ]);
     const next = node.peek();
     expect(snapshots).toHaveLength(2);
@@ -69,7 +69,7 @@ describe("Legend thread summary model", () => {
     expect(next.pinned).toBe(previous.pinned);
     expect(previous.recent.map((row) => row.remoteThreadId)).toEqual(["first", "second"]);
     model.publish([
-      { type: "update", value: summary("second", { recencyAt: 4, preview: "updated" }) },
+      { type: "update", value: summary("second", { preview: "updated", recencyAt: 4 }) },
     ]);
     expect(node.peek()).toBe(next);
     expect(snapshots).toHaveLength(2);
@@ -101,8 +101,8 @@ describe("Legend thread summary model", () => {
         { type: "update", value: summary("child", { recencyAt: -1 }) },
       ],
       [
-        { type: "delete", key: "server\u0000a" },
-        { type: "delete", key: "server\u0000selected" },
+        { key: "server\u0000a", type: "delete" },
+        { key: "server\u0000selected", type: "delete" },
       ],
     ];
     for (const changes of batches) {
@@ -115,16 +115,19 @@ describe("Legend thread summary model", () => {
         before.selected,
         before.subagents,
       ]) {
-        for (const row of partition)
+        for (const row of partition) {
           residents.set(`${row.connectionId}\u0000${row.remoteThreadId}`, row);
+        }
       }
       for (const change of changes) {
-        if (change.type === "delete") residents.delete(change.key);
-        else
+        if (change.type === "delete") {
+          residents.delete(change.key);
+        } else {
           residents.set(
             `${change.value.connectionId}\u0000${change.value.remoteThreadId}`,
             change.value,
           );
+        }
       }
       const expected = projectThreadSummaryView([...residents.values()], scoped);
       model.publish(changes);
@@ -175,15 +178,15 @@ describe("Legend thread summary model", () => {
     const model = createThreadSummaryModel();
     const listRequest = {
       ...request,
-      viewId: "list",
       selectedConnectionId: null,
       selectedThreadId: null,
+      viewId: "list",
     };
     const conversationRequest = {
       ...request,
-      viewId: "conversation",
-      recentLimit: 0,
       archivedLimit: 0,
+      recentLimit: 0,
+      viewId: "conversation",
     };
     let resolveConversation!: (value: ReturnType<typeof projectThreadSummaryView>) => void;
     const conversationLoad = new Promise<ReturnType<typeof projectThreadSummaryView>>((resolve) => {
@@ -192,7 +195,7 @@ describe("Legend thread summary model", () => {
     const list = model.resource(listRequest, async () =>
       projectThreadSummaryView([summary("list")], listRequest),
     );
-    const conversation = model.resource(conversationRequest, async () => await conversationLoad);
+    const conversation = model.resource(conversationRequest, async () => conversationLoad);
 
     expect(conversation.ready$).not.toBe(list.ready$);
     expect(conversation.view$).not.toBe(list.view$);
@@ -212,17 +215,17 @@ describe("Legend thread summary model", () => {
     const model = createThreadSummaryModel();
     const firstRequest = {
       ...request,
-      viewId: "conversation:server:first",
-      recentLimit: 0,
       archivedLimit: 0,
+      recentLimit: 0,
       selectedThreadId: "first",
+      viewId: "conversation:server:first",
     };
     const secondRequest = {
       ...request,
-      viewId: "conversation:server:second",
-      recentLimit: 0,
       archivedLimit: 0,
+      recentLimit: 0,
       selectedThreadId: "second",
+      viewId: "conversation:server:second",
     };
     const releaseFirst = model.retainView(firstRequest);
     const first = model.resource(firstRequest, async () =>
@@ -234,7 +237,7 @@ describe("Legend thread summary model", () => {
     const secondLoad = new Promise<ReturnType<typeof projectThreadSummaryView>>((resolve) => {
       resolveSecond = resolve;
     });
-    const second = model.resource(secondRequest, async () => await secondLoad);
+    const second = model.resource(secondRequest, async () => secondLoad);
 
     // React runs the previous passive cleanup before retaining the newly
     // committed destination. Different destination owners make that cleanup
@@ -268,7 +271,7 @@ describe("Legend thread summary model", () => {
       resolveExpanded = resolve;
     });
 
-    const expandedResource = model.resource(expandedRequest, async () => await expanded);
+    const expandedResource = model.resource(expandedRequest, async () => expanded);
 
     expect(Object.is(expandedResource.ready$, first.ready$)).toBe(true);
     expect(
@@ -361,12 +364,9 @@ describe("Legend thread summary model", () => {
     const selectedLoad = new Promise<ReturnType<typeof projectThreadSummaryView>>((resolve) => {
       resolveSelected = resolve;
     });
-    const first = model.resource(
-      { ...request, selectedThreadId: null },
-      async () => await firstLoad,
-    );
+    const first = model.resource({ ...request, selectedThreadId: null }, async () => firstLoad);
     const selectedRequest = { ...request, selectedThreadId: "outside-current-range" };
-    const selected = model.resource(selectedRequest, async () => await selectedLoad);
+    const selected = model.resource(selectedRequest, async () => selectedLoad);
 
     expect(selected.ready$).not.toBe(first.ready$);
     resolveFirst(
@@ -394,29 +394,38 @@ describe("Legend thread summary model", () => {
     let attempts = 0;
     model.resource(expandedRequest, async () => {
       attempts += 1;
-      if (attempts === 1) throw new Error("disk busy");
+      if (attempts === 1) {
+        throw new Error("disk busy");
+      }
       return projectThreadSummaryView(
         [summary("first"), summary("second", { recencyAt: 2 })],
         expandedRequest,
       );
     });
 
-    await vi.waitFor(() => expect(model.view$(expandedRequest).peek().error).toBe("disk busy"));
+    await vi.waitFor(() => {
+      expect(model.view$(expandedRequest).peek().error).toBe("disk busy");
+    });
     expect(
       model
         .view$(expandedRequest)
         .peek()
         .recent.map(({ remoteThreadId }) => remoteThreadId),
     ).toEqual(["first"]);
-    await vi.waitFor(() => expect(attempts).toBe(2), { timeout: 1_000 });
-    await vi.waitFor(() =>
+    await vi.waitFor(
+      () => {
+        expect(attempts).toBe(2);
+      },
+      { timeout: 1000 },
+    );
+    await vi.waitFor(() => {
       expect(
         model
           .view$(expandedRequest)
           .peek()
           .recent.map(({ remoteThreadId }) => remoteThreadId),
-      ).toEqual(["second", "first"]),
-    );
+      ).toEqual(["second", "first"]);
+    });
   });
 
   it("does not let an initial SQLite result overwrite a live summary update", async () => {
@@ -425,7 +434,7 @@ describe("Legend thread summary model", () => {
     const load = new Promise<ReturnType<typeof projectThreadSummaryView>>((resolve) => {
       resolveLoad = resolve;
     });
-    const resource = model.resource(request, async () => await load);
+    const resource = model.resource(request, async () => load);
     model.publish([
       { type: "update", value: summary("thread", { preview: "live", recencyAt: 2 }) },
     ]);
@@ -475,7 +484,7 @@ describe("Legend thread summary model", () => {
     ).toEqual(["recent"]);
 
     model.failView(request, refresh, new Error("disk busy"));
-    expect(model.view$(request).peek()).toMatchObject({ phase: "ready", error: "disk busy" });
+    expect(model.view$(request).peek()).toMatchObject({ error: "disk busy", phase: "ready" });
     expect(
       model
         .view$(request)
@@ -497,7 +506,7 @@ describe("Legend thread summary model", () => {
     );
 
     model.publish([
-      { type: "update", value: summary("older", { recencyAt: 3, preview: "streamed" }) },
+      { type: "update", value: summary("older", { preview: "streamed", recencyAt: 3 }) },
     ]);
 
     expect(
@@ -515,7 +524,11 @@ describe("Legend thread summary model", () => {
       summary("running", { recencyAt: 2 }),
       summary("read", { recencyAt: 1, unread: 1 }),
     ];
-    model.commitView(request, model.startView(request), projectThreadSummaryView(staleRows, request));
+    model.commitView(
+      request,
+      model.startView(request),
+      projectThreadSummaryView(staleRows, request),
+    );
 
     const refresh = model.startView(request);
     model.publish([

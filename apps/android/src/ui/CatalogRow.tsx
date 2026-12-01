@@ -86,12 +86,11 @@ export function CatalogRowTitle({
   return (
     <View style={styles.titleSlot}>
       <View style={styles.titleContent}>
-        {emoji !== null &&
-          stripped !== "" && (
-            // WHY: `role` is InlineEmoji's type-scale role for glyph sizing, not an ARIA role.
-            // oxlint-disable-next-line react-doctor/aria-role
-            <InlineEmoji role="body" value={emoji} />
-          )}
+        {emoji !== null && stripped !== "" && (
+          // WHY: `role` is InlineEmoji's type-scale role for glyph sizing, not an ARIA role.
+          // oxlint-disable-next-line react-doctor/aria-role
+          <InlineEmoji role="body" value={emoji} />
+        )}
         {running ? (
           <WaveText
             containerStyle={styles.titleWave}

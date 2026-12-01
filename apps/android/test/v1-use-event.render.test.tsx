@@ -55,7 +55,7 @@ it("guards an indirect call from a child render and allows the same callback on 
 
 it("lets a child's layout effect call the newly committed implementation", () => {
   const observed = jest.fn();
-  function Child({ revision, notify }: { readonly revision: number; readonly notify: () => void }) {
+  function Child({ notify, revision }: { readonly notify: () => void; readonly revision: number }) {
     useLayoutEffect(() => {
       notify();
     }, [revision, notify]);
@@ -63,7 +63,7 @@ it("lets a child's layout effect call the newly committed implementation", () =>
   }
   function Parent({ revision }: { readonly revision: number }) {
     const notify = useEvent(() => observed(revision));
-    return <Child revision={revision} notify={notify} />;
+    return <Child notify={notify} revision={revision} />;
   }
   const view = render(<Parent revision={1} />);
   view.rerender(<Parent revision={2} />);
@@ -89,7 +89,15 @@ it("a press sees only the committed thread while the next thread is suspended", 
     const [id, setId] = useState("current");
     return (
       <Suspense fallback={<Text>Loading</Text>}>
-        <Text onPress={() => startTransition(() => setId("next"))}>Open next</Text>
+        <Text
+          onPress={() => {
+            startTransition(() => {
+              setId("next");
+            });
+          }}
+        >
+          Open next
+        </Text>
         <Thread id={id} />
       </Suspense>
     );

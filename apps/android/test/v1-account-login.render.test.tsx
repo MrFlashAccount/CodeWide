@@ -7,8 +7,8 @@ function capabilities() {
     connectionId: "server",
     onStartLogin: jest.fn(async () => ({
       loginId: "login",
-      verificationUrl: "https://example.test/login",
       userCode: "1234",
+      verificationUrl: "https://example.test/login",
     })),
     onCancelLogin: jest.fn(async () => undefined),
   };
@@ -18,7 +18,7 @@ afterEach(() => jest.useRealTimers());
 
 it("cancels a login only through explicit close and keeps returned actions stable", async () => {
   const actions = capabilities();
-  const { result, rerender, unmount } = renderHook(() =>
+  const { rerender, result, unmount } = renderHook(() =>
     useAccountLogin(actions, "profile", jest.fn()),
   );
   const addAccount = result.current.addAccount;
@@ -26,7 +26,9 @@ it("cancels a login only through explicit close and keeps returned actions stabl
   expect(result.current.pendingAccountLogin?.loginId).toBe("login");
   rerender({});
   expect(result.current.addAccount).toBe(addAccount);
-  act(() => result.current.closeAccountLogin());
+  act(() => {
+    result.current.closeAccountLogin();
+  });
   expect(actions.onCancelLogin).toHaveBeenCalledWith("server", "login");
   expect(result.current.pendingAccountLogin).toBeNull();
   await act(async () => addAccount());
@@ -45,10 +47,12 @@ it("expires copied feedback and clears its timer on unmount without cancelling l
   await act(async () => result.current.copyAccountCode());
   expect(copied).toHaveBeenCalledWith("1234");
   expect(result.current.codeCopied).toBe(true);
-  act(() => jest.advanceTimersByTime(2_400));
+  act(() => {
+    jest.advanceTimersByTime(2400);
+  });
   expect(result.current.codeCopied).toBe(false);
   await act(async () => result.current.copyAccountCode());
-  const feedbackTimerIndex = scheduled.mock.calls.findLastIndex((call) => call[1] === 2_400);
+  const feedbackTimerIndex = scheduled.mock.calls.findLastIndex((call) => call[1] === 2400);
   expect(feedbackTimerIndex).toBeGreaterThanOrEqual(0);
   const feedbackTimer = scheduled.mock.results[feedbackTimerIndex]?.value;
   unmount();
@@ -61,7 +65,7 @@ it("expires copied feedback and clears its timer on unmount without cancelling l
 
 it("hides completed login feedback when the profile snapshot changes", async () => {
   const actions = capabilities();
-  const { result, rerender } = renderHook(
+  const { rerender, result } = renderHook(
     ({ profiles }) => useAccountLogin(actions, profiles, jest.fn()),
     { initialProps: { profiles: "before" } },
   );

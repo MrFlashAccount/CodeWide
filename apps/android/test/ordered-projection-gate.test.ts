@@ -10,19 +10,19 @@ describe("OrderedProjectionGate", () => {
     const gate = new OrderedProjectionGate((cause) => failures.push(cause));
 
     gate.enqueue({
-      recovery: false,
+      acknowledge: () => acknowledged.push(10),
       apply: async () => {
         applied.push(10);
         throw new Error("disk full");
       },
-      acknowledge: () => acknowledged.push(10),
+      recovery: false,
     });
     gate.enqueue({
-      recovery: false,
+      acknowledge: () => acknowledged.push(11),
       apply: async () => {
         applied.push(11);
       },
-      acknowledge: () => acknowledged.push(11),
+      recovery: false,
     });
     await gate.settled();
 
@@ -41,24 +41,24 @@ describe("OrderedProjectionGate", () => {
     const gate = new OrderedProjectionGate(() => undefined);
 
     gate.enqueue({
-      recovery: false,
-      apply: () => apply(20),
       acknowledge: () => acknowledged.push(20),
-    });
-    gate.enqueue({
+      apply: () => apply(20),
       recovery: false,
-      apply: () => apply(21),
-      acknowledge: () => acknowledged.push(21),
     });
     gate.enqueue({
+      acknowledge: () => acknowledged.push(21),
+      apply: () => apply(21),
+      recovery: false,
+    });
+    gate.enqueue({
+      acknowledge: () => acknowledged.push(21),
+      apply: () => apply(21),
       recovery: true,
-      apply: () => apply(21),
-      acknowledge: () => acknowledged.push(21),
     });
     gate.enqueue({
-      recovery: false,
-      apply: () => apply(22),
       acknowledge: () => acknowledged.push(22),
+      apply: () => apply(22),
+      recovery: false,
     });
     await gate.settled();
 
@@ -72,26 +72,26 @@ describe("OrderedProjectionGate", () => {
     const gate = new OrderedProjectionGate(() => undefined);
 
     gate.enqueue({
-      recovery: false,
+      acknowledge: () => undefined,
       apply: async () => {
         throw new Error("live");
       },
-      acknowledge: () => undefined,
+      recovery: false,
     });
     gate.enqueue({
-      recovery: true,
+      acknowledge: () => undefined,
       apply: async () => {
         applied.push("checkpoint");
         throw new Error("checkpoint");
       },
-      acknowledge: () => undefined,
+      recovery: true,
     });
     gate.enqueue({
-      recovery: false,
+      acknowledge: () => undefined,
       apply: async () => {
         applied.push("later");
       },
-      acknowledge: () => undefined,
+      recovery: false,
     });
     await gate.settled();
 
@@ -108,24 +108,24 @@ describe("OrderedProjectionGate", () => {
     const gate = new OrderedProjectionGate(() => undefined);
     const batch = (values: number[]): ProjectionWork =>
       ({
-        recovery: false,
+        acknowledge: () => acknowledged.push(values.at(-1)!),
         apply: async () => {
           applied.push(values);
         },
-        acknowledge: () => acknowledged.push(values.at(-1)!),
         mergeWith: (newer) => {
           const tagged = newer as ProjectionWork & { values?: number[] };
           return tagged.values === undefined ? null : batch([...values, ...tagged.values]);
         },
+        recovery: false,
         values,
       }) as ProjectionWork & { values: number[] };
 
     gate.enqueue({
-      recovery: false,
+      acknowledge: () => acknowledged.push(1),
       apply: async () => {
         await blocked;
       },
-      acknowledge: () => acknowledged.push(1),
+      recovery: false,
     });
     gate.enqueue(batch([2]));
     gate.enqueue(batch([3, 4]));

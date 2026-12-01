@@ -15,9 +15,9 @@ function request(): TerminalOutputRequest {
     getTransferAccess: async () => {
       throw new Error("unused");
     },
+    isRunning: async () => true,
     itemId: "command",
     kind: "backgroundTerminal",
-    isRunning: async () => true,
     processId: "process",
     read: async () => null,
     threadId: "thread",
@@ -33,12 +33,12 @@ function delta(text: string, threadId = "thread") {
 function complete(text: string) {
   terminalOutputEvents.publish("connection", "item/completed", {
     item: {
-      id: "command",
-      type: "commandExecution",
-      command: "test",
       aggregatedOutput: text,
-      status: "completed",
+      command: "test",
       exitCode: 0,
+      id: "command",
+      status: "completed",
+      type: "commandExecution",
     },
     threadId: "thread",
   });
@@ -66,7 +66,7 @@ it("receives only the qualified command, then replaces the partial tail with can
   await settled();
   expect(publish).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      output: { text: "new line\n", totalChars: 9, headOmitted: true },
+      output: { headOmitted: true, text: "new line\n", totalChars: 9 },
       phase: "live",
     }),
   );
@@ -92,12 +92,12 @@ it("keeps ordered inline and externalized deltas and reads externalized completi
   const reference = {
     byteLength: 14,
     contentType: "text/plain",
-    encoding: "utf-8",
+    encoding: "utf8",
     id: "a".repeat(64),
   };
   delta("first\n");
   terminalOutputEvents.publish("connection", "item/commandExecution/outputDelta", {
-    codewideContent: { version: 1, fields: { "/delta": reference } },
+    codewideContent: { fields: { "/delta": reference }, version: 1 },
     delta: "preview",
     itemId: "command",
     threadId: "thread",
@@ -111,13 +111,13 @@ it("keeps ordered inline and externalized deltas and reads externalized completi
   );
   terminalOutputEvents.publish("connection", "item/completed", {
     item: {
-      id: "command",
-      type: "commandExecution",
-      command: "test",
       aggregatedOutput: "preview",
-      status: "failed",
+      codewideContent: { fields: { "/aggregatedOutput": reference }, version: 1 },
+      command: "test",
       exitCode: 1,
-      codewideContent: { version: 1, fields: { "/aggregatedOutput": reference } },
+      id: "command",
+      status: "failed",
+      type: "commandExecution",
     },
     threadId: "thread",
   });

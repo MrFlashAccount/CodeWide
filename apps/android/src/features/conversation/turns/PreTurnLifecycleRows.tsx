@@ -51,7 +51,7 @@ export function PreTurnLifecycleRows({
         />
       )}
       {blocks.map((block) => {
-        const lifecyclePhase = block.raw.codewideLifecyclePhase;
+        const lifecyclePhase = block.raw["codewideLifecyclePhase"];
         const running =
           lifecyclePhase === "started" ||
           block.status === "inProgress" ||

@@ -24,16 +24,20 @@ jest.mock("../src/features/pullRequests/CatalogModeBar", () => {
     CatalogModeBar: ({ onSelect }: { readonly onSelect: (mode: string) => void }) => (
       <MockView>
         <MockView
-          accessible
           accessibilityLabel="Threads"
           accessibilityRole="tab"
-          onAccessibilityTap={() => onSelect("threads")}
+          accessible
+          onAccessibilityTap={() => {
+            onSelect("threads");
+          }}
         />
         <MockView
-          accessible
           accessibilityLabel="Pull requests"
           accessibilityRole="tab"
-          onAccessibilityTap={() => onSelect("pullRequests")}
+          accessible
+          onAccessibilityTap={() => {
+            onSelect("pullRequests");
+          }}
         />
       </MockView>
     ),
@@ -146,7 +150,9 @@ it("reselects through standard tabPress and pops the active Threads stack", asyn
   mockViewportWidth = 1200;
   const view = renderWorkspaceTabs();
   const threadsTab = view.getByRole("tab", { name: "Threads" });
-  act(() => router.push("/threads/server/thread"));
+  act(() => {
+    router.push("/threads/server/thread");
+  });
   await waitFor(() => {
     expect(view.getByTestId("workspace-tabs-thread-detail")).toBeVisible();
   });

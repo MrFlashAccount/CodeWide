@@ -34,7 +34,7 @@ jest.mock("../src/features/conversation/ConversationWorkspace", () => {
     ActiveWorkspaceConversation: ({
       destination,
     }: {
-      destination: { draft: { id: string; connectionId: string; cwd: string | null } };
+      destination: { draft: { connectionId: string; cwd: string | null; id: string } };
     }) => (
       <View>
         <Text>Chat draft</Text>
@@ -45,14 +45,18 @@ jest.mock("../src/features/conversation/ConversationWorkspace", () => {
   };
 });
 const servers: ThreadListServer[] = [
-  { id: "orbit", name: "Orbit", iconId: "desktop", status: "offline" },
-  { id: "lab", name: "Lab", iconId: "cloud", status: "live" },
+  { iconId: "desktop", id: "orbit", name: "Orbit", status: "offline" },
+  { iconId: "cloud", id: "lab", name: "Lab", status: "live" },
 ];
-afterEach(() => newThreadService.dispose());
+afterEach(() => {
+  newThreadService.dispose();
+});
 
 it("renders the draft immediately after New Chat entry without a project sheet", () => {
   const connectionId = newChatDefaultServer(null, servers);
-  if (connectionId === null) throw new Error("Expected a draft server");
+  if (connectionId === null) {
+    throw new Error("Expected a draft server");
+  }
   newThreadService.resumeOrOpen(connectionId, null);
   const view = render(<V1NewThreadRoute />);
   expect(view.getByText("Chat draft")).toBeVisible();

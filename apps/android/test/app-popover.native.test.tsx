@@ -14,13 +14,13 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   const React = require("react");
   const Menu = (props: {
     children: ReactNode;
-    expanded: boolean;
     cornerRadius: number;
+    expanded: boolean;
     onDismissRequest(): void;
   }) => React.createElement(NativeView, { ...props, testID: "compose-menu" }, props.children);
   Menu.Trigger = NativeView;
   Menu.Items = NativeView;
-  return { Host: NativeView, RNHostView: NativeView, DropdownMenu: Menu };
+  return { DropdownMenu: Menu, Host: NativeView, RNHostView: NativeView };
 });
 
 // WHY: The modifier entrypoint imports native Expo internals unavailable in Jest.
@@ -52,10 +52,10 @@ it("keeps its anchor mounted and forwards open, dismissal, live data and body ac
     });
     return (
       <AppPopover
-        open={open}
         onOpenChange={setOpen}
-        width={props.width}
+        open={open}
         trigger={<Anchor onPress={openPopover} />}
+        width={props.width}
       >
         <Text>{props.value}</Text>
         <Pressable accessibilityLabel="Body action" onPress={bodyAction}>
@@ -70,8 +70,8 @@ it("keeps its anchor mounted and forwards open, dismissal, live data and body ac
   fireEvent.press(result.getByLabelText("Open usage"));
   layOutContentMenus(result);
   expect(originalPress).toHaveBeenCalledTimes(1);
-  expect(result.getByTestId("compose-menu").props.expanded).toBe(true);
-  expect(result.getByTestId("compose-menu").props.cornerRadius).toBe(radii.menu);
+  expect(result.getByTestId("compose-menu").props["expanded"]).toBe(true);
+  expect(result.getByTestId("compose-menu").props["cornerRadius"]).toBe(radii.menu);
   expect(radii.menu - radii.selected).toBe(spacing.xs);
   expect(result.getByText("10 tokens")).toBeVisible();
   fireEvent.press(result.getByLabelText("Body action"));
@@ -93,8 +93,8 @@ it("sizes the popup to its laid-out body between its height bounds and opens onc
     });
     return (
       <AppPopover
-        open={open}
         onOpenChange={setOpen}
+        open={open}
         width={300}
         {...(props.maxHeight === undefined ? {} : { maxHeight: props.maxHeight })}
         {...(props.minHeight === undefined ? {} : { minHeight: props.minHeight })}
@@ -112,9 +112,9 @@ it("sizes the popup to its laid-out body between its height bounds and opens onc
   fireEvent.press(view.getByLabelText("Open list"));
 
   // The body is laid out to be measured before the native popup opens.
-  expect(view.getByTestId("compose-menu").props.expanded).toBe(false);
+  expect(view.getByTestId("compose-menu").props["expanded"]).toBe(false);
   layOutContentMenus(view, 180);
-  expect(view.getByTestId("compose-menu").props.expanded).toBe(true);
+  expect(view.getByTestId("compose-menu").props["expanded"]).toBe(true);
   expect(view.getByTestId("content-menu")).toHaveStyle({ height: 180, width: 300 });
 
   // The body grows inside the open menu, up to its bound, then scrolls.
@@ -127,15 +127,15 @@ it("sizes the popup to its laid-out body between its height bounds and opens onc
 it("lays out its trigger in React Native beside the native host, which only covers its box", () => {
   const view = render(
     <AppPopover
-      open
-      onOpenChange={() => undefined}
-      width={300}
       anchorStyle={{ maxWidth: "50%" }}
+      onOpenChange={() => undefined}
+      open
       trigger={
         <Pressable accessibilityLabel="Open usage" testID="usage-trigger">
           <Text>Usage</Text>
         </Pressable>
       }
+      width={300}
     >
       <Text>Body</Text>
     </AppPopover>,
@@ -147,8 +147,8 @@ it("lays out its trigger in React Native beside the native host, which only cove
   const anchor = view.getByTestId("content-menu-anchor");
   expect(anchor).toHaveStyle({ maxWidth: "50%" });
   const host = view.UNSAFE_getByProps({ colorScheme: "dark" });
-  expect(host.props.matchContents).toBeUndefined();
-  expect(StyleSheet.flatten(host.props.style)).toMatchObject({
+  expect(host.props["matchContents"]).toBeUndefined();
+  expect(StyleSheet.flatten(host.props["style"])).toMatchObject({
     bottom: 0,
     left: 0,
     position: "absolute",
@@ -157,5 +157,5 @@ it("lays out its trigger in React Native beside the native host, which only cove
   });
   expect(within(host).queryByTestId("usage-trigger")).toBeNull();
   expect(within(anchor).getByTestId("usage-trigger")).toBeOnTheScreen();
-  expect(view.getByTestId("compose-menu").props.modifiers).toEqual([{ fillMaxSize: true }]);
+  expect(view.getByTestId("compose-menu").props["modifiers"]).toEqual([{ fillMaxSize: true }]);
 });

@@ -17,14 +17,18 @@ describe("Unversioned application entry", () => {
       ignoreRequireErrors: true,
       platform: "android",
     });
-    if (tree === null) throw new Error("Application route tree is empty");
+    if (tree === null) {
+      throw new Error("Application route tree is empty");
+    }
     const paths: string[] = [];
     function collect(node: RouteNode, parent: string): void {
       const path = [parent, node.route].filter(Boolean).join("/");
       if (node.type === "route" && !node.internal) {
         paths.push(`/${stripInvisibleSegmentsFromPath(path)}`);
       }
-      for (const child of node.children) collect(child, path);
+      for (const child of node.children) {
+        collect(child, path);
+      }
     }
     collect(tree, "");
     expect(paths).toEqual(

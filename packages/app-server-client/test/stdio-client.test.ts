@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AppServerRpcError, StdioAppServerClient } from "../src/index.js";
+import type { AppServerRpcError } from "../src/index.js";
+import { StdioAppServerClient } from "../src/index.js";
 
 const fakeServer = String.raw`
 const readline = require("node:readline");
@@ -26,8 +27,8 @@ describe("StdioAppServerClient", () => {
 
   it("correlates responses and emits notifications", async () => {
     client = new StdioAppServerClient({
-      command: process.execPath,
       args: ["-e", fakeServer],
+      command: process.execPath,
     });
     client.start();
     const result = await client.request<{ echo: { value: number } }>("echo", { value: 42 });
@@ -37,29 +38,27 @@ describe("StdioAppServerClient", () => {
       client?.subscribe(resolve);
     });
     await client.notify("client-ready", { ok: true });
-    await expect(notification).resolves.toEqual(
-      {
-        kind: "notification",
-        message: {
-          method: "seen",
-          params: { method: "client-ready", params: { ok: true } },
-        },
+    await expect(notification).resolves.toEqual({
+      kind: "notification",
+      message: {
+        method: "seen",
+        params: { method: "client-ready", params: { ok: true } },
       },
-    );
+    });
   });
 
   it("surfaces structured RPC errors", async () => {
     client = new StdioAppServerClient({
-      command: process.execPath,
       args: ["-e", fakeServer],
+      command: process.execPath,
     });
     client.start();
     await expect(client.request("explode")).rejects.toEqual(
       expect.objectContaining<AppServerRpcError>({
-        name: "AppServerRpcError",
-        code: -32000,
-        message: "boom",
+        code: -32_000,
         data: undefined,
+        message: "boom",
+        name: "AppServerRpcError",
       }),
     );
   });

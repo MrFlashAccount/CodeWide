@@ -81,13 +81,11 @@ function LegendListInner<ItemT>(
       {header}
       {data.length === 0
         ? empty
-        : data
-            .slice(0, renderLimit)
-            .map((item, index) => (
-              <View key={props.keyExtractor?.(item, index) ?? String(index)}>
-                <Row extraData={props.extraData} index={index} item={item} renderItem={renderItem} />
-              </View>
-            ))}
+        : data.slice(0, renderLimit).map((item, index) => (
+            <View key={props.keyExtractor?.(item, index) ?? String(index)}>
+              <Row extraData={props.extraData} index={index} item={item} renderItem={renderItem} />
+            </View>
+          ))}
       {footer}
     </View>
   );

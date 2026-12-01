@@ -79,9 +79,9 @@ it("gives live Markdown a stable native text-reveal boundary", () => {
   const view = renderLiveTurn("A live answer", true);
   const surface = view.UNSAFE_getByType(StreamingRevealSurface);
 
-  expect(surface.props.animateNew).toBe(true);
-  expect(surface.props.streamKey).toContain("answer");
-  expect(view.UNSAFE_getByType(RichMarkdownDocumentBlockView).props.animateStreaming).toBe(true);
+  expect(surface.props["animateNew"]).toBe(true);
+  expect(surface.props["streamKey"]).toContain("answer");
+  expect(view.UNSAFE_getByType(RichMarkdownDocumentBlockView).props["animateStreaming"]).toBe(true);
   expect(view.getByText("Rendered Markdown block")).toBeVisible();
 });
 
@@ -89,8 +89,10 @@ it("keeps recovered live Markdown static until new updates are allowed", () => {
   const view = renderLiveTurn("A recovered answer", false);
   const surface = view.UNSAFE_getByType(StreamingRevealSurface);
 
-  expect(surface.props.animateNew).toBe(false);
-  expect(view.UNSAFE_getByType(RichMarkdownDocumentBlockView).props.animateStreaming).toBe(false);
+  expect(surface.props["animateNew"]).toBe(false);
+  expect(view.UNSAFE_getByType(RichMarkdownDocumentBlockView).props["animateStreaming"]).toBe(
+    false,
+  );
   expect(view.getByText("Rendered Markdown block")).toBeVisible();
 });
 
@@ -110,7 +112,9 @@ it.each([true, false])(
     // The mounted text owns selection and native layout; completion must only stop reveal paint.
     expect(view.getByText("Rendered Markdown block") === displayedText).toBe(true);
     expect(displayedText).toBeVisible();
-    expect(view.UNSAFE_getByType(StreamingRevealSurface).props.animateNew).toBe(false);
-    expect(view.UNSAFE_getByType(RichMarkdownDocumentBlockView).props.animateStreaming).toBe(false);
+    expect(view.UNSAFE_getByType(StreamingRevealSurface).props["animateNew"]).toBe(false);
+    expect(view.UNSAFE_getByType(RichMarkdownDocumentBlockView).props["animateStreaming"]).toBe(
+      false,
+    );
   },
 );

@@ -28,7 +28,7 @@ export function UnknownProtocolBlock({
   const openContent = useContext(LargeContentViewerContext);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const rawType = typeof block.raw.type === "string" ? block.raw.type : block.kind;
+  const rawType = typeof block.raw["type"] === "string" ? block.raw["type"] : block.kind;
   const document = blockContentDocument({
     block,
     getTransferAccess: getTransferAccess ?? null,

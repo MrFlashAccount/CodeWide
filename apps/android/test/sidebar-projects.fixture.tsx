@@ -3,14 +3,14 @@ import type { ReactElement, ReactNode } from "react";
 import type { SidebarProject } from "../src/features/projects/sidebarProjects";
 
 export const project: SidebarProject = {
-  key: "server:/repo",
   connectionId: "server",
-  path: "/repo",
+  key: "server:/repo",
+  lastUsedAt: 1,
   name: "Repo",
+  path: "/repo",
+  pinned: true,
   serverLabel: null,
   subtitle: "/repo",
-  pinned: true,
-  lastUsedAt: 1,
   unread: true,
 };
 

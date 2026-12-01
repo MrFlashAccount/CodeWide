@@ -4,6 +4,7 @@ import { appLogger } from "../observability/logger";
 import { reconcileActiveThreadCommands } from "./command-delivery";
 import { isThreadNotFound, reportMissingThread } from "./missingThread";
 import { recordTiming } from "./operational-metrics";
+import { refreshThreadQueue } from "./refreshThreadQueue";
 import { readPrivateAssetText } from "./private-transfer";
 import {
   type IndexedSubagent,
@@ -192,6 +193,20 @@ export function createThreadSyncRuntime({
             synchronizedThread = details.getThread(connectionId, threadId) ?? synchronizedThread;
           }
           await reconcileActiveThreadCommands(details, connectionId, threadId);
+          if (isCurrent() && details.needsHostQueueSnapshot(connectionId, threadId)) {
+            try {
+              await refreshThreadQueue({
+                connectionId,
+                details,
+                isCurrent,
+                rpcAfterAttach,
+                session,
+                threadId,
+              });
+            } catch (error) {
+              appLogger.warnCaught({ error, event: "command_outbox.host_reconcile.failed" });
+            }
+          }
           if (summaries !== null) {
             const previous = await summaries.get(connectionId, threadId);
             await summaries.mergeSnapshots(

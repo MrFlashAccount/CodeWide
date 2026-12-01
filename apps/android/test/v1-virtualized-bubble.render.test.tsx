@@ -12,7 +12,7 @@ function surface(segment?: "end" | "middle" | "start") {
       <View />
     </Bubble>,
   );
-  const style = StyleSheet.flatten(view.getByTestId("surface").props.style);
+  const style = StyleSheet.flatten(view.getByTestId("surface").props["style"]);
   view.unmount();
   return style;
 }

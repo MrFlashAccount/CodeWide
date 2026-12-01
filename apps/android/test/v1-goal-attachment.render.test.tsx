@@ -50,7 +50,7 @@ it("renders Goal inside the same horizontal attachment strip as files", () => {
   );
 
   const strip = screen.getByTestId("composer-attachment-strip");
-  expect(strip.props.horizontal).toBe(true);
+  expect(strip.props["horizontal"]).toBe(true);
   expect(screen.getByTestId("composer-goal-attachment")).toBeVisible();
   expect(screen.getByLabelText("Open reference.md")).toBeVisible();
 });

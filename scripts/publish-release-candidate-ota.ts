@@ -185,27 +185,31 @@ async function assetMetadata(
 
 async function readAppConfig(): Promise<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(await readFile(appConfigPath, "utf8"));
-  if (!isRecord(parsed) || !isRecord(parsed.expo)) {
+  if (!isRecord(parsed) || !isRecord(parsed["expo"])) {
     throw new Error("apps/android/app.json must contain expo configuration");
   }
-  return parsed.expo;
+  return parsed["expo"];
 }
 
 function readExportMetadata(value: unknown): ExportMetadata {
-  if (!isRecord(value) || !isRecord(value.fileMetadata)) {
+  if (!isRecord(value) || !isRecord(value["fileMetadata"])) {
     throw new Error("Expo export metadata is invalid");
   }
-  const android = value.fileMetadata.android;
-  if (!isRecord(android) || typeof android.bundle !== "string" || !Array.isArray(android.assets)) {
+  const android = value["fileMetadata"]["android"];
+  if (
+    !isRecord(android) ||
+    typeof android["bundle"] !== "string" ||
+    !Array.isArray(android["assets"])
+  ) {
     throw new Error("Expo export did not produce Android metadata");
   }
-  const assets = android.assets.map((asset) => {
-    if (!isRecord(asset) || typeof asset.path !== "string" || typeof asset.ext !== "string") {
+  const assets = android["assets"].map((asset) => {
+    if (!isRecord(asset) || typeof asset["path"] !== "string" || typeof asset["ext"] !== "string") {
       throw new Error("Expo export asset metadata is invalid");
     }
-    return { ext: asset.ext, path: asset.path };
+    return { ext: asset["ext"], path: asset["path"] };
   });
-  return { assets, bundle: android.bundle };
+  return { assets, bundle: android["bundle"] };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -256,22 +260,25 @@ function mimeForExtension(extension: string): string {
 }
 
 async function resolvePrivateKey(): Promise<string> {
-  const dataRoot = process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share");
+  const dataRoot = process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local/share");
   const candidates = [
-    process.env.CODEWIDE_OTA_PRIVATE_KEY,
+    process.env["CODEWIDE_OTA_PRIVATE_KEY"],
     join(dataRoot, "codewide/ota/private-key.pem"),
     join(dataRoot, "codex-remote-ota/private-key.pem"),
   ];
   for (const candidate of candidates) {
-    if (candidate === undefined || candidate === "") continue;
+    if (candidate === undefined || candidate === "") {
+      continue;
+    }
     const resolved = resolve(candidate);
     if (
       await access(resolved, constants.R_OK).then(
         () => true,
         () => false,
       )
-    )
+    ) {
       return resolved;
+    }
   }
   throw new Error("OTA signing key was not found");
 }
@@ -311,7 +318,9 @@ async function verifyPublicUpdate(
     "expo-runtime-version": release.runtimeVersion,
   };
   const response = await fetch(updateUrl, { cache: "no-store", headers });
-  if (!response.ok) throw new Error(`Public OTA manifest failed with HTTP ${response.status}`);
+  if (!response.ok) {
+    throw new Error(`Public OTA manifest failed with HTTP ${response.status}`);
+  }
   const manifestBody = await response.text();
   if (!manifestBody.includes(release.updateId) || !manifestBody.includes("expo-signature")) {
     throw new Error("Public OTA manifest does not contain the signed published update");
@@ -336,11 +345,18 @@ function parseArguments(values: readonly string[]): PublishArguments {
   for (let index = 0; index < values.length; index += 1) {
     const argument = values[index];
     const value = values[index + 1];
-    if (argument === "--output-root") outputRoot = value;
-    else if (argument === "--runtime-version") runtimeVersion = value;
-    else if (argument === "--update-url") updateUrl = value;
-    else throw new Error(`Unknown candidate OTA argument: ${argument ?? ""}`);
-    if (value === undefined) throw new Error(`${argument ?? "argument"} requires a value`);
+    if (argument === "--output-root") {
+      outputRoot = value;
+    } else if (argument === "--runtime-version") {
+      runtimeVersion = value;
+    } else if (argument === "--update-url") {
+      updateUrl = value;
+    } else {
+      throw new Error(`Unknown candidate OTA argument: ${argument ?? ""}`);
+    }
+    if (value === undefined) {
+      throw new Error(`${argument ?? "argument"} requires a value`);
+    }
     index += 1;
   }
   if (outputRoot === undefined || runtimeVersion === undefined || updateUrl === undefined) {

@@ -12,7 +12,7 @@ test("wide session switching reuses the virtualized timeline host", async ({ pag
   const timeline = page.getByTestId("conversation-timeline");
   await expect(timeline).toBeVisible();
   await timeline.evaluate((element) => {
-    (element as HTMLElement).dataset.sessionSwitchProbe = "retained";
+    (element as HTMLElement).dataset["sessionSwitchProbe"] = "retained";
   });
 
   await page.getByLabel("Lab, live").click();

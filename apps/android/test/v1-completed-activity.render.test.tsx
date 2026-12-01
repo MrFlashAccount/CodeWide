@@ -42,20 +42,20 @@ function agentMessage(id: string, text: string): Turn["items"][number] {
 
 function metrics(kinds: string[], count: number): ActivityMetrics {
   return {
-    version: 1,
+    commands: {},
+    ranges: [],
     total: {
       count,
       kinds,
       outputFootprint: {
-        version: 1,
         basis: "approxBytesPerToken",
         bytes: 0,
-        estimatedTokens: 0,
         estimatedInputCostUsd: null,
+        estimatedTokens: 0,
+        version: 1,
       },
     },
-    ranges: [],
-    commands: {},
+    version: 1,
   };
 }
 
@@ -110,7 +110,9 @@ function history(
   );
 }
 
-beforeEach(() => persistentExpansionStates.clear());
+beforeEach(() => {
+  persistentExpansionStates.clear();
+});
 
 it.each([false, true])(
   "hides a fully loaded thinking-only accordion (forced open: %s)",
@@ -190,7 +192,7 @@ it("keeps a metadata-only plan even when item counts are zero", () => {
   const metadata = {
     plan: {
       explanation: "Recorded plan",
-      steps: [{ step: "Check output", status: "completed" as const }],
+      steps: [{ status: "completed" as const, step: "Check output" }],
     },
   };
   const item = completedTurn([reasoning], "full", { ...metadata, activityMetrics: metrics([], 0) });

@@ -3,7 +3,7 @@ import { plainRichMarkdownRootText } from "@codewide/rendering-core";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import React, { Profiler, type ReactNode, useEffect, useRef, useState } from "react";
 import { createRoot, flushSync } from "react-dom/profiling";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   markdownDocumentBlocks,
@@ -22,11 +22,11 @@ type ExperimentMetrics = {
   readonly legendLoadMs: number;
   readonly mode: ExperimentMode;
   readonly mountedBlocks: number;
+  readonly parseMs: number;
   readonly peakMountedBlocks: number;
+  readonly premeasureMs: number;
   readonly profilerActualMs: number;
   readonly profilerCommits: number;
-  readonly parseMs: number;
-  readonly premeasureMs: number;
   readonly renderCalls: number;
   readonly sizeChangeCount: number;
   readonly totalBlocks: number;
@@ -109,7 +109,9 @@ const tools = Array.from({ length: 180 }, (_, index) => ({
 function nextFrames(): Promise<void> {
   return new Promise((resolve) => {
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => resolve());
+      requestAnimationFrame(() => {
+        resolve();
+      });
     });
   });
 }
@@ -128,8 +130,8 @@ function currentMetrics(): ExperimentMetrics {
     legendLoadMs,
     mode,
     mountedBlocks,
-    peakMountedBlocks,
     parseMs,
+    peakMountedBlocks,
     premeasureMs,
     profilerActualMs,
     profilerCommits,
@@ -236,7 +238,7 @@ async function measureScrollRender(
   if (currentState === undefined) {
     throw new Error("Legend List state became unavailable after scrolling");
   }
-  const displayIntervalMs = 1_000 / 60;
+  const displayIntervalMs = 1000 / 60;
   return {
     destination,
     fromVisibleEnd: previousState.end,
@@ -565,7 +567,12 @@ function Experiment() {
         <Text style={styles.summaryDivider}>·</Text>
         <Text style={styles.summaryText}>{blocks.length.toLocaleString()} blocks</Text>
         <Text style={styles.summaryDivider}>·</Text>
-        <Pressable onPress={() => setToolsOpen(true)} testID="open-tools">
+        <Pressable
+          onPress={() => {
+            setToolsOpen(true);
+          }}
+          testID="open-tools"
+        >
           <Text style={styles.summaryLink}>180 tools in sheet</Text>
         </Pressable>
       </View>
@@ -575,12 +582,14 @@ function Experiment() {
             alignItemsAtEnd
             data={baselineRows}
             drawDistance={300}
-            estimatedItemSize={4_000}
+            estimatedItemSize={4000}
             initialScrollIndex={0}
             keyExtractor={(item) => item.key}
-            onLoad={({ elapsedTimeInMs }) => recordInitialContentPaint(elapsedTimeInMs)}
             onItemSizeChanged={() => {
               sizeChangeCount += 1;
+            }}
+            onLoad={({ elapsedTimeInMs }) => {
+              recordInitialContentPaint(elapsedTimeInMs);
             }}
             recycleItems={false}
             ref={ref}
@@ -598,13 +607,15 @@ function Experiment() {
             initialScrollAtEnd
             keyExtractor={(item) => item.key}
             maintainVisibleContentPosition={{ data: true, size: true }}
-            onLoad={({ elapsedTimeInMs }) => recordInitialContentPaint(elapsedTimeInMs)}
             onItemSizeChanged={() => {
               sizeChangeCount += 1;
             }}
+            onLoad={({ elapsedTimeInMs }) => {
+              recordInitialContentPaint(elapsedTimeInMs);
+            }}
             recycleItems={false}
             ref={ref}
-            renderItem={({ item, index }) => (
+            renderItem={({ index, item }) => (
               <BubbleSegment block={item} index={index} showActions />
             )}
             style={styles.listViewport}
@@ -622,13 +633,15 @@ function Experiment() {
             keyExtractor={(item) => item.block.key}
             ListFooterComponent={<ActionRail />}
             maintainVisibleContentPosition={{ data: true, size: true }}
-            onLoad={({ elapsedTimeInMs }) => recordInitialContentPaint(elapsedTimeInMs)}
             onItemSizeChanged={() => {
               sizeChangeCount += 1;
             }}
+            onLoad={({ elapsedTimeInMs }) => {
+              recordInitialContentPaint(elapsedTimeInMs);
+            }}
             recycleItems={false}
             ref={ref}
-            renderItem={({ item, index }) => (
+            renderItem={({ index, item }) => (
               <BubbleSegment block={item.block} fixedHeight={item.fixedHeight} index={index} />
             )}
             style={styles.listViewport}
@@ -636,7 +649,13 @@ function Experiment() {
           />
         )}
       </Profiler>
-      {toolsOpen ? <ToolSheet onClose={() => setToolsOpen(false)} /> : null}
+      {toolsOpen ? (
+        <ToolSheet
+          onClose={() => {
+            setToolsOpen(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

@@ -5,8 +5,12 @@ import { parseMessageMarkup } from "@codewide/rendering-core/markup";
 import { resolvePreviewableDocumentLink } from "../src/rendering/document-preview";
 
 function collectLinks(node: Nodes): Link[] {
-  if (node.type === "link") return [node];
-  if (!("children" in node)) return [];
+  if (node.type === "link") {
+    return [node];
+  }
+  if (!("children" in node)) {
+    return [];
+  }
   return node.children.flatMap(collectLinks);
 }
 
@@ -48,7 +52,7 @@ describe("local paths require explicit Markdown links", () => {
 
   it("keeps inline code instead of wrapping it in a file link", () => {
     expect(parseRichMarkdown("`/tmp/report.html`").root.children).toEqual([
-      { type: "paragraph", children: [{ type: "inlineCode", value: "/tmp/report.html" }] },
+      { children: [{ type: "inlineCode", value: "/tmp/report.html" }], type: "paragraph" },
     ]);
   });
 
@@ -65,11 +69,12 @@ describe("local paths require explicit Markdown links", () => {
     const result = links(source);
     expect(result).toHaveLength(1);
     expect(resolvePreviewableDocumentLink(result[0]!.url, "/repo")?.path).toBe(path);
-    if (source.includes(":42:7"))
+    if (source.includes(":42:7")) {
       expect(resolvePreviewableDocumentLink(result[0]!.url, "/repo")).toMatchObject({
-        line: 42,
         column: 7,
+        line: 42,
       });
+    }
   });
 
   it("preserves external URLs, images and explicit links", () => {
@@ -80,8 +85,9 @@ describe("local paths require explicit Markdown links", () => {
       "https://example.com/report",
       "https://example.com/tmp/report.html",
     ]);
-    for (const link of result)
+    for (const link of result) {
       expect(link.children.some((node) => node.type === "link")).toBe(false);
+    }
     expect(parseRichMarkdown(source).root.children).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

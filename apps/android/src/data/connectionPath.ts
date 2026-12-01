@@ -37,21 +37,21 @@ function networkStatus(value: unknown): NetworkObservation["status"] {
 }
 
 function parseLink(value: Record<string, unknown>): ConnectionPath["link"] {
-  switch (value.companion) {
+  switch (value["companion"]) {
     case "connected":
       if (
-        value.appServer === "unknown" ||
-        value.appServer === "reconnecting" ||
-        value.appServer === "live"
+        value["appServer"] === "unknown" ||
+        value["appServer"] === "reconnecting" ||
+        value["appServer"] === "live"
       ) {
-        return { appServer: value.appServer, status: "connected" };
+        return { appServer: value["appServer"], status: "connected" };
       }
       break;
     case "connecting":
     case "waitingForNetwork":
     case "backoff":
     case "authRequired":
-      return { status: value.companion };
+      return { status: value["companion"] };
   }
   throw new Error("Invalid native service observation");
 }
@@ -62,14 +62,14 @@ export function parseConnectionPath(input: unknown): ConnectionPath | null {
     return null;
   }
   const value = unknownRecord(input);
-  const network = unknownRecord(value?.network);
-  const epoch = network?.epoch;
+  const network = unknownRecord(value?.["network"]);
+  const epoch = network?.["epoch"];
   if (value === null || !validEpoch(epoch)) {
     throw new Error("Invalid native connection path");
   }
   return {
     link: parseLink(value),
-    network: { epoch, status: networkStatus(network?.status) },
+    network: { epoch, status: networkStatus(network?.["status"]) },
   };
 }
 

@@ -28,11 +28,15 @@ it("renders only sustained distance changes without rerendering the conversation
     jest.advanceTimersByTime(199);
   });
   expect(view.queryByTestId("jump-to-latest")).toBeNull();
-  act(() => jest.advanceTimersByTime(1));
+  act(() => {
+    jest.advanceTimersByTime(1);
+  });
   fireEvent.press(view.getByTestId("jump-to-latest"));
   expect(view.getByLabelText("Jump to latest, 2 new turns")).toBeTruthy();
   expect(jump).toHaveBeenCalledTimes(1);
-  act(() => visibility.update(12, true));
+  act(() => {
+    visibility.update(12, true);
+  });
   expect(view.queryByTestId("jump-to-latest")).toBeNull();
   expect(renderParent).toHaveBeenCalledTimes(1);
 });
@@ -67,11 +71,17 @@ it("isolates pending visibility when switching chats and cancels it on unmount",
   });
   hook.rerender("second");
   const second = hook.result.current.jumpVisibility;
-  act(() => jest.advanceTimersByTime(200));
+  act(() => {
+    jest.advanceTimersByTime(200);
+  });
   expect(first.visible$.get()).toBe(false);
   expect(second.visible$.get()).toBe(false);
-  act(() => second.update(100, true));
+  act(() => {
+    second.update(100, true);
+  });
   hook.unmount();
-  act(() => jest.advanceTimersByTime(200));
+  act(() => {
+    jest.advanceTimersByTime(200);
+  });
   expect(second.visible$.get()).toBe(false);
 });

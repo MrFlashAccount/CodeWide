@@ -60,9 +60,9 @@ export function createThreadSyncProjection({
       const deliveredReceiptThreads = new Set<string>();
       const subagentRoots = new Set<string>();
       for (const event of events) {
-        const params = asRecord(event.payload.params);
+        const params = asRecord(event.payload["params"]);
         const patch = threadProjectionPatchFromEvent(event.payload);
-        if (event.payload.method === "account/rateLimits/updated" && params !== null) {
+        if (event.payload["method"] === "account/rateLimits/updated" && params !== null) {
           // WHY: The pre-migration V1 contract forwarded every non-null method-qualified payload.
           // The generic event envelope cannot narrow params statically, and validating here would
           // reject updates previously accepted by the account database.
@@ -70,7 +70,7 @@ export function createThreadSyncProjection({
           const update = params as AccountRateLimitsUpdatedNotification;
           accountRateLimits.mergeUpdate(connectionId, update);
         }
-        if (event.payload.method === "companion/accountPool/updated" && params !== null) {
+        if (event.payload["method"] === "companion/accountPool/updated" && params !== null) {
           // WHY: The pre-migration V1 contract forwarded every non-null method-qualified payload.
           // This companion event is outside the generated union, so no safe static narrowing is
           // available without adding runtime rejection or normalization that changes behavior.
@@ -78,29 +78,37 @@ export function createThreadSyncProjection({
           const accountPool = params as AccountPoolSnapshot;
           accountRateLimits.putAccountPool(connectionId, accountPool);
         }
-        if (event.payload.method === PROJECT_CHANGED_METHOD) {
-          applyProjectChange(projects, connectionId, event.payload.params);
+        if (event.payload["method"] === PROJECT_CHANGED_METHOD) {
+          applyProjectChange(projects, connectionId, event.payload["params"]);
         }
         if (
-          event.payload.method === AGENT_PROVIDERS_CHANGED_METHOD &&
-          !agentProviders.applyChanged(connectionId, event.payload.params)
+          event.payload["method"] === AGENT_PROVIDERS_CHANGED_METHOD &&
+          !agentProviders.applyChanged(connectionId, event.payload["params"])
         ) {
           appLogger.warn({ event: "agent_providers.changed.invalid" });
         }
         // Content-free forge/review invalidations; resource owners re-read their own data.
-        forgeInvalidationBus.publish(connectionId, event.payload.method, event.payload.params);
+        forgeInvalidationBus.publish(
+          connectionId,
+          event.payload["method"],
+          event.payload["params"],
+        );
         // Content-free: a thread whose running background commands may have changed.
-        backgroundTaskInvalidationBus.publish(connectionId, event.payload.params);
-        terminalOutputEvents.publish(connectionId, event.payload.method, event.payload.params);
+        backgroundTaskInvalidationBus.publish(connectionId, event.payload["params"]);
+        terminalOutputEvents.publish(
+          connectionId,
+          event.payload["method"],
+          event.payload["params"],
+        );
         if (
-          event.payload.method === "companion/queue/changed" &&
+          event.payload["method"] === "companion/queue/changed" &&
           params !== null &&
           "threadId" in params &&
           "data" in params &&
-          typeof params.threadId === "string"
+          typeof params["threadId"] === "string"
         ) {
-          const queueThreadId = params.threadId;
-          const commands = parseHostQueueSnapshot(params.data);
+          const queueThreadId = params["threadId"];
+          const commands = parseHostQueueSnapshot(params["data"]);
           if (commands !== null) {
             // A host acceptance receipt starts bounded canonical repair,
             // but does not retire the durable optimistic row. Only the
@@ -123,7 +131,7 @@ export function createThreadSyncProjection({
           catalog.refreshInvalidatedThread(
             connectionId,
             patch.threadId,
-            patch.operation.archived === true,
+            patch.operation["archived"] === true,
           );
         }
         const subagentRoot = subagentRefreshRoot(event.payload);

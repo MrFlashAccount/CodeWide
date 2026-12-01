@@ -27,7 +27,7 @@ function parse(method: unknown, params: unknown): ForgeInvalidation | null {
   if (method === REVIEW_INVALIDATED_METHOD) {
     return decodeOrNull(() => ({
       scope: "review" as const,
-      source: diffSource(record(params, "params").source, "source"),
+      source: diffSource(record(params, "params")["source"], "source"),
     }));
   }
   if (method !== FORGE_INVALIDATED_METHOD) {
@@ -35,9 +35,9 @@ function parse(method: unknown, params: unknown): ForgeInvalidation | null {
   }
   return decodeOrNull((): ForgeInvalidation => {
     const value = record(params, "params");
-    const scope = oneOf(value.scope, ["accounts", "list", "pullRequest", "scenarios"], "scope");
+    const scope = oneOf(value["scope"], ["accounts", "list", "pullRequest", "scenarios"], "scope");
     return scope === "pullRequest" || scope === "scenarios"
-      ? { pullRequest: pullRequestKey(value.pullRequest, "pullRequest"), scope }
+      ? { pullRequest: pullRequestKey(value["pullRequest"], "pullRequest"), scope }
       : { scope };
   });
 }
@@ -52,7 +52,7 @@ function* affectedViews(
     return;
   }
   const aliases = decodeOrNull(() =>
-    list(record(params, "params").aliases ?? [], "aliases", pullRequestKey),
+    list(record(params, "params")["aliases"] ?? [], "aliases", pullRequestKey),
   );
   for (const alias of aliases ?? []) {
     yield { pullRequest: alias, scope: invalidation.scope };

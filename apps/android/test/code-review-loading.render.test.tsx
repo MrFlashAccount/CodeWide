@@ -8,11 +8,11 @@ const props = {
   loading: true,
   loadError: null,
   files: ["file.ts", "next.ts"].map((path) => ({
-    path,
-    treePath: path,
-    status: "modified" as const,
     additions: 1,
     deletions: 0,
+    path,
+    status: "modified" as const,
+    treePath: path,
   })),
   workspaceRevision: "workspace",
   selectedPath: "file.ts",
@@ -27,7 +27,6 @@ const props = {
   onFileSelect: jest.fn(),
   onRetryLoad: jest.fn(),
 };
-
 it("hands loading to the diff pane once the WebView is ready", () => {
   const view = render(<CodeReviewEditor {...props} />);
   expect(view.getByText("Loading file…")).toBeVisible();
@@ -50,12 +49,12 @@ it("hands loading to the diff pane once the WebView is ready", () => {
   view.rerender(
     <CodeReviewEditor
       {...props}
+      document={{ patches: [], path: "file.ts", revision: "loaded", source: "const value = 1;" }}
       loading={false}
-      document={{ path: "file.ts", source: "const value = 1;", patches: [], revision: "loaded" }}
     />,
   );
   expect(view.queryByText("Loading file…")).toBeNull();
-  view.rerender(<CodeReviewEditor {...props} loading={false} loadError="File could not be read" />);
+  view.rerender(<CodeReviewEditor {...props} loadError="File could not be read" loading={false} />);
   expect(view.getByText("Code preview failed")).toBeVisible();
   expect(view.getByText("File could not be read")).toBeVisible();
   expect(view.queryByText("Loading file…")).toBeNull();

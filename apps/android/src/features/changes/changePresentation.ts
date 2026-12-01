@@ -5,6 +5,7 @@ import type {
   ThreadChangeResource,
   ThreadChangeScope,
   ThreadResourcesValue,
+  ThreadResourcesRow,
 } from "../../data/workspace-resource-database";
 import type { TurnChangedFile } from "../../rendering/turn-changes";
 import type { TurnChangesTarget } from "../../rendering/TurnChangesContext";
@@ -135,7 +136,6 @@ export function recordedTurnResourcesValue(
 }
 
 import type { ThreadResourcesModel } from "../../data/thread-resources-model";
-import type { ThreadResourcesRow } from "../../data/workspace-resource-database";
 import { useConversationState } from "../../ui/use-conversation-scope";
 
 export function useChangesPreferences(composerScope: string) {

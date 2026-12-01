@@ -42,7 +42,7 @@ export function ProtocolBlock({
   const activeToolCall = useContext(ActiveToolCallContext);
   const tone = useSurfaceTone();
   if (block.kind === "userMessage") {
-    const content = Array.isArray(block.raw.content) ? block.raw.content : [];
+    const content = Array.isArray(block.raw["content"]) ? block.raw["content"] : [];
     return (
       <View style={[styles.userBubble, surfaceToneMessageStyle(tone)]} testID="user-bubble">
         <ContentDocumentPress
@@ -51,7 +51,7 @@ export function ProtocolBlock({
         >
           <UserMessageContent
             content={content}
-            projectedAttachments={block.raw.codewideAttachments}
+            projectedAttachments={block.raw["codewideAttachments"]}
             {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
           />
         </ContentDocumentPress>
@@ -67,7 +67,7 @@ export function ProtocolBlock({
     return (
       <View style={styles.agentMessage}>
         {block.content?.fields["/text"] === undefined ? (
-          <SearchMessage itemId={block.raw.id}>
+          <SearchMessage itemId={block.raw["id"]}>
             <CompleteMarkdown
               reviewTarget={reviewTarget}
               source={block.body ?? ""}
@@ -81,7 +81,7 @@ export function ProtocolBlock({
             {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
           />
         )}
-        <MemoryCitationList value={block.raw.memoryCitation} />
+        <MemoryCitationList value={block.raw["memoryCitation"]} />
       </View>
     );
   }

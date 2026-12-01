@@ -100,24 +100,24 @@ function anchor(value: unknown): ActionAnchor | null | undefined {
   if (entry === null) {
     return null;
   }
-  switch (entry.kind) {
+  switch (entry["kind"]) {
     case "header":
     case "checksSection":
     case "conflict": {
-      return { kind: entry.kind };
+      return { kind: entry["kind"] };
     }
     case "checks": {
-      return typeof entry.checkId === "string"
-        ? { checkId: entry.checkId, kind: "checks" }
+      return typeof entry["checkId"] === "string"
+        ? { checkId: entry["checkId"], kind: "checks" }
         : undefined;
     }
     case "reviewThread": {
-      return typeof entry.reviewThreadId === "string"
-        ? { kind: "reviewThread", reviewThreadId: entry.reviewThreadId }
+      return typeof entry["reviewThreadId"] === "string"
+        ? { kind: "reviewThread", reviewThreadId: entry["reviewThreadId"] }
         : undefined;
     }
     case "file": {
-      return typeof entry.path === "string" ? { kind: "file", path: entry.path } : undefined;
+      return typeof entry["path"] === "string" ? { kind: "file", path: entry["path"] } : undefined;
     }
     default: {
       return undefined;
@@ -132,8 +132,8 @@ function enumOptions(
   return list(value, path, (option, optionPath) => {
     const item = record(option, optionPath);
     return {
-      label: text(item.label, `${optionPath}.label`),
-      value: nonEmptyText(item.value, `${optionPath}.value`),
+      label: text(item["label"], `${optionPath}.label`),
+      value: nonEmptyText(item["value"], `${optionPath}.value`),
     };
   });
 }
@@ -144,12 +144,12 @@ function input(value: unknown, path: string): ActionInput | null | undefined {
     return null;
   }
   const entry = record(value, path);
-  const label = text(entry.label, `${path}.label`);
-  switch (entry.type) {
+  const label = text(entry["label"], `${path}.label`);
+  switch (entry["type"]) {
     case "text": {
       return {
         label,
-        placeholder: optionalText(entry.placeholder ?? null, `${path}.placeholder`),
+        placeholder: optionalText(entry["placeholder"] ?? null, `${path}.placeholder`),
         type: "text",
       };
     }
@@ -157,7 +157,7 @@ function input(value: unknown, path: string): ActionInput | null | undefined {
       return { label, type: "boolean" };
     }
     case "enum": {
-      return { label, options: enumOptions(entry.options, `${path}.options`), type: "enum" };
+      return { label, options: enumOptions(entry["options"], `${path}.options`), type: "enum" };
     }
     default: {
       return undefined;
@@ -172,11 +172,11 @@ function confirmLevel(value: unknown): ConfirmLevel | null {
 /** Enabled, disabled with a reason, or `null` for a disabled action without one (dropped). */
 function availability(value: unknown, path: string): ActionDescriptor["availability"] | null {
   const entry = record(value, path);
-  if (entry.state !== "disabled") {
-    return { state: oneOf(entry.state, ["enabled"], `${path}.state`) };
+  if (entry["state"] !== "disabled") {
+    return { state: oneOf(entry["state"], ["enabled"], `${path}.state`) };
   }
-  return typeof entry.reason === "string" && entry.reason.length > 0
-    ? { reason: entry.reason, state: "disabled" }
+  return typeof entry["reason"] === "string" && entry["reason"].length > 0
+    ? { reason: entry["reason"], state: "disabled" }
     : null;
 }
 
@@ -187,7 +187,7 @@ function placement(value: unknown, anchorKnown: boolean): ActionPlacement {
 function toggle(value: unknown, path: string): { readonly on: boolean } | null {
   return value === null || value === undefined
     ? null
-    : { on: flag(record(value, path).on, `${path}.on`) };
+    : { on: flag(record(value, path)["on"], `${path}.on`) };
 }
 
 /** Older providers and verdicts that require input or confirmation use the review composer. */
@@ -197,8 +197,8 @@ function standaloneVerdict(
   declaredInput: ActionInput | null,
 ): boolean {
   return (
-    entry.kind === "verdict" &&
-    entry.quickSubmit === true &&
+    entry["kind"] === "verdict" &&
+    entry["quickSubmit"] === true &&
     confirm === "none" &&
     declaredInput === null
   );
@@ -207,27 +207,27 @@ function standaloneVerdict(
 /** Decodes one descriptor, or returns `null` when the contract says to drop it. */
 function descriptor(value: unknown, path: string): ActionDescriptor | null {
   const entry = record(value, path);
-  const confirm = confirmLevel(entry.confirm);
-  const state = availability(entry.availability, `${path}.availability`);
-  const declaredInput = input(entry.input, `${path}.input`);
+  const confirm = confirmLevel(entry["confirm"]);
+  const state = availability(entry["availability"], `${path}.availability`);
+  const declaredInput = input(entry["input"], `${path}.input`);
   if (confirm === null || state === null || declaredInput === undefined) {
     return null;
   }
-  const parsedAnchor = anchor(entry.anchor);
+  const parsedAnchor = anchor(entry["anchor"]);
   return {
-    actionId: nonEmptyText(entry.actionId, `${path}.actionId`),
+    actionId: nonEmptyText(entry["actionId"], `${path}.actionId`),
     anchor: parsedAnchor ?? null,
     availability: state,
     confirm,
-    group: text(entry.group, `${path}.group`),
+    group: text(entry["group"], `${path}.group`),
     input: declaredInput,
-    isDefault: flag(entry.isDefault, `${path}.isDefault`),
-    kind: KNOWN_KINDS.find((kind) => kind === entry.kind) ?? "extension",
-    label: nonEmptyText(entry.label, `${path}.label`),
-    order: count(entry.order, `${path}.order`),
-    placement: placement(entry.placement, parsedAnchor !== undefined),
+    isDefault: flag(entry["isDefault"], `${path}.isDefault`),
+    kind: KNOWN_KINDS.find((kind) => kind === entry["kind"]) ?? "extension",
+    label: nonEmptyText(entry["label"], `${path}.label`),
+    order: count(entry["order"], `${path}.order`),
+    placement: placement(entry["placement"], parsedAnchor !== undefined),
     quickSubmit: standaloneVerdict(entry, confirm, declaredInput),
-    toggle: toggle(entry.toggle, `${path}.toggle`),
+    toggle: toggle(entry["toggle"], `${path}.toggle`),
   };
 }
 
@@ -239,16 +239,16 @@ export function actionCatalog(
 ): ActionCatalog {
   const catalog = record(value, path);
   const actions: ActionDescriptor[] = [];
-  list(catalog.actions, `${path}.actions`, (item, itemPath) => {
+  list(catalog["actions"], `${path}.actions`, (item, itemPath) => {
     const action = descriptor(item, itemPath);
     if (action === null) {
-      const id = unknownRecord(item)?.actionId;
+      const id = unknownRecord(item)?.["actionId"];
       reportDropped(typeof id === "string" ? id : "unknown");
     } else {
       actions.push(action);
     }
   });
-  return { actions, headRevision: headRevision(catalog.headRevision, `${path}.headRevision`) };
+  return { actions, headRevision: headRevision(catalog["headRevision"], `${path}.headRevision`) };
 }
 
 /** Parses a standalone catalog (for example `staleHead` error data). */

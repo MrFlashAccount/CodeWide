@@ -1,11 +1,10 @@
-import "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
 import { useFonts } from "expo-font";
 import { Slot, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -52,8 +51,8 @@ function RootApplication() {
   const [fontsLoaded, fontError] = useFonts({
     ...Ionicons.font,
     ...MaterialIcons.font,
-    "RobotoFlex-Regular": require("../assets/fonts/RobotoFlex-Regular.ttf"),
     "RobotoFlex-Medium": require("../assets/fonts/RobotoFlex-Medium.ttf"),
+    "RobotoFlex-Regular": require("../assets/fonts/RobotoFlex-Regular.ttf"),
     "RobotoFlex-SemiBold": require("../assets/fonts/RobotoFlex-SemiBold.ttf"),
   });
   if (!fontsLoaded && fontError === null) {

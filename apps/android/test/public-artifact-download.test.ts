@@ -11,7 +11,9 @@ afterEach(async () => {
     servers.splice(0).map(
       (server) =>
         new Promise<void>((resolve, reject) => {
-          server.close((error) => (error === undefined ? resolve() : reject(error)));
+          server.close((error) => {
+            error === undefined ? resolve() : reject(error);
+          });
           server.closeAllConnections();
         }),
     ),
@@ -19,16 +21,20 @@ afterEach(async () => {
 });
 
 async function serve(send: (response: ServerResponse) => void): Promise<URL> {
-  const server = createServer((_request, response) => send(response));
+  const server = createServer((_request, response) => {
+    send(response);
+  });
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("Missing test server port");
+  if (address === null || typeof address === "string") {
+    throw new Error("Missing test server port");
+  }
   return new URL(`http://127.0.0.1:${address.port}/artifact`);
 }
 
 function truncate(response: ServerResponse): void {
-  response.writeHead(200, { "content-length": "100", connection: "close" });
+  response.writeHead(200, { connection: "close", "content-length": "100" });
   response.write("partial transfer");
   setTimeout(() => response.socket?.resetAndDestroy(), 10);
 }
@@ -58,7 +64,7 @@ it("retries a body cut short of its declared length", async () => {
   const url = await serve((response) => {
     attempts += 1;
     if (attempts === 1) {
-      response.writeHead(200, { "content-length": "100", connection: "close" });
+      response.writeHead(200, { connection: "close", "content-length": "100" });
       response.end("partial transfer");
       return;
     }

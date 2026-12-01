@@ -70,7 +70,7 @@ function isForgeServerQuery(query: Query): boolean {
   return (
     typeof owner === "string" &&
     typeof kind === "string" &&
-    query.meta?.persist !== false &&
+    query.meta?.["persist"] !== false &&
     persistedQueryKinds.has(`${owner}/${kind}`) &&
     defaultShouldDehydrateQuery(query)
   );
@@ -79,7 +79,7 @@ function isForgeServerQuery(query: Query): boolean {
 function isDurableForgeMutation(mutation: Mutation): boolean {
   return (
     defaultShouldDehydrateMutation(mutation) &&
-    mutation.meta?.durableForgeMutation === true &&
+    mutation.meta?.["durableForgeMutation"] === true &&
     parseForgeMutationEnvelope(mutation.state.variables) !== null
   );
 }
@@ -100,7 +100,7 @@ function preserveQueuedEdits(persister: Persister): Persister {
           mutations: saved.clientState.mutations.filter(
             (mutation) =>
               mutation.state.isPaused &&
-              mutation.meta?.durableForgeMutation === true &&
+              mutation.meta?.["durableForgeMutation"] === true &&
               parseForgeMutationEnvelope(mutation.state.variables) !== null,
           ),
           queries: [],

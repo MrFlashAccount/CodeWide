@@ -91,7 +91,12 @@ describe("conversation media adapter", () => {
 
   it("treats absent fields as the companion path", () => {
     const comment = firstComment(
-      page(wireComment({ author: { avatarUrl: AVATAR, kind: "user", login: "dana" }, media: undefined })),
+      page(
+        wireComment({
+          author: { avatarUrl: AVATAR, kind: "user", login: "dana" },
+          media: undefined,
+        }),
+      ),
     );
     expect(comment.media).toEqual([]);
     expect(comment.author.avatarDirect).toBe(false);
@@ -330,7 +335,7 @@ describe("granted image companion fallback", () => {
     }
     const tree = createElement(
       PrivateImageAccessProvider,
-      { getAccess, scope, children: null },
+      { children: null, getAccess, scope },
       createElement(
         DirectImageSourcesProvider,
         {
@@ -375,7 +380,9 @@ describe("granted image companion fallback", () => {
     );
     expect(cachedDirectImage).toHaveBeenCalledTimes(1);
     expect(renew).not.toHaveBeenCalled();
-    await act(async () => renderer.unmount());
+    await act(async () => {
+      renderer.unmount();
+    });
   });
 
   it("shows the failure placeholder after the companion fallback fails without retrying", async () => {
@@ -394,7 +401,9 @@ describe("granted image companion fallback", () => {
     expect(cachedDirectImage).toHaveBeenCalledTimes(1);
     expect(materializePrivateAsset).toHaveBeenCalledTimes(1);
     expect(renew).not.toHaveBeenCalled();
-    await act(async () => renderer.unmount());
+    await act(async () => {
+      renderer.unmount();
+    });
   });
 
   it("renews an expired signed URL once before falling back to the original source", async () => {
@@ -420,7 +429,9 @@ describe("granted image companion fallback", () => {
     expect(renew.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(materializePrivateAsset).mock.invocationCallOrder[0] ?? 0,
     );
-    await act(async () => renderer.unmount());
+    await act(async () => {
+      renderer.unmount();
+    });
   });
 });
 
@@ -467,21 +478,36 @@ describe("private image resource ownership", () => {
   it("shares equivalent thumbnails and reloads on replacement, connection, variant and retry", async () => {
     const materialize = vi.mocked(materializePrivateAsset);
     materialize.mockReset();
-    materialize.mockImplementation(async () => ({ headers: {}, uri: `file:///test/${materialize.mock.calls.length}` }));
-    type Props = { path: string; scope: string; variant: "preview" | "detail"; revision: number };
+    materialize.mockImplementation(async () => ({
+      headers: {},
+      uri: `file:///test/${materialize.mock.calls.length}`,
+    }));
+    type Props = { path: string; revision: number; scope: string; variant: "preview" | "detail" };
     function Image({ path, revision, variant }: Props) {
       const image = usePrivateAssetUri({ kind: "path", path }, { revision, variant });
       return createElement("image-result", { uri: image.uri });
     }
     function view(props: Props) {
-      return createElement(PrivateImageAccessProvider, { scope: props.scope, children: createElement(Image, props) });
+      return createElement(PrivateImageAccessProvider, {
+        scope: props.scope,
+        children: createElement(Image, props),
+      });
     }
-    const initial: Props = { path: "/first.png", scope: "image-owner-A", variant: "preview", revision: 0 };
+    const initial: Props = {
+      path: "/first.png",
+      revision: 0,
+      scope: "image-owner-A",
+      variant: "preview",
+    };
     let tree: ReturnType<typeof create>;
-    await act(async () => { tree = create(view(initial)); });
+    await act(async () => {
+      tree = create(view(initial));
+    });
     const show = async (props: Props, sequence: number) => {
-      await act(async () => tree.update(view(props)));
-      expect(tree.root.findByType("image-result").props.uri).toBe(`file:///test/${sequence}`);
+      await act(async () => {
+        tree.update(view(props));
+      });
+      expect(tree.root.findByType("image-result").props["uri"]).toBe(`file:///test/${sequence}`);
       expect(materialize).toHaveBeenCalledTimes(sequence);
     };
     await show(initial, 1);
@@ -492,6 +518,8 @@ describe("private image resource ownership", () => {
     const detail = { ...otherConnection, variant: "detail" as const };
     await show(detail, 4);
     await show({ ...detail, revision: 1 }, 5);
-    await act(async () => tree.unmount());
+    await act(async () => {
+      tree.unmount();
+    });
   });
 });

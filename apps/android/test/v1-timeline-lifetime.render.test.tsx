@@ -43,19 +43,19 @@ function useTimelineSession(
   const actions = useHistoryAnchorActions({
     ...anchor,
     ...viewport,
+    acknowledgeUnreadReceipt: () => undefined,
     draftConnectionId: "server",
     draftThreadId: scope,
-    saveScrollOffset: saveOffset,
-    timeline: [],
     latestUnreadReceiptKey: null,
     markThreadReadOnOpen,
-    acknowledgeUnreadReceipt: () => undefined,
+    saveScrollOffset: saveOffset,
+    timeline: [],
   });
   const trim = usePaginationTrim({
-    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
-    paginationEdgeLockRef: viewport.paginationEdgeLockRef,
     fullscreenScrollOwnership: overlayOwnership,
     historyViewport: selectedHistoryViewport,
+    paginationEdgeLockRef: viewport.paginationEdgeLockRef,
+    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
   });
   const pagingActions = useTimelineViewportActions({
     displayedTimeline: [],
@@ -74,16 +74,16 @@ function useTimelineSession(
   });
   useTimelineCleanup({
     composerScope: scope,
-    scrollSaveTimerRef: anchor.scrollSaveTimerRef,
-    mountedConversationScopeRef: anchor.mountedConversationScopeRef,
-    scrollOffsetRef: viewport.scrollOffsetRef,
-    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
-    unreadVisibilityFrameRef: unread.unreadVisibilityFrameRef,
-    latestUnreadAgentRef: unread.latestUnreadAgentRef,
-    timelineIndexRetryTimerRef: search.timelineIndexRetryTimerRef,
     fullscreenOverlay: { dismissScope },
+    latestUnreadAgentRef: unread.latestUnreadAgentRef,
+    mountedConversationScopeRef: anchor.mountedConversationScopeRef,
+    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
+    scrollOffsetRef: viewport.scrollOffsetRef,
+    scrollSaveTimerRef: anchor.scrollSaveTimerRef,
+    timelineIndexRetryTimerRef: search.timelineIndexRetryTimerRef,
+    unreadVisibilityFrameRef: unread.unreadVisibilityFrameRef,
   });
-  return { anchor, viewport, actions, pagingActions, trim };
+  return { actions, anchor, pagingActions, trim, viewport };
 }
 
 beforeEach(() => {
@@ -104,7 +104,9 @@ it("flushes the outgoing offset to its own thread and cancels its deferred trim"
   hook.rerender("second");
   expect(saveOffset).toHaveBeenCalledWith("server", "first", 190, null, null);
   expect(dismissScope).toHaveBeenCalledWith("first");
-  act(() => jest.runOnlyPendingTimers());
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
   expect(trimAfterGesture).not.toHaveBeenCalled();
   expect(saveOffset).toHaveBeenCalledTimes(1);
   expect(hook.result.current.viewport.scrollOffsetRef.current).toBe(0);
@@ -154,11 +156,15 @@ it("keeps genuine older paging authoritative for the gesture", () => {
   };
   const hook = renderHook(() => useTimelineSession("older-page", selectedHistoryViewport));
 
-  act(() => hook.result.current.pagingActions.loadOlderAtTimelineStart());
+  act(() => {
+    hook.result.current.pagingActions.loadOlderAtTimelineStart();
+  });
   expect(loadOlder).toHaveBeenCalledTimes(1);
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("older");
 
-  act(() => hook.result.current.pagingActions.loadNewerAtTimelineEnd());
+  act(() => {
+    hook.result.current.pagingActions.loadNewerAtTimelineEnd();
+  });
   expect(loadNewer).not.toHaveBeenCalled();
 });
 
@@ -170,15 +176,21 @@ it("does not let a reached beginning block newer history in the same gesture", (
   };
   const hook = renderHook(() => useTimelineSession("at-beginning", selectedHistoryViewport));
 
-  act(() => hook.result.current.pagingActions.loadOlderAtTimelineStart());
+  act(() => {
+    hook.result.current.pagingActions.loadOlderAtTimelineStart();
+  });
   expect(loadOlder).not.toHaveBeenCalled();
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBeNull();
 
-  act(() => hook.result.current.pagingActions.loadNewerAtTimelineEnd());
+  act(() => {
+    hook.result.current.pagingActions.loadNewerAtTimelineEnd();
+  });
   expect(loadNewer).toHaveBeenCalledTimes(1);
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("newer");
 
-  act(() => hook.result.current.trim.trimPaginationWindow());
+  act(() => {
+    hook.result.current.trim.trimPaginationWindow();
+  });
   expect(trimAfterGesture).toHaveBeenCalledWith("newer");
 });
 
@@ -189,7 +201,9 @@ it("publishes the LegendList initial load without overwriting a user scroll", ()
     hook.result.current.anchor.setAwayFromLatest(true);
   });
 
-  act(() => hook.result.current.actions.commitInitialTimelineLoad());
+  act(() => {
+    hook.result.current.actions.commitInitialTimelineLoad();
+  });
 
   expect(hook.result.current.viewport.timelineDidLoad).toBe(true);
   expect(hook.result.current.anchor.awayFromLatest).toBe(true);
@@ -208,26 +222,30 @@ it("marks each opened thread read once after its initial list draw", () => {
   expect(markThreadReadOnOpen).toHaveBeenCalledTimes(1);
 
   hook.rerender("second");
-  act(() => hook.result.current.actions.commitInitialTimelineLoad());
+  act(() => {
+    hook.result.current.actions.commitInitialTimelineLoad();
+  });
   expect(markThreadReadOnOpen).toHaveBeenCalledTimes(2);
 });
 
 it("does not probe older history to fill a short viewport after the cursor is exhausted", async () => {
   const pullRange = jest.fn(async () => false);
   const putState = jest.fn();
-  const hook = renderHook(() => useThreadHistoryController({
-    bounds: { containsBeginning: true, containsLatest: true, completeTurnHeaders: true },
-    connectionId: "server",
-    enabled: true,
-    historyEpoch: 0,
-    pullRange,
-    putState,
-    readHistoryCursor: () => null,
-    readRangeRevision: () => 1,
-    readState: () => ({ error: null, historyEpoch: 0, nextCursor: null, status: "ready" }),
-    threadId: "short-thread",
-    trimRange: async () => false,
-  }));
+  const hook = renderHook(() =>
+    useThreadHistoryController({
+      bounds: { completeTurnHeaders: true, containsBeginning: true, containsLatest: true },
+      connectionId: "server",
+      enabled: true,
+      historyEpoch: 0,
+      pullRange,
+      putState,
+      readHistoryCursor: () => null,
+      readRangeRevision: () => 1,
+      readState: () => ({ error: null, historyEpoch: 0, nextCursor: null, status: "ready" }),
+      threadId: "short-thread",
+      trimRange: async () => false,
+    }),
+  );
   await act(async () => {
     await hook.result.current.reportViewport(600, 120);
     await hook.result.current.loadOlder();

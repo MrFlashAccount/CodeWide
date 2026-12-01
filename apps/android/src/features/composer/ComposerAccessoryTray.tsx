@@ -1,6 +1,6 @@
 /** V1 ComposerAccessoryTray owner, extracted without changing interaction or resource lifetime. */
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, View } from "react-native";
+import { Pressable, View, Platform } from "react-native";
 import { colors, iconSize } from "../../theme";
 import { AppText as Text } from "../../ui/Typography";
 import { styles } from "./ComposerAccessoryTray.styles";
@@ -79,7 +79,6 @@ export function ComposerAccessoryTray({
 }
 
 import type { Dispatch, SetStateAction } from "react";
-import { Platform } from "react-native";
 import { useEvent } from "../../react/useEvent";
 import type { ActionMenuItem } from "../../ui/ActionMenu";
 type ComposerAccessoryCapabilities = {

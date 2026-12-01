@@ -21,13 +21,14 @@ import { nextFileChangeItemKey } from "./protocolItemIdentity";
 import { TOOL_RESULT_MAX_HEIGHT } from "./ToolContent";
 
 export function FileChangeProtocolBlock({ block }: { block: RenderBlock }) {
-  const changeCount = Array.isArray(block.raw.changes) ? block.raw.changes.length : 0;
+  const changeCount = Array.isArray(block.raw["changes"]) ? block.raw["changes"].length : 0;
   const presentChanges = useContext(TurnChangesContext);
   const turnTarget = useContext(TurnTargetContext);
-  const itemId = typeof block.raw.id === "string" ? block.raw.id : block.key;
+  const itemId = typeof block.raw["id"] === "string" ? block.raw["id"] : block.key;
   // Only an applied edit is a recorded patch the review editor can anchor to
   // the file; a pending, failed or declined call carries just its proposal.
-  const files = block.status === "completed" ? recordedItemChanges(itemId, block.raw.changes) : [];
+  const files =
+    block.status === "completed" ? recordedItemChanges(itemId, block.raw["changes"]) : [];
   const openChanges = useEvent(() => {
     if (presentChanges !== null && turnTarget !== null && files.length > 0) {
       presentChanges(turnTarget, files, "item");
@@ -48,8 +49,8 @@ export function FileChangeProtocolBlock({ block }: { block: RenderBlock }) {
 }
 
 function FileChangeProtocolDetails({ block }: { block: RenderBlock }) {
-  const changes = Array.isArray(block.raw.changes)
-    ? block.raw.changes.filter(
+  const changes = Array.isArray(block.raw["changes"])
+    ? block.raw["changes"].filter(
         (change): change is Record<string, unknown> =>
           change !== null && typeof change === "object" && !Array.isArray(change),
       )
@@ -61,10 +62,11 @@ function FileChangeProtocolDetails({ block }: { block: RenderBlock }) {
         <Text style={styles.menuNotice}>No structured file changes were returned.</Text>
       ) : (
         changes.map((change, index) => {
-          const diff = typeof change.diff === "string" ? change.diff : "";
-          const path = typeof change.path === "string" ? change.path : `File ${String(index + 1)}`;
+          const diff = typeof change["diff"] === "string" ? change["diff"] : "";
+          const path =
+            typeof change["path"] === "string" ? change["path"] : `File ${String(index + 1)}`;
           const key = nextFileChangeItemKey(occurrences, path);
-          return <DiffFile diff={diff} key={key} kind={change.kind} path={path} />;
+          return <DiffFile diff={diff} key={key} kind={change["kind"]} path={path} />;
         })
       )}
     </>

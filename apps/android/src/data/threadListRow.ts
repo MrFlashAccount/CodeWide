@@ -99,16 +99,16 @@ function parseListRowMeta(value: unknown): ListRowMeta | null {
   const meta = unknownRecord(value);
   if (
     meta === null ||
-    !isCursor(meta.cursor) ||
-    typeof meta.archived !== "boolean" ||
+    !isCursor(meta["cursor"]) ||
+    typeof meta["archived"] !== "boolean" ||
     !("liveActivity" in meta)
   ) {
     return null;
   }
   return {
-    archived: meta.archived,
-    cursor: meta.cursor,
-    liveActivity: parseRowActivity(meta.liveActivity),
+    archived: meta["archived"],
+    cursor: meta["cursor"],
+    liveActivity: parseRowActivity(meta["liveActivity"]),
   };
 }
 
@@ -139,10 +139,14 @@ export function parseThreadListRows(candidates: readonly unknown[]): ListRowPars
 
 function parseTombstone(value: unknown): RowTombstone | null {
   const tombstone = unknownRecord(value);
-  if (tombstone === null || !isListRowThreadId(tombstone.threadId) || !isCursor(tombstone.cursor)) {
+  if (
+    tombstone === null ||
+    !isListRowThreadId(tombstone["threadId"]) ||
+    !isCursor(tombstone["cursor"])
+  ) {
     return null;
   }
-  return { cursor: tombstone.cursor, threadId: tombstone.threadId };
+  return { cursor: tombstone["cursor"], threadId: tombstone["threadId"] };
 }
 
 /** Adds one frame entry's identity; a repeated thread id invalidates the frame. */
@@ -196,16 +200,16 @@ function frameEntries(
 ): ListRowParse<{ readonly removed: readonly unknown[]; readonly rows: readonly unknown[] }> {
   const frame = unknownRecord(value);
   if (
-    frame?.type !== THREAD_LIST_STREAM_CONTRACT.frame ||
-    !Array.isArray(frame.rows) ||
-    !Array.isArray(frame.removed)
+    frame?.["type"] !== THREAD_LIST_STREAM_CONTRACT.frame ||
+    !Array.isArray(frame["rows"]) ||
+    !Array.isArray(frame["removed"])
   ) {
     return failure("invalid frame envelope");
   }
-  const size = frame.rows.length + frame.removed.length;
+  const size = frame["rows"].length + frame["removed"].length;
   return size === 0 || size > MAX_ROWS_PER_FRAME
     ? failure("invalid frame size")
-    : { status: "ok", value: { removed: frame.removed, rows: frame.rows } };
+    : { status: "ok", value: { removed: frame["removed"], rows: frame["rows"] } };
 }
 
 /**

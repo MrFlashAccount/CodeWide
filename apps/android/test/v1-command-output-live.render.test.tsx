@@ -41,7 +41,7 @@ function segment(name: string, text: string): CommandOutputReference {
   return {
     byteLength: text.length,
     contentType: "text/plain; charset=utf-8",
-    encoding: "utf-8",
+    encoding: "utf8",
     id,
   };
 }

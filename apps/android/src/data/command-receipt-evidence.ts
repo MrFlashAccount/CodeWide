@@ -15,10 +15,10 @@ export function commandReceiptsFromOperation(
   operation: ThreadProjectionPatchV1["operation"],
 ): CommandReceipt[] {
   if (operation.kind === "itemUpsert") {
-    return itemReceipts(threadId, operation.turnId, operation.item);
+    return itemReceipts(threadId, operation["turnId"], operation["item"]);
   }
   if (operation.kind === "turnStarted" || operation.kind === "turnCompleted") {
-    return commandReceiptsFromTurn(threadId, operation.turn);
+    return commandReceiptsFromTurn(threadId, operation["turn"]);
   }
   return [];
 }
@@ -26,10 +26,10 @@ export function commandReceiptsFromOperation(
 /** Snapshot and event evidence use the same identity contract. */
 export function commandReceiptsFromTurn(threadId: string, value: unknown): CommandReceipt[] {
   const turn = asRecord(value);
-  if (turn === null || !Array.isArray(turn.items)) {
+  if (turn === null || !Array.isArray(turn["items"])) {
     return [];
   }
-  return turn.items.flatMap((item: unknown) => itemReceipts(threadId, turn.id, item));
+  return turn["items"].flatMap((item: unknown) => itemReceipts(threadId, turn["id"], item));
 }
 
 function itemReceipts(threadId: string, turnId: unknown, value: unknown): CommandReceipt[] {
@@ -38,15 +38,15 @@ function itemReceipts(threadId: string, turnId: unknown, value: unknown): Comman
     threadId.length === 0 ||
     typeof turnId !== "string" ||
     turnId.length === 0 ||
-    item?.type !== "userMessage" ||
-    typeof item.id !== "string" ||
-    item.id.length === 0 ||
-    typeof item.clientId !== "string" ||
-    item.clientId.length === 0
+    item?.["type"] !== "userMessage" ||
+    typeof item["id"] !== "string" ||
+    item["id"].length === 0 ||
+    typeof item["clientId"] !== "string" ||
+    item["clientId"].length === 0
   ) {
     return [];
   }
-  return [{ commandId: item.clientId, itemId: item.id, threadId, turnId }];
+  return [{ commandId: item["clientId"], itemId: item["id"], threadId, turnId }];
 }
 
 /** A delivered native prompt can only be proven by a projected user item with
@@ -56,19 +56,21 @@ export function operationConfirmsDeliveredCommand(
   operation: ThreadProjectionPatchV1["operation"],
 ): boolean {
   if (operation.kind === "itemUpsert") {
-    return isClientUserMessage(operation.item);
+    return isClientUserMessage(operation["item"]);
   }
   if (operation.kind !== "turnStarted" && operation.kind !== "turnCompleted") {
     return false;
   }
-  const turn = asRecord(operation.turn);
-  return Array.isArray(turn?.items) && turn.items.some(isClientUserMessage);
+  const turn = asRecord(operation["turn"]);
+  return Array.isArray(turn?.["items"]) && turn["items"].some(isClientUserMessage);
 }
 
 function isClientUserMessage(value: unknown): boolean {
   const item = asRecord(value);
   return (
-    item?.type === "userMessage" && typeof item.clientId === "string" && item.clientId.length > 0
+    item?.["type"] === "userMessage" &&
+    typeof item["clientId"] === "string" &&
+    item["clientId"].length > 0
   );
 }
 

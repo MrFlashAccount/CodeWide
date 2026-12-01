@@ -72,7 +72,7 @@ export function turnControlsCacheNeedsRepair(
 }
 
 function persistedDefaultsPresent(value: TurnControlsValue): boolean {
-  const defaults = unknownRecord(unknownRecord(value)?.defaults);
+  const defaults = unknownRecord(unknownRecord(value)?.["defaults"]);
   return defaults !== null && "serviceTier" in defaults;
 }
 
@@ -237,8 +237,8 @@ export function createTurnControlsLoader({
                 includeLayers: false,
               });
               const configuredPermissions =
-                typeof response.config.permissions === "string"
-                  ? response.config.permissions
+                typeof response.config["permissions"] === "string"
+                  ? response.config["permissions"]
                   : response.config.sandbox_mode === "danger-full-access"
                     ? ":danger-full-access"
                     : response.config.sandbox_mode === "workspace-write"
@@ -387,12 +387,12 @@ function parseModelServiceTiers(
     const tier = unknownRecord(entry);
     if (
       tier === null ||
-      typeof tier.id !== "string" ||
-      typeof tier.name !== "string" ||
-      typeof tier.description !== "string"
+      typeof tier["id"] !== "string" ||
+      typeof tier["name"] !== "string" ||
+      typeof tier["description"] !== "string"
     ) {
       return [];
     }
-    return [{ description: tier.description, id: tier.id, name: tier.name }];
+    return [{ description: tier["description"], id: tier["id"], name: tier["name"] }];
   });
 }

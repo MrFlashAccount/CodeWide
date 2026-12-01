@@ -166,7 +166,7 @@ it("opens the PR's agent from the conflict with its actual target branch", async
   const startScenario = jest.fn<
     ReturnType<Capabilities["startScenario"]>,
     Parameters<Capabilities["startScenario"]>
-  >(async () => Promise.resolve({ created: false, kind: "started", threadId: REVIEW_CHAT }));
+  >(async () => ({ created: false, kind: "started", threadId: REVIEW_CHAT }));
   const openThread = jest.fn();
   const view = await renderDetails({
     capabilityOverrides: { startScenario },
@@ -187,9 +187,11 @@ it("opens the PR's agent from the conflict with its actual target branch", async
   const header = within(view.getByTestId("pull-request-work-header"));
   expect(header.getByText("Conflicts with release")).toBeTruthy();
   fireEvent.press(header.getByRole("button", { name: "Rebase in agent" }));
-  await waitFor(() => expect(openThread).toHaveBeenCalledWith(REVIEW_CHAT));
+  await waitFor(() => {
+    expect(openThread).toHaveBeenCalledWith(REVIEW_CHAT);
+  });
   expect(startScenario.mock.calls[0]).toMatchObject([
-    { pullRequest: PULL_REQUEST, headRevision: overview91.headRevision },
+    { headRevision: overview91.headRevision, pullRequest: PULL_REQUEST },
     { scenario: "rebase", target: { kind: "reviewChat", workspace: { kind: "ask" } } },
   ]);
   expect(view.getAllByRole("button", { name: "Rebase in agent" })).toHaveLength(1);
@@ -254,8 +256,9 @@ describe("app bar menu", () => {
     const ready = action("ready", { label: "Ready for review" });
     const view = await renderDetails({ overview: withActions(overview91, [ready]) });
     const header = view.getByTestId("pull-request-work-header");
-    const resize = (width: number) =>
+    const resize = (width: number) => {
       fireEvent(header, "layout", { nativeEvent: { layout: { width } } });
+    };
 
     resize(1);
     expect(view.queryByTestId("pull-request-action-row")).toBeNull();
@@ -302,7 +305,7 @@ describe("app bar menu", () => {
 
     const labels = view
       .getAllByLabelText(/^Pull request menu: /u)
-      .map((item) => String(item.props.accessibilityLabel).replace("Pull request menu: ", ""));
+      .map((item) => String(item.props["accessibilityLabel"]).replace("Pull request menu: ", ""));
     expect(labels.slice(0, 5)).toEqual([
       "Copy link",
       "Share",
@@ -313,12 +316,12 @@ describe("app bar menu", () => {
     expect(labels).toContain("Close pull request");
     const menu = view
       .UNSAFE_getAllByType(ActionMenu)
-      .find((candidate) => candidate.props.accessibilityLabel === "Pull request menu");
-    for (const item of menu?.props.actions ?? []) {
+      .find((candidate) => candidate.props["accessibilityLabel"] === "Pull request menu");
+    for (const item of menu?.props["actions"] ?? []) {
       expect(item.icon).toEqual(expect.any(String));
     }
     expect(
-      menu?.props.actions.find(
+      menu?.props["actions"].find(
         (item: { readonly label: string }) => item.label === "Close pull request",
       ),
     ).toMatchObject({ destructive: true });
@@ -331,8 +334,8 @@ const VERDICTS = [
     isDefault: true,
     kind: "verdict",
     label: "Ship",
-    quickSubmit: true,
     order: 7,
+    quickSubmit: true,
   }),
   action("block", {
     confirm: "destructive",
@@ -348,7 +351,7 @@ function submitted(): Capabilities["submitReview"] {
   return jest.fn<
     ReturnType<Capabilities["submitReview"]>,
     Parameters<Capabilities["submitReview"]>
-  >(async () => Promise.resolve({ drafts: [], reviewUrl: null }));
+  >(async () => ({ drafts: [], reviewUrl: null }));
 }
 
 describe("verdict split button", () => {
@@ -365,9 +368,9 @@ describe("verdict split button", () => {
     fireEvent.press(view.getByTestId("pull-request-verdict-menu"));
     const menu = view
       .UNSAFE_getAllByType(ActionMenu)
-      .find((candidate) => candidate.props.accessibilityLabel === "Verdict");
+      .find((candidate) => candidate.props["accessibilityLabel"] === "Verdict");
     expect(
-      menu?.props.actions.find((item: { readonly label: string }) => item.label === "Block"),
+      menu?.props["actions"].find((item: { readonly label: string }) => item.label === "Block"),
     ).toMatchObject({ destructive: true });
     fireEvent.press(view.getByLabelText("Verdict: Comment"));
 
@@ -391,10 +394,10 @@ describe("verdict split button", () => {
     async (label) => {
       // Opaque id exercises the provider contract independently of Arcanum naming.
       const lead = action("approval-17", {
-        kind: "verdict",
-        label,
         group: "verdict",
         isDefault: true,
+        kind: "verdict",
+        label,
         quickSubmit: true,
       });
       const submitReview = jest.fn<
@@ -444,9 +447,9 @@ describe("verdict split button", () => {
       overview: withActions(overview91, [
         ...VERDICTS,
         action("sticky", {
-          label: "Sticky ship",
-          kind: "verdict",
           group: "verdict",
+          kind: "verdict",
+          label: "Sticky ship",
           quickSubmit: true,
         }),
       ]),
@@ -469,7 +472,9 @@ describe("verdict split button", () => {
     });
     await view.findByTestId("pull-request-verdict-main");
     server.goOffline();
-    if (PULL_REQUEST === null) throw new Error("invalid fixture PR key");
+    if (PULL_REQUEST === null) {
+      throw new Error("invalid fixture PR key");
+    }
     await act(async () => {
       await server.forge.overviews
         .refresh({ connectionId: "server", pullRequest: PULL_REQUEST })
@@ -520,17 +525,17 @@ describe("verdict split button", () => {
 
   it.each([
     {},
-    { quickSubmit: true, confirm: "destructive" },
-    { quickSubmit: true, input: { type: "text", label: "Reason" } },
+    { confirm: "destructive", quickSubmit: true },
+    { input: { label: "Reason", type: "text" }, quickSubmit: true },
   ])(
     "keeps the composer when a verdict needs confirmation, input, or comes from an older catalog",
     async (overrides) => {
       const submitReview = submitted();
       const lead = action("provider-verdict", {
-        kind: "verdict",
         group: "verdict",
-        label: "Review",
         isDefault: true,
+        kind: "verdict",
+        label: "Review",
         ...overrides,
       });
       const view = await renderDetails({
@@ -548,7 +553,7 @@ describe("verdict split button", () => {
 
   it("shows nothing prominent when only one verdict is enabled and keeps Submit review in the menu", async () => {
     const own = VERDICTS.map((verdict) =>
-      verdict.actionId === "comment"
+      verdict["actionId"] === "comment"
         ? { ...verdict, isDefault: true }
         : {
             ...verdict,

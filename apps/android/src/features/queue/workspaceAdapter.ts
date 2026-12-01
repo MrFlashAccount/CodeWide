@@ -1,12 +1,12 @@
 import { MAX_TURN_TEXT_CHARS, type RemoteFileAttachment } from "@codewide/sync-client";
 import { randomUUID } from "expo-crypto";
 import { runOptimisticPendingMutation } from "../../data/command-delivery";
-import { parseHostQueueSnapshot } from "../../data/queue-event";
+import { refreshThreadQueue } from "../../data/refreshThreadQueue";
 import { queuedInputPayload } from "../../data/queued-input";
 import type { QueuedPrompt } from "../../data/thread-delivery-state";
 import type { ThreadDetailDatabase } from "../../data/thread-detail-database";
 import type { WorkspaceSyncSession, createWorkspaceSession } from "../../data/workspace-session";
-import { enqueueNativeCommand, listNativeCommands } from "../../native/native-transport";
+import { enqueueNativeCommand } from "../../native/native-transport";
 
 import type { QueueWorkspaceCapabilities } from "./workspaceCapabilities";
 /** Converts queue intents using retained lower authorities. */
@@ -30,27 +30,14 @@ export function createQueueWorkspaceAdapter({
     const session = getSession(connectionId);
     if (session !== undefined) {
       try {
-        const mirrored = await rpcAfterAttach<{ data: unknown }>(session, "companion/queue/list", {
+        await refreshThreadQueue({
+          connectionId,
+          details,
+          isCurrent: () => getSession(connectionId) === session && getDetails() === details,
+          rpcAfterAttach,
+          session,
           threadId,
         });
-        const commands = parseHostQueueSnapshot(mirrored.data);
-        if (commands === null) {
-          throw new Error("Companion queue snapshot is invalid");
-        }
-        const nativeCommands = await listNativeCommands();
-        const pending = new Set(
-          nativeCommands
-            .filter(
-              (delivery) =>
-                delivery.connectionId === connectionId &&
-                delivery.method === "companion/queue/put" &&
-                delivery.state !== "delivered",
-            )
-            .flatMap((delivery) =>
-              delivery.targetCommandId === null ? [] : [delivery.targetCommandId],
-            ),
-        );
-        await details.replaceQueued(connectionId, threadId, commands, pending);
       } catch {
         // The persisted Legend chat projection remains available offline.
       }

@@ -281,7 +281,6 @@ describe("settings update", () => {
       serviceTier: null,
     });
   });
-
 });
 
 describe("native command settlement", () => {
@@ -333,7 +332,11 @@ describe("native command settlement", () => {
     settlements.observe(delivery("failed", "late"));
     const outcome = await Promise.race([
       settled.then(() => "settled"),
-      new Promise((resolve) => setTimeout(() => resolve("pending"), 10)),
+      new Promise((resolve) =>
+        setTimeout(() => {
+          resolve("pending");
+        }, 10),
+      ),
     ]);
     expect(outcome).toBe("pending");
   });

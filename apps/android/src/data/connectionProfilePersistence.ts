@@ -17,7 +17,7 @@ export function connectionProfileRowFromUnknown(value: unknown): ConnectionProfi
     displayName: stringField(row, "displayName"),
     enabled: booleanField(row, "enabled"),
     endpoint: stringField(row, "endpoint"),
-    iconId: serverIconIdFromLegacy(row.iconId, row.emoji),
+    iconId: serverIconIdFromLegacy(row["iconId"], row["emoji"]),
     id: stringField(row, "id"),
     sortOrder: finiteNumberField(row, "sortOrder"),
     tlsPinSha256: nullableStringField(row, "tlsPinSha256"),

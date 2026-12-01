@@ -42,7 +42,11 @@ function downloadsHarness(): {
       });
       transfers.push({
         finish: () => {
-          resolve({ bytes: 2048, sha256: "a".repeat(64), uri: `content://downloads${source.path}` });
+          resolve({
+            bytes: 2048,
+            sha256: "a".repeat(64),
+            uri: `content://downloads${source.path}`,
+          });
         },
         pause,
         progress: (transferred, total) => {
@@ -131,4 +135,3 @@ it("replaces the thread list dots with a progress ring while a download runs", a
   });
   expect(view.queryByTestId("overflow-menu-activity-ring")).toBeNull();
 });
-

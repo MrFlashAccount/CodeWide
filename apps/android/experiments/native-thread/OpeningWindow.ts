@@ -1,10 +1,8 @@
 import { useLayoutEffect } from "react";
 import { useEvent } from "../../src/react/useEvent";
 import { useConversationRef, useConversationState } from "../../src/ui/use-conversation-scope";
-import {
-  savedReadingIndex,
-  useThreadReadingPosition,
-} from "../../src/features/conversation/timeline/threadReadingPosition";
+import type { useThreadReadingPosition } from "../../src/features/conversation/timeline/threadReadingPosition";
+import { savedReadingIndex } from "../../src/features/conversation/timeline/threadReadingPosition";
 import {
   timelineResponseStartRow,
   type TimelineRow,
@@ -28,22 +26,32 @@ function initialRange(
   unread: string | null,
   mode: string,
 ): RowRange | null {
-  if (!reading || reading.opening.kind === "pending" || rows.length <= 8) return null;
+  if (!reading || reading.opening.kind === "pending" || rows.length <= 8) {
+    return null;
+  }
   const opening = reading.opening;
-  if (mode === "anchor-present" && (opening.kind !== "tail" || unread !== null)) return null;
+  if (mode === "anchor-present" && (opening.kind !== "tail" || unread !== null)) {
+    return null;
+  }
   const saved = opening.kind === "saved" ? savedReadingIndex(rows, opening.bookmark) : undefined;
   const unreadId = opening.kind === "unread" ? opening.turnId : unread;
   const response = unreadId ? timelineResponseStartRow(rows, unreadId) : null;
-  if ((opening.kind === "saved" && !saved) || (opening.kind === "unread" && !response)) return null;
+  if ((opening.kind === "saved" && !saved) || (opening.kind === "unread" && !response)) {
+    return null;
+  }
   const focused = saved?.index ?? response?.index;
   const anchor = focused ?? rows.length - 1;
   const target = rows[anchor];
-  if (!target) return null;
+  if (!target) {
+    return null;
+  }
   let lo = Math.max(0, anchor - 2);
   let end = Math.min(rows.length, anchor + 6);
   if (focused === undefined) {
     lo = anchor;
-    while (lo > 0 && anchor - lo < 5 && rows[lo - 1]?.timelineIndex === target.timelineIndex) lo--;
+    while (lo > 0 && anchor - lo < 5 && rows[lo - 1]?.timelineIndex === target.timelineIndex) {
+      lo--;
+    }
     end = rows.length;
   }
   const first = rows[lo];
@@ -72,16 +80,22 @@ export function useOpeningWindow(
     enabled && state.phase === "waiting"
       ? initialRange(rows, reading, props.latestUnreadAgentTurnId, mode)
       : null;
-  if (candidate) setState({ phase: "opening", range: candidate });
+  if (candidate) {
+    setState({ phase: "opening", range: candidate });
+  }
   const bounds = state.phase === "opening" ? state.range : candidate;
   const first = enabled && bounds ? rows.findIndex((row) => row.key === bounds.first) : -1;
   const last = first >= 0 && bounds ? rows.findIndex((r) => r.key === bounds.last) : -1;
   const partial = first >= 0 && last >= first && (first > 0 || last < rows.length - 1);
-  if (state.phase === "opening" && !partial) setState({ phase: "full", remount: false });
+  if (state.phase === "opening" && !partial) {
+    setState({ phase: "full", remount: false });
+  }
   const shown = partial ? rows.slice(first, last + 1) : rows;
   const sizes = useConversationRef(props.composerScope, () => new Map<string, number>());
   const remember = useEvent((key: string, height: number) => {
-    if (partial) sizes.current.set(key, height);
+    if (partial) {
+      sizes.current.set(key, height);
+    }
   });
   const expand = useEvent(() => {
     if (partial) {
@@ -101,7 +115,9 @@ export function useOpeningWindow(
       for (const [index, row] of shown.entries()) {
         const height = sizes.current.get(row.key) ?? 0;
         observed += height;
-        if (index >= target) availableAfter += height;
+        if (index >= target) {
+          availableAfter += height;
+        }
       }
       mark(
         "openRange." +
@@ -132,7 +148,9 @@ export function useOpeningWindow(
     next();
   });
   useLayoutEffect(() => {
-    if (!partial || !props.timelinePositioned || mode === "anchor-edge") return;
+    if (!partial || !props.timelinePositioned || mode === "anchor-edge") {
+      return;
+    }
     if (mode === "anchor-present") {
       let active = true;
       const finish = (committed: boolean) => {
@@ -141,7 +159,9 @@ export function useOpeningWindow(
           expand();
         }
       };
-      void afterFrame().then(finish, () => finish(false));
+      void afterFrame().then(finish, () => {
+        finish(false);
+      });
       return () => {
         active = false;
       };
@@ -149,16 +169,18 @@ export function useOpeningWindow(
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(expand);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
   }, [expand, partial, props.timelinePositioned, mode, afterFrame, mark]);
   return {
-    rows: shown,
-    partial,
+    expand,
     first,
     last,
-    remember,
+    partial,
     ready,
-    expand,
+    remember,
     remount: state.phase === "full" && state.remount,
+    rows: shown,
   };
 }

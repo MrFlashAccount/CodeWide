@@ -13,35 +13,46 @@ function resolveVersionShell(): string {
     "\n",
   );
   const step = lines.findIndex((line) => line.trim() === "- name: Resolve version");
-  if (step < 0) throw new Error("macOS version resolution step is missing");
+  if (step < 0) {
+    throw new Error("macOS version resolution step is missing");
+  }
   let run = step + 1;
   while (run < lines.length && lines[run]?.trim() !== "run: |") {
-    if (lines[run]?.trim().startsWith("- name:"))
+    if (lines[run]?.trim().startsWith("- name:")) {
       throw new Error("Version resolution needs a literal shell step");
+    }
     run += 1;
   }
   const runLine = lines[run];
-  if (runLine === undefined) throw new Error("Version resolution shell is missing");
+  if (runLine === undefined) {
+    throw new Error("Version resolution shell is missing");
+  }
   const indentation = runLine.length - runLine.trimStart().length + 2;
   const content: string[] = [];
   for (let index = run + 1; index < lines.length; index += 1) {
     const line = lines[index];
-    if (line === undefined) break;
+    if (line === undefined) {
+      break;
+    }
     if (line.trim().length === 0) {
       content.push("");
       continue;
     }
-    if (line.length - line.trimStart().length < indentation) break;
+    if (line.length - line.trimStart().length < indentation) {
+      break;
+    }
     content.push(line.slice(indentation));
   }
-  if (content.length === 0) throw new Error("Version resolution shell is empty");
+  if (content.length === 0) {
+    throw new Error("Version resolution shell is empty");
+  }
   return content.join("\n");
 }
 
 type ResolutionInput = {
-  readonly requested: string;
   readonly bump: string;
   readonly previous: string;
+  readonly requested: string;
   readonly tag: string;
 };
 
@@ -54,11 +65,11 @@ function resolveVersion(input: ResolutionInput) {
       encoding: "utf8",
       env: {
         ...process.env,
-        RAW_VERSION: input.requested,
-        VERSION_BUMP: input.bump,
         CODEWIDE_PREVIOUS_MACOS_VERSION: input.previous,
-        REQUESTED_RELEASE_TAG: input.tag,
         GITHUB_ENV: output,
+        RAW_VERSION: input.requested,
+        REQUESTED_RELEASE_TAG: input.tag,
+        VERSION_BUMP: input.bump,
       },
     });
     return {
@@ -78,50 +89,50 @@ function resolveVersion(input: ResolutionInput) {
           : {},
     };
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 }
 
 describe("actual macOS Resolve version workflow shell", () => {
   it.each([
-    { requested: "0.5.0", bump: "", previous: "0.4.0", expected: "0.5.0", build: "200000.5.0" },
-    { requested: "", bump: "minor", previous: "0.4.0", expected: "0.5.0", build: "200000.5.0" },
-    { requested: "0.10.0", bump: "", previous: "0.9.99", expected: "0.10.0", build: "200000.10.0" },
-    { requested: "1.0.0", bump: "", previous: "0.99.99", expected: "1.0.0", build: "200001.0.0" },
+    { build: "200000.5.0", bump: "", expected: "0.5.0", previous: "0.4.0", requested: "0.5.0" },
+    { build: "200000.5.0", bump: "minor", expected: "0.5.0", previous: "0.4.0", requested: "" },
+    { build: "200000.10.0", bump: "", expected: "0.10.0", previous: "0.9.99", requested: "0.10.0" },
+    { build: "200001.0.0", bump: "", expected: "1.0.0", previous: "0.99.99", requested: "1.0.0" },
   ])(
     "resolves $requested/$bump after $previous without treating dotted builds as integers",
     (input) => {
       const tag = "release-2026-09-30.1";
       const result = resolveVersion({
-        requested: input.requested,
         bump: input.bump,
         previous: input.previous,
+        requested: input.requested,
         tag,
       });
       expect(result.status, result.stderr).toBe(0);
       expect(result.environment).toEqual({
-        CODEWIDE_VERSION: input.expected,
-        CODEWIDE_BUILD_NUMBER: input.build,
-        RELEASE_TAG: tag,
-        DMG_PATH: `apps/companion-macos/dist/CodeWide-${input.expected}.dmg`,
         APPCAST_PATH: "apps/companion-macos/dist/appcast.xml",
+        CODEWIDE_BUILD_NUMBER: input.build,
+        CODEWIDE_VERSION: input.expected,
+        DMG_PATH: `apps/companion-macos/dist/CodeWide-${input.expected}.dmg`,
+        RELEASE_TAG: tag,
       });
     },
   );
 
   it("keeps standalone version-tag publication available", () => {
-    const result = resolveVersion({ requested: "", bump: "patch", previous: "0.5.0", tag: "" });
+    const result = resolveVersion({ bump: "patch", previous: "0.5.0", requested: "", tag: "" });
     expect(result.status, result.stderr).toBe(0);
-    expect(result.environment.RELEASE_TAG).toBe("v0.5.1");
+    expect(result.environment["RELEASE_TAG"]).toBe("v0.5.1");
   });
 
   it.each(["0.4.0", "0.3.99"])(
     "rejects repeated or lower version %s without publishing environment",
     (requested) => {
       const result = resolveVersion({
-        requested,
         bump: "",
         previous: "0.4.0",
+        requested,
         tag: "release-2026-09-30.1",
       });
       expect(result.status).not.toBe(0);
@@ -132,9 +143,9 @@ describe("actual macOS Resolve version workflow shell", () => {
 
   it("rejects prereleases outside the declared stable release contract", () => {
     const result = resolveVersion({
-      requested: "0.5.0-beta.1",
       bump: "",
       previous: "0.4.0",
+      requested: "0.5.0-beta.1",
       tag: "release-2026-09-30.1",
     });
     expect(result.status).not.toBe(0);

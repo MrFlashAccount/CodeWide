@@ -165,7 +165,9 @@ describe("center corners follow the one visible neighbouring pane", () => {
       const frame = view.getByTestId("v1-workspace-destination");
       expect(frame).toHaveStyle({ marginBottom: 24, marginTop: 52 });
       fireEvent.press(view.getByLabelText("Open center fullscreen"));
-      await waitFor(() => expect(frame).toHaveStyle({ marginBottom: 0, marginTop: 0 }));
+      await waitFor(() => {
+        expect(frame).toHaveStyle({ marginBottom: 0, marginTop: 0 });
+      });
     },
   );
 

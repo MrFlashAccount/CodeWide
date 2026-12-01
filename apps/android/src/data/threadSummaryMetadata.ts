@@ -17,9 +17,9 @@ export function createThreadSummaryMetadataReader(
     if (getSession(connectionId) !== session) {
       throw new Error("Summary metadata read was superseded");
     }
-    if (!isThread(response?.thread) || response.thread.id !== threadId) {
+    if (!isThread(response?.["thread"]) || response["thread"].id !== threadId) {
       throw new Error("Companion returned invalid summary metadata");
     }
-    return { archived: response.archived === true, thread: response.thread };
+    return { archived: response["archived"] === true, thread: response["thread"] };
   };
 }

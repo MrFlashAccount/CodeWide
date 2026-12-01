@@ -82,10 +82,10 @@ it("opens the list centred on the chip with a gap, and draws no arrows", () => {
   // Compose lines the menu up with its anchor from its own layout pass; the
   // trigger is not measured on the React Native side.
   const menu = view.UNSAFE_getByProps({ expanded: true });
-  expect(menu.props.horizontalAlignment).toBe("center");
-  expect(menu.props.offsetY).toBe(8);
-  expect(menu.props.offsetX).toBeUndefined();
-  expect(view.UNSAFE_queryAllByType(View).some((node) => node.props.onLayout)).toBe(false);
+  expect(menu.props["horizontalAlignment"]).toBe("center");
+  expect(menu.props["offsetY"]).toBe(8);
+  expect(menu.props["offsetX"]).toBeUndefined();
+  expect(view.UNSAFE_queryAllByType(View).some((node) => node.props["onLayout"])).toBe(false);
   expect(view.queryByText(/chevron/u)).toBeNull();
 });
 
@@ -106,7 +106,7 @@ it("re-renders the chip's content in the same commit, with no width of its own",
   // the new label is the chip's whole state, and nothing holds an old width.
   expect(view.getByText("1 working")).toBeOnTheScreen();
   expect(view.queryByText("2 working")).toBeNull();
-  const chip = StyleSheet.flatten(view.getByTestId("working-subagents-chip").props.style);
+  const chip = StyleSheet.flatten(view.getByTestId("working-subagents-chip").props["style"]);
   expect(chip.width).toBeUndefined();
   expect(view.queryByTestId("content-menu-anchor")).toBeNull();
 });

@@ -73,51 +73,53 @@ function brandDownloadId(value: string): DownloadId {
 /** Restores one stored row. Unfinished downloads become `interrupted`: their transfer
  * and access lived in the previous process. Rows this build cannot read are dropped. */
 export function restoreDownloadEntry(row: unknown): DownloadEntry | null {
-  const entry = unknownRecord(unknownRecord(row)?.entry);
+  const entry = unknownRecord(unknownRecord(row)?.["entry"]);
   if (entry === null) {
     return null;
   }
-  const source = restoreSource(entry.source);
-  const state = restoreState(entry.state);
+  const source = restoreSource(entry["source"]);
+  const state = restoreState(entry["state"]);
   if (
-    typeof entry.id !== "string" ||
-    typeof entry.name !== "string" ||
-    typeof entry.startedAt !== "number" ||
+    typeof entry["id"] !== "string" ||
+    typeof entry["name"] !== "string" ||
+    typeof entry["startedAt"] !== "number" ||
     source === null ||
     state === null
   ) {
     return null;
   }
   return {
-    id: brandDownloadId(entry.id),
-    name: entry.name,
+    id: brandDownloadId(entry["id"]),
+    name: entry["name"],
     source,
-    startedAt: entry.startedAt,
+    startedAt: entry["startedAt"],
     state,
   };
 }
 
 function restoreSource(input: unknown): DownloadSource | null {
   const value = unknownRecord(input);
-  if (value === null || typeof value.path !== "string") {
+  if (value === null || typeof value["path"] !== "string") {
     return null;
   }
-  if (value.kind === "path") {
-    return { kind: "path", path: value.path };
+  if (value["kind"] === "path") {
+    return { kind: "path", path: value["path"] };
   }
-  if (value.kind === "scoped" && typeof value.rootId === "string") {
-    return { kind: "scoped", path: value.path, rootId: value.rootId };
+  if (value["kind"] === "scoped" && typeof value["rootId"] === "string") {
+    return { kind: "scoped", path: value["path"], rootId: value["rootId"] };
   }
   return null;
 }
 
 function restoreState(input: unknown): DownloadState | null {
   const value = unknownRecord(input);
-  switch (value?.status) {
+  switch (value?.["status"]) {
     case "completed":
       return restoreCompleted(value);
     case "failed":
-      return typeof value.error === "string" ? { error: value.error, status: "failed" } : null;
+      return typeof value["error"] === "string"
+        ? { error: value["error"], status: "failed" }
+        : null;
     case "cancelled":
       return { status: "cancelled" };
     case "running":
@@ -125,8 +127,9 @@ function restoreState(input: unknown): DownloadState | null {
     case "interrupted":
       return {
         status: "interrupted",
-        totalBytes: typeof value.totalBytes === "number" ? value.totalBytes : null,
-        transferredBytes: typeof value.transferredBytes === "number" ? value.transferredBytes : 0,
+        totalBytes: typeof value["totalBytes"] === "number" ? value["totalBytes"] : null,
+        transferredBytes:
+          typeof value["transferredBytes"] === "number" ? value["transferredBytes"] : 0,
       };
     default:
       return null;

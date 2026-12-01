@@ -7,15 +7,15 @@ import type { ThreadUiStateRow } from "../src/data/thread-ui-state-types";
 
 function row(connectionId: string, threadId: string): ThreadUiStateRow {
   return {
-    id: `${connectionId}:${threadId}`,
-    connectionId,
-    threadId,
-    draftText: "restored",
     attachments: [],
-    scrollOffset: 120,
-    historyAnchorTurnId: "anchor",
+    connectionId,
+    draftText: "restored",
     historyAnchorOffsetPx: 12,
+    historyAnchorTurnId: "anchor",
+    id: `${connectionId}:${threadId}`,
     preferences: null,
+    scrollOffset: 120,
+    threadId,
     updatedAt: 1,
   };
 }
@@ -30,7 +30,7 @@ function pendingSeed() {
       return pending.promise;
     },
   };
-  return { pending, database, calls: () => calls };
+  return { calls: () => calls, database, pending };
 }
 
 describe("shared V1 thread UI state initialization", () => {
@@ -42,7 +42,9 @@ describe("shared V1 thread UI state initialization", () => {
     expect(seed.calls()).toBe(1);
     const restored = row("shared", "thread");
     seed.pending.resolve(restored);
-    for (const result of await Promise.all(requests)) expect(result).toBe(restored);
+    for (const result of await Promise.all(requests)) {
+      expect(result).toBe(restored);
+    }
     expect(restored.draftText).toBe("restored");
     expect(restored.scrollOffset).toBe(120);
   });

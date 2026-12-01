@@ -77,9 +77,9 @@ describe("Android release automation", () => {
 
     const updated = updateAndroidPreviewVersion({ appConfig, gradle, manifest }, 42);
     expect(updated.next).toEqual({
-      versionName: ANDROID_PREVIEW_VERSION_NAME,
-      versionCode: 42,
       runtimeVersion: `${ANDROID_PREVIEW_VERSION_NAME}-native-42`,
+      versionCode: 42,
+      versionName: ANDROID_PREVIEW_VERSION_NAME,
     });
     expect(readAndroidReleaseVersion(updated)).toEqual(updated.next);
     expect(() => updateAndroidPreviewVersion({ appConfig, gradle, manifest }, 0)).toThrow(

@@ -93,9 +93,9 @@ function responseSurface(
           key={row.key}
           parts={row.parts}
           placement={row.placement}
-          trailingTasks={row.trailingTasks}
           presentation={presentation}
           requestPrompt={null}
+          trailingTasks={row.trailingTasks}
           turn={turn}
           {...(row.placement === "start" || row.placement === "single"
             ? { latestAgentRef, onLatestAgentLayout }
@@ -117,7 +117,7 @@ it.each([true, false])(
 
     view.rerender(responseSurface(completed, { animateLiveUpdates }));
     expect(view.getByText("Rendered Markdown block") === displayedText).toBe(true);
-    expect(view.UNSAFE_getByType(StreamingRevealSurface).props.animateNew).toBe(false);
+    expect(view.UNSAFE_getByType(StreamingRevealSurface).props["animateNew"]).toBe(false);
 
     view.rerender(
       responseSurface(completed, {
@@ -197,7 +197,7 @@ it("keeps unread measurement callbacks attached only while observation is reques
   expect(typeof latestAgentRef.mock.calls.at(-1)?.[0]?.measureInWindow).toBe("function");
   const measurementView = view
     .UNSAFE_getAllByType(View)
-    .find((node) => node.props.onLayout === onLatestAgentLayout);
+    .find((node) => node.props["onLayout"] === onLatestAgentLayout);
   if (measurementView === undefined) {
     throw new Error("Expected the unread measurement view");
   }
@@ -208,7 +208,7 @@ it("keeps unread measurement callbacks attached only while observation is reques
 
   expect(latestAgentRef.mock.calls.at(-1)?.[0] === null).toBe(true);
   expect(
-    view.UNSAFE_getAllByType(View).some((node) => node.props.onLayout === onLatestAgentLayout),
+    view.UNSAFE_getAllByType(View).some((node) => node.props["onLayout"] === onLatestAgentLayout),
   ).toBe(false);
 });
 

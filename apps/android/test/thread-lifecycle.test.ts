@@ -53,7 +53,7 @@ function thread(
 ): Thread {
   return {
     id: "thread",
-    status: status === "active" ? { type: "active", activeFlags: [] } : { type: status },
-    turns: [{ id: "turn", status: turnStatus, items: [] }],
+    status: status === "active" ? { activeFlags: [], type: "active" } : { type: status },
+    turns: [{ id: "turn", items: [], status: turnStatus }],
   } as unknown as Thread;
 }

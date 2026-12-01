@@ -61,7 +61,7 @@ function normalizePersistedSnapshots(snapshots: SyncSnapshotThread[]): SyncSnaps
 }
 
 function hasPersistedSnapshotTurns(snapshot: SyncSnapshotThread): boolean {
-  const turns = unknownRecord(snapshot.thread)?.turns;
+  const turns = unknownRecord(snapshot.thread)?.["turns"];
   if (turns === undefined) {
     return false;
   }

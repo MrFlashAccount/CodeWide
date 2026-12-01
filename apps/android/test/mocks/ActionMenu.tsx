@@ -31,11 +31,15 @@ export function ActionMenu(props: MockActionMenuProps): React.JSX.Element {
   }
   function press(): void {
     children.props.onPress?.();
-    if (trigger === "press") openMenu();
+    if (trigger === "press") {
+      openMenu();
+    }
   }
   function longPress(): void {
     children.props.onLongPress?.();
-    if (trigger === "long-press") openMenu();
+    if (trigger === "long-press") {
+      openMenu();
+    }
   }
   const triggerElement = cloneElement(children, {
     accessibilityLabel: triggerLabel,
@@ -51,7 +55,9 @@ export function ActionMenu(props: MockActionMenuProps): React.JSX.Element {
               accessibilityLabel={`${accessibilityLabel}: ${action.label}`}
               disabled={action.disabled}
               key={action.id}
-              onPress={() => onSelect(action.id)}
+              onPress={() => {
+                onSelect(action.id);
+              }}
             >
               <Text>{action.label}</Text>
             </Pressable>

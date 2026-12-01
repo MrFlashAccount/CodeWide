@@ -77,36 +77,36 @@ export type GuideState = {
 function guideStop(value: unknown, path: string): GuideStop {
   const stop = record(value, path);
   return {
-    hunkIds: list(stop.hunkIds, `${path}.hunkIds`, hunkId),
-    prose: optionalText(stop.prose, `${path}.prose`),
-    stopId: stopId(stop.stopId, `${path}.stopId`),
-    summary: text(stop.summary, `${path}.summary`),
-    title: text(stop.title, `${path}.title`),
+    hunkIds: list(stop["hunkIds"], `${path}.hunkIds`, hunkId),
+    prose: optionalText(stop["prose"], `${path}.prose`),
+    stopId: stopId(stop["stopId"], `${path}.stopId`),
+    summary: text(stop["summary"], `${path}.summary`),
+    title: text(stop["title"], `${path}.title`),
   };
 }
 
 function guideChapter(value: unknown, path: string): GuideChapter {
   const chapter = record(value, path);
   return {
-    chapterId: nonEmptyText(chapter.chapterId, `${path}.chapterId`),
-    stops: list(chapter.stops, `${path}.stops`, guideStop),
-    summary: optionalText(chapter.summary, `${path}.summary`),
-    title: text(chapter.title, `${path}.title`),
+    chapterId: nonEmptyText(chapter["chapterId"], `${path}.chapterId`),
+    stops: list(chapter["stops"], `${path}.stops`, guideStop),
+    summary: optionalText(chapter["summary"], `${path}.summary`),
+    title: text(chapter["title"], `${path}.title`),
   };
 }
 
 function reviewGuide(value: unknown, path: string): ReviewGuide {
   const guide = record(value, path);
   return {
-    authorThreadId: threadId(guide.authorThreadId, `${path}.authorThreadId`),
-    chapters: list(guide.chapters, `${path}.chapters`, guideChapter),
-    createdAt: text(guide.createdAt, `${path}.createdAt`),
-    guideId: guideId(guide.guideId, `${path}.guideId`),
-    revision: text(guide.revision, `${path}.revision`),
-    source: diffSource(guide.source, `${path}.source`),
-    summary: text(guide.summary, `${path}.summary`),
-    support: list(guide.support, `${path}.support`, hunkId),
-    title: text(guide.title, `${path}.title`),
+    authorThreadId: threadId(guide["authorThreadId"], `${path}.authorThreadId`),
+    chapters: list(guide["chapters"], `${path}.chapters`, guideChapter),
+    createdAt: text(guide["createdAt"], `${path}.createdAt`),
+    guideId: guideId(guide["guideId"], `${path}.guideId`),
+    revision: text(guide["revision"], `${path}.revision`),
+    source: diffSource(guide["source"], `${path}.source`),
+    summary: text(guide["summary"], `${path}.summary`),
+    support: list(guide["support"], `${path}.support`, hunkId),
+    title: text(guide["title"], `${path}.title`),
   };
 }
 
@@ -114,33 +114,33 @@ function reviewGuide(value: unknown, path: string): ReviewGuide {
 export function parseGuideState(value: unknown): GuideState | null {
   return decodeOrNull(() => {
     const state = record(value, "result");
-    const pending = state.pending === null ? null : record(state.pending, "pending");
-    const lastError = state.lastError === null ? null : record(state.lastError, "lastError");
+    const pending = state["pending"] === null ? null : record(state["pending"], "pending");
+    const lastError = state["lastError"] === null ? null : record(state["lastError"], "lastError");
     const progress: Record<string, StopProgressState> = {};
-    for (const item of list(state.progress, "progress", (entry, path) => record(entry, path))) {
-      progress[stopId(item.stopId, "progress.stopId")] = oneOf(
-        item.state,
+    for (const item of list(state["progress"], "progress", (entry, path) => record(entry, path))) {
+      progress[stopId(item["stopId"], "progress.stopId")] = oneOf(
+        item["state"],
         ["pending", "commented", "accepted", "changed"],
         "progress.state",
       );
     }
     return {
-      currentRevision: text(state.currentRevision, "currentRevision"),
-      guide: state.guide === null ? null : reviewGuide(state.guide, "guide"),
+      currentRevision: text(state["currentRevision"], "currentRevision"),
+      guide: state["guide"] === null ? null : reviewGuide(state["guide"], "guide"),
       lastError:
         lastError === null
           ? null
           : {
-              at: text(lastError.at, "lastError.at"),
-              code: guideErrorCode(lastError.code),
-              reason: text(lastError.reason, "lastError.reason"),
+              at: text(lastError["at"], "lastError.at"),
+              code: guideErrorCode(lastError["code"]),
+              reason: text(lastError["reason"], "lastError.reason"),
             },
       pending:
         pending === null
           ? null
           : {
-              authorThreadId: threadId(pending.authorThreadId, "pending.authorThreadId"),
-              requestId: nonEmptyText(pending.requestId, "pending.requestId"),
+              authorThreadId: threadId(pending["authorThreadId"], "pending.authorThreadId"),
+              requestId: nonEmptyText(pending["requestId"], "pending.requestId"),
             },
       progress,
     };
@@ -161,8 +161,8 @@ export function parseGuideRequest(
   return decodeOrNull(() => {
     const result = record(value, "result");
     return {
-      authorThreadId: threadId(result.authorThreadId, "authorThreadId"),
-      requestId: nonEmptyText(result.requestId, "requestId"),
+      authorThreadId: threadId(result["authorThreadId"], "authorThreadId"),
+      requestId: nonEmptyText(result["requestId"], "requestId"),
     };
   });
 }

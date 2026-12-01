@@ -35,6 +35,7 @@ function runtime() {
     }),
   };
   return {
+    pause,
     publish(event: GlobalSupervisorRuntimeEvent): void {
       const publish = publishers.at(-1);
       if (publish === undefined) {
@@ -49,7 +50,6 @@ function runtime() {
       }
       publish(event);
     },
-    pause,
     resume,
     setMicrophoneMuted,
     stop,
@@ -110,7 +110,9 @@ describe("GlobalSupervisorFeature", () => {
     vi.mocked(owner.value.prepare).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          finishPreparation = () => resolve({ home: HOME, status: "ready" });
+          finishPreparation = () => {
+            resolve({ home: HOME, status: "ready" });
+          };
         }),
     );
     const feature = createGlobalSupervisorFeature(owner.value);
@@ -119,7 +121,9 @@ describe("GlobalSupervisorFeature", () => {
 
     expect(feature.render$.peek().phase).toBe("activating");
     expect(globalSupervisorToggleState(feature.render$.peek())).toBe("starting");
-    await vi.waitFor(() => expect(finishPreparation).not.toBeNull());
+    await vi.waitFor(() => {
+      expect(finishPreparation).not.toBeNull();
+    });
     finishPreparation?.();
     await toggling;
     expect(globalSupervisorToggleState(feature.render$.peek())).toBe("active");
@@ -244,7 +248,9 @@ describe("GlobalSupervisorFeature", () => {
     const feature = createGlobalSupervisorFeature(owner.value);
 
     const entering = feature.enter();
-    await vi.waitFor(() => expect(owner.value.start).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(owner.value.start).toHaveBeenCalledOnce();
+    });
     await feature.pause();
     started.resolve({
       activationId: "activation-after-background",
@@ -330,13 +336,13 @@ describe("GlobalSupervisorFeature", () => {
       event: "transcript",
       item: { id: "late", role: "supervisor", text: "late" },
     });
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(feature.render$.peek()).toMatchObject({
-        phase: "failed",
         failureSummary: "The live voice session ended unexpectedly.",
+        phase: "failed",
         transcript: [],
-      }),
-    );
+      });
+    });
     expect(owner.stop).toHaveBeenCalledOnce();
   });
 
@@ -362,12 +368,12 @@ describe("GlobalSupervisorFeature", () => {
     await feature.enter();
     await feature.start();
 
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(feature.render$.peek()).toMatchObject({
         failureSummary: "The live voice session ended unexpectedly.",
         phase: "failed",
-      }),
-    );
+      });
+    });
     expect(owner.stop).toHaveBeenCalledOnce();
   });
 
@@ -379,12 +385,12 @@ describe("GlobalSupervisorFeature", () => {
 
     owner.publish({ activationId: "stale-activation", event: "speaking" });
 
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(feature.render$.peek()).toMatchObject({
         failureSummary: "The live voice session lost synchronization.",
         phase: "failed",
-      }),
-    );
+      });
+    });
     expect(owner.stop).toHaveBeenCalledOnce();
   });
 
@@ -436,12 +442,12 @@ describe("GlobalSupervisorFeature", () => {
       failure: "realtimeFailed",
       recovery: { action: "reconnectHome", label: "Reconnect home server" },
     });
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(feature.render$.peek()).toMatchObject({
         failureSummary: "Global Voice Mode could not stop cleanly.",
         phase: "failed",
-      }),
-    );
+      });
+    });
 
     await feature.stop();
     expect(owner.stop).toHaveBeenCalledTimes(2);
@@ -551,7 +557,9 @@ describe("GlobalSupervisorFeature", () => {
 
     const first = feature.stop();
     const second = feature.stop();
-    await vi.waitFor(() => expect(owner.stop).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(owner.stop).toHaveBeenCalledTimes(1);
+    });
     expect(feature.render$.peek().phase).toBe("stopping");
     expect(globalSupervisorToggleState(feature.render$.peek())).toBe("stopping");
     release?.();

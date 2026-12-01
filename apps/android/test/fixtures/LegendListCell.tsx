@@ -11,18 +11,18 @@ export function renderLegendListCell(content: ReactElement) {
   const view = render(
     <LegendList
       data={["row"]}
-      getFixedItemSize={() => 80}
       estimatedListSize={{ height: 640, width: 360 }}
+      getFixedItemSize={() => 80}
       recycleItems
       renderItem={() => <View testID="fixture-cell">{content}</View>}
       testID="fixture-viewport"
     />,
   );
   fireEvent(view.getByTestId("fixture-viewport"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, height: 640, width: 360 } },
+    nativeEvent: { layout: { height: 640, width: 360, x: 0, y: 0 } },
   });
   fireEvent(view.getByTestId("fixture-cell"), "layout", {
-    nativeEvent: { layout: { x: 0, y: 0, height: 80, width: 360 } },
+    nativeEvent: { layout: { height: 80, width: 360, x: 0, y: 0 } },
   });
   return view;
 }

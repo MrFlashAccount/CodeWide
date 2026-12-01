@@ -702,8 +702,8 @@ function decodeFolder(value: string | null): DownloadFolder | null {
     return null;
   }
   const record = unknownRecord(parsed);
-  return typeof record?.name === "string" && typeof record.uri === "string"
-    ? { name: record.name, uri: record.uri }
+  return typeof record?.["name"] === "string" && typeof record["uri"] === "string"
+    ? { name: record["name"], uri: record["uri"] }
     : null;
 }
 

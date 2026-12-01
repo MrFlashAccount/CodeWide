@@ -19,7 +19,6 @@ export function useProductionPullRequestScreen() {
     agentThread: productionReviewThread.current,
     // The production overview is a stub, so it offers no floating Comment button.
     conversation: { status: "unsupported" },
-    providerCapabilities: [],
     draftCount: 0,
     drafts: [],
     listRow: null,
@@ -34,6 +33,7 @@ export function useProductionPullRequestScreen() {
       webUrl: "https://github.example/pull/91",
     },
     params: { connectionId: "server", pullRequest: "fpr1.github-91" },
+    providerCapabilities: [],
     setRowWidth: jest.fn(),
     slots: { anchored: { files: [] }, overflow: [], verdicts: [] },
     verdictChoice: { kind: "none" },

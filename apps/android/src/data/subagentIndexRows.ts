@@ -31,7 +31,7 @@ export type IndexedSubagent = {
 
 /** Parses one `{ threads: [...] }` index answer; rejects any malformed row. */
 export function parseIndexedSubagents(value: unknown): readonly IndexedSubagent[] {
-  const threads = unknownRecord(value)?.threads;
+  const threads = unknownRecord(value)?.["threads"];
   if (!Array.isArray(threads)) {
     throw new Error("Companion returned an invalid subagent index");
   }
@@ -44,7 +44,7 @@ export function parseIndexedSubagents(value: unknown): readonly IndexedSubagent[
  * `companion/threadSubagents/read`.
  */
 export function parseThreadSyncSubagents(response: unknown): readonly IndexedSubagent[] | null {
-  const subagents = unknownRecord(response)?.subagents;
+  const subagents = unknownRecord(response)?.["subagents"];
   return subagents === undefined || subagents === null ? null : parseIndexedSubagents(subagents);
 }
 
@@ -88,28 +88,28 @@ function hasRowIdentity(
   row: Record<string, unknown>,
 ): row is Record<string, unknown> & RowIdentity {
   return (
-    typeof row.id === "string" &&
-    typeof row.cwd === "string" &&
-    isNullableString(row.parentThreadId) &&
-    isRelayedSessionSource(row.source)
+    typeof row["id"] === "string" &&
+    typeof row["cwd"] === "string" &&
+    isNullableString(row["parentThreadId"]) &&
+    isRelayedSessionSource(row["source"])
   );
 }
 
 function hasRowAgent(row: Record<string, unknown>): row is Record<string, unknown> & RowAgent {
   return (
-    typeof row.archived === "boolean" &&
-    isNullableString(row.agentNickname) &&
-    isNullableString(row.agentRole) &&
-    (row.running === undefined || typeof row.running === "boolean")
+    typeof row["archived"] === "boolean" &&
+    isNullableString(row["agentNickname"]) &&
+    isNullableString(row["agentRole"]) &&
+    (row["running"] === undefined || typeof row["running"] === "boolean")
   );
 }
 
 function hasRowFacts(row: Record<string, unknown>): row is Record<string, unknown> & RowFacts {
   return (
-    typeof row.modelProvider === "string" &&
-    typeof row.cliVersion === "string" &&
-    typeof row.createdAt === "number" &&
-    typeof row.updatedAt === "number"
+    typeof row["modelProvider"] === "string" &&
+    typeof row["cliVersion"] === "string" &&
+    typeof row["createdAt"] === "number" &&
+    typeof row["updatedAt"] === "number"
   );
 }
 

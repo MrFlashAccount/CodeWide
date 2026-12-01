@@ -44,11 +44,11 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 
 // WHY: Non-Android resolution still requires the external community sheet to be inert in Node.
 jest.mock("@expo/ui/community/bottom-sheet", () => {
-  const { View, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { ScrollView, View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     BottomSheet: ({ children }: { children: ReactNode }) => <View>{children}</View>,
-    BottomSheetView: View,
     BottomSheetScrollView: ScrollView,
+    BottomSheetView: View,
   };
 });
 
@@ -73,32 +73,38 @@ it("opens the server filesystem root, navigates folders and adds only the select
   const readHome = jest.fn(async () => homePath);
   const readDirectory = jest.fn(async (path: string) => (path === "/" ? [entry("Projects")] : []));
   const add = jest.fn(async (path: string) => ({
-    path,
-    name: "Projects",
     addedAt: 1,
     lastUsedAt: 1,
+    name: "Projects",
+    path,
     pinned: true,
   }));
   const select = jest.fn(async () => undefined);
   const view = render(
     <ProjectPickerSheet
       {...defaults}
-      onReadHomeDirectory={readHome}
-      onReadDirectory={readDirectory}
       onAddProject={add}
+      onReadDirectory={readDirectory}
+      onReadHomeDirectory={readHome}
       onSelect={select}
     />,
     { wrapper: TestProvider },
   );
-  await waitFor(() => expect(view.getByText("Projects")).toBeVisible());
-  expect(view.UNSAFE_getByType(AppList).props.virtualized).toBe(true);
-  expect(view.UNSAFE_getByType(AppListRow).props.fixedHeight).toBe(listRowHeight.single);
+  await waitFor(() => {
+    expect(view.getByText("Projects")).toBeVisible();
+  });
+  expect(view.UNSAFE_getByType(AppList).props["virtualized"]).toBe(true);
+  expect(view.UNSAFE_getByType(AppListRow).props["fixedHeight"]).toBe(listRowHeight.single);
   expect(readDirectory).toHaveBeenCalledWith("/");
   expect(readDirectory).not.toHaveBeenCalledWith(defaults.cwd);
   fireEvent.press(view.getByText("Projects"));
-  await waitFor(() => expect(view.getByText("This folder has no subfolders")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("This folder has no subfolders")).toBeVisible();
+  });
   fireEvent.press(view.getByText("Add this folder"));
-  await waitFor(() => expect(select).toHaveBeenCalledWith("/Projects"));
+  await waitFor(() => {
+    expect(select).toHaveBeenCalledWith("/Projects");
+  });
   expect(add).toHaveBeenCalledWith("/Projects");
   expect(readHome).toHaveBeenCalledTimes(1);
 });
@@ -115,14 +121,14 @@ it("virtualizes every project as an independent recyclable row", () => {
     wrapper: TestProvider,
   });
   const list = view.UNSAFE_getByType(AppList);
-  expect(list.props.virtualized).toBe(true);
+  expect(list.props["virtualized"]).toBe(true);
   for (const row of view.UNSAFE_getAllByType(AppListRow)) {
-    expect(row.props.fixedHeight).toBe(listRowHeight.double);
-    expect(row.props.multiline).not.toBe(true);
+    expect(row.props["fixedHeight"]).toBe(listRowHeight.double);
+    expect(row.props["multiline"]).not.toBe(true);
   }
-  expect(list.props.data.filter((item: { kind: string }) => item.kind === "project")).toHaveLength(
-    100,
-  );
+  expect(
+    list.props["data"].filter((item: { kind: string }) => item.kind === "project"),
+  ).toHaveLength(100);
 });
 
 it("keeps a discovered project's secondary Pin action independent from row selection", async () => {
@@ -173,22 +179,24 @@ it("does not show an empty folder during root loading or a failed listing, and r
       resolveHome = resolve;
     });
   const readDirectory = jest.fn(async (path: string) => {
-    if (path !== "/") throw new Error("Folder is no longer available");
+    if (path !== "/") {
+      throw new Error("Folder is no longer available");
+    }
     return [entry("Deleted")];
   });
   const add = jest.fn(async (path: string) => ({
-    path,
-    name: "Home",
     addedAt: 1,
     lastUsedAt: 1,
+    name: "Home",
+    path,
     pinned: true,
   }));
   const view = render(
     <ProjectPickerSheet
       {...defaults}
-      onReadHomeDirectory={readHome}
-      onReadDirectory={readDirectory}
       onAddProject={add}
+      onReadDirectory={readDirectory}
+      onReadHomeDirectory={readHome}
     />,
     { wrapper: TestProvider },
   );
@@ -198,16 +206,20 @@ it("does not show an empty folder during root loading or a failed listing, and r
     await Promise.resolve();
     resolveHome(homePath);
   });
-  await waitFor(() => expect(view.getByText("Deleted")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("Deleted")).toBeVisible();
+  });
   fireEvent.press(view.getByText("Deleted"));
-  await waitFor(() =>
-    expect(view.getByRole("alert")).toHaveTextContent("Folder is no longer available"),
-  );
+  await waitFor(() => {
+    expect(view.getByRole("alert")).toHaveTextContent("Folder is no longer available");
+  });
   expect(view.queryByText("This folder has no subfolders")).toBeNull();
   fireEvent.press(view.getByText("Add this folder"));
   expect(add).not.toHaveBeenCalled();
   fireEvent.press(view.getByText("Go to server root"));
-  await waitFor(() => expect(view.getByText("Deleted")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("Deleted")).toBeVisible();
+  });
   expect(view.queryByRole("alert")).toBeNull();
 });
 
@@ -216,20 +228,30 @@ it("backs out of the filesystem root to servers and returns to the chosen server
   const view = render(
     <ProjectPickerSheet
       {...defaults}
-      onReadHomeDirectory={async () => homePath}
       onReadDirectory={readDirectory}
+      onReadHomeDirectory={async () => homePath}
     />,
     { wrapper: TestProvider },
   );
-  await waitFor(() => expect(readDirectory).toHaveBeenLastCalledWith("/"));
+  await waitFor(() => {
+    expect(readDirectory).toHaveBeenLastCalledWith("/");
+  });
   fireEvent.press(view.getByText("srv"));
-  await waitFor(() => expect(readDirectory).toHaveBeenLastCalledWith("/srv"));
+  await waitFor(() => {
+    expect(readDirectory).toHaveBeenLastCalledWith("/srv");
+  });
   fireEvent.press(view.getByLabelText("Parent directory"));
-  await waitFor(() => expect(view.getByLabelText("Back to servers")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByLabelText("Back to servers")).toBeVisible();
+  });
   fireEvent.press(view.getByLabelText("Back to servers"));
-  await waitFor(() => expect(view.getByLabelText("Browse server: Server")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByLabelText("Browse server: Server")).toBeVisible();
+  });
   fireEvent.press(view.getByLabelText("Browse server: Server"));
-  await waitFor(() => expect(view.getByLabelText("Open server root: Server")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByLabelText("Open server root: Server")).toBeVisible();
+  });
   expect(readDirectory).not.toHaveBeenCalledWith(defaults.cwd);
 });
 
@@ -238,14 +260,16 @@ it("does not substitute a history path when the server cannot resolve Home", asy
   const view = render(
     <ProjectPickerSheet
       {...defaults}
+      onReadDirectory={readDirectory}
       onReadHomeDirectory={async () => {
         throw new Error("Home unavailable");
       }}
-      onReadDirectory={readDirectory}
     />,
     { wrapper: TestProvider },
   );
-  await waitFor(() => expect(view.getByRole("alert")).toHaveTextContent("Home unavailable"));
+  await waitFor(() => {
+    expect(view.getByRole("alert")).toHaveTextContent("Home unavailable");
+  });
   expect(readDirectory).not.toHaveBeenCalled();
   expect(view.queryByText("This folder has no subfolders")).toBeNull();
   expect(view.getByText("Add this folder")).toBeDisabled();

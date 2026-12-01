@@ -22,8 +22,12 @@ it("retains Search through tab blur and releases it on close and workspace teard
   });
   const retention = renderHook(useWorkspaceSearchSessionRetention);
 
-  act(() => router.navigate("/pulls"));
-  act(() => jest.advanceTimersByTime(ROUTE_SESSION_TTL_MS + 1));
+  act(() => {
+    router.navigate("/pulls");
+  });
+  act(() => {
+    jest.advanceTimersByTime(ROUTE_SESSION_TTL_MS + 1);
+  });
   expect(searchRouteSessions.get(retained.id, workspaceRouteSessionOwner)).not.toBeNull();
 
   act(() => {
@@ -33,16 +37,20 @@ it("retains Search through tab blur and releases it on close and workspace teard
   expect(searchRouteSessions.get(retained.id, workspaceRouteSessionOwner)).toBeNull();
 
   const tornDown = searchRouteSessions.open(workspaceRouteSessionOwner);
-  act(() =>
+  act(() => {
     router.navigate({
       params: { globalSearchSessionId: tornDown.id },
       pathname: "/search",
-    }),
-  );
-  act(() => router.navigate("/pulls"));
+    });
+  });
+  act(() => {
+    router.navigate("/pulls");
+  });
   expect(searchRouteSessions.get(tornDown.id, workspaceRouteSessionOwner)).not.toBeNull();
 
-  act(() => disposeAllRouteSessions());
+  act(() => {
+    disposeAllRouteSessions();
+  });
   expect(searchRouteSessions.get(tornDown.id, workspaceRouteSessionOwner)).toBeNull();
   retention.unmount();
 });

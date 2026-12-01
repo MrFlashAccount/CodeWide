@@ -119,7 +119,7 @@ function unknownDocument(
   if (block.kind !== "unknown") {
     return null;
   }
-  const rawType = typeof block.raw.type === "string" ? block.raw.type : block.kind;
+  const rawType = typeof block.raw["type"] === "string" ? block.raw["type"] : block.kind;
   return blockContentDocument({
     block,
     getTransferAccess,

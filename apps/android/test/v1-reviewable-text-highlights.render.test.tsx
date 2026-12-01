@@ -11,11 +11,11 @@ it("installs selection once and sends highlights only when the native spans chan
   const tag = 37;
   const bridge = jest
     .spyOn(reviewBridge, "contentReviewNativeModule")
-    .mockReturnValue({ install, uninstall, setHighlights });
+    .mockReturnValue({ install, setHighlights, uninstall });
   const native = jest.requireActual<typeof ReactNative>("react-native");
   const findTag = jest.spyOn(native, "findNodeHandle", "get").mockReturnValue(() => tag);
   const onReviewSelection = jest.fn();
-  const line = (ranges: readonly { start: number; end: number }[]) => (
+  const line = (ranges: readonly { end: number; start: number }[]) => (
     <ReviewableText onReviewSelection={onReviewSelection} reviewHighlights={ranges}>
       first line
     </ReviewableText>
@@ -26,10 +26,10 @@ it("installs selection once and sends highlights only when the native spans chan
     const token = install.mock.calls[0]?.[1];
     // Installation establishes an empty native range set. Reapplying it invalidates the view.
     expect(setHighlights).not.toHaveBeenCalled();
-    const ranges = [{ start: 0, end: 5 }];
+    const ranges = [{ end: 5, start: 0 }];
     view.rerender(line(ranges));
     expect(setHighlights).toHaveBeenLastCalledWith(tag, token, ranges);
-    view.rerender(line([{ start: 0, end: 5 }]));
+    view.rerender(line([{ end: 5, start: 0 }]));
     expect(setHighlights).toHaveBeenCalledTimes(1);
     view.rerender(line([]));
     expect(setHighlights).toHaveBeenLastCalledWith(tag, token, []);

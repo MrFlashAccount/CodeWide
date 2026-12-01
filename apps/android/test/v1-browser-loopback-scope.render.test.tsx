@@ -10,8 +10,10 @@ jest.mock("../src/data/native-port-forwarding-store", () => ({
 it("opens a delayed forwarded link in its originating chat after the user selects another chat", async () => {
   const first = v1ThreadRouteParams({ connectionId: "server-a", threadId: "first" });
   const second = v1ThreadRouteParams({ connectionId: "server-b", threadId: "second" });
-  if (first.status === "invalid" || second.status === "invalid") throw new Error("Bad fixture");
-  const profile = { label: "localhost:3000", localPort: 43000 };
+  if (first.status === "invalid" || second.status === "invalid") {
+    throw new Error("Bad fixture");
+  }
+  const profile = { label: "localhost:3000", localPort: 43_000 };
   let finish: (result: typeof profile) => void = () => {
     throw new Error("Forward not initialized");
   };

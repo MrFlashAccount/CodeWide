@@ -1,11 +1,7 @@
 import { act, render } from "@testing-library/react-native";
 import { View } from "react-native";
-import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-  State,
-} from "react-native-gesture-handler";
+import type { Gesture } from "react-native-gesture-handler";
+import { GestureDetector, GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { useAppNoticeMotion } from "../src/ui/appNoticeMotion";
 
@@ -34,7 +30,7 @@ function Notice({
   );
 }
 function swipe(x: number, y: number, cancelled = false): void {
-  act(() =>
+  act(() => {
     fireGestureHandler<ReturnType<typeof Gesture.Pan>>(getByGestureTestId("notice-pan"), [
       { state: State.BEGAN, translationX: 0, translationY: 0, velocityX: 0, velocityY: 0 },
       { state: State.ACTIVE, translationX: 0, translationY: 0, velocityX: 0, velocityY: 0 },
@@ -46,8 +42,8 @@ function swipe(x: number, y: number, cancelled = false): void {
         velocityX: 0,
         velocityY: 0,
       },
-    ]),
-  );
+    ]);
+  });
 }
 it.each([
   [70, 0, true],

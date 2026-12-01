@@ -7,7 +7,14 @@
  */
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { colors, spacing } from "../../src/theme";
 
@@ -63,7 +70,9 @@ function sheetRoot(): HTMLElement {
   return root;
 }
 
-export function AppSheetScrollView(props: ComponentPropsWithRef<typeof ScrollView>): React.JSX.Element {
+export function AppSheetScrollView(
+  props: ComponentPropsWithRef<typeof ScrollView>,
+): React.JSX.Element {
   return <ScrollView {...props} />;
 }
 

@@ -110,7 +110,7 @@ function requestIdentity(input: {
 
 /** Stable identity shared by attention events, active-work snapshots and responses. */
 export function globalSupervisorPendingRequestEventId(request: PendingServerRequest): string {
-  const threadId = nonEmptyString(request.params.threadId);
+  const threadId = nonEmptyString(request.params["threadId"]);
   if (threadId === null) {
     throw new Error("The pending request has no valid chat identity");
   }
@@ -149,7 +149,7 @@ function userInputOptions(value: unknown): readonly string[] | null {
   const options: string[] = [];
   for (const candidate of Array.isArray(value) ? value : []) {
     const option = unknownRecord(candidate);
-    const label = option === null ? null : nonEmptyString(option.label);
+    const label = option === null ? null : nonEmptyString(option["label"]);
     if (label === null) {
       return null;
     }
@@ -167,33 +167,36 @@ function userInputQuestion(value: unknown): UserInputQuestion | null {
   if (row === null) {
     return null;
   }
-  const id = nonEmptyString(row.id);
-  const question = nonEmptyString(row.question);
-  const options = userInputOptions(row.options);
+  const id = nonEmptyString(row["id"]);
+  const question = nonEmptyString(row["question"]);
+  const options = userInputOptions(row["options"]);
   if (
     id === null ||
     question === null ||
     options === null ||
-    !isOptionalBoolean(row.isOther) ||
-    !isOptionalBoolean(row.isSecret)
+    !isOptionalBoolean(row["isOther"]) ||
+    !isOptionalBoolean(row["isSecret"])
   ) {
     return null;
   }
   return {
-    allowsOther: row.isOther === true || options.length === 0,
+    allowsOther: row["isOther"] === true || options.length === 0,
     id,
     options,
     question: boundedText(question, "The agent needs input."),
-    secret: row.isSecret === true,
+    secret: row["isSecret"] === true,
   };
 }
 
 function userInputQuestions(request: PendingServerRequest): readonly UserInputQuestion[] | null {
-  if (request.method !== "item/tool/requestUserInput" || !Array.isArray(request.params.questions)) {
+  if (
+    request.method !== "item/tool/requestUserInput" ||
+    !Array.isArray(request.params["questions"])
+  ) {
     return null;
   }
   const questions: UserInputQuestion[] = [];
-  for (const candidate of request.params.questions) {
+  for (const candidate of request.params["questions"]) {
     const question = userInputQuestion(candidate);
     if (question === null || questions.some((existing) => existing.id === question.id)) {
       return null;
@@ -204,19 +207,19 @@ function userInputQuestions(request: PendingServerRequest): readonly UserInputQu
 }
 
 function elicitationOptions(field: Readonly<Record<string, unknown>>): readonly unknown[] {
-  const source = field.type === "array" ? unknownRecord(field.items) : field;
+  const source = field["type"] === "array" ? unknownRecord(field["items"]) : field;
   if (source === null) {
     return [];
   }
-  if (Array.isArray(source.enum)) {
-    return source.enum;
+  if (Array.isArray(source["enum"])) {
+    return source["enum"];
   }
-  if (!Array.isArray(source.oneOf)) {
+  if (!Array.isArray(source["oneOf"])) {
     return [];
   }
-  return source.oneOf.flatMap((candidate) => {
+  return source["oneOf"].flatMap((candidate) => {
     const option = unknownRecord(candidate);
-    return option !== null && Object.hasOwn(option, "const") ? [option.const] : [];
+    return option !== null && Object.hasOwn(option, "const") ? [option["const"]] : [];
   });
 }
 
@@ -251,12 +254,12 @@ type ElicitationBounds = Pick<
 
 function elicitationBounds(field: Readonly<Record<string, unknown>>): ElicitationBounds | null {
   const values = {
-    maximum: optionalFiniteNumber(field.maximum),
-    maxItems: optionalNonNegativeInteger(field.maxItems),
-    maxLength: optionalNonNegativeInteger(field.maxLength),
-    minimum: optionalFiniteNumber(field.minimum),
-    minItems: optionalNonNegativeInteger(field.minItems),
-    minLength: optionalNonNegativeInteger(field.minLength),
+    maximum: optionalFiniteNumber(field["maximum"]),
+    maxItems: optionalNonNegativeInteger(field["maxItems"]),
+    maxLength: optionalNonNegativeInteger(field["maxLength"]),
+    minimum: optionalFiniteNumber(field["minimum"]),
+    minItems: optionalNonNegativeInteger(field["minItems"]),
+    minLength: optionalNonNegativeInteger(field["minLength"]),
   };
   if (Object.values(values).some((value) => value === undefined)) {
     return null;
@@ -280,7 +283,7 @@ function elicitationField(
   if (field === null || nonEmptyString(id) === null) {
     return null;
   }
-  const type = elicitationFieldType(field.type);
+  const type = elicitationFieldType(field["type"]);
   const bounds = elicitationBounds(field);
   if (type === null || bounds === null) {
     return null;
@@ -308,16 +311,16 @@ function elicitationSchema(value: unknown): {
   readonly required: ReadonlySet<string>;
 } | null {
   const schema = unknownRecord(value);
-  if (schema === null || schema.type !== "object") {
+  if (schema === null || schema["type"] !== "object") {
     return null;
   }
-  const properties = unknownRecord(schema.properties);
+  const properties = unknownRecord(schema["properties"]);
   if (properties === null) {
     return null;
   }
   const required = new Set(
-    Array.isArray(schema.required)
-      ? schema.required.filter((candidate): candidate is string => typeof candidate === "string")
+    Array.isArray(schema["required"])
+      ? schema["required"].filter((candidate): candidate is string => typeof candidate === "string")
       : [],
   );
   return { properties, required };
@@ -327,10 +330,10 @@ function elicitationFields(request: PendingServerRequest): readonly ElicitationF
   if (request.method !== "mcpServer/elicitation/request") {
     return null;
   }
-  if (request.params.mode === "url") {
+  if (request.params["mode"] === "url") {
     return [];
   }
-  const schema = elicitationSchema(request.params.requestedSchema);
+  const schema = elicitationSchema(request.params["requestedSchema"]);
   if (schema === null) {
     return null;
   }
@@ -361,14 +364,17 @@ export function projectGlobalSupervisorPendingRequest(
     return {
       ...identity,
       response: { decisions: ["accept", "acceptForSession", "decline"], kind: "approval" },
-      summary: boundedText(request.params.reason, "The agent is waiting for approval."),
+      summary: boundedText(request.params["reason"], "The agent is waiting for approval."),
     };
   }
   if (request.method === "item/permissions/requestApproval") {
     return {
       ...identity,
       response: { decisions: ["allowTurn", "allowSession", "decline"], kind: "permissions" },
-      summary: boundedText(request.params.reason, "The agent is waiting for permission approval."),
+      summary: boundedText(
+        request.params["reason"],
+        "The agent is waiting for permission approval.",
+      ),
     };
   }
   const questions = userInputQuestions(request);
@@ -387,7 +393,7 @@ export function projectGlobalSupervisorPendingRequest(
   }
   const fields = elicitationFields(request);
   if (fields !== null) {
-    const accepts = request.params.mode === "url" || fields.length > 0;
+    const accepts = request.params["mode"] === "url" || fields.length > 0;
     return {
       ...identity,
       response: {
@@ -406,7 +412,10 @@ export function projectGlobalSupervisorPendingRequest(
         })),
         kind: "elicitation",
       },
-      summary: boundedText(request.params.message, "An external tool is waiting for a response."),
+      summary: boundedText(
+        request.params["message"],
+        "An external tool is waiting for a response.",
+      ),
     };
   }
   return null;
@@ -573,7 +582,7 @@ function elicitationResult(
     }
     return { _meta: null, action: "decline", content: null };
   }
-  if (request.params.mode === "url") {
+  if (request.params["mode"] === "url") {
     if (answer.content !== null) {
       throw new Error("A URL elicitation response cannot include content");
     }
@@ -615,7 +624,7 @@ function permissionsResult(
   if (request.method !== "item/permissions/requestApproval" || answer.kind !== "permissions") {
     return { matched: false };
   }
-  const permissions = answer.decision === "decline" ? {} : (request.params.permissions ?? {});
+  const permissions = answer.decision === "decline" ? {} : (request.params["permissions"] ?? {});
   const scope = answer.decision === "allowSession" ? "session" : "turn";
   return { matched: true, value: { permissions, scope } };
 }

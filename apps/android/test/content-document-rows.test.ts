@@ -63,7 +63,10 @@ describe("content document rows", () => {
   });
 
   it("keeps a fenced code block split between chunks one Markdown block", () => {
-    const rows = readChunks("markdown", ["# Title\n\n```ts\nconst a = 1;\n", "const b = 2;\n```\n\nEnd.\n"]);
+    const rows = readChunks("markdown", [
+      "# Title\n\n```ts\nconst a = 1;\n",
+      "const b = 2;\n```\n\nEnd.\n",
+    ]);
     expect(rows.map(rowText)).toEqual(["heading", "code", "paragraph"]);
     const code = rows.find((row) => row.kind === "markdown" && row.block.node.type === "code");
     expect(code?.kind === "markdown" ? code.block.node : null).toMatchObject({
@@ -83,6 +86,10 @@ describe("terminal text projection", () => {
 
   it("maps 256-color and RGB foregrounds as the native renderer does", () => {
     const projected = projectTerminalText("\u001B[38;5;196ma\u001B[38;2;1;2;3mb\u001B[38;5;244mc");
-    expect(projected.runs.map((run) => run.style.foreground)).toEqual(["#ff0000", "#010203", "#808080"]);
+    expect(projected.runs.map((run) => run.style.foreground)).toEqual([
+      "#ff0000",
+      "#010203",
+      "#808080",
+    ]);
   });
 });

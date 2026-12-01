@@ -80,34 +80,38 @@ function KeyboardAwareLegendListInner<ItemT>(
         getNativeScrollRef: () => ({
           measureInWindow: (
             callback: (x: number, y: number, width: number, height: number) => void,
-          ) => callback(0, 100, 400, viewportHeight),
+          ) => {
+            callback(0, 100, 400, viewportHeight);
+          },
         }),
         getState: () =>
           ({
             contentLength: data.length * 480,
-            end: Math.max(0, data.length - 1),
             elementAtIndex: () =>
               itemViewportTop === null
                 ? undefined
                 : {
                     measureInWindow: (
                       callback: (x: number, y: number, width: number, height: number) => void,
-                    ) => callback(0, 100 + (itemViewportTop ?? 0), 400, 1200),
+                    ) => {
+                      callback(0, 100 + (itemViewportTop ?? 0), 400, 1200);
+                    },
                   },
+            end: Math.max(0, data.length - 1),
             indexByKey: (key: string) => {
               const index = data.findIndex(
                 (item, itemIndex) => props.keyExtractor?.(item, itemIndex) === key,
               );
               return index < 0 ? undefined : index;
             },
-            positionByKey: (key: string) =>
-              data.findIndex((item, index) => props.keyExtractor?.(item, index) === key) * 480,
             isAtEnd: legendListIsAtEnd(),
             isWithinMaintainScrollAtEndThreshold: withinEndThreshold,
             listen: (_listenerType: string, listener: (withinThreshold: boolean) => void) => {
               endThresholdListeners.add(listener);
               return () => endThresholdListeners.delete(listener);
             },
+            positionByKey: (key: string) =>
+              data.findIndex((item, index) => props.keyExtractor?.(item, index) === key) * 480,
             scroll: 100,
             scrollLength: 600,
             start: 0,
@@ -120,7 +124,9 @@ function KeyboardAwareLegendListInner<ItemT>(
   );
   useLayoutEffect(() => {
     const anchor = props.anchoredEndSpace;
-    if (!anchorReadyDuringLayout || anchor === undefined) return;
+    if (!anchorReadyDuringLayout || anchor === undefined) {
+      return;
+    }
     const item = data[anchor.anchorIndex];
     anchor.onReady?.({
       anchorIndex: anchor.anchorIndex,

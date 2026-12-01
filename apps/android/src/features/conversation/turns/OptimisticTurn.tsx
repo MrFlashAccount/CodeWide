@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import { formatClockTime } from "../../../data/device-time";
 import type { GetTransferAccess } from "../../../data/private-transfer";
 import { userFacingRemoteError } from "../../../data/userFacingRemoteError";
+import { useEvent } from "../../../react/useEvent";
 import { Bubble, BubbleContent } from "../../../rendering/Bubble";
 import { ImagePreviewGroup } from "../../../rendering/ImagePreviewHost";
 import { colors } from "../../../theme";
@@ -42,21 +43,24 @@ export function OptimisticTurn(props: OptimisticTurnProps) {
   const [retrying, setRetrying] = useState(false);
   const dialog = useAppDialog();
   const failure = item.lastError === null ? null : userFacingRemoteError(item.lastError);
-  const retry = () => {
+  const retry = useEvent(() => {
     if (onRetry === undefined || retrying) {
       return;
     }
     setRetrying(true);
-    void onRetry(item.id).catch((error: unknown) => {
-      setRetrying(false);
-      dialog.alert(
-        "Retry failed",
-        error instanceof Error
-          ? userFacingRemoteError(error.message).message
-          : "Could not retry message",
-      );
-    });
-  };
+    void onRetry(item.id)
+      .catch((error: unknown) => {
+        dialog.alert(
+          "Retry failed",
+          error instanceof Error
+            ? userFacingRemoteError(error.message).message
+            : "Could not retry message",
+        );
+      })
+      .finally(() => {
+        setRetrying(false);
+      });
+  });
   return (
     <View style={styles.turnGroup} testID="turn-group">
       <View style={styles.userTurnCluster}>

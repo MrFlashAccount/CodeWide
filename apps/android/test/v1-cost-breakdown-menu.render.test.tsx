@@ -21,7 +21,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   return {
     Host,
     RNHostView: Container,
-    DropdownMenu: Object.assign(Menu, { Trigger: Container, Items: Container }),
+    DropdownMenu: Object.assign(Menu, { Items: Container, Trigger: Container }),
   };
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
@@ -34,35 +34,38 @@ const pending: Measure[] = [];
 let defer = false;
 const node = {
   measureInWindow(receive: Measure) {
-    if (defer) pending.push(receive);
-    else receive(10, 120, 55, 20);
+    if (defer) {
+      pending.push(receive);
+    } else {
+      receive(10, 120, 55, 20);
+    }
   },
 };
 const renderOptions = { createNodeMock: () => node };
 function estimate(model: string, totalCostUsd = 0.1): TokenCostEstimate {
   return {
-    model,
-    totalCostUsd,
-    pricingVersion: "test",
-    currency: "USD",
     basis: "apiEquivalent",
-    price: { input: 1, cachedInput: 0.1, output: 2 },
-    uncachedInputTokens: 100,
-    cachedInputTokens: 50,
-    cacheWriteInputTokens: 0,
-    outputTokens: 20,
-    cacheHitPercent: 33,
-    uncachedInputCostUsd: 0.01,
     cachedInputCostUsd: 0.001,
+    cachedInputTokens: 50,
+    cacheHitPercent: 33,
     cacheWriteInputCostUsd: 0,
+    cacheWriteInputTokens: 0,
+    currency: "USD",
+    model,
     outputCostUsd: 0.02,
+    outputTokens: 20,
+    price: { cachedInput: 0.1, input: 1, output: 2 },
+    pricingVersion: "test",
+    totalCostUsd,
+    uncachedInputCostUsd: 0.01,
+    uncachedInputTokens: 100,
   };
 }
 function Messages({ values }: { values: readonly TokenCostEstimate[] }) {
   return (
     <CostBreakdownMenuProvider>
       {values.map((value) => (
-        <CostBreakdownMenu key={value.model} estimate={value} />
+        <CostBreakdownMenu estimate={value} key={value.model} />
       ))}
     </CostBreakdownMenuProvider>
   );
@@ -81,13 +84,17 @@ it("mounts no native cost menus for closed rows and shares one popup across mess
   expect(view.queryByTestId("turn-cost-breakdown")).toBeNull();
   const triggers = view.getAllByRole("button");
   const first = triggers[0];
-  if (first === undefined) throw new Error("Missing cost trigger");
+  if (first === undefined) {
+    throw new Error("Missing cost trigger");
+  }
   fireEvent.press(first);
   expect(view.getAllByTestId("cost-compose-host")).toHaveLength(1);
   expect(view.getByText("model-0")).toBeVisible();
-  const staleDismiss = view.getByTestId("cost-popup").props.onDismissRequest;
+  const staleDismiss = view.getByTestId("cost-popup").props["onDismissRequest"];
   const next = triggers[1];
-  if (next === undefined) throw new Error("Missing second cost trigger");
+  if (next === undefined) {
+    throw new Error("Missing second cost trigger");
+  }
   fireEvent.press(next);
   act(() => staleDismiss());
   expect(view.queryByText("model-0")).toBeNull();
@@ -123,7 +130,9 @@ it("ignores reordered measurements and cancelled or unmounted sources", () => {
   const buttons = view.getAllByRole("button");
   const first = buttons[0];
   const second = buttons[1];
-  if (first === undefined || second === undefined) throw new Error("Missing triggers");
+  if (first === undefined || second === undefined) {
+    throw new Error("Missing triggers");
+  }
   fireEvent.press(first);
   fireEvent.press(second);
   defer = false;
@@ -151,27 +160,39 @@ it("anchors to measured row bounds and requires fresh measurements after window 
   const view = render(<Messages values={[estimate("bounds")]} />, renderOptions);
   jest
     .spyOn(View.prototype, "measureInWindow")
-    .mockImplementationOnce((receive) => receive(80, 240, 55, 20))
-    .mockImplementationOnce((receive) => receive(10, 40, 400, 800));
+    .mockImplementationOnce((receive) => {
+      receive(80, 240, 55, 20);
+    })
+    .mockImplementationOnce((receive) => {
+      receive(10, 40, 400, 800);
+    });
   fireEvent.press(view.getByRole("button"));
   expect(view.getByTestId("cost-menu-anchor")).toHaveStyle({
+    height: 20,
     left: 70,
     top: 200,
     width: 55,
-    height: 20,
   });
-  act(() => Dimensions.set({ window: { ...window, width: window.width + 100 } }));
+  act(() => {
+    Dimensions.set({ window: { ...window, width: window.width + 100 } });
+  });
   expect(view.queryByTestId("cost-popup")).toBeNull();
   jest
     .spyOn(View.prototype, "measureInWindow")
-    .mockImplementationOnce((receive) => receive(150, 170, 60, 20))
-    .mockImplementationOnce((receive) => receive(10, 40, 500, 800));
+    .mockImplementationOnce((receive) => {
+      receive(150, 170, 60, 20);
+    })
+    .mockImplementationOnce((receive) => {
+      receive(10, 40, 500, 800);
+    });
   fireEvent.press(view.getByRole("button"));
   expect(view.getByTestId("cost-menu-anchor")).toHaveStyle({
+    height: 20,
     left: 140,
     top: 130,
     width: 60,
-    height: 20,
   });
-  act(() => Dimensions.set({ window }));
+  act(() => {
+    Dimensions.set({ window });
+  });
 });

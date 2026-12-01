@@ -224,6 +224,8 @@ export type PendingTimelineEntry = {
   attachments: RemoteFileAttachment[];
   attempts: number;
   commandId: string;
+  /** Last observation from the host outbox, measured on the host clock. */
+  companionUpdatedAt?: number;
   createdAt: number;
   lastError: string | null;
   method: "turn/start" | "turn/steer";
@@ -303,6 +305,18 @@ export function mergePendingTimelineEntry(
   }
   if (incomingState === "appServerAccepted") {
     return mergePendingAttachments(previous, { ...incoming, state: incomingState });
+  }
+  if (incoming.companionUpdatedAt !== previous.companionUpdatedAt) {
+    // Once handed off, replaying a phone receipt cannot describe a new host attempt.
+    // Compare only host clocks. A phone receipt can be newer than the rejection.
+    if (
+      incoming.companionUpdatedAt === undefined ||
+      (previous.companionUpdatedAt !== undefined &&
+        previous.companionUpdatedAt > incoming.companionUpdatedAt)
+    ) {
+      return previous;
+    }
+    return mergePendingAttachments(previous, incoming);
   }
   const retryStarted =
     (previousState === "failed" || previousState === "uncertain") &&
@@ -418,11 +432,11 @@ export function pendingTimelineRowId(
  */
 export function normalizeConversationTurn(turn: Turn, resident: Turn | null = null): Turn {
   const turnRecord = unknownRecord(turn);
-  if (turn.itemsView !== "notLoaded" && Array.isArray(turnRecord?.items)) {
+  if (turn.itemsView !== "notLoaded" && Array.isArray(turnRecord?.["items"])) {
     return turn;
   }
   const residentRecord = unknownRecord(resident);
-  if (resident !== null && Array.isArray(residentRecord?.items)) {
+  if (resident !== null && Array.isArray(residentRecord?.["items"])) {
     return { ...turn, items: resident.items, itemsView: resident.itemsView };
   }
   return { ...turn, items: [], itemsView: "notLoaded" };
@@ -433,7 +447,7 @@ export function authoritativeTimelineRowId(
   threadId: string,
   turn: Turn,
 ): string {
-  const items = Array.isArray(unknownRecord(turn)?.items) ? turn.items : [];
+  const items = Array.isArray(unknownRecord(turn)?.["items"]) ? turn.items : [];
   const user = items.find(
     (item): item is Extract<Turn["items"][number], { type: "userMessage" }> =>
       item.type === "userMessage",

@@ -65,7 +65,11 @@ describe("thread agent descriptor", () => {
     ).toEqual({ capabilities: ["goals", "review"], provider: "codex", providerName: "codex" });
     expect(
       readThreadAgent({
-        codewideAgent: { capabilities: { review: false, fork: null }, provider: "x", providerName: " " },
+        codewideAgent: {
+          capabilities: { fork: null, review: false },
+          provider: "x",
+          providerName: " ",
+        },
       }),
     ).toEqual({ capabilities: [], provider: "x", providerName: "x" });
     expect(readThreadAgent({})).toBeNull();
@@ -148,7 +152,9 @@ const mixedControls: TurnControlsValue = {
       ...({ codewideAgentProviders: ["codex"] } as object),
     }),
   ],
-  skills: [{ catalog: "user", description: "", name: "skill", path: "/skill" }] as TurnControlsValue["skills"],
+  skills: [
+    { catalog: "user", description: "", name: "skill", path: "/skill" },
+  ] as TurnControlsValue["skills"],
 };
 
 describe("provider-scoped catalogs", () => {
@@ -239,7 +245,11 @@ describe("thread list provider badge", () => {
       codewideAgent: { capabilities: [], provider: provider("claude"), providerName: "Claude" },
     });
     const codex = summary("codex-thread", {
-      codewideAgent: { capabilities: ["codex.native", "review"], provider: provider("codex"), providerName: "Codex" },
+      codewideAgent: {
+        capabilities: ["codex.native", "review"],
+        provider: provider("codex"),
+        providerName: "Codex",
+      },
     });
     expect(storedThreadToListItem(claude).agentBadge).toBe("Claude");
     expect(storedThreadToListItem(codex).agentBadge).toBe("Codex");
@@ -270,7 +280,11 @@ describe("account limits in the conversation header", () => {
     expect(threadAgentAccounts(claudeThread, accounts, scope)).toEqual({
       accountRateLimitsDatabase: null,
       onRefreshAccountRateLimits: undefined,
-      providerLimits: { agentProviders: scope.agentProviders, connectionId: "server", provider: "claude" },
+      providerLimits: {
+        agentProviders: scope.agentProviders,
+        connectionId: "server",
+        provider: "claude",
+      },
     });
   });
 
@@ -285,6 +299,8 @@ describe("account limits in the conversation header", () => {
     };
     const kept = { ...accounts, providerLimits: null };
     expect(threadAgentAccounts(codexThread, accounts, scope)).toEqual(kept);
-    expect(threadAgentAccounts(createV1TestThread("t", null, 1, []), accounts, scope)).toEqual(kept);
+    expect(threadAgentAccounts(createV1TestThread("t", null, 1, []), accounts, scope)).toEqual(
+      kept,
+    );
   });
 });

@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  disposeAllRouteSessions,
-  RouteSessionRegistry,
-} from "../src/services/routeSessionPolicy";
+import { disposeAllRouteSessions, RouteSessionRegistry } from "../src/services/routeSessionPolicy";
 import { SearchRouteSessionService } from "../src/services/search/searchRouteSession";
 import { workspaceRouteSessionOwner } from "../src/services/threads/threadRouteParams";
 

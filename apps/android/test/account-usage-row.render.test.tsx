@@ -30,9 +30,17 @@ describe("usage menu account row", () => {
   });
 
   it("tones a refresh in amber and a problem with the account in red", () => {
-    const stale = render(<AccountUsageRow row={row({ value: { kind: "note", text: "Refresh", tone: "attention" } })} />);
+    const stale = render(
+      <AccountUsageRow
+        row={row({ value: { kind: "note", text: "Refresh", tone: "attention" } })}
+      />,
+    );
     expect(stale.getByTestId("usage-account-attention-server/account")).toBeTruthy();
-    const broken = render(<AccountUsageRow row={row({ value: { kind: "note", text: "Signed out", tone: "problem" } })} />);
+    const broken = render(
+      <AccountUsageRow
+        row={row({ value: { kind: "note", text: "Signed out", tone: "problem" } })}
+      />,
+    );
     expect(broken.getByTestId("usage-account-problem-server/account")).toBeTruthy();
     expect(broken.getByText("Signed out")).toBeTruthy();
   });

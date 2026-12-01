@@ -1,7 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { StyleSheet, View } from "react-native";
-import { Gesture, GestureDetector, State } from "react-native-gesture-handler";
+import type { Gesture } from "react-native-gesture-handler";
+import { GestureDetector, State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import { ThreadListSearchPullProvider } from "../src/features/threadList/ThreadListFeature";
@@ -26,7 +27,7 @@ it("subscribes the fixed search row to the gesture's semantic phase", () => {
     </ThreadListSearchPullProvider>,
   );
   const button = view.getByLabelText("Search threads and messages");
-  expect(button.props.accessibilityHint).toBe("Pull down to search");
+  expect(button.props["accessibilityHint"]).toBe("Pull down to search");
   const current = model;
   if (current === null) {
     throw new Error("Expected the thread-list search pull model");
@@ -35,13 +36,12 @@ it("subscribes the fixed search row to the gesture's semantic phase", () => {
     current.distance.set(80);
     current.phase$.set("armed");
   });
-  expect(view.getByLabelText("Search threads and messages").props.accessibilityHint).toBe(
+  expect(view.getByLabelText("Search threads and messages").props["accessibilityHint"]).toBe(
     "Release to search",
   );
-  expect(StyleSheet.flatten(view.getByTestId("thread-search-row").props.style).transform).toEqual([
-    { translateY: (controlSize.regular + spacing.xs) * 0.7 },
-    { scale: 1.02 },
-  ]);
+  expect(
+    StyleSheet.flatten(view.getByTestId("thread-search-row").props["style"]).transform,
+  ).toEqual([{ translateY: (controlSize.regular + spacing.xs) * 0.7 }, { scale: 1.02 }]);
   fireEvent.press(button);
   expect(onOpenSearch).toHaveBeenCalledTimes(1);
 });

@@ -84,7 +84,10 @@ let previewCommentCount = 0;
 function commentAnswer(params: unknown): Answer {
   previewCommentCount += 1;
   const body =
-    typeof params === "object" && params !== null && "body" in params && typeof params.body === "string"
+    typeof params === "object" &&
+    params !== null &&
+    "body" in params &&
+    typeof params.body === "string"
       ? params.body
       : "";
   return {
@@ -121,7 +124,7 @@ function overviewFor(name: string): unknown {
   if (name === "conflict") {
     // The plugin reports Update branch as impossible when the server cannot resolve the conflict.
     const actions = overview91.catalog.actions.map((entry) =>
-      entry.actionId === "update"
+      entry["actionId"] === "update"
         ? {
             ...entry,
             availability: {

@@ -10,22 +10,23 @@ const compatibility: unknown = JSON.parse(
 
 describe("release compatibility", () => {
   it("keeps every declared delivery link protocol-compatible", () => {
-    expect(() => validateCompatibility(
-      compatibility,
-      (path) => path.endsWith("pairing.json") ? 4 : 1,
-    )).not.toThrow();
+    expect(() => {
+      validateCompatibility(compatibility, (path) => (path.endsWith("pairing.json") ? 4 : 1));
+    }).not.toThrow();
   });
 
   it("rejects provider and consumer ranges without an intersection", () => {
     const incompatible = {
-      schemaVersion: 1,
       interfaces: { sync: { versions: [1, 2] } },
+      links: [{ consumer: "client", interface: "sync", provider: "server" }],
       products: {
         server: { provides: { sync: [2] }, requires: {} },
         client: { provides: {}, requires: { sync: [1] } },
       },
-      links: [{ provider: "server", consumer: "client", interface: "sync" }],
+      schemaVersion: 1,
     };
-    expect(() => validateCompatibility(incompatible, () => 1)).toThrow(/no compatible sync version/u);
+    expect(() => {
+      validateCompatibility(incompatible, () => 1);
+    }).toThrow(/no compatible sync version/u);
   });
 });

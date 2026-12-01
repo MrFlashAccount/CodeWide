@@ -22,46 +22,52 @@ export function hostedTimeline(standard, props) {
     props.threadSearchActive ||
     props.inlineQueueExpanded ||
     !props.historyViewport.containsLatest
-  )
+  ) {
     return standard;
+  }
   return (
     <HostedAttempt
       key={props.composerScope}
-      standard={standard}
       list={list.props}
       ready={props.commitInitialTimelineLoad}
+      standard={standard}
     />
   );
 }
 
 // An unmatched native layout must never strand a real conversation behind the positioning skeleton.
 // The diagnostic marker distinguishes a stock recovery from a successful native first frame.
-function HostedAttempt({ standard, list, ready }) {
+function HostedAttempt({ list, ready, standard }) {
   const [fallback, setFallback] = React.useState(false);
   const accepted = React.useRef(false);
   React.useEffect(() => {
     const timeout = setTimeout(() => {
-      if (!accepted.current) setFallback(true);
+      if (!accepted.current) {
+        setFallback(true);
+      }
     }, 1000);
     return () => clearTimeout(timeout);
   }, []);
   const reveal = useEvent(() => {
-    if (fallback) return;
+    if (fallback) {
+      return;
+    }
     accepted.current = true;
     ready();
   });
-  if (fallback)
+  if (fallback) {
     return (
-      <View testID="lab-stock-recovery" style={styles.fill}>
+      <View style={styles.fill} testID="lab-stock-recovery">
         {standard}
       </View>
     );
+  }
   return React.cloneElement(standard, undefined, <HostedRows list={list} ready={reveal} />);
 }
 
 const footerKey = "hosted:footer";
 function HostedRows({ list, ready }) {
-  const { data, renderItem, keyExtractor } = list;
+  const { data, keyExtractor, renderItem } = list;
   const keys = data
     .map((item, index) => "hosted:row:" + keyExtractor(item, index))
     .concat(footerKey);
@@ -76,11 +82,11 @@ function HostedRows({ list, ready }) {
   const horizontal = content.paddingHorizontal ?? 0;
   // The native holder supplies the horizontal inset. Yoga calculates each child with that same width.
   const wrapper = {
+    left: 0,
+    paddingRight: horizontal * 2,
     position: "absolute",
     top: 0,
-    left: 0,
     width: "100%",
-    paddingRight: horizontal * 2,
   };
   const first = range?.first ?? Math.max(0, keys.length - 8);
   const last = Math.min(range?.last ?? keys.length - 1, keys.length - 1);
@@ -88,8 +94,8 @@ function HostedRows({ list, ready }) {
   for (let i = first; i <= last; i++) {
     const key = keys[i];
     elements.push(
-      <View key={key} nativeID={key} collapsable={false} style={wrapper}>
-        {i < data.length ? renderItem({ item: data[i], index: i }) : list.ListFooterComponent}
+      <View collapsable={false} key={key} nativeID={key} style={wrapper}>
+        {i < data.length ? renderItem({ index: i, item: data[i] }) : list.ListFooterComponent}
       </View>,
     );
   }
@@ -97,17 +103,17 @@ function HostedRows({ list, ready }) {
     <KeyedRow.Provider value={true}>
       <View style={styles.fill} testID="conversation-timeline">
         <HostedView
-          style={list.style}
-          testID="lab-hosted-mixed"
           onHostedRange={onHostedRange}
           onHostedReady={onHostedReady}
           onLayout={list.onLayout}
+          style={list.style}
+          testID="lab-hosted-mixed"
           window={{
-            keys,
-            horizontal,
-            top: content.paddingTop ?? 0,
             bottom: content.paddingBottom ?? 0,
             estimate: list.itemSizeEstimate,
+            horizontal,
+            keys,
+            top: content.paddingTop ?? 0,
           }}
         >
           {elements}

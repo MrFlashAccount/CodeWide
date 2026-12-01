@@ -12,8 +12,8 @@ function nativeCodeViewportStyle(view: ReturnType<typeof render>) {
   }
   const host = view.UNSAFE_getByType(NativeCodeBlockHost);
   return {
-    code: host.props.code,
-    style: StyleSheet.flatten(host.props.style),
+    code: host.props["code"],
+    style: StyleSheet.flatten(host.props["style"]),
   };
 }
 

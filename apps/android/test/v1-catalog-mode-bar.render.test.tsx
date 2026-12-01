@@ -1,7 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import * as Reanimated from "react-native-reanimated";
 import { AppState, StyleSheet, View } from "react-native";
-import { Gesture, State } from "react-native-gesture-handler";
+import type { Gesture } from "react-native-gesture-handler";
+import { State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 import type { ReactTestInstance } from "react-test-renderer";
@@ -21,7 +22,7 @@ jest.mock("react-native-reanimated", () => {
     useAnimatedStyle: (factory: () => Record<string, unknown>) => {
       const style = factory();
       for (const key of Object.keys(style)) {
-        Object.defineProperty(style, key, { get: () => factory()[key], enumerable: true });
+        Object.defineProperty(style, key, { enumerable: true, get: () => factory()[key] });
       }
       return style;
     },
@@ -30,14 +31,14 @@ jest.mock("react-native-reanimated", () => {
     useSharedValue: (initial: unknown) => {
       const currentValue = React.useRef(initial);
       return React.useRef({
+        get: () => currentValue.current,
+        set: (next: unknown) => {
+          currentValue.current = next;
+        },
         get value() {
           return currentValue.current;
         },
         set value(next: unknown) {
-          currentValue.current = next;
-        },
-        get: () => currentValue.current,
-        set: (next: unknown) => {
           currentValue.current = next;
         },
       }).current;
@@ -48,7 +49,7 @@ jest.mock("react-native-reanimated", () => {
 function layOutMaskedTabs(view: ReturnType<typeof render>): void {
   const layoutNodes = view
     .UNSAFE_getAllByType(View)
-    .filter((node) => typeof node.props.onLayout === "function");
+    .filter((node) => typeof node.props["onLayout"] === "function");
   const list = layoutNodes[0];
   const triggers = layoutNodes.slice(1);
   if (list === undefined || triggers.length < 2) {
@@ -70,10 +71,10 @@ it("exposes the two masked destinations as accessible tabs", () => {
   expect(view.getByTestId("catalog-mode-bar")).not.toHaveStyle({
     backgroundColor: colors.threadListSurface,
   });
-  expect(view.getByRole("tab", { name: "Threads" }).props.accessibilityState).toEqual({
+  expect(view.getByRole("tab", { name: "Threads" }).props["accessibilityState"]).toEqual({
     selected: true,
   });
-  expect(view.getByRole("tab", { name: "Pull requests" }).props.accessibilityState).toEqual({
+  expect(view.getByRole("tab", { name: "Pull requests" }).props["accessibilityState"]).toEqual({
     selected: false,
   });
 
@@ -166,7 +167,9 @@ it("commits only successful tap and drag gestures", () => {
 
 function nativeView(node: ReactTestInstance): View {
   const instance = node.instance;
-  if (!(instance instanceof View)) throw new Error("Expected a native View mock");
+  if (!(instance instanceof View)) {
+    throw new Error("Expected a native View mock");
+  }
   return instance;
 }
 
@@ -174,9 +177,11 @@ function nativeView(node: ReactTestInstance): View {
 function captureMeasurements(view: ReturnType<typeof render>) {
   const nodes = view
     .UNSAFE_getAllByType(View)
-    .filter((node) => typeof node.props.onLayout === "function");
+    .filter((node) => typeof node.props["onLayout"] === "function");
   const [list, ...triggers] = nodes;
-  if (!list) throw new Error("Expected a tab list");
+  if (!list) {
+    throw new Error("Expected a tab list");
+  }
   const listReplies: Array<Parameters<View["measure"]>[0]> = [];
   nativeView(list).measure = jest.fn((reply) => {
     listReplies.push(reply);
@@ -186,9 +191,11 @@ function captureMeasurements(view: ReturnType<typeof render>) {
     nativeView(node).measureLayout = jest.fn((row, reply) => {
       // Coordinates must be relative to the same base row as onLayout.
       let parent = node.parent;
-      while (parent !== null && parent.type !== View) parent = parent.parent;
+      while (parent !== null && parent.type !== View) {
+        parent = parent.parent;
+      }
       expect(row).toBe(parent?.instance);
-      expect(parent?.props.collapsable).toBe(false);
+      expect(parent?.props["collapsable"]).toBe(false);
       replies.push(reply);
     });
     return {
@@ -198,7 +205,6 @@ function captureMeasurements(view: ReturnType<typeof render>) {
     };
   });
   return {
-    list,
     deliver: (request: number, width: number) => {
       act(() => {
         listReplies[request]?.(0, 0, width, 48, 0, 0);
@@ -207,11 +213,12 @@ function captureMeasurements(view: ReturnType<typeof render>) {
         }
       });
     },
+    list,
     relayout: (width: number) => {
       fireEvent(list, "layout", { nativeEvent: { layout: { width } } });
       for (const tab of tabs) {
         fireEvent(tab.node, "layout", {
-          nativeEvent: { layout: { x: tab.pullRequests ? width / 2 : 0, width: width / 2 } },
+          nativeEvent: { layout: { width: width / 2, x: tab.pullRequests ? width / 2 : 0 } },
         });
       }
     },
@@ -223,20 +230,24 @@ function expectPill(view: ReturnType<typeof render>, x: number, width: number): 
     .UNSAFE_getAllByType(View)
     .find(
       (node) =>
-        node.props.pointerEvents === "none" &&
-        StyleSheet.flatten(node.props.style)?.overflow === "hidden",
+        node.props["pointerEvents"] === "none" &&
+        StyleSheet.flatten(node.props["style"])?.overflow === "hidden",
     );
-  if (!clip) throw new Error("Expected the visible selection mask");
-  expect(StyleSheet.flatten(clip.props.style)).toMatchObject({
-    width,
+  if (!clip) {
+    throw new Error("Expected the visible selection mask");
+  }
+  expect(StyleSheet.flatten(clip.props["style"])).toMatchObject({
     transform: [{ translateX: x }],
+    width,
   });
   const content = clip.findAllByType(View).find((node) => {
-    const style = StyleSheet.flatten(node.props.style);
+    const style = StyleSheet.flatten(node.props["style"]);
     return style?.flexDirection === "row" && typeof style.width === "number";
   });
-  if (!content) throw new Error("Expected the full-width content inside the mask");
-  expect(StyleSheet.flatten(content.props.style)).toMatchObject({ width: width * 2 });
+  if (!content) {
+    throw new Error("Expected the full-width content inside the mask");
+  }
+  expect(StyleSheet.flatten(content.props["style"])).toMatchObject({ width: width * 2 });
 }
 
 function foregroundEvents() {
@@ -250,12 +261,13 @@ function foregroundEvents() {
     });
   return {
     remove,
-    subscribe,
-    resume: () =>
+    resume: () => {
       act(() => {
         notify?.("background");
         notify?.("active");
-      }),
+      });
+    },
+    subscribe,
   };
 }
 
@@ -329,7 +341,7 @@ it("moves the pill without a spring when only the layout of the selected tab cha
   // The window widens: the same selected tab gets a new box.
   const layoutNodes = view
     .UNSAFE_getAllByType(View)
-    .filter((node) => typeof node.props.onLayout === "function");
+    .filter((node) => typeof node.props["onLayout"] === "function");
   const [list, ...triggers] = layoutNodes;
   if (list === undefined) {
     throw new Error("Expected the masked tab list");

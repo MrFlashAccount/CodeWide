@@ -8,7 +8,7 @@ describe("loopback Markdown links", () => {
     ["https://127.0.0.1/api", 443, "https:", "/api"],
     ["http://[::1]:5173/", 5173, "http:", "/"],
   ] as const)("parses %s", (href, remotePort, protocol, suffix) => {
-    expect(parseLoopbackLink(href)).toEqual({ remotePort, protocol, suffix });
+    expect(parseLoopbackLink(href)).toEqual({ protocol, remotePort, suffix });
   });
 
   it.each([
@@ -24,19 +24,21 @@ describe("loopback Markdown links", () => {
   it("rewrites only the authority and preserves the original route", () => {
     const target = parseLoopbackLink("http://localhost:43191/hello?from=thread#result");
     expect(target).not.toBeNull();
-    expect(forwardedLoopbackUrl(target!, {
-      id: "forward-1",
-      connectionId: "workstation",
-      label: "localhost:43191",
-      remoteHost: "127.0.0.1",
-      remotePort: 43191,
-      preferredLocalPort: null,
-      localPort: 46210,
-      enabled: true,
-      status: "live",
-      previewUrl: "http://127.0.0.1:46210/",
-      error: null,
-      updatedAt: 1,
-    })).toBe("http://127.0.0.1:46210/hello?from=thread#result");
+    expect(
+      forwardedLoopbackUrl(target!, {
+        connectionId: "workstation",
+        enabled: true,
+        error: null,
+        id: "forward-1",
+        label: "localhost:43191",
+        localPort: 46_210,
+        preferredLocalPort: null,
+        previewUrl: "http://127.0.0.1:46210/",
+        remoteHost: "127.0.0.1",
+        remotePort: 43_191,
+        status: "live",
+        updatedAt: 1,
+      }),
+    ).toBe("http://127.0.0.1:46210/hello?from=thread#result");
   });
 });

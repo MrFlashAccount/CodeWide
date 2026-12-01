@@ -56,7 +56,7 @@ function command(id: string, background: Record<string, unknown> | null) {
       ? {}
       : {
           codewideBackgroundTask: { description: null, startedAt: LAUNCHED_AT, ...background },
-          codewideBackgroundTaskId: background.taskId,
+          codewideBackgroundTaskId: background["taskId"],
         }),
   };
 }
@@ -134,7 +134,7 @@ function timelineSurface(turns: readonly Turn[], running: readonly RunningBackgr
     searchMessageItemId: null,
     threadSearchActive: false,
   });
-  const { rows, footer } = placeRunningTasks(history, running, true);
+  const { footer, rows } = placeRunningTasks(history, running, true);
   return (
     <View>
       {rows.map((row) =>
@@ -154,9 +154,9 @@ function timelineSurface(turns: readonly Turn[], running: readonly RunningBackgr
             key={row.key}
             parts={row.parts}
             placement={row.placement}
-            trailingTasks={row.trailingTasks}
             presentation={projectTurnPresentation(row.item, null, false, false)}
             requestPrompt={null}
+            trailingTasks={row.trailingTasks}
             turn={row.item}
           />
         ),
@@ -169,7 +169,7 @@ function timelineSurface(turns: readonly Turn[], running: readonly RunningBackgr
 function pillLabels(view: RenderResult): string[] {
   return view
     .queryAllByTestId("task-notification-line")
-    .map((pill) => String(pill.props.accessibilityLabel));
+    .map((pill) => String(pill.props["accessibilityLabel"]));
 }
 
 function detailRow(overrides: Partial<ThreadDetailRow>): ThreadDetailRow {
@@ -315,11 +315,11 @@ it("draws one element per task: the launch pill, not also the command's report",
 
 function listed(taskId: string, title: string): RunningBackgroundTask {
   return {
-    kind: "task",
     command: "watch",
     itemId: `call-${taskId}`,
-    turnId: "launch",
+    kind: "task",
     task: { description: title, startedAt: LAUNCHED_AT, status: "running", taskId },
+    turnId: "launch",
   };
 }
 
@@ -405,7 +405,11 @@ it("keeps interim reports from finishing a launch, and a final failure wins over
 });
 
 it("updates a sealed turn's pill live when the Companion republishes its command", () => {
-  const running = command("release", { description: TITLE, status: "running", taskId: "brelease1" });
+  const running = command("release", {
+    description: TITLE,
+    status: "running",
+    taskId: "brelease1",
+  });
   // The stored turn is sealed and compacted: its background command stays resident.
   const stored = compactCompletedTurnForStorage(
     completedTurn("turn", [prompt, command("build", null), running, answer("answer")]),
@@ -470,10 +474,14 @@ it("opens the task's output when its pill is pressed, and offers nothing without
 
   const unreadable = render(
     <ConversationRouteNavigationContext.Provider value={navigation}>
-      <BackgroundTaskOutputHost read={undefined}>{timelineSurface([turn])}</BackgroundTaskOutputHost>
+      <BackgroundTaskOutputHost read={undefined}>
+        {timelineSurface([turn])}
+      </BackgroundTaskOutputHost>
     </ConversationRouteNavigationContext.Provider>,
   );
-  expect(unreadable.getByTestId("task-notification-line").props.accessibilityState).toMatchObject({
+  expect(
+    unreadable.getByTestId("task-notification-line").props["accessibilityState"],
+  ).toMatchObject({
     disabled: true,
   });
 });
@@ -494,8 +502,8 @@ it("advances a running command's time every second and shimmers its title instea
     expect(pillLabels(view)).toEqual([`${TITLE} 3m`]);
     const title = view
       .UNSAFE_getAllByType(AppText)
-      .find((node) => node.props.children === TITLE);
-    expect(title?.props.shimmering).toBe(true);
+      .find((node) => node.props["children"] === TITLE);
+    expect(title?.props["shimmering"]).toBe(true);
 
     act(() => {
       jest.advanceTimersByTime(5000);

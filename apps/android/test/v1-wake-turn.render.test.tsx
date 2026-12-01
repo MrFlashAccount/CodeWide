@@ -139,9 +139,9 @@ function timelineSurface(turns: readonly TurnItem[]) {
             key={row.key}
             parts={row.parts}
             placement={row.placement}
-            trailingTasks={row.trailingTasks}
             presentation={projectTurnPresentation(row.item, null, false, false)}
             requestPrompt={null}
+            trailingTasks={row.trailingTasks}
             turn={row.item}
           />
         ),
@@ -225,7 +225,7 @@ it("draws no activity group and no zero count for a turn without activity", () =
 const taskReport = (id: string, delivery: "wake" | "midTurn", name: string) => ({
   agentThreadId: null,
   delivery,
-  durationMs: 1_000,
+  durationMs: 1000,
   id,
   kind: "agent",
   name,
@@ -298,11 +298,11 @@ it("renders a report pill content-sized at once, bounded by half its line in lay
 
   // The pill is there on the first render, before any layout event: no
   // placeholder waits for a width, and nothing in the line measures one.
-  const pill = StyleSheet.flatten(view.getByTestId("task-notification-line").props.style);
+  const pill = StyleSheet.flatten(view.getByTestId("task-notification-line").props["style"]);
   expect(pill.maxWidth).toBe("50%");
   expect(pill.width).toBeUndefined();
   const row = view.getByTestId("task-notification-line-row");
-  expect(row.props.onLayout).toBeUndefined();
+  expect(row.props["onLayout"]).toBeUndefined();
 });
 
 it("bounds a list pill through its menu anchor, which the pill fills", () => {
@@ -316,7 +316,9 @@ it("bounds a list pill through its menu anchor, which the pill fills", () => {
   // The anchor box carries the bound and Yoga sizes it around the pill.
   const anchor = view.getByTestId("content-menu-anchor");
   expect(anchor).toHaveStyle({ maxWidth: "50%" });
-  const pill = StyleSheet.flatten(within(anchor).getByTestId("task-notification-line").props.style);
+  const pill = StyleSheet.flatten(
+    within(anchor).getByTestId("task-notification-line").props["style"],
+  );
   expect(pill.maxWidth).toBeUndefined();
   expect(pill.width).toBeUndefined();
 });
@@ -436,8 +438,24 @@ it("draws a batched result notice as one line counting each child agent", () => 
       kind: "agent",
       name: "2 agent results",
       reports: [
-        { agentThreadId: "child-1", id: "m2:0", name: "Review", requestId: "r1", status: "completed", taskId: "t1", turnId: "turn-1" },
-        { agentThreadId: "child-2", id: "m2:1", name: "Tests", requestId: "r2", status: "failed", taskId: "r2", turnId: "turn-9" },
+        {
+          agentThreadId: "child-1",
+          id: "m2:0",
+          name: "Review",
+          requestId: "r1",
+          status: "completed",
+          taskId: "t1",
+          turnId: "turn-1",
+        },
+        {
+          agentThreadId: "child-2",
+          id: "m2:1",
+          name: "Tests",
+          requestId: "r2",
+          status: "failed",
+          taskId: "r2",
+          turnId: "turn-9",
+        },
       ],
       requestId: null,
       result: null,

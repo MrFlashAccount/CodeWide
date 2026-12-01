@@ -346,7 +346,8 @@ export default {
     {
       name: "v1-forge-icon-is-a-pure-render-primitive",
       severity: "error",
-      comment: "ForgeIcon holds no data: it renders an already validated plugin icon or the neutral icon.",
+      comment:
+        "ForgeIcon holds no data: it renders an already validated plugin icon or the neutral icon.",
       from: { path: "^src/ui/ForgeIcon[.]tsx$" },
       to: { path: "^src/(?:data|features)/" },
     },

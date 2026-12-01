@@ -1,6 +1,5 @@
 import { AppNoticeProvider } from "../src/ui/AppNotice";
 import { act, fireEvent, render, type RenderResult } from "@testing-library/react-native";
-import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { EnrichedMarkdownTextInputProps } from "react-native-enriched-markdown";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -30,7 +29,7 @@ jest.mock("react-native-enriched-markdown", () => {
     ) {
       React.useImperativeHandle(ref, () => ({
         focus: jest.fn(),
-        getMarkdown: async () => Promise.resolve(""),
+        getMarkdown: async () => "",
         setSelection: jest.fn(),
         setValue: jest.fn(),
       }));
@@ -116,7 +115,7 @@ function renderPane(
       navigation={{
         back: navigation.back,
         closeChanges: navigation.closeChanges,
-        deferReviewChatScenario: async () => Promise.resolve(null),
+        deferReviewChatScenario: async () => null,
         openChanges: () => undefined,
         openReviewChat: () => undefined,
         openThread: () => undefined,
@@ -144,11 +143,11 @@ function renderPane(
   } as const;
   const destination = (
     <WorkspaceCenterLayout
-        active
-        center={placement === "right" ? conversation : pane}
-        right={placement === "right" ? pane : placement === "center+chat" ? conversation : null}
-        testID="destination"
-      />
+      active
+      center={placement === "right" ? conversation : pane}
+      right={placement === "right" ? pane : placement === "center+chat" ? conversation : null}
+      testID="destination"
+    />
   );
   const view = render(
     <SafeAreaProvider
@@ -158,9 +157,18 @@ function renderPane(
       }}
     >
       {desktop ? (
-        <WorkspacePaneFrame catalog={<Text>Catalog</Text>} catalogFocused={false} catalogStatus="present"
-          desktop detail={destination} presentation={{ kind: "wide" }} viewportWidth={900} />
-      ) : destination}
+        <WorkspacePaneFrame
+          catalog={<Text>Catalog</Text>}
+          catalogFocused={false}
+          catalogStatus="present"
+          desktop
+          detail={destination}
+          presentation={{ kind: "wide" }}
+          viewportWidth={900}
+        />
+      ) : (
+        destination
+      )}
     </SafeAreaProvider>,
     { wrapper: AppNoticeProvider },
   );
@@ -172,7 +180,8 @@ type HostNode = ReturnType<RenderResult["getByTestId"]>;
 
 function backgroundOf(node: HostNode): unknown {
   // WHY: a host element's `style` prop is an arbitrary RN style tree; flattening reads its result.
-  const style: { readonly backgroundColor?: unknown } = StyleSheet.flatten(node.props.style) ?? {};
+  const style: { readonly backgroundColor?: unknown } =
+    StyleSheet.flatten(node.props["style"]) ?? {};
   return style.backgroundColor;
 }
 
@@ -254,7 +263,7 @@ it("uses the catalog edge at the wide PR root even when the route supplies Back"
 });
 
 it("keeps nested Back to Details inside a wide PR", async () => {
-  const { view, navigation } = renderPane("center", "changes", true);
+  const { navigation, view } = renderPane("center", "changes", true);
   fireEvent.press(await view.findByLabelText("Back"));
   expect(navigation.closeChanges).toHaveBeenCalledTimes(1);
 });
@@ -279,12 +288,12 @@ function renderFolded(tone: "raised" | "recessed") {
   );
   mounted.push(view);
   act(() => {
-    view.getByTestId("message-body").props.onLayout({
+    view.getByTestId("message-body").props["onLayout"]({
       nativeEvent: { layout: { height: 600, width: 400, x: 0, y: 0 } },
     });
   });
   const fade: { readonly experimental_backgroundImage?: unknown } =
-    StyleSheet.flatten(view.getByTestId("message-fade").props.style) ?? {};
+    StyleSheet.flatten(view.getByTestId("message-fade").props["style"]) ?? {};
   return String(fade.experimental_backgroundImage);
 }
 

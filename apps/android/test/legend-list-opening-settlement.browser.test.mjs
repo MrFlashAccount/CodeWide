@@ -299,8 +299,8 @@ createRoot(document.getElementById("root")).render(<Probe />);
         name: "native-platform-with-dom-layout",
         setup(builder) {
           builder.onResolve({ filter: /^react-native$/ }, () => ({
-            path: "native",
             namespace: "probe",
+            path: "native",
           }));
           builder.onLoad({ filter: /.*/, namespace: "probe" }, () => ({
             contents: `export * from "react-native-web";
@@ -312,7 +312,7 @@ export const Platform = { ...WebPlatform, OS: "${platform}", select: values => v
       },
     ],
     bundle: true,
-    define: { "process.env.NODE_ENV": '"production"', __DEV__: "false", global: "globalThis" },
+    define: { __DEV__: "false", global: "globalThis", "process.env.NODE_ENV": '"production"' },
     format: "iife",
     logLevel: "silent",
     platform: "browser",
@@ -343,7 +343,7 @@ async function openProbe(platform, extension, configuration) {
   await page.addScriptTag({ content: scripts.get(platform + ":" + extension) });
   await page.waitForFunction(() => window.finished === true);
   assert.deepEqual(errors, []);
-  return { page, errors };
+  return { errors, page };
 }
 
 for (const platform of ["web", "android"]) {
@@ -361,9 +361,9 @@ for (const platform of ["web", "android"]) {
       test(`${platform}/${extension}: 84-to-97 progressive hydration keeps the unread start visible (${answerHeight}, ${throwAdjustmentObserver ? "throwing" : "recording"} observer)`, async () => {
         const { page } = await openProbe(platform, extension, {
           answerHeight,
+          historyHeight: 280,
           manual: true,
           measured: true,
-          historyHeight: 280,
           measurementReflow: true,
           openingReflow: true,
           progressiveHydration: true,
@@ -412,7 +412,7 @@ for (const platform of ["web", "android"]) {
         ]
       : []) {
       test(`${platform}/${extension}: 60-to-71 opening preserves every frame across measured height contraction (${scenario.answerHeight}, ${scenario.secondMeasurement ? "repeated" : "single"})`, async () => {
-        const { page, errors } = await openProbe(platform, extension, {
+        const { errors, page } = await openProbe(platform, extension, {
           ...scenario,
           manual: true,
           measured: true,
@@ -448,7 +448,7 @@ for (const platform of ["web", "android"]) {
     for (const progressiveHydration of platform === "android" ? [false, true] : [false]) {
       const expectedRowCount = progressiveHydration ? 97 : 71;
       test(`${platform}/${extension}: hydration to ${expectedRowCount} rows does not reclaim manual scrolling`, async () => {
-        const { page, errors } = await openProbe(platform, extension, {
+        const { errors, page } = await openProbe(platform, extension, {
           answerHeight: 900,
           historyHeight: progressiveHydration ? 280 : 2400,
           manual: true,
@@ -462,7 +462,9 @@ for (const platform of ["web", "android"]) {
             const viewport = document.querySelector('[data-testid="viewport"]');
             window.beginDrag();
             viewport.scrollTop -= 4000;
-            for (let index = 0; index < 8; index++) await new Promise(requestAnimationFrame);
+            for (let index = 0; index < 8; index++) {
+              await new Promise(requestAnimationFrame);
+            }
             window.endDrag();
             const commands = window.commands.length;
             window.measureHistory(0.45);
@@ -470,7 +472,9 @@ for (const platform of ["web", "android"]) {
             for (let index = 0; index < 24; index++) {
               await new Promise(requestAnimationFrame);
               frames.push(window.snapshot());
-              if (index === 1) window.reproject();
+              if (index === 1) {
+                window.reproject();
+              }
             }
             return { frames, commands: window.commands.slice(commands) };
           });
@@ -505,11 +509,11 @@ for (const platform of ["web", "android"]) {
         ...(mutation === "remove" ? [{ measured: true, response: "short", unread: true }] : []),
       ]) {
         test(`${platform}/${extension}: ${mutation} history ${scenario.afterDispatch ? "during native dispatch" : "before opening"} ${scenario.unread ? "unread" : "read"} ${scenario.response} response (${scenario.measured ? "estimated sizes" : "known sizes"})`, async () => {
-          const { page, errors } = await openProbe(platform, extension, { ...scenario, mutation });
+          const { errors, page } = await openProbe(platform, extension, { ...scenario, mutation });
           try {
-            const { frames, events } = await page.evaluate(() => ({
-              frames: window.openingFrames,
+            const { events, frames } = await page.evaluate(() => ({
               events: window.openingEvents,
+              frames: window.openingFrames,
             }));
             assert.ok(
               events.some((event) => event.stage === 1 && !event.ready),
@@ -543,7 +547,7 @@ for (const platform of ["web", "android"]) {
       }
     }
     test(`${platform}/${extension}: a retained initial index cannot reclaim scrolling after opening`, async () => {
-      const { page, errors } = await openProbe(platform, extension, {
+      const { errors, page } = await openProbe(platform, extension, {
         manual: true,
         mutation: "remove",
         response: "short",
@@ -554,16 +558,22 @@ for (const platform of ["web", "android"]) {
         await page.evaluate(async () => {
           const viewport = document.querySelector('[data-testid="viewport"]');
           viewport.scrollTop -= 1600;
-          for (let index = 0; index < 8; index++) await new Promise(requestAnimationFrame);
+          for (let index = 0; index < 8; index++) {
+            await new Promise(requestAnimationFrame);
+          }
           window.reproject();
-          for (let index = 0; index < 20; index++) await new Promise(requestAnimationFrame);
+          for (let index = 0; index < 20; index++) {
+            await new Promise(requestAnimationFrame);
+          }
         });
         const manual = await page.evaluate(() => window.snapshot());
         assert.equal(manual.stage, 1);
         assert.ok(manual.scroll > 0 && manual.distance > 848, JSON.stringify(manual));
         await page.evaluate(async () => {
           await window.jumpToEnd();
-          for (let index = 0; index < 8; index++) await new Promise(requestAnimationFrame);
+          for (let index = 0; index < 8; index++) {
+            await new Promise(requestAnimationFrame);
+          }
         });
         const tail = await page.evaluate(() => window.snapshot());
         assert.ok(Math.abs(tail.top - tail.expectedTop) <= 1, JSON.stringify(tail));
@@ -579,7 +589,7 @@ for (const platform of ["web", "android"]) {
         ...(target === "end" ? ["append", "replace-tail"] : []),
       ]) {
         test(`${platform}/${extension}: active ${target} target survives resident ${mutation}`, async () => {
-          const { page, errors } = await openProbe(platform, extension, {
+          const { errors, page } = await openProbe(platform, extension, {
             manual: true,
             measured: true,
             mutation,
@@ -635,7 +645,7 @@ for (const platform of ["web", "android"]) {
       }
     }
     test(`${platform}/${extension}: removal of an active item target settles and releases scrolling`, async () => {
-      const { page, errors } = await openProbe(platform, extension, {
+      const { errors, page } = await openProbe(platform, extension, {
         manual: true,
         measured: true,
         mutation: "remove",
@@ -661,7 +671,7 @@ for (const platform of ["web", "android"]) {
       }
     });
     test(`${platform}/${extension}: an empty snapshot cancels the active end target without blocking later requests`, async () => {
-      const { page, errors } = await openProbe(platform, extension, {
+      const { errors, page } = await openProbe(platform, extension, {
         manual: true,
         measured: true,
         mutation: "empty",
@@ -685,7 +695,7 @@ for (const platform of ["web", "android"]) {
       }
     });
     test(`${platform}/${extension}: unread history hydration after readiness never collapses the resident scroll range`, async () => {
-      const { page, errors } = await openProbe(platform, extension, {
+      const { errors, page } = await openProbe(platform, extension, {
         hydrateAfterLoad: true,
         manual: true,
         measured: true,

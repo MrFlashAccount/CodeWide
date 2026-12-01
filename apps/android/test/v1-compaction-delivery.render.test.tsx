@@ -1,6 +1,6 @@
 import { connectionId } from "@codewide/domain";
 import { toRenderBlock } from "@codewide/renderers";
-import { render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { OptimisticTurn } from "../src/features/conversation/turns/OptimisticTurn";
 import { PreTurnLifecycleRows } from "../src/features/conversation/turns/PreTurnLifecycleRows";
@@ -78,6 +78,22 @@ it.each([
   }
   expect(view.getByText("Continue the task")).toBeVisible();
   expect(view.queryByTestId("pending-user-message-shimmer")).toBeNull();
+});
+
+it("can retry the same failed bubble again after the host accepts a retry but rejects the turn", async () => {
+  const onRetry = jest.fn(async () => undefined);
+  const view = render(<OptimisticTurn item={optimisticItem("failed")} onRetry={onRetry} />);
+  const retry = () => {
+    fireEvent.press(view.getByLabelText("Retry message"));
+  };
+  await act(async () => {
+    retry();
+  });
+  expect(view.getByLabelText("Retry message")).toBeEnabled();
+  await act(async () => {
+    retry();
+  });
+  expect(onRetry.mock.calls).toEqual([["command-1"], ["command-1"]]);
 });
 
 it("shows compaction as a separate running lifecycle until completion", () => {

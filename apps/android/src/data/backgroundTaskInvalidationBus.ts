@@ -21,8 +21,8 @@ function touchesBackgroundTasks(item: unknown): boolean {
   return (
     record !== null &&
     (record[BACKGROUND_COMMAND_FIELD] !== undefined ||
-      record.type === TASK_NOTIFICATION_ITEM ||
-      (record.type === COMMAND_ITEM && typeof record.processId === "string"))
+      record["type"] === TASK_NOTIFICATION_ITEM ||
+      (record["type"] === COMMAND_ITEM && typeof record["processId"] === "string"))
   );
 }
 
@@ -33,14 +33,14 @@ function touchesBackgroundTasks(item: unknown): boolean {
  */
 function changedThread(params: unknown): string | null {
   const record = unknownRecord(params);
-  if (record === null || typeof record.threadId !== "string") {
+  if (record === null || typeof record["threadId"] !== "string") {
     return null;
   }
-  const items = unknownRecord(record.turn)?.items;
+  const items = unknownRecord(record["turn"])?.["items"];
   const touched =
-    touchesBackgroundTasks(record.item) ||
+    touchesBackgroundTasks(record["item"]) ||
     (Array.isArray(items) && items.some((item: unknown) => touchesBackgroundTasks(item)));
-  return touched ? record.threadId : null;
+  return touched ? record["threadId"] : null;
 }
 
 /**

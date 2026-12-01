@@ -12,7 +12,7 @@ after(async () => {
 });
 
 async function openReview({ hasTouch = false } = {}) {
-  const page = await browser.newPage({ hasTouch, viewport: { width: 420, height: 780 } });
+  const page = await browser.newPage({ hasTouch, viewport: { height: 780, width: 420 } });
   await page.addInitScript(() => {
     window.reviewEvents = [];
     window.ReactNativeWebView = {
@@ -61,11 +61,11 @@ async function samePixels(page, first, second) {
 }
 
 const patch = (before, after) => ({
-  kind: "update",
   diff: `--- a/file.ts\n+++ b/file.ts\n@@ -20 +20 @@\n-${before}\n+${after}\n`,
+  kind: "update",
 });
 const files = [
-  { path: "file.ts", treePath: "file.ts", status: "modified", additions: 1, deletions: 1 },
+  { additions: 1, deletions: 1, path: "file.ts", status: "modified", treePath: "file.ts" },
 ];
 
 test("defers the closed Pierre tree and opens the retained files with a view-only command", async () => {
@@ -84,15 +84,15 @@ test("keeps file navigation while replacing unsupported content with a placehold
   const page = await openReview();
   try {
     const selectedFiles = [
-      { path: "archive.zip", treePath: "archive.zip", status: "added", additions: 0, deletions: 0 },
-      { path: "chart.png", treePath: "chart.png", status: "added", additions: 0, deletions: 0 },
+      { additions: 0, deletions: 0, path: "archive.zip", status: "added", treePath: "archive.zip" },
+      { additions: 0, deletions: 0, path: "chart.png", status: "added", treePath: "chart.png" },
     ];
     await send(page, "workspace", {
+      compact: true,
       files: selectedFiles,
       revision: "mixed-files",
       selectedPath: "archive.zip",
       sidebarOpen: true,
-      compact: true,
     });
     await page.locator('button[data-item-path="archive.zip"]').click();
     await expect
@@ -105,32 +105,32 @@ test("keeps file navigation while replacing unsupported content with a placehold
       )
       .toEqual(["archive.zip"]);
     await send(page, "workspace", {
+      compact: true,
       files: selectedFiles,
       revision: "mixed-files",
       selectedPath: "archive.zip",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "document", {
-      requestId: 1,
       document: {
         displayState: "unsupported",
-        path: "archive.zip",
-        source: "",
-        revision: "binary",
         patches: [],
+        path: "archive.zip",
+        revision: "binary",
+        source: "",
       },
+      requestId: 1,
     });
     await expect(page.getByText("Unsupported format", { exact: true })).toBeVisible();
     await expect(page.locator("#preview .pierre-preview-host:visible")).toHaveCount(0);
 
     const imageDataUrl = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1" fill="red"/></svg>').toString("base64")}`;
     await send(page, "workspace", {
+      compact: true,
       files: selectedFiles,
       revision: "mixed-files",
       selectedPath: "archive.zip",
       sidebarOpen: true,
-      compact: true,
     });
     await expect(page.locator('button[data-item-path="archive.zip"]')).toBeVisible();
     await page.locator('button[data-item-path="chart.png"]').click();
@@ -144,22 +144,22 @@ test("keeps file navigation while replacing unsupported content with a placehold
       )
       .toEqual(["archive.zip", "chart.png"]);
     await send(page, "workspace", {
+      compact: true,
       files: selectedFiles,
       revision: "mixed-files",
       selectedPath: "chart.png",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "document", {
-      requestId: 2,
       document: {
         displayState: "image",
         imageDataUrl,
-        path: "chart.png",
-        source: "",
-        revision: "image",
         patches: [],
+        path: "chart.png",
+        revision: "image",
+        source: "",
       },
+      requestId: 2,
     });
     await expect(page.locator("#review-image")).toBeVisible();
     await expect
@@ -167,11 +167,11 @@ test("keeps file navigation while replacing unsupported content with a placehold
       .toBe(1);
     await expect(page.getByText("Unsupported format", { exact: true })).toBeHidden();
     await send(page, "workspace", {
+      compact: true,
       files: selectedFiles,
       revision: "mixed-files",
       selectedPath: "chart.png",
       sidebarOpen: true,
-      compact: true,
     });
     await page.locator('button[data-item-path="archive.zip"]').click();
     await expect
@@ -184,21 +184,21 @@ test("keeps file navigation while replacing unsupported content with a placehold
       )
       .toEqual(["archive.zip", "chart.png", "archive.zip"]);
     await send(page, "workspace", {
+      compact: true,
       files: selectedFiles,
       revision: "mixed-files",
       selectedPath: "archive.zip",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "document", {
-      requestId: 3,
       document: {
         displayState: "unsupported",
-        path: "archive.zip",
-        source: "",
-        revision: "unsupported-again",
         patches: [],
+        path: "archive.zip",
+        revision: "unsupported-again",
+        source: "",
       },
+      requestId: 3,
     });
     await expect(page.getByText("Unsupported format", { exact: true })).toBeVisible();
     assert.equal(await page.locator("#review-image").getAttribute("src"), null);
@@ -211,11 +211,11 @@ test("activating the selected file returns from the compact file tree to its pre
   const page = await openReview();
   try {
     const workspace = {
+      compact: true,
       files,
       revision: "files-1",
       selectedPath: "file.ts",
       sidebarOpen: true,
-      compact: true,
     };
     await send(page, "workspace", workspace);
     await page.locator('button[data-item-path="file.ts"]').click();
@@ -239,20 +239,20 @@ test("keeps final session files in the tree without cumulative step counts", asy
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files: [
         {
-          path: "file.ts",
-          treePath: "file.ts",
-          status: "added",
           additions: 12,
-          deletions: 5,
           countsAreNet: false,
+          deletions: 5,
+          path: "file.ts",
+          status: "added",
+          treePath: "file.ts",
         },
       ],
       revision: "final-session-file",
       selectedPath: "file.ts",
       sidebarOpen: true,
-      compact: true,
     });
     await expect(page.locator('button[data-item-path="file.ts"]')).toBeVisible();
     await expect(page.getByText("+12 −5", { exact: true })).toHaveCount(0);
@@ -265,23 +265,23 @@ test("renders every recorded edit even when no complete current file exists", as
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "files-1",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     await expect(page.getByText("Loading file…", { exact: true })).toBeVisible();
     for (const mode of ["unified", "split"]) {
       await send(page, "settings", { mode, wrapLines: false });
       await send(page, "document", {
-        requestId: 1,
         document: {
-          path: "file.ts",
-          source: "",
-          revision: "recorded-1",
           patches: [patch("beforeFirst", "afterFirst"), patch("beforeSecond", "afterSecond")],
+          path: "file.ts",
+          revision: "recorded-1",
+          source: "",
         },
+        requestId: 1,
       });
       for (const text of ["beforeFirst", "afterFirst", "beforeSecond", "afterSecond"]) {
         await expect(page.getByText(text, { exact: true })).toBeVisible();
@@ -309,7 +309,7 @@ test("shows an unreadable recorded patch verbatim alongside working diffs", asyn
   try {
     // Two deletions and two context lines, but the recorded header only counts the context.
     const raw = "@@ -12,2 +12,3 @@\n context\n-old\n-older\n+<b>new</b>  \n end\n";
-    const malformed = { kind: "update", diff: raw };
+    const malformed = { diff: raw, kind: "update" };
     const valid = patch("beforeOtherEdit", "afterOtherEdit");
     const addedLine = page.getByText("afterOtherEdit", { exact: true });
     const show = async (requestId, patches) => {
@@ -393,26 +393,26 @@ test("still renders a complete source file and a reconstructed diff", async () =
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "files-1",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "settings", { mode: "unified", wrapLines: false });
     await send(page, "document", {
-      requestId: 1,
       document: {
-        path: "file.ts",
-        source: "currentValue",
-        revision: "complete-1",
         patches: [
           {
-            kind: "update",
             diff: "--- a/file.ts\n+++ b/file.ts\n@@ -1 +1 @@\n-previousValue\n+currentValue",
+            kind: "update",
           },
         ],
+        path: "file.ts",
+        revision: "complete-1",
+        source: "currentValue",
       },
+      requestId: 1,
     });
     await expect(page.getByText("previousValue", { exact: true })).toBeVisible();
     await expect(
@@ -433,25 +433,25 @@ test("shows a file created in this session against an empty baseline after unrec
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "created-file",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "settings", { mode: "unified", wrapLines: false });
     await send(page, "document", {
-      requestId: 1,
       document: {
         fullFileDiff: true,
-        path: "file.ts",
-        source: "one\nnew(value)\n",
-        revision: "created-then-formatted",
         patches: [
-          { kind: "add", diff: "one\nlong(\n value\n)\n" },
-          { kind: "update", diff: "@@ -2 +2 @@\n-long(value)\n+new(value)\n" },
+          { diff: "one\nlong(\n value\n)\n", kind: "add" },
+          { diff: "@@ -2 +2 @@\n-long(value)\n+new(value)\n", kind: "update" },
         ],
+        path: "file.ts",
+        revision: "created-then-formatted",
+        source: "one\nnew(value)\n",
       },
+      requestId: 1,
     });
     await expect(page.getByText("new(value)", { exact: true })).toBeVisible();
     await expect(
@@ -468,27 +468,27 @@ test("does not stack recorded steps for a file created and deleted in one sessio
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "created-deleted",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "settings", { mode: "unified", wrapLines: false });
     await send(page, "document", {
-      requestId: 1,
       document: {
         displayState: "deleted",
         fullFileDiff: true,
-        path: "file.ts",
-        source: "",
-        revision: "created-deleted-file",
         patches: [
-          { kind: "add", diff: "firstVersion\n" },
-          { kind: "update", diff: "@@ -1 +1 @@\n-firstVersion\n+secondVersion\n" },
-          { kind: "delete", diff: "secondVersion\n" },
+          { diff: "firstVersion\n", kind: "add" },
+          { diff: "@@ -1 +1 @@\n-firstVersion\n+secondVersion\n", kind: "update" },
+          { diff: "secondVersion\n", kind: "delete" },
         ],
+        path: "file.ts",
+        revision: "created-deleted-file",
+        source: "",
       },
+      requestId: 1,
     });
     await expect(page.getByText("No net changes", { exact: true })).toBeVisible();
     await expect(page.locator("#preview .pierre-preview-host:visible")).toHaveCount(0);
@@ -505,22 +505,22 @@ test("does not present unaligned session steps as one file diff", async () => {
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "unaligned",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "settings", { mode: "unified", wrapLines: false });
     await send(page, "document", {
-      requestId: 1,
       document: {
         fullFileDiff: true,
-        path: "file.ts",
-        source: "actualCurrentValue",
-        revision: "unaligned-file",
         patches: [patch("oldValue", "otherValue")],
+        path: "file.ts",
+        revision: "unaligned-file",
+        source: "actualCurrentValue",
       },
+      requestId: 1,
     });
     await expect(page.getByText("Diff unavailable", { exact: true })).toBeVisible();
     await expect(page.locator("#preview .pierre-preview-host:visible")).toHaveCount(0);
@@ -536,24 +536,24 @@ test("renders suppressed blank context and retains authoritative line references
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "files-blank",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     for (const mode of ["unified", "split"]) {
       await send(page, "settings", { mode, wrapLines: false });
       await send(page, "document", {
-        requestId: 2,
         document: {
-          path: "file.ts",
-          source: "",
-          revision: "blank-context",
           patches: [
-            { kind: "update", diff: "@@ -20,3 +20,3 @@\n\n-beforeBlank\n+afterBlank\n \n" },
+            { diff: "@@ -20,3 +20,3 @@\n\n-beforeBlank\n+afterBlank\n \n", kind: "update" },
           ],
+          path: "file.ts",
+          revision: "blank-context",
+          source: "",
         },
+        requestId: 2,
       });
       await expect(page.getByText("beforeBlank", { exact: true })).toBeVisible();
       await expect(page.getByText("afterBlank", { exact: true })).toBeVisible();
@@ -565,11 +565,11 @@ test("renders suppressed blank context and retains authoritative line references
           ),
         )
         .toMatchObject({
-          path: "file.ts",
-          line: 21,
-          side: "new",
-          coordinate: "file",
           context: "afterBlank",
+          coordinate: "file",
+          line: 21,
+          path: "file.ts",
+          side: "new",
         });
     }
     assert.equal(
@@ -585,21 +585,21 @@ test("anchors a tapped line for the native composer and draws pending and refuse
   const page = await openReview();
   try {
     await send(page, "workspace", {
+      compact: true,
       files,
       revision: "comment-states",
       selectedPath: "file.ts",
       sidebarOpen: false,
-      compact: true,
     });
     await send(page, "settings", { mode: "unified", wrapLines: false });
     await send(page, "document", {
-      requestId: 3,
       document: {
-        path: "file.ts",
-        source: "",
-        revision: "comment-states",
         patches: [patch("before", "after")],
+        path: "file.ts",
+        revision: "comment-states",
+        source: "",
       },
+      requestId: 3,
     });
     await expect(page.getByText("after", { exact: true })).toBeVisible();
     await page.locator('[data-column-number="20"][data-line-type="change-addition"]').click();
@@ -609,7 +609,7 @@ test("anchors a tapped line for the native composer and draws pending and refuse
           () => window.reviewEvents.filter((event) => event.type === "lineTap").at(-1)?.reference,
         ),
       )
-      .toMatchObject({ path: "file.ts", line: 20, side: "new", context: "after" });
+      .toMatchObject({ context: "after", line: 20, path: "file.ts", side: "new" });
     // The native line composer is the only one: the document never grows an inline editor.
     await expect(page.locator("textarea")).toHaveCount(0);
 
@@ -653,7 +653,7 @@ test("anchors a tapped line for the native composer and draws pending and refuse
 test("a long filename has its settled appearance when scrolled into view", async () => {
   const page = await openReview();
   try {
-    await page.setViewportSize({ width: 720, height: 650 });
+    await page.setViewportSize({ height: 650, width: 720 });
     const basename = "WorkspaceNotificationPreferences.tsx";
     const target = "src/notifications/" + basename;
     const paths = Array.from({ length: 80 }, (_, i) => "src/notifications/Channel" + i + ".ts");
@@ -688,18 +688,6 @@ test("a long filename has its settled appearance when scrolled into view", async
   }
 });
 
-test("defers the closed Pierre tree and opens the retained files with a view-only command", async () => {
-  const page = await openReview();
-  try {
-    await send(page, "workspace", {compact: true, files, revision: "files", selectedPath: null, sidebarOpen: false});
-    assert.equal(await page.locator("#tree").evaluate((tree) => tree.childElementCount), 0);
-    await send(page, "workspaceView", {compact: true, selectedPath: "file.ts", sidebarOpen: true});
-    await expect(page.locator('button[data-item-path="file.ts"]')).toBeVisible();
-    await send(page, "workspaceView", {compact: true, selectedPath: null, sidebarOpen: false});
-    await expect(page.locator("dialog")).toBeHidden();
-  } finally { await page.close(); }
-});
-
 test("keeps file navigation available in the mobile sheet and beside a pending diff", async () => {
   const page = await openReview();
   try {
@@ -709,10 +697,10 @@ test("keeps file navigation available in the mobile sheet and beside a pending d
       "src/ui/NotificationPreferencesForTheCurrentWorkspace.test.tsx",
     ].map((path) => ({ ...files[0], path, treePath: path }));
     let state = {
-      files: items,
-      selectedPath: items[0].path,
-      revision: "sidebar-files",
       compact: true,
+      files: items,
+      revision: "sidebar-files",
+      selectedPath: items[0].path,
       sidebarOpen: false,
     };
     const update = async (next) => {
@@ -761,14 +749,14 @@ test("keeps file navigation available in the mobile sheet and beside a pending d
     assert.equal(await lastOpen(), false);
     await update({ sidebarOpen: false });
     await expect(dialog).toHaveCount(0);
-    await page.setViewportSize({ width: 740, height: 650 });
+    await page.setViewportSize({ height: 650, width: 740 });
     await update({ compact: false });
     await update({ sidebarOpen: true });
     assert.equal(await dialog.evaluate((d) => d.matches(":modal")), false);
     await expect(filter).toBeVisible();
     await expect(filter).not.toBeFocused();
     await filter.fill("index");
-    await send(page, "document", { requestId: 2, document: null });
+    await send(page, "document", { document: null, requestId: 2 });
     await update({ selectedPath: items[1].path });
     await expect(filter).toHaveValue("index");
     await expect(dialog.getByText("Loading file…")).toHaveCount(0);
@@ -778,7 +766,7 @@ test("keeps file navigation available in the mobile sheet and beside a pending d
       [1200, 408],
       [1600, 480],
     ]) {
-      await page.setViewportSize({ width, height: 650 });
+      await page.setViewportSize({ height: 650, width });
       const tree = await dialog.boundingBox();
       const diff = await page.locator("#preview-panel").boundingBox();
       assert.equal(tree.width, expected);
@@ -806,10 +794,10 @@ test("keeps the picker header and last file inside the native viewport as the ke
     });
     const workspace = {
       compact: true,
-      sidebarOpen: true,
       files: entries,
       revision: "long",
       selectedPath: entries[0].path,
+      sidebarOpen: true,
     };
     await send(page, "workspace", workspace);
     const search = page.getByRole("searchbox");
@@ -821,10 +809,10 @@ test("keeps the picker header and last file inside the native viewport as the ke
       }
       await search.focus();
       for (const height of [780, 440, 780]) {
-        await page.setViewportSize({ width: 420, height });
+        await page.setViewportSize({ height, width: 420 });
         const before = await search.boundingBox();
         await page.mouse.move(200, height - 70);
-        await page.mouse.wheel(0, -15000);
+        await page.mouse.wheel(0, -15_000);
         await expect(first).toBeInViewport();
         await page.mouse.wheel(0, 900);
         await expect(first).not.toBeInViewport();
@@ -833,13 +821,13 @@ test("keeps the picker header and last file inside the native viewport as the ke
           .poll(() =>
             page.getByRole("treeitem").evaluateAll((rows) =>
               rows.some((row) => {
-                const { top, bottom } = row.getBoundingClientRect();
+                const { bottom, top } = row.getBoundingClientRect();
                 return top <= innerHeight - 1 && bottom > innerHeight - 1;
               }),
             ),
           )
           .toBe(true);
-        await page.mouse.wheel(0, 15000);
+        await page.mouse.wheel(0, 15_000);
         await expect(last).toBeInViewport({ ratio: 0.99 });
         await expect
           .poll(async () => {
@@ -857,10 +845,10 @@ test("keeps the picker header and last file inside the native viewport as the ke
     await expect(first).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("treeitem")).toHaveCount(1);
     await search.fill("");
-    await page.setViewportSize({ width: 900, height: 650 });
+    await page.setViewportSize({ height: 650, width: 900 });
     await send(page, "workspace", { ...workspace, compact: false });
     await page.mouse.move(100, 550);
-    await page.mouse.wheel(0, 15000);
+    await page.mouse.wheel(0, 15_000);
     await expect(last).toBeInViewport({ ratio: 0.99 });
     const row = await last.boundingBox();
     assert.ok(Math.abs(row.y + row.height - 650) <= 1);
@@ -873,11 +861,11 @@ test("carries release velocity through dismissal and keeps the modal until it le
   const page = await openReview();
   try {
     const workspace = {
+      compact: true,
       files,
       revision: "swipe",
-      compact: true,
-      sidebarOpen: true,
       selectedPath: files[0].path,
+      sidebarOpen: true,
     };
     const panel = page.locator("#tree-panel");
     const grip = page.locator("#file-grip");
@@ -893,9 +881,9 @@ test("carries release velocity through dismissal and keeps the modal until it le
       const start = end - duration / 1000;
       const touch = (type, dy, timestamp) =>
         input.send("Input.dispatchTouchEvent", {
-          type,
-          touchPoints: type === "touchEnd" ? [] : [{ x, y: y + dy }],
           timestamp,
+          touchPoints: type === "touchEnd" ? [] : [{ x, y: y + dy }],
+          type,
         });
       await touch("touchStart", 0, start);
       await touch("touchMove", 10, (start + end) / 2);
@@ -961,11 +949,11 @@ test("uses app touch and keyboard focus styles in the picker, including Pierre's
   try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const workspace = {
+      compact: true,
       files,
       revision: "focus",
-      compact: true,
-      sidebarOpen: true,
       selectedPath: files[0].path,
+      sidebarOpen: true,
     };
     await send(page, "workspace", workspace);
     const panel = page.locator("#tree-panel");
@@ -998,11 +986,11 @@ test("can reopen a closing picker and fold it into a sidebar during motion", asy
   const page = await openReview();
   try {
     const state = {
+      compact: true,
       files,
       revision: "resize",
-      compact: true,
-      sidebarOpen: true,
       selectedPath: files[0].path,
+      sidebarOpen: true,
     };
     const panel = page.locator("#tree-panel");
     await send(page, "workspace", state);
@@ -1015,7 +1003,7 @@ test("can reopen a closing picker and fold it into a sidebar during motion", asy
     assert.equal((await panel.boundingBox()).y, short.y);
     await page.locator("#file-grip").press("Enter");
     await expect(page.locator("#file-grip")).toHaveAttribute("aria-expanded", "true");
-    await page.setViewportSize({ width: 740, height: 650 });
+    await page.setViewportSize({ height: 650, width: 740 });
     await send(page, "workspace", { ...state, compact: false });
     await expect(panel).toHaveCSS("transform", "none");
     await expect(page.getByRole("searchbox")).toBeVisible();
@@ -1030,11 +1018,11 @@ test("a running file search reveals matches arriving on a later page", async () 
   const page = await openReview();
   try {
     const workspace = {
+      compact: true,
       files,
       filesComplete: false,
       revision: "first",
       selectedPath: "file.ts",
-      compact: true,
       sidebarOpen: true,
     };
     await send(page, "workspace", workspace);
@@ -1044,9 +1032,9 @@ test("a running file search reveals matches arriving on a later page", async () 
     const path = "src/needle.ts";
     await send(page, "workspace", {
       ...workspace,
+      files: [...files, { ...files[0], path, treePath: path }],
       filesComplete: true,
       revision: "next",
-      files: [...files, { ...files[0], path, treePath: path }],
     });
     await expect(search).toHaveValue("needle");
     await expect(page.locator("#no-matches")).toBeHidden();
@@ -1079,10 +1067,10 @@ function makeContextHunk(center) {
   ].join("\n");
 }
 const contextPatch = {
-  kind: "update",
   diff: ["--- a/file.ts", "+++ b/file.ts", makeContextHunk(190), makeContextHunk(530), ""].join(
     "\n",
   ),
+  kind: "update",
 };
 
 for (const mode of ["unified", "split"]) {
@@ -1095,8 +1083,8 @@ for (const mode of ["unified", "split"]) {
           requestId,
           document: {
             fullFileDiff: full,
-            path: "file.ts",
             patches: [contextPatch],
+            path: "file.ts",
             revision: full ? "whole" : "compact",
             source: full ? contextFixtureLines.join("\n") + "\n" : "",
           },

@@ -79,7 +79,7 @@ export function parseAgentProviderId(value: unknown): AgentProviderId | null {
  * malformed descriptor yields an agent without capabilities.
  */
 export function readThreadAgent(thread: unknown): ThreadAgent | null {
-  const raw: unknown = unknownRecord(thread)?.codewideAgent;
+  const raw: unknown = unknownRecord(thread)?.["codewideAgent"];
   if (raw === undefined || raw === null) {
     return null;
   }
@@ -91,25 +91,25 @@ function declaredThreadAgent(descriptor: Record<string, unknown> | null): Thread
   if (descriptor === null) {
     return null;
   }
-  const provider = parseAgentProviderId(descriptor.provider);
-  const capabilities = supportedCapabilityNames(descriptor.capabilities);
+  const provider = parseAgentProviderId(descriptor["provider"]);
+  const capabilities = supportedCapabilityNames(descriptor["capabilities"]);
   if (provider === null || capabilities === null) {
     return null;
   }
   return {
     capabilities,
     provider,
-    providerName: providerDisplayName(descriptor.providerName) ?? provider,
+    providerName: providerDisplayName(descriptor["providerName"]) ?? provider,
   };
 }
 
 function malformedThreadAgent(descriptor: Record<string, unknown> | null): ThreadAgent {
   reportMalformedDescriptor();
-  const provider = parseAgentProviderId(descriptor?.provider);
+  const provider = parseAgentProviderId(descriptor?.["provider"]);
   return {
     capabilities: [],
     provider,
-    providerName: providerDisplayName(descriptor?.providerName) ?? provider ?? "Agent",
+    providerName: providerDisplayName(descriptor?.["providerName"]) ?? provider ?? "Agent",
   };
 }
 

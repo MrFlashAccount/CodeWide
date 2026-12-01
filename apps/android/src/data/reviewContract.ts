@@ -81,40 +81,44 @@ export type Hunk = {
 export function hunk(value: unknown, path: string): Hunk {
   const entry = record(value, path);
   return {
-    fingerprint: hunkFingerprint(entry.fingerprint, `${path}.fingerprint`),
-    id: hunkId(entry.id, `${path}.id`),
-    newLines: count(entry.newLines, `${path}.newLines`),
-    newStart: count(entry.newStart, `${path}.newStart`),
-    oldLines: count(entry.oldLines, `${path}.oldLines`),
-    oldStart: count(entry.oldStart, `${path}.oldStart`),
-    ordinal: count(entry.ordinal, `${path}.ordinal`),
+    fingerprint: hunkFingerprint(entry["fingerprint"], `${path}.fingerprint`),
+    id: hunkId(entry["id"], `${path}.id`),
+    newLines: count(entry["newLines"], `${path}.newLines`),
+    newStart: count(entry["newStart"], `${path}.newStart`),
+    oldLines: count(entry["oldLines"], `${path}.oldLines`),
+    oldStart: count(entry["oldStart"], `${path}.oldStart`),
+    ordinal: count(entry["ordinal"], `${path}.ordinal`),
   };
 }
 
 /** Decodes a wire diff source. */
 export function diffSource(value: unknown, path: string): DiffSource {
   const source = record(value, path);
-  const kind = oneOf(source.kind, ["session", "vcs", "pullRequest"], `${path}.kind`);
+  const kind = oneOf(source["kind"], ["session", "vcs", "pullRequest"], `${path}.kind`);
   if (kind === "pullRequest") {
-    return { kind, pullRequest: pullRequestKey(source.pullRequest, `${path}.pullRequest`) };
+    return { kind, pullRequest: pullRequestKey(source["pullRequest"], `${path}.pullRequest`) };
   }
   if (kind === "vcs") {
     return {
       kind,
-      scope: oneOf(source.scope, ["staged", "unstaged", "uncommitted", "branch"], `${path}.scope`),
-      workspace: nonEmptyText(source.workspace, `${path}.workspace`),
+      scope: oneOf(
+        source["scope"],
+        ["staged", "unstaged", "uncommitted", "branch"],
+        `${path}.scope`,
+      ),
+      workspace: nonEmptyText(source["workspace"], `${path}.workspace`),
     };
   }
   const resource =
-    typeof source.resource === "string"
-      ? oneOf(source.resource, ["session", "lastTurn"], `${path}.resource`)
+    typeof source["resource"] === "string"
+      ? oneOf(source["resource"], ["session", "lastTurn"], `${path}.resource`)
       : {
           turnId: nonEmptyText(
-            record(source.resource, `${path}.resource`).turnId,
+            record(source["resource"], `${path}.resource`)["turnId"],
             `${path}.turnId`,
           ),
         };
-  return { kind, resource, threadId: threadId(source.threadId, `${path}.threadId`) };
+  return { kind, resource, threadId: threadId(source["threadId"], `${path}.threadId`) };
 }
 
 /** Decodes one guide identifier. */
@@ -163,14 +167,14 @@ export function parseHunkCatalog(value: unknown): HunkCatalog | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
     return {
-      files: list(result.files, "files", (file, filePath) => {
+      files: list(result["files"], "files", (file, filePath) => {
         const entry = record(file, filePath);
         return {
-          hunks: list(entry.hunks, `${filePath}.hunks`, hunk),
-          path: nonEmptyText(entry.path, `${filePath}.path`),
+          hunks: list(entry["hunks"], `${filePath}.hunks`, hunk),
+          path: nonEmptyText(entry["path"], `${filePath}.path`),
         };
       }),
-      revision: text(result.revision, "revision"),
+      revision: text(result["revision"], "revision"),
     };
   });
 }

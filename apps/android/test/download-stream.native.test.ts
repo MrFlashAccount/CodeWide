@@ -10,12 +10,12 @@ import {
 import { urlTransport } from "../src/native/urlTransport";
 
 const storage = vi.hoisted(() => ({
-  files: new Map<string, Uint8Array>(),
   failWrite: false,
-  writes: 0,
+  files: new Map<string, Uint8Array>(),
   open: vi.fn(() => {
     throw new Error("FileChannel must not be used for SAF downloads");
   }),
+  writes: 0,
 }));
 
 // WHY: Expo's SAF objects require Android. The real download adapter, HTTP
@@ -34,8 +34,12 @@ vi.mock("expo-file-system", () => {
     }
     open = storage.open;
     write(bytes: Uint8Array, options: { append: boolean }) {
-      if (storage.failWrite) throw new Error("Storage write failed");
-      if (!options.append) throw new Error("Resume must not truncate the partial file");
+      if (storage.failWrite) {
+        throw new Error("Storage write failed");
+      }
+      if (!options.append) {
+        throw new Error("Resume must not truncate the partial file");
+      }
       const previous = storage.files.get(this.uri) ?? new Uint8Array();
       // Each completed write replaces provider bytes, retaining prior snapshots.
       const joined = new Uint8Array(previous.length + bytes.length);
@@ -72,21 +76,25 @@ vi.mock("react-native", async () => {
   const { createHash } = await import("node:crypto");
   function digest(uri: string) {
     const bytes = storage.files.get(uri);
-    if (bytes === undefined) throw new Error("File not found");
+    if (bytes === undefined) {
+      throw new Error("File not found");
+    }
     return { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
   }
   return {
     Linking: {},
     NativeModules: {
       CodeWideNative: {
-        async hashContentDocument(uri: string) {
-          return digest(uri);
-        },
         async copyContentDocument(source: string, target: string) {
           const bytes = storage.files.get(source);
-          if (bytes === undefined) throw new Error("File not found");
+          if (bytes === undefined) {
+            throw new Error("File not found");
+          }
           storage.files.set(target, bytes);
           return digest(target);
+        },
+        async hashContentDocument(uri: string) {
+          return digest(uri);
         },
       },
     },
@@ -94,9 +102,9 @@ vi.mock("react-native", async () => {
 });
 
 const getAccess = async () => ({
+  authorization: "test",
   baseUrl: "https://example.test",
   transport: urlTransport,
-  authorization: "test",
 });
 const filename = "image.png";
 
@@ -111,20 +119,24 @@ function serve(bytes: Uint8Array, beforeBody: () => void = () => undefined, hash
         "content-length": String(bytes.length),
         "content-type": "image/png",
       };
-      if (init.method === "HEAD") return new Response(null, { headers });
+      if (init.method === "HEAD") {
+        return new Response(null, { headers });
+      }
       const range = new Headers(init.headers).get("range") ?? "";
       requests.push(range);
       const match = /^bytes=(\d+)-(\d+)$/.exec(range);
-      if (match === null) throw new Error("Missing range");
+      if (match === null) {
+        throw new Error("Missing range");
+      }
       const start = Number(match[1]);
       const end = Number(match[2]);
       beforeBody();
       return new Response(bytes.slice(start, end + 1), {
-        status: 206,
         headers: {
           ...headers,
           "content-range": `bytes ${start}-${end}/${bytes.length}`,
         },
+        status: 206,
       });
     }),
   );
@@ -176,8 +188,8 @@ describe("SAF streamed downloads", () => {
     await expect(
       findDownloadedFile(directory, { source, knownUris: new Set() }, getAccess),
     ).resolves.toMatchObject({
-      uri,
       bytes: 3,
+      uri,
     });
     storage.files.set(uri, new Uint8Array([1, 3, 4]));
     await expect(
@@ -224,7 +236,9 @@ describe("SAF streamed downloads", () => {
 
   it("pauses without appending a late response and keeps the partial file for resume", async () => {
     let pause: () => void = () => undefined;
-    const served = serve(new Uint8Array([1, 2, 3]), () => pause());
+    const served = serve(new Uint8Array([1, 2, 3]), () => {
+      pause();
+    });
     const transfer = startPreviewDownload(
       getAccess,
       await pickDownloadDirectory(),
@@ -239,7 +253,9 @@ describe("SAF streamed downloads", () => {
 
   it("cancels without appending a late response and discards the partial file", async () => {
     let cancel: () => void = () => undefined;
-    const served = serve(new Uint8Array([1, 2, 3]), () => cancel());
+    const served = serve(new Uint8Array([1, 2, 3]), () => {
+      cancel();
+    });
     storage.files.set(served.partialUri, new Uint8Array([1]));
     const transfer = startPreviewDownload(
       getAccess,

@@ -2,7 +2,7 @@ import { unknownRecord } from "./unknownRecord";
 
 /** Reads Companion's catalog removal instruction; never infers membership from local state. */
 export function isCatalogExcluded(value: unknown): boolean {
-  const excluded = unknownRecord(value)?.codewideCatalogExcluded;
+  const excluded = unknownRecord(value)?.["codewideCatalogExcluded"];
   if (excluded !== undefined && typeof excluded !== "boolean") {
     throw new Error("Companion returned invalid catalog membership");
   }
@@ -11,7 +11,7 @@ export function isCatalogExcluded(value: unknown): boolean {
 
 /** Validates server-issued evictions, including stale pinned/unread cache entries. */
 export function catalogExcludedThreadIds(summary: unknown): readonly string[] {
-  const ids = unknownRecord(summary)?.excludedThreadIds;
+  const ids = unknownRecord(summary)?.["excludedThreadIds"];
   if (ids === undefined) {
     return [];
   }

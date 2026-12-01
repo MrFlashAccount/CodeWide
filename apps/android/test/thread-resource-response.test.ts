@@ -6,44 +6,44 @@ import {
 } from "../src/data/thread-resource-response";
 
 const change = {
-  path: "src/file.ts",
-  kind: "update",
   additions: 2.8,
   deletions: -3,
-  turnId: "turn",
   itemId: "item",
+  kind: "update",
+  path: "src/file.ts",
+  turnId: "turn",
 };
 const attachment = {
-  key: "file",
-  name: "notes.txt",
-  kind: "file",
-  path: "/notes.txt",
-  url: null,
-  origin: "user",
-  turnId: "turn",
   itemId: "item",
+  key: "file",
+  kind: "file",
+  name: "notes.txt",
+  origin: "user",
+  path: "/notes.txt",
+  turnId: "turn",
+  url: null,
 };
 
 describe("V1 thread resource response boundary", () => {
   it("validates identity, filters malformed entries and preserves bounded semantic fields", () => {
     const patch = parseThreadResourcesPatch(
       {
-        threadId: "thread",
-        revision: "r1",
-        changes: [null, change],
         attachments: [false, attachment],
+        changes: [null, change],
+        revision: "r1",
+        threadId: "thread",
       },
       "thread",
       "all",
     );
     const value = mergeThreadResources(null, patch);
     expect(value.changes).toEqual([
-      { ...change, availability: "unknown", additions: 2, deletions: 0, binary: false },
+      { ...change, additions: 2, availability: "unknown", binary: false, deletions: 0 },
     ]);
     expect(value.attachments).toEqual([attachment]);
     expect(value.changeScope).toBe("session");
     expect(() =>
-      parseThreadResourcesPatch({ threadId: "other", revision: "r1" }, "thread", "all"),
+      parseThreadResourcesPatch({ revision: "r1", threadId: "other" }, "thread", "all"),
     ).toThrow("invalid thread resources");
   });
 
@@ -51,18 +51,18 @@ describe("V1 thread resource response boundary", () => {
     const previous = mergeThreadResources(
       null,
       parseThreadResourcesPatch(
-        { threadId: "thread", revision: "r1", attachments: [attachment] },
+        { attachments: [attachment], revision: "r1", threadId: "thread" },
         "thread",
         "all",
       ),
     );
     const patch = parseThreadResourcesPatch(
       {
-        threadId: "thread",
-        revision: "r2",
+        changes: [change],
         changeScope: "staged",
         changeScopes: ["session", "session", "invalid"],
-        changes: [change],
+        revision: "r2",
+        threadId: "thread",
       },
       "thread",
       "changes",
@@ -76,10 +76,10 @@ describe("V1 thread resource response boundary", () => {
   it("preserves the VCS identity of the exact changes snapshot", () => {
     const patch = parseThreadResourcesPatch(
       {
-        threadId: "thread",
-        revision: "git-r1",
-        changeScope: "branch",
         changes: [change],
+        changeScope: "branch",
+        revision: "git-r1",
+        threadId: "thread",
         vcs: { branch: "feature/current", provider: "git" },
       },
       "thread",
@@ -95,13 +95,13 @@ describe("V1 thread resource response boundary", () => {
   it("validates the session origin used to distinguish a removed new file", () => {
     const patch = parseThreadResourcesPatch(
       {
-        threadId: "thread",
-        revision: "r2",
-        changeScope: "session",
         changes: [
-          { ...change, kind: "delete", createdInScope: true },
-          { ...change, path: "src/other.ts", createdInScope: "true" },
+          { ...change, createdInScope: true, kind: "delete" },
+          { ...change, createdInScope: "true", path: "src/other.ts" },
         ],
+        changeScope: "session",
+        revision: "r2",
+        threadId: "thread",
       },
       "thread",
       "changes",
@@ -113,36 +113,36 @@ describe("V1 thread resource response boundary", () => {
   it("bounds resource entries and diff patches at the retained protocol limits", () => {
     // These limits belong to the response adapter and protect bounded materialization.
     const raw = {
-      threadId: "thread",
+      changes: Array.from({ length: 5001 }, () => change),
       revision: "r1",
-      changes: Array.from({ length: 5_001 }, () => change),
-    };
-    expect(parseThreadResourcesPatch(raw, "thread", "changes").changes).toHaveLength(5_000);
-    const diff = {
       threadId: "thread",
-      path: "src/file.ts",
-      truncated: true,
+    };
+    expect(parseThreadResourcesPatch(raw, "thread", "changes").changes).toHaveLength(5000);
+    const diff = {
       patches: Array.from({ length: 10_001 }, () => ({
-        turnId: "turn",
+        diff: "patch",
         itemId: "item",
         kind: "update",
-        diff: "patch",
+        turnId: "turn",
       })),
+      path: "src/file.ts",
+      threadId: "thread",
+      truncated: true,
     };
     expect(parseThreadChangeDiff(diff, "thread", "src/file.ts").patches).toHaveLength(10_000);
   });
 
   it("rejects mismatched diff path and scope while accepting the qualified path", () => {
     const diff = {
-      threadId: "thread",
-      path: "/workspace/src/file.ts",
       changeScope: "uncommitted",
+      patches: [{ diff: "patch", itemId: "item", kind: "update", turnId: "turn" }],
+      path: "/workspace/src/file.ts",
+      threadId: "thread",
       truncated: false,
-      patches: [{ turnId: "turn", itemId: "item", kind: "update", diff: "patch" }],
     };
-    expect(parseThreadChangeDiff(diff, "thread", "src/file.ts", "uncommitted").patches[0]?.diff).toBe(
-      "patch",
-    );
+    expect(
+      parseThreadChangeDiff(diff, "thread", "src/file.ts", "uncommitted").patches[0]?.diff,
+    ).toBe("patch");
     expect(() => parseThreadChangeDiff(diff, "thread", "different.ts", "uncommitted")).toThrow(
       "different path",
     );

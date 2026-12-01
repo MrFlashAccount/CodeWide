@@ -25,15 +25,15 @@ type GlobalSupervisorThreadRemote = {
 export const GLOBAL_SUPERVISOR_THREAD_UNAVAILABLE_RPC_CODE = -32_061;
 
 function parseThreadReadSource(value: unknown, threadId: string): string | null {
-  const thread = unknownRecord(unknownRecord(value)?.thread);
+  const thread = unknownRecord(unknownRecord(value)?.["thread"]);
   if (
     thread === null ||
-    thread.id !== threadId ||
-    (thread.threadSource !== null && typeof thread.threadSource !== "string")
+    thread["id"] !== threadId ||
+    (thread["threadSource"] !== null && typeof thread["threadSource"] !== "string")
   ) {
     throw new Error("Supervisor recovery received invalid thread metadata");
   }
-  return thread.threadSource;
+  return thread["threadSource"];
 }
 
 function parseBindingCatalogPage(value: unknown): {
@@ -41,24 +41,24 @@ function parseBindingCatalogPage(value: unknown): {
   readonly nextCursor: string | null;
 } {
   const page = unknownRecord(value);
-  if (page === null || !Array.isArray(page.data)) {
+  if (page === null || !Array.isArray(page["data"])) {
     throw new Error("Supervisor reconciliation received an invalid catalog page");
   }
-  const nextCursor = page.nextCursor;
+  const nextCursor = page["nextCursor"];
   if (nextCursor !== null && (typeof nextCursor !== "string" || nextCursor.length === 0)) {
     throw new Error("Supervisor reconciliation received an invalid catalog cursor");
   }
-  const data = page.data.map((candidate) => {
+  const data = page["data"].map((candidate) => {
     const thread = unknownRecord(candidate);
     if (
       thread === null ||
-      typeof thread.id !== "string" ||
-      thread.id.length === 0 ||
-      (thread.threadSource !== null && typeof thread.threadSource !== "string")
+      typeof thread["id"] !== "string" ||
+      thread["id"].length === 0 ||
+      (thread["threadSource"] !== null && typeof thread["threadSource"] !== "string")
     ) {
       throw new Error("Supervisor reconciliation received invalid thread metadata");
     }
-    return { id: thread.id, threadSource: thread.threadSource };
+    return { id: thread["id"], threadSource: thread["threadSource"] };
   });
   return { data, nextCursor };
 }
@@ -161,11 +161,11 @@ export function createGlobalSupervisorThreadRemote(options: {
           }),
         ),
       );
-      const thread = unknownRecord(response?.thread);
-      if (typeof thread?.id !== "string" || thread.id.length === 0) {
+      const thread = unknownRecord(response?.["thread"]);
+      if (typeof thread?.["id"] !== "string" || thread["id"].length === 0) {
         throw new Error("Supervisor creation returned an invalid thread");
       }
-      return thread.id;
+      return thread["id"];
     },
   };
 }

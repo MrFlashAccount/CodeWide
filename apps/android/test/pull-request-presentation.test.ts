@@ -49,7 +49,9 @@ describe("provider URLs", () => {
   it("opens legacy viewers only on the account host and validates modern HTTPS viewer URLs", () => {
     const overview = parsePullRequestOverview(overview91, () => undefined);
     const check = overview?.checkItems[0];
-    if (!check) throw new Error("Missing fixture check");
+    if (!check) {
+      throw new Error("Missing fixture check");
+    }
     const admitted = "https://ci.example/run/42";
     expect(checkViewerUrl({ ...check, detailsUrl: admitted }, "github.com")).toBeNull();
     expect(checkViewerUrl({ ...check, detailsUrl: "https://github.com/run" }, "github.com")).toBe(
@@ -114,15 +116,15 @@ describe("guide walk", () => {
 
 describe("counters agree with their headers", () => {
   const passed = {
-    checkId: "c1",
     activity: null,
-    required: null,
-    onDemand: null,
-    viewerUrl: null,
+    checkId: "c1",
     detailsUrl: null,
     durationSeconds: 10,
     name: "companion",
+    onDemand: null,
+    required: null,
     state: "passed",
+    viewerUrl: null,
   } as const;
   const skipped = { ...passed, checkId: "c2", name: "docs", state: "skipped" } as const;
 
@@ -180,7 +182,7 @@ describe("merge box", () => {
 
   it("offers merge only on an open PR the forge reports ready", () => {
     const ready = { ...base, checks: counted, merge: { reason: null, state: "ready" } } as const;
-    expect(mergeBox(ready)).toMatchObject({ mergeable: true, merge: { tone: "success" } });
+    expect(mergeBox(ready)).toMatchObject({ merge: { tone: "success" }, mergeable: true });
     expect(mergeBox({ ...ready, state: "draft" })).toMatchObject({
       merge: { title: "This pull request is still a draft" },
       mergeable: false,

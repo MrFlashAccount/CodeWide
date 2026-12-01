@@ -5,18 +5,18 @@ function fileReference(value: unknown): RemoteFileAttachment | null {
   const file = unknownRecord(value);
   if (
     file === null ||
-    typeof file.id !== "string" ||
-    typeof file.name !== "string" ||
-    typeof file.rootId !== "string" ||
-    typeof file.path !== "string"
+    typeof file["id"] !== "string" ||
+    typeof file["name"] !== "string" ||
+    typeof file["rootId"] !== "string" ||
+    typeof file["path"] !== "string"
   ) {
     return null;
   }
-  const kind = file.kind;
+  const kind = file["kind"];
   if (!attachmentKind(kind)) {
     return null;
   }
-  return { id: file.id, kind, name: file.name, path: file.path, rootId: file.rootId };
+  return { id: file["id"], kind, name: file["name"], path: file["path"], rootId: file["rootId"] };
 }
 /** Restores only scoped file references admitted by the regular composer. */
 export function readQuestionFiles(stored: unknown): { attachments?: RemoteFileAttachment[] } {

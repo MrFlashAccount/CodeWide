@@ -42,12 +42,14 @@ const READ = "companion/pullRequest/checkTriggers/read";
 const WRITE = "companion/pullRequest/action/run";
 const head = headRevision("head-a", "headRevision");
 const pr = parsePullRequestKeyParam("fpr1.github-91");
-if (pr === null) throw new Error("Invalid fixture PR");
+if (pr === null) {
+  throw new Error("Invalid fixture PR");
+}
 const target = { connectionId: "lab", headRevision: head, pullRequest: pr };
 function command(checkId: string, id: string, label: string) {
   return {
     actionId: id,
-    anchor: { kind: "checks", checkId },
+    anchor: { checkId, kind: "checks" },
     availability: { state: "enabled" },
     confirm: "none",
     group: "checks",
@@ -113,10 +115,14 @@ function fixture(writeGate: Promise<void> = Promise.resolve()) {
   const writes: unknown[] = [];
   const call = jest.fn(async (_id: string, method: string, params: unknown) => {
     if (method === READ) {
-      if (rejectReads) throw new RpcResponseError(-32084, "Manual actions unavailable");
+      if (rejectReads) {
+        throw new RpcResponseError(-32_084, "Manual actions unavailable");
+      }
       return { actions: commands, headRevision: head };
     }
-    if (method !== WRITE) throw new Error(method);
+    if (method !== WRITE) {
+      throw new Error(method);
+    }
     writes.push(params);
     await writeGate;
     if (
@@ -124,10 +130,11 @@ function fixture(writeGate: Promise<void> = Promise.resolve()) {
       params !== null &&
       "actionId" in params &&
       params.actionId === "skip"
-    )
-      throw new RpcResponseError(-32083, "Forge write outcome is unknown", {
+    ) {
+      throw new RpcResponseError(-32_083, "Forge write outcome is unknown", {
         kind: "outcomeUnknown",
       });
+    }
     return { catalog: null, message: "Started", openUrl: null, runId: "ok" };
   });
   const resource = createForgeCheckTriggers({ call, client, report: () => undefined });
@@ -142,15 +149,21 @@ function fixture(writeGate: Promise<void> = Promise.resolve()) {
 }
 beforeAll(() => {
   // TanStack delivers query and mutation notifications on its scheduler, outside fireEvent's act.
-  notifyManager.setNotifyFunction((notify) => act(notify));
+  notifyManager.setNotifyFunction((notify) => {
+    act(notify);
+  });
 });
 afterAll(() => {
-  notifyManager.setNotifyFunction((notify) => notify());
+  notifyManager.setNotifyFunction((notify) => {
+    notify();
+  });
 });
 afterEach(async () => {
   cleanup();
   await act(async () => {
-    for (const client of clients.splice(0)) client.clear();
+    for (const client of clients.splice(0)) {
+      client.clear();
+    }
   });
 });
 function openChecks() {
@@ -167,9 +180,9 @@ it("does not discover before the user opens Checks or on an unsupported provider
   render(screenAt(access));
   expect(call).not.toHaveBeenCalled();
   openChecks();
-  await waitFor(() =>
-    expect(call).toHaveBeenCalledWith("lab", READ, { headRevision: head, pullRequest: pr }),
-  );
+  await waitFor(() => {
+    expect(call).toHaveBeenCalledWith("lab", READ, { headRevision: head, pullRequest: pr });
+  });
 });
 
 it("opens a nested chooser even for one action, preserves the parent's search, and runs only an explicit selection", async () => {
@@ -192,7 +205,9 @@ it("opens a nested chooser even for one action, preserves the parent's search, a
   const run = screen.getByTestId("pull-request-checks-trigger-run");
   expect(within(run).getByText("Approve stage")).toBeOnTheScreen();
   fireEvent.press(run);
-  await waitFor(() => expect(screen.queryByRole("header", { name: "Manual Actions" })).toBeNull());
+  await waitFor(() => {
+    expect(screen.queryByRole("header", { name: "Manual Actions" })).toBeNull();
+  });
   expect(screen.getByTestId("pull-request-checks-search")).toHaveProp("value", "smoke");
   fireEvent.press(await screen.findByRole("button", { name: "Manual action results for smoke" }));
   await screen.findByText("Started");
@@ -231,10 +246,10 @@ it("sends independent choices including skip; reports partial and uncertain outc
   expect(writes).toHaveLength(2);
   expect(writes[0]).toMatchObject({
     actionId: "execute",
-    triggerCheckId: "build",
     pullRequest: pr,
+    triggerCheckId: "build",
   });
-  expect(writes[1]).toMatchObject({ actionId: "skip", triggerCheckId: "build", pullRequest: pr });
+  expect(writes[1]).toMatchObject({ actionId: "skip", pullRequest: pr, triggerCheckId: "build" });
   const keys = writes.map((write) =>
     typeof write === "object" && write !== null && "idempotencyKey" in write
       ? write.idempotencyKey
@@ -287,13 +302,17 @@ it("keeps a newly opened check on screen after an earlier dismissed picker succe
   fireEvent.press(await screen.findByTestId("pull-request-checks-manual-smoke"));
   fireEvent.press(screen.getByTestId("pull-request-checks-trigger-option-one"));
   fireEvent.press(screen.getByTestId("pull-request-checks-trigger-run"));
-  await waitFor(() => expect(writes).toHaveLength(1));
+  await waitFor(() => {
+    expect(writes).toHaveLength(1);
+  });
   fireEvent(screen.getByRole("header", { name: "Manual Actions" }), "accessibilityEscape");
   fireEvent.press(screen.getByTestId("pull-request-checks-manual-build"));
   await act(async () => {
     release();
     await gate;
   });
-  await waitFor(() => expect(access.resource.catalog.client.isMutating()).toBe(0));
+  await waitFor(() => {
+    expect(access.resource.catalog.client.isMutating()).toBe(0);
+  });
   expect(screen.getByTestId("pull-request-checks-trigger-option-skip")).toBeOnTheScreen();
 });

@@ -55,7 +55,7 @@ export const forgeSnapshotCache: ForgeSnapshotCache = {
       `SELECT payload FROM ${TABLE} WHERE connection_id = ? AND snapshot_key = ? LIMIT 1`,
       [connectionId, key],
     );
-    const payload = sqliteRows(result)[0]?.payload;
+    const payload = sqliteRows(result)[0]?.["payload"];
     if (typeof payload !== "string") {
       return null;
     }

@@ -195,7 +195,7 @@ function rateLimitCandidates(response: GetAccountRateLimitsResponse): RateLimitS
     }
   }
   if (canonicalLimitId !== "codex") {
-    const codex = response.rateLimitsByLimitId?.codex;
+    const codex = response.rateLimitsByLimitId?.["codex"];
     if (codex !== undefined && !candidates.includes(codex)) {
       candidates.push(codex);
     }

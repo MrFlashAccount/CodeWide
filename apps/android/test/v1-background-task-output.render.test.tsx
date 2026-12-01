@@ -24,7 +24,7 @@ jest.mock("expo-libghostty", () => jest.requireActual("./mocks/ExpoLibghostty"))
 const report: TaskNotificationReport = {
   agentThreadId: null,
   delivery: "wake",
-  durationMs: 1_000,
+  durationMs: 1000,
   id: "report-1",
   kind: "command",
   name: "Wait for CI",
@@ -145,7 +145,7 @@ it("shows the output in a read-only terminal, reads the rest by itself and close
     paddingHorizontal: spacing.md,
   });
   expect(within(command).getByText("❯")).toBeOnTheScreen();
-  expect(within(command).getByText(COMMAND).props.selectable).toBeUndefined();
+  expect(within(command).getByText(COMMAND).props["selectable"]).toBeUndefined();
   // The command copies on its own, apart from the whole output.
   const copy = jest.spyOn(Clipboard, "setStringAsync");
   fireEvent.press(within(command).getByLabelText("Copy"));
@@ -162,13 +162,13 @@ it("shows the output in a read-only terminal, reads the rest by itself and close
     marginHorizontal: spacing.md,
     marginVertical: spacing.xs,
   });
-  expect(grid.props.accessibilityHint).toBe("read-only");
+  expect(grid.props["accessibilityHint"]).toBe("read-only");
   // The header copies everything like a terminal: the prompt line, then the output.
   const header = within(view.getByTestId("command-output-header"));
   const headerCopy = header.getByLabelText("Copy");
   const headerSearch = header.getByLabelText("Search command output");
-  const headerActionStyle = headerSearch.props.style;
-  expect(headerCopy.props.style).toEqual(headerSearch.props.style);
+  const headerActionStyle = headerSearch.props["style"];
+  expect(headerCopy.props["style"]).toEqual(headerSearch.props["style"]);
   fireEvent.press(headerCopy);
   expect(copy).toHaveBeenLastCalledWith(`❯ ${COMMAND}\nfirst page\nsecond\n[exited with code 0]`);
   // The raw terminal owns the remaining surface; there is no duplicate status footer.
@@ -178,9 +178,9 @@ it("shows the output in a read-only terminal, reads the rest by itself and close
 
   fireEvent.press(view.getByLabelText("Search command output"));
   fireEvent.changeText(view.getByLabelText("Find in command output"), "second");
-  expect(view.getByLabelText("Previous match").props.style).toEqual(headerActionStyle);
-  expect(view.getByLabelText("Next match").props.style).toEqual(headerActionStyle);
-  expect(view.getByLabelText("Close output search").props.style).toEqual(headerActionStyle);
+  expect(view.getByLabelText("Previous match").props["style"]).toEqual(headerActionStyle);
+  expect(view.getByLabelText("Next match").props["style"]).toEqual(headerActionStyle);
+  expect(view.getByLabelText("Close output search").props["style"]).toEqual(headerActionStyle);
   fireEvent.press(view.getByLabelText("Next match"));
   fireEvent.press(view.getByLabelText("Previous match"));
   expect(terminalFindNext).toHaveBeenLastCalledWith("second");
@@ -229,7 +229,7 @@ it("collapses a long command to three lines and keeps its prompt on the first li
   const command = view.getByTestId("command-output-command");
   const commandText = within(command).getByText(longCommand);
   expect(command).toHaveStyle({ alignItems: "flex-start" });
-  expect(commandText.props.numberOfLines).toBe(3);
+  expect(commandText.props["numberOfLines"]).toBe(3);
 
   expect(view.queryByText(/more line/)).toBeNull();
   expect(view.queryByTestId("command-output-fade")).toBeNull();
@@ -239,12 +239,12 @@ it("collapses a long command to three lines and keeps its prompt on the first li
   expect(view.getByText("2 more lines")).toBeOnTheScreen();
   expect(view.getByTestId("command-output-fade")).toBeOnTheScreen();
   fireEvent.press(view.getByLabelText("Expand command"));
-  expect(within(command).getByText(longCommand).props.numberOfLines).toBeUndefined();
+  expect(within(command).getByText(longCommand).props["numberOfLines"]).toBeUndefined();
   expect(view.getByText("Show less")).toBeOnTheScreen();
   expect(view.queryByTestId("command-output-fade")).toBeNull();
 
   fireEvent.press(view.getByLabelText("Collapse command"));
-  expect(within(command).getByText(longCommand).props.numberOfLines).toBe(3);
+  expect(within(command).getByText(longCommand).props["numberOfLines"]).toBe(3);
 });
 
 it("shimmers only the command text while it is running and puts failure on that row", () => {
@@ -262,8 +262,8 @@ it("shimmers only the command text while it is running and puts failure on that 
   );
   const runningCommand = running
     .UNSAFE_getAllByType(AppText)
-    .find((node) => node.props.children === COMMAND);
-  expect(runningCommand?.props.shimmering).toBe(true);
+    .find((node) => node.props["children"] === COMMAND);
+  expect(runningCommand?.props["shimmering"]).toBe(true);
   expect(running.queryByTestId("command-output-error")).toBeNull();
   running.unmount();
 
@@ -281,7 +281,7 @@ it("shimmers only the command text while it is running and puts failure on that 
   );
   const failedCommand = failed
     .UNSAFE_getAllByType(AppText)
-    .find((node) => node.props.children === COMMAND);
-  expect(failedCommand?.props.shimmering).toBe(false);
+    .find((node) => node.props["children"] === COMMAND);
+  expect(failedCommand?.props["shimmering"]).toBe(false);
   expect(failed.getByLabelText("Output reader failed")).toBeOnTheScreen();
 });

@@ -22,7 +22,9 @@ function supportedInline(node) {
     case "break":
       return true;
     case "link":
-      if (!isSafeLink(node.url)) return false;
+      if (!isSafeLink(node.url)) {
+        return false;
+      }
       return node.children.every(supportedInline);
     case "strong":
     case "emphasis":
@@ -48,28 +50,28 @@ function inline(out, nodes, style) {
             ? { ...style, font: productFonts.semibold }
             : node.type === "emphasis"
               ? { ...style, font: productFonts.regular, italic: true }
-              : { ...style, font: productFonts.regular, strike: true, color: colors.textMuted };
+              : { ...style, color: colors.textMuted, font: productFonts.regular, strike: true };
         inline(out, node.children, childStyle);
         break;
       }
       case "inlineCode":
-        out.push({ ...style, font: "monospace", code: true, text: node.value });
+        out.push({ ...style, code: true, font: "monospace", text: node.value });
         break;
       case "link": {
         const linkStyle = {
           ...style,
-          underline: true,
           color: colors.accent,
           font: productFonts.regular,
+          underline: true,
         };
         inline(out, node.children, linkStyle);
         out.push(
           { ...linkStyle, text: " " },
           {
             ...linkStyle,
-            text: String.fromCodePoint(glyphs["open-outline"]),
-            icon: true,
             font: "ionicons",
+            icon: true,
+            text: String.fromCodePoint(glyphs["open-outline"]),
           },
         );
         break;
@@ -92,21 +94,21 @@ function project(block, scale) {
         : typeScale.body;
   const runs = [];
   const style = {
-    font,
-    color: colors.text,
-    italic: false,
     code: false,
+    color: colors.text,
+    font,
     icon: false,
-    underline: false,
+    italic: false,
     strike: false,
+    underline: false,
   };
   inline(runs, node.children, style);
   return {
     font,
-    size: typography.fontSize * scale,
     lineHeight: typography.lineHeight * scale,
     margin: heading ? geometry.headingMarginTop : 0,
     runs,
+    size: typography.fontSize * scale,
   };
 }
 
@@ -115,12 +117,17 @@ function project(block, scale) {
 function range(rows, kind) {
   const groups = [];
   for (const row of rows) {
-    if (row.kind !== "turnSlice") continue;
-    if (!row.parts.length || row.parts.some((p) => p.kind !== "markdownBlock" || p.streaming))
+    if (row.kind !== "turnSlice") {
       continue;
+    }
+    if (!row.parts.length || row.parts.some((p) => p.kind !== "markdownBlock" || p.streaming)) {
+      continue;
+    }
     let blocks = [];
     const publish = () => {
-      if (blocks.length === 0) return;
+      if (blocks.length === 0) {
+        return;
+      }
       const rich = blocks.some(
         (b) =>
           b.node.type === "paragraph" &&
@@ -135,7 +142,7 @@ function range(rows, kind) {
               (b) => b.node.type === "paragraph" && b.node.children.every((n) => n.type === "text"),
             )
       ) {
-        groups.push({ key: row.key + "/" + blocks[0].key, blocks });
+        groups.push({ blocks, key: row.key + "/" + blocks[0].key });
       }
       blocks = [];
     };
@@ -156,7 +163,7 @@ function range(rows, kind) {
   return groups;
 }
 
-function PreparedGroup({ width, scale, blocks }) {
+function PreparedGroup({ blocks, scale, width }) {
   const prepared = useConstant(() =>
     nativeLayout.prepare({
       width,
@@ -166,37 +173,41 @@ function PreparedGroup({ width, scale, blocks }) {
       blocks: blocks.map((block) => project(block, scale)),
     }),
   );
-  if (prepared === null) throw new Error("Prose experiment preparation limit reached");
+  if (prepared === null) {
+    throw new Error("Prose experiment preparation limit reached");
+  }
   return (
     <Host
-      testID="lab-prose-native-group"
       prepared={prepared.id}
-      style={{ width, height: prepared.height }}
+      style={{ height: prepared.height, width }}
+      testID="lab-prose-native-group"
     />
   );
 }
 
-export function ProseStudy({ arm, kind, rows, props }) {
+export function ProseStudy({ arm, kind, props, rows }) {
   const [width, setWidth] = React.useState(0);
   const scale = Math.min(useWindowDimensions().fontScale, APP_MAX_FONT_SIZE_MULTIPLIER);
   const data = range(rows, kind);
   const layout = useEvent((e) => setWidth(e.nativeEvent.layout.width));
   const ready = useEvent(() => {
-    if (data.length > 0) props.commitInitialTimelineLoad();
+    if (data.length > 0) {
+      props.commitInitialTimelineLoad();
+    }
   });
   const render = ({ item }) => (
-    <View style={{ width, paddingBottom: geometry.blockGap }}>
+    <View style={{ paddingBottom: geometry.blockGap, width }}>
       {arm === "native" ? (
         <PreparedGroup
-          key={item.key + "/" + width + "/" + scale}
           blocks={item.blocks}
-          width={width}
+          key={item.key + "/" + width + "/" + scale}
           scale={scale}
+          width={width}
         />
       ) : (
         <View style={{ gap: geometry.blockGap }}>
           {item.blocks.map((block) => (
-            <RichMarkdownDocumentBlockView completedChat key={block.key} block={block} />
+            <RichMarkdownDocumentBlockView block={block} completedChat key={block.key} />
           ))}
         </View>
       )}
@@ -214,18 +225,18 @@ export function ProseStudy({ arm, kind, rows, props }) {
       testID="conversation-timeline"
     >
       <View
-        style={{ flex: 1 }}
         onLayout={layout}
+        style={{ flex: 1 }}
         testID={`lab-prose-${arm}-${kind}-${data.length}`}
       >
         {width > 0 && data.length > 0 && (
           <LegendList
             data={data}
-            renderItem={render}
+            estimatedItemSize={180}
             keyExtractor={(item) => item.key}
             onLoad={ready}
             recycleItems={false}
-            estimatedItemSize={180}
+            renderItem={render}
             showsVerticalScrollIndicator={false}
           />
         )}

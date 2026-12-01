@@ -58,9 +58,9 @@ function setup() {
     getTransferAccess: async () => {
       throw new Error("unused");
     },
+    isRunning,
     itemId: process.itemId,
     kind: "backgroundTerminal",
-    isRunning,
     processId: process.processId,
     read: async () => null,
     threadId: "thread",
@@ -103,19 +103,19 @@ it("writes received output into Ghostty and replaces it with complete output wit
     expect(view.getByTestId("terminal-grid")).toHaveTextContent(/tail/);
   });
   expect(
-    String(view.getByTestId("terminal-grid").props.children).match(
+    String(view.getByTestId("terminal-grid").props["children"]).match(
       /Earlier output is not shown\./g,
     ),
   ).toHaveLength(1);
   await act(async () => {
     terminalOutputEvents.publish("connection", "item/completed", {
       item: {
-        id: "item",
-        type: "commandExecution",
-        command: "watch checks",
-        status: "completed",
-        exitCode: 0,
         aggregatedOutput: "beginning\ntail\n",
+        command: "watch checks",
+        exitCode: 0,
+        id: "item",
+        status: "completed",
+        type: "commandExecution",
       },
       threadId: "thread",
     });
@@ -124,7 +124,7 @@ it("writes received output into Ghostty and replaces it with complete output wit
     expect(view.getByTestId("terminal-grid")).toHaveTextContent(/beginning\s+tail/);
   });
   expect(
-    String(view.getByTestId("terminal-grid").props.children).trim().split(/\r?\n/),
+    String(view.getByTestId("terminal-grid").props["children"]).trim().split(/\r?\n/),
   ).toStrictEqual(["beginning", "tail"]);
   expect(view.queryByText(/Output received since opening/)).toBeNull();
   expect(view.queryByText("Stop process")).toBeNull();

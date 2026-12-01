@@ -15,10 +15,10 @@ it("preserves the virtual list ref and scroll events in one sheet-integrated scr
   const onContentSizeChange = jest.fn();
   const view = render(
     <AppSheetScrollView
+      onContentSizeChange={onContentSizeChange}
+      onScroll={onScroll}
       ref={ref}
       testID="attachments-scroll"
-      onScroll={onScroll}
-      onContentSizeChange={onContentSizeChange}
     >
       <Text>Attachment</Text>
     </AppSheetScrollView>,
@@ -26,8 +26,8 @@ it("preserves the virtual list ref and scroll events in one sheet-integrated scr
   expect(view.UNSAFE_getAllByType(ScrollView)).toHaveLength(1);
   expect(ref.current?.scrollTo).toEqual(expect.any(Function));
   const scroll = view.getByTestId("attachments-scroll");
-  expect(scroll.props.nestedScrollEnabled).toBe(true);
-  expect(scroll.props.fadingEdgeLength).toBeUndefined();
+  expect(scroll.props["nestedScrollEnabled"]).toBe(true);
+  expect(scroll.props["fadingEdgeLength"]).toBeUndefined();
   const event = { nativeEvent: { contentOffset: { x: 0, y: 72 } } };
   fireEvent.scroll(scroll, event);
   expect(onScroll).toHaveBeenCalledWith(event);
@@ -36,6 +36,6 @@ it("preserves the virtual list ref and scroll events in one sheet-integrated scr
 });
 
 it("preserves an explicit nested-scroll opt-out for other sheet consumers", () => {
-  const view = render(<AppSheetScrollView testID="scroll" nestedScrollEnabled={false} />);
-  expect(view.getByTestId("scroll").props.nestedScrollEnabled).toBe(false);
+  const view = render(<AppSheetScrollView nestedScrollEnabled={false} testID="scroll" />);
+  expect(view.getByTestId("scroll").props["nestedScrollEnabled"]).toBe(false);
 });

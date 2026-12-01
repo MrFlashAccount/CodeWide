@@ -31,17 +31,17 @@ describe("Global Voice WebRTC playback level", () => {
   it("keeps content-free outbound audio counters separate from playback level", () => {
     const report = new Map([
       ["assistant", { audioLevel: 0.4, kind: "audio", type: "inbound-rtp" }],
-      ["microphone-a", { bytesSent: 1_000, kind: "audio", packetsSent: 10, type: "outbound-rtp" }],
+      ["microphone-a", { bytesSent: 1000, kind: "audio", packetsSent: 10, type: "outbound-rtp" }],
       [
         "microphone-b",
         { bytesSent: 500, mediaType: "audio", packetsSent: 5, type: "outbound-rtp" },
       ],
-      ["video", { bytesSent: 9_999, kind: "video", packetsSent: 99, type: "outbound-rtp" }],
+      ["video", { bytesSent: 9999, kind: "video", packetsSent: 99, type: "outbound-rtp" }],
     ]);
 
     expect(globalVoiceWebRtcPlaybackLevel(report)).toBe(0.4);
     expect(globalVoiceWebRtcTransportSnapshot(report)).toEqual({
-      outboundAudioBytes: 1_500,
+      outboundAudioBytes: 1500,
       outboundAudioPackets: 15,
     });
   });

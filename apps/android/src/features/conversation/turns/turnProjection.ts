@@ -4,7 +4,10 @@ import { connectionId, normalizeThreadItem } from "@codewide/domain";
 import { toRenderBlock, type RenderBlock } from "@codewide/renderers";
 import { projectedQuestionHistory, projectedTurnMetadata } from "@codewide/sync-client";
 import { turnTaskNotifications } from "../../../rendering/taskNotifications";
-import { selectTurnRenderWindow } from "../../../rendering/thread-render-window";
+import {
+  selectTurnRenderWindow,
+  isAgentMessageStillStreaming,
+} from "../../../rendering/thread-render-window";
 import type { TurnSequencePart } from "../../../rendering/turn-sequence";
 import { isToolActivityKind } from "../protocol/protocolKind";
 import type { TimelineItem } from "../timeline/timelineTypes";
@@ -257,7 +260,6 @@ import {
   completeMarkdownLayout,
   richMarkdownLayout,
 } from "../../../rendering/rich-markdown-layout";
-import { isAgentMessageStillStreaming } from "../../../rendering/thread-render-window";
 import { activeTurnSequence } from "../../../rendering/turn-sequence";
 
 const agentArtifactCache = new Map<string, UserMessageAttachment[]>();
@@ -326,7 +328,7 @@ function searchAgentBlock(
     (item) => item.id === searchFocus.itemId && item.type === "agentMessage",
   );
   const item = turn.turn.items[index];
-  if (item === undefined || item.id === latestAgentBlock?.raw.id) {
+  if (item === undefined || item.id === latestAgentBlock?.raw["id"]) {
     return null;
   }
   return projectThreadItem(turn, item, index);
@@ -358,7 +360,7 @@ function prepareTurnPresentation(turn: TurnRow) {
     if (part.kind !== "agent") {
       return part;
     }
-    const itemId = typeof part.block.raw.id === "string" ? part.block.raw.id : null;
+    const itemId = typeof part.block.raw["id"] === "string" ? part.block.raw["id"] : null;
     const projection = projectCachedLiveMarkdown(
       part.block.key,
       part.block.body ?? "",

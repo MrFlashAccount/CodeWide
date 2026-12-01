@@ -164,12 +164,12 @@ export const hostLoginFlow = {
 
 /** A host login whose `gh` process exited after showing the code. */
 export const failedFlow = {
+  expiresAt: "2026-10-21T10:15:00Z",
   flowId: "flow-2",
   host: "github.com",
   methodId: "gh-login",
   pluginId: "github",
   reason: "gh exited before the sign-in finished.",
-  expiresAt: "2026-10-21T10:15:00Z",
   retryable: true,
   state: "failed",
 };
@@ -191,6 +191,7 @@ export function listRow(
 ): Record<string, unknown> {
   return {
     account: connectedAccount.account,
+    attention: newAttention,
     author: "dana-r",
     checks: passing,
     linkedThreadCount: 0,
@@ -204,7 +205,6 @@ export function listRow(
     title: `Pull request ${number}`,
     updatedAt: "2026-10-21T09:00:00Z",
     webUrl: `https://github.com/MrFlashAccount/CodeWide/pull/${number}`,
-    attention: newAttention,
     ...overrides,
   };
 }
@@ -268,7 +268,6 @@ export function action(
 /** Overview of PR #91: blocked merge, one failing check, two links, a GitHub catalog. */
 export const overview91 = {
   account: connectedAccount,
-  attention: newAttention,
   activity: {
     items: [
       {
@@ -285,6 +284,7 @@ export const overview91 = {
     ],
     nextCursor: null,
   },
+  attention: newAttention,
   author: "dana-r",
   baseBranch: "main",
   catalog: {

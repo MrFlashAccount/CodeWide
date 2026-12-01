@@ -32,14 +32,19 @@ function decode(value: unknown): AgentNotificationSettings {
   const data = unknownRecord(value);
   if (
     data === null ||
-    typeof data.enabled !== "boolean" ||
-    !isNotificationMode(data.answer) ||
-    !isNotificationMode(data.input) ||
-    !isNotificationMode(data.failure)
+    typeof data["enabled"] !== "boolean" ||
+    !isNotificationMode(data["answer"]) ||
+    !isNotificationMode(data["input"]) ||
+    !isNotificationMode(data["failure"])
   ) {
     throw new Error("Android returned invalid notification settings");
   }
-  return { answer: data.answer, enabled: data.enabled, failure: data.failure, input: data.input };
+  return {
+    answer: data["answer"],
+    enabled: data["enabled"],
+    failure: data["failure"],
+    input: data["input"],
+  };
 }
 
 /** Reads on navigation intent so the sheet can keep the overview visible until ready. */

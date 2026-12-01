@@ -10,10 +10,12 @@ const vendoredSourceRoot = path.join(__dirname, "src/vendor") + path.sep;
 module.exports = {
   sources: (filename) => {
     const resolved = path.resolve(filename);
-    return (resolved.startsWith(path.join(__dirname, "src") + path.sep) ||
-      resolved.startsWith(path.join(__dirname, "app") + path.sep)) &&
+    return (
+      (resolved.startsWith(path.join(__dirname, "src") + path.sep) ||
+        resolved.startsWith(path.join(__dirname, "app") + path.sep)) &&
       !resolved.startsWith(vendoredSourceRoot) &&
-      !escapeHatches.has(resolved);
+      !escapeHatches.has(resolved)
+    );
   },
   compilationMode: "infer",
   panicThreshold: "all_errors",

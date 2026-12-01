@@ -50,8 +50,8 @@ export function patchLineText(patch: string, side: LineSide, line: number): stri
   for (const physicalLine of patch.split("\n")) {
     const header = HUNK_HEADER.exec(physicalLine)?.groups;
     if (header !== undefined) {
-      startHunk(old, header.oldStart, header.oldCount);
-      startHunk(next, header.newStart, header.newCount);
+      startHunk(old, header["oldStart"], header["oldCount"]);
+      startHunk(next, header["newStart"], header["newCount"]);
     } else if (old.remaining > 0 || next.remaining > 0) {
       const sideLine = step(side === "old" ? [old, next] : [next, old], side, physicalLine);
       if (sideLine === line) {

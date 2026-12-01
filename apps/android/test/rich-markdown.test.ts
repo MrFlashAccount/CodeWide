@@ -64,7 +64,9 @@ next
 `);
     const first = parsed.root.children[0];
     expect(first?.type).toBe("paragraph");
-    if (first?.type !== "paragraph") throw new Error("Expected paragraph");
+    if (first?.type !== "paragraph") {
+      throw new Error("Expected paragraph");
+    }
     expect(first.children.map((node) => node.type)).toEqual([
       "link",
       "text",
@@ -79,13 +81,13 @@ next
     ).toBe("Docs & status and [note]");
     const imageParagraph = parsed.root.children[1];
     expect(imageParagraph?.type === "paragraph" ? imageParagraph.children[0] : null).toMatchObject({
+      alt: "Preview",
+      title: "Image title",
       type: "image",
       url: "https://example.test/image.png",
-      title: "Image title",
-      alt: "Preview",
     });
     const footnote = parsed.root.children[2];
-    expect(footnote).toMatchObject({ type: "footnoteDefinition", identifier: "note" });
+    expect(footnote).toMatchObject({ identifier: "note", type: "footnoteDefinition" });
     expect(footnote?.type === "footnoteDefinition" ? footnote.children.length : 0).toBeGreaterThan(
       0,
     );
@@ -177,7 +179,7 @@ flowchart LR
   });
 
   it("parses 1,000 deterministic mixed Markdown messages", () => {
-    const messages = Array.from({ length: 1_000 }, (_, index) =>
+    const messages = Array.from({ length: 1000 }, (_, index) =>
       [
         `## Result ${index}`,
         "",
@@ -189,7 +191,9 @@ flowchart LR
         `| fixture-${index} | ready |`,
       ].join("\n"),
     );
-    expect(messages).toHaveLength(1_000);
-    for (const message of messages) expect(parseRichMarkdown(message).root.type).toBe("root");
+    expect(messages).toHaveLength(1000);
+    for (const message of messages) {
+      expect(parseRichMarkdown(message).root.type).toBe("root");
+    }
   });
 });

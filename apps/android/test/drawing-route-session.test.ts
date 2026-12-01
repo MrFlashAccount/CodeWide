@@ -55,7 +55,9 @@ describe("DrawingRouteSessionService", () => {
       drawingRequest(async () => true),
     );
     expect(replacement.status).toBe("admitted");
-    if (replacement.status !== "admitted") throw new Error("Expected restored admission");
+    if (replacement.status !== "admitted") {
+      throw new Error("Expected restored admission");
+    }
     expect(service.get(replacement.session.id)).toBe(replacement.session);
 
     firstCommit.resolve(true);

@@ -113,8 +113,8 @@ function ConversationRouteNavigationProbe(): React.JSX.Element {
 
 function QueryProbe(): React.JSX.Element {
   const query = useQuery({
-    queryKey: ["fullscreen-origin"],
     queryFn: async () => "Unexpected fetch",
+    queryKey: ["fullscreen-origin"],
     staleTime: Infinity,
   });
   return <Text>{query.data}</Text>;

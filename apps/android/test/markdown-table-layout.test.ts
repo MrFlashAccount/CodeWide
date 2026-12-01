@@ -6,18 +6,20 @@ import { markdownTableLayout } from "../src/rendering/markdown-table-layout";
 
 describe("markdown table layout", () => {
   it("fills the whole bubble when columns fit", () => {
-    expect(markdownTableLayout(360, 2)).toEqual({ tableWidth: 360, cellWidth: 180 });
+    expect(markdownTableLayout(360, 2)).toEqual({ cellWidth: 180, tableWidth: 360 });
   });
 
   it("keeps readable columns and overflows horizontally when they do not fit", () => {
-    expect(markdownTableLayout(360, 4)).toEqual({ tableWidth: 576, cellWidth: 144 });
+    expect(markdownTableLayout(360, 4)).toEqual({ cellWidth: 144, tableWidth: 576 });
   });
 });
 
 describe("plain chat tables", () => {
   function readTable(source: string) {
     const node = parseRichMarkdown(source).root.children[0];
-    if (node?.type !== "table") throw new Error("Fixture must parse as a Markdown table");
+    if (node?.type !== "table") {
+      throw new Error("Fixture must parse as a Markdown table");
+    }
     return node;
   }
 
@@ -33,19 +35,22 @@ describe("plain chat tables", () => {
 
   it.each(["[link](https://example.org)", "**bold**", "`code`", "![caption](image.png)"])(
     "retains the rich renderer for %s",
-    (cell) =>
-      expect(plainMarkdownTable(readTable(`| A | B |\n|---|---|\n| x | ${cell} |`))).toBeNull(),
+    (cell) => {
+      expect(plainMarkdownTable(readTable(`| A | B |\n|---|---|\n| x | ${cell} |`))).toBeNull();
+    },
   );
 
   it("leaves ragged and unusually large tables on the existing renderer", () => {
     const parsed = readTable("| A | B |\n|---|---|\n| single |");
     expect(plainMarkdownTable(parsed)?.cells).toEqual(["A", "B", "single", ""]);
     const [header] = parsed.children;
-    if (!header) throw new Error("Missing header");
+    if (!header) {
+      throw new Error("Missing header");
+    }
     expect(
       plainMarkdownTable({
         ...parsed,
-        children: [header, { type: "tableRow", children: [] }],
+        children: [header, { children: [], type: "tableRow" }],
       }),
     ).toBeNull();
     expect(

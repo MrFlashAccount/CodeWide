@@ -10,7 +10,7 @@ function deferred<Value>() {
     resolve = yes;
     reject = no;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 
 function fixture(id: string, scope = "server\u0000thread") {
@@ -19,30 +19,34 @@ function fixture(id: string, scope = "server\u0000thread") {
   const commits: StoredDraftAttachment[] = [];
   let progress: (value: TransferProgress) => void = () => undefined;
   const request: ComposerUploadRequest = {
-    scope,
     attachment: {
       id,
-      rootId: "attachments",
-      path: `thread/${id}.png`,
-      name: `${id}.png`,
       kind: "image",
+      name: `${id}.png`,
+      path: `thread/${id}.png`,
+      rootId: "attachments",
     },
-    preview: { uri: `file:///cache/${id}.png`, text: null, bytes: 100, mimeType: "image/png" },
+    commit: async (attachment, isCurrent) => {
+      if (isCurrent()) {
+        commits.push(attachment);
+      }
+    },
+    preview: { bytes: 100, mimeType: "image/png", text: null, uri: `file:///cache/${id}.png` },
+    readText: async () => null,
+    scope,
     start: (receive) => {
       progress = receive;
-      return { promise: transfer.promise, cancel };
-    },
-    readText: async () => null,
-    commit: async (attachment, isCurrent) => {
-      if (isCurrent()) commits.push(attachment);
+      return { cancel, promise: transfer.promise };
     },
   };
   return {
-    request,
-    transfer,
     cancel,
     commits,
-    progress: (value: TransferProgress) => progress(value),
+    progress: (value: TransferProgress) => {
+      progress(value);
+    },
+    request,
+    transfer,
   };
 }
 
@@ -71,7 +75,9 @@ describe("composer upload operations", () => {
     await Promise.resolve();
     expect(original.commits).toEqual([]);
     edited.transfer.resolve({ bytes: 100, sha256: "edited" });
-    await vi.waitFor(() => expect(model.blocksSend(original.request.scope)).toBe(false));
+    await vi.waitFor(() => {
+      expect(model.blocksSend(original.request.scope)).toBe(false);
+    });
     const ready = model.readyAttachments(original.request.scope, [original.request.attachment]);
     expect(ready).toHaveLength(1);
     expect(ready[0]).toMatchObject({
@@ -92,7 +98,9 @@ describe("composer upload operations", () => {
     await Promise.resolve();
     expect(model.blocksSend(f.request.scope)).toBe(true);
     saved.resolve();
-    await vi.waitFor(() => expect(model.blocksSend(f.request.scope)).toBe(false));
+    await vi.waitFor(() => {
+      expect(model.blocksSend(f.request.scope)).toBe(false);
+    });
     expect(model.readyAttachments(f.request.scope, []).map((item) => item.id)).toEqual(["one"]);
   });
 
@@ -105,14 +113,18 @@ describe("composer upload operations", () => {
     model.stage(second.request);
     model.stage(other.request);
     second.transfer.resolve({ bytes: 100, sha256: "second" });
-    await vi.waitFor(() => expect(second.commits).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(second.commits).toHaveLength(1);
+    });
     expect(model.entries(first.request.scope).map((item) => item.attachment.id)).toEqual([
       "first",
       "second",
     ]);
     expect(model.blocksSend(first.request.scope)).toBe(true);
     first.transfer.resolve({ bytes: 100, sha256: "first" });
-    await vi.waitFor(() => expect(model.blocksSend(first.request.scope)).toBe(false));
+    await vi.waitFor(() => {
+      expect(model.blocksSend(first.request.scope)).toBe(false);
+    });
     expect(
       model.readyAttachments(first.request.scope, second.commits).map((item) => item.id),
     ).toEqual(["first", "second"]);
@@ -125,7 +137,7 @@ describe("composer upload operations", () => {
     model.stage(f.request);
     model.remove(f.request.scope, "removed");
     expect(f.cancel).toHaveBeenCalledOnce();
-    f.progress({ phase: "transferring", transferred: 100, total: 100 });
+    f.progress({ phase: "transferring", total: 100, transferred: 100 });
     f.transfer.resolve({ bytes: 100, sha256: "late" });
     await Promise.resolve();
     expect(f.commits).toEqual([]);
@@ -141,7 +153,9 @@ describe("composer upload operations", () => {
       ...f.request,
       commit: async (item, isCurrent) => {
         await gate.promise;
-        if (isCurrent()) f.commits.push(item);
+        if (isCurrent()) {
+          f.commits.push(item);
+        }
       },
     });
     f.transfer.resolve({ bytes: 100, sha256: "hash" });
@@ -162,19 +176,21 @@ describe("composer upload operations", () => {
       start: (progress) => (++attempts === 1 ? f : retry).request.start(progress),
     });
     f.transfer.reject(new Error("Upload unavailable"));
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(model.entries(f.request.scope)[0]?.state).toEqual({
-        status: "error",
         message: "Upload unavailable",
-      }),
-    );
+        status: "error",
+      });
+    });
     expect(model.blocksSend(f.request.scope)).toBe(true);
     model.retry(f.request.scope, "retry");
     model.retry(f.request.scope, "retry");
     expect(attempts).toBe(2);
     expect(model.entries(f.request.scope)).toHaveLength(1);
     retry.transfer.resolve({ bytes: 100, sha256: "hash" });
-    await vi.waitFor(() => expect(model.blocksSend(f.request.scope)).toBe(false));
+    await vi.waitFor(() => {
+      expect(model.blocksSend(f.request.scope)).toBe(false);
+    });
     expect(f.commits[0]?.id).toBe("retry");
   });
 

@@ -4,8 +4,8 @@ import { replaceEqualDeep } from "../src/data/replace-equal-deep";
 
 describe("replaceEqualDeep", () => {
   it("returns the previous JSON graph when the next graph is deeply equal", () => {
-    const previous = { rows: [{ id: "one", value: 1 }], cursor: null };
-    const next = { rows: [{ id: "one", value: 1 }], cursor: null };
+    const previous = { cursor: null, rows: [{ id: "one", value: 1 }] };
+    const next = { cursor: null, rows: [{ id: "one", value: 1 }] };
 
     expect(replaceEqualDeep(previous, next)).toBe(previous);
   });

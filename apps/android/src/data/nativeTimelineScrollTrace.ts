@@ -87,7 +87,7 @@ function phase(value: unknown): value is GeometryPhase {
 }
 
 function clock(value: Record<string, unknown>): value is Record<string, unknown> & TraceClock {
-  return count(value.sequence) && count(value.unixMs) && count(value.uptimeMs);
+  return count(value["sequence"]) && count(value["unixMs"]) && count(value["uptimeMs"]);
 }
 
 type ViewGeometry = Pick<
@@ -100,11 +100,11 @@ function hasViewGeometry(
   entry: Record<string, unknown>,
 ): entry is Record<string, unknown> & ViewGeometry {
   return (
-    count(entry.contentHeightPx) &&
-    measurement(entry.imeBottomPx) &&
-    finite(entry.offsetPx) &&
-    count(entry.viewTag) &&
-    count(entry.viewportHeightPx)
+    count(entry["contentHeightPx"]) &&
+    measurement(entry["imeBottomPx"]) &&
+    finite(entry["offsetPx"]) &&
+    count(entry["viewTag"]) &&
+    count(entry["viewportHeightPx"])
   );
 }
 
@@ -112,15 +112,15 @@ function hasAppearance(
   entry: Record<string, unknown>,
 ): entry is Record<string, unknown> & ViewAppearance {
   return (
-    opacity(entry.alpha) &&
-    opacity(entry.contentAlpha) &&
-    count(entry.contentChildren) &&
-    typeof entry.shown === "boolean"
+    opacity(entry["alpha"]) &&
+    opacity(entry["contentAlpha"]) &&
+    count(entry["contentChildren"]) &&
+    typeof entry["shown"] === "boolean"
   );
 }
 
 function parseGeometry(entry: Record<string, unknown> & TraceClock): GeometryEntry | null {
-  if (!hasViewGeometry(entry) || !hasAppearance(entry) || !phase(entry.phase)) {
+  if (!hasViewGeometry(entry) || !hasAppearance(entry) || !phase(entry["phase"])) {
     return null;
   }
   return {
@@ -131,7 +131,7 @@ function parseGeometry(entry: Record<string, unknown> & TraceClock): GeometryEnt
     imeBottomPx: entry.imeBottomPx,
     kind: "geometry",
     offsetPx: entry.offsetPx,
-    phase: entry.phase,
+    phase: entry["phase"],
     sequence: entry.sequence,
     shown: entry.shown,
     unixMs: entry.unixMs,
@@ -143,26 +143,26 @@ function parseGeometry(entry: Record<string, unknown> & TraceClock): GeometryEnt
 
 function parseFrame(entry: Record<string, unknown> & TraceClock): FrameEntry | null {
   if (
-    !measurement(entry.deadlineMs) ||
-    !measurement(entry.drawMs) ||
-    !count(entry.droppedReports) ||
-    !measurement(entry.durationMs) ||
-    !measurement(entry.gpuMs) ||
-    !measurement(entry.layoutMs) ||
-    !measurement(entry.uiDelayMs)
+    !measurement(entry["deadlineMs"]) ||
+    !measurement(entry["drawMs"]) ||
+    !count(entry["droppedReports"]) ||
+    !measurement(entry["durationMs"]) ||
+    !measurement(entry["gpuMs"]) ||
+    !measurement(entry["layoutMs"]) ||
+    !measurement(entry["uiDelayMs"])
   ) {
     return null;
   }
   return {
-    deadlineMs: entry.deadlineMs,
-    drawMs: entry.drawMs,
-    droppedReports: entry.droppedReports,
-    durationMs: entry.durationMs,
-    gpuMs: entry.gpuMs,
+    deadlineMs: entry["deadlineMs"],
+    drawMs: entry["drawMs"],
+    droppedReports: entry["droppedReports"],
+    durationMs: entry["durationMs"],
+    gpuMs: entry["gpuMs"],
     kind: "frame",
-    layoutMs: entry.layoutMs,
+    layoutMs: entry["layoutMs"],
     sequence: entry.sequence,
-    uiDelayMs: entry.uiDelayMs,
+    uiDelayMs: entry["uiDelayMs"],
     unixMs: entry.unixMs,
     uptimeMs: entry.uptimeMs,
   };
@@ -172,7 +172,7 @@ function parseEntry(value: unknown): TraceEntry | null {
   if (!record(value) || !clock(value)) {
     return null;
   }
-  switch (value.kind) {
+  switch (value["kind"]) {
     case "geometry":
       return parseGeometry(value);
     case "frame":
@@ -203,14 +203,14 @@ function parseCaptures(input: unknown): NativeTimelineScrollTrace["captures"] | 
   }
   const captures: { entries: readonly TraceEntry[]; triggerSequence: number }[] = [];
   for (const value of input) {
-    if (!record(value) || !count(value.triggerSequence)) {
+    if (!record(value) || !count(value["triggerSequence"])) {
       return null;
     }
-    const entries = parseEntries(value.entries, MAX_CAPTURE_ENTRIES);
+    const entries = parseEntries(value["entries"], MAX_CAPTURE_ENTRIES);
     if (entries === null) {
       return null;
     }
-    captures.push({ entries, triggerSequence: value.triggerSequence });
+    captures.push({ entries, triggerSequence: value["triggerSequence"] });
   }
   return captures;
 }
@@ -225,26 +225,26 @@ export function parseNativeTimelineScrollTrace(input: unknown): NativeTimelineSc
 
 function parseTrace(trace: Record<string, unknown>): NativeTimelineScrollTrace | null {
   if (
-    !count(trace.drawCount) ||
-    !count(trace.evicted) ||
-    !count(trace.evictedCaptures) ||
-    !count(trace.frameCount) ||
-    !count(trace.geometryCount)
+    !count(trace["drawCount"]) ||
+    !count(trace["evicted"]) ||
+    !count(trace["evictedCaptures"]) ||
+    !count(trace["frameCount"]) ||
+    !count(trace["geometryCount"])
   ) {
     return null;
   }
-  const entries = parseEntries(trace.entries, MAX_LIVE_ENTRIES);
-  const captures = parseCaptures(trace.captures);
+  const entries = parseEntries(trace["entries"], MAX_LIVE_ENTRIES);
+  const captures = parseCaptures(trace["captures"]);
   if (entries === null || captures === null) {
     return null;
   }
   return {
     captures,
-    drawCount: trace.drawCount,
+    drawCount: trace["drawCount"],
     entries,
-    evicted: trace.evicted,
-    evictedCaptures: trace.evictedCaptures,
-    frameCount: trace.frameCount,
-    geometryCount: trace.geometryCount,
+    evicted: trace["evicted"],
+    evictedCaptures: trace["evictedCaptures"],
+    frameCount: trace["frameCount"],
+    geometryCount: trace["geometryCount"],
   };
 }

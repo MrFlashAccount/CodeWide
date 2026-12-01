@@ -116,11 +116,11 @@ it("opens the listed process and recovers output from the same thread without te
       <ConversationRouteNavigationContext.Provider value={navigation}>
         <BackgroundTerminalOutputHost
           connectionId="server"
-          threadId="thread"
           getTransferAccess={async () => {
             throw new Error("unused");
           }}
           readTerminalCommand={read}
+          threadId="thread"
         >
           <RunningBackgroundTasksPanel />
         </BackgroundTerminalOutputHost>
@@ -133,12 +133,14 @@ it("opens the listed process and recovers output from the same thread without te
   });
   const request = openContent.mock.calls[0]?.[0];
   expect(request).toMatchObject({
-    kind: "backgroundTerminal",
     itemId: terminal.itemId,
+    kind: "backgroundTerminal",
     processId: terminal.processId,
     threadId: "thread",
   });
-  if (request?.kind !== "backgroundTerminal") throw new Error("Missing terminal route");
+  if (request?.kind !== "backgroundTerminal") {
+    throw new Error("Missing terminal route");
+  }
   await expect(request.isRunning()).resolves.toBe(true);
   const signal = new AbortController().signal;
   await request.read(terminal.itemId, signal);

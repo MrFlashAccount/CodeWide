@@ -12,30 +12,30 @@ it("retains native navigation identity through redirects and resets only an expl
   expect(hook.result.current.navigation.loading).toBe(true);
   act(() =>
     hook.result.current.updateNavigation({
-      url: "https://example.com/result",
-      title: "Result",
-      loading: false,
       canGoBack: true,
       canGoForward: false,
-      target: 1,
+      loading: false,
       lockIdentifier: 0,
+      target: 1,
+      title: "Result",
+      url: "https://example.com/result",
     }),
   );
   hook.rerender({ url: "https://example.com/start" });
   expect(hook.result.current.navigation).toMatchObject({
-    url: "https://example.com/result",
     canGoBack: true,
     loading: false,
+    url: "https://example.com/result",
   });
   expect(hook.result.current.addressSource.uri).toBe("https://example.com/result");
   expect(hook.result.current.webView).toBe(webView);
   expect(hook.result.current.navigateAddress).toBe(navigate);
   hook.rerender({ url: "https://another.example/" });
   expect(hook.result.current.navigation).toMatchObject({
-    url: "https://another.example/",
     canGoBack: false,
     canGoForward: false,
     loading: false,
+    url: "https://another.example/",
   });
   expect(hook.result.current.addressSource.uri).toBe("https://another.example/");
   expect(hook.result.current.webView).toBe(webView);

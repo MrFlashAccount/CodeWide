@@ -7,18 +7,22 @@ afterEach(() => vi.useRealTimers());
 
 function fixture() {
   const model = createConnectionStateModel();
-  model.reconcileProfiles([{ id: "home", connectionId: "home", enabled: true }]);
+  model.reconcileProfiles([{ connectionId: "home", enabled: true, id: "home" }]);
   return {
+    down: () => {
+      model.setState("home", "connecting", undefined, false);
+    },
+    health: () => model.health$.peek()["home"],
+    live: () => {
+      model.setState("home", "live", null, true);
+    },
     model,
-    health: () => model.health$.peek().home,
     path(status: NetworkObservation["status"], companion = "backoff", appServer = "unknown") {
       model.setPath(
         "home",
-        parseConnectionPath({ network: { status, epoch: 1 }, companion, appServer }),
+        parseConnectionPath({ appServer, companion, network: { epoch: 1, status } }),
       );
     },
-    live: () => model.setState("home", "live", null, true),
-    down: () => model.setState("home", "connecting", undefined, false),
   };
 }
 
@@ -68,9 +72,9 @@ describe("event-driven connection presentation", () => {
     for (const input of [
       null,
       {},
-      { network: { status: "validated", epoch: -1 } },
-      { network: { status: "madeUp", epoch: 0 }, companion: "connected", appServer: "live" },
-      { network: { status: "validated", epoch: 0 }, companion: "connected", appServer: "madeUp" },
+      { network: { epoch: -1, status: "validated" } },
+      { appServer: "live", companion: "connected", network: { epoch: 0, status: "madeUp" } },
+      { appServer: "madeUp", companion: "connected", network: { epoch: 0, status: "validated" } },
     ]) {
       expect(() => parseConnectionPath(input)).toThrow();
     }
@@ -88,7 +92,7 @@ describe("event-driven connection presentation", () => {
     expect(changes).not.toHaveBeenCalled();
     input.model.remove("home");
     expect(input.health()).toBeUndefined();
-    input.model.reconcileProfiles([{ id: "home", connectionId: "home", enabled: true }]);
+    input.model.reconcileProfiles([{ connectionId: "home", enabled: true, id: "home" }]);
     expect(input.health()).toBe("reconnecting");
     input.model.close();
     input.path("noDefaultNetwork", "waitingForNetwork");

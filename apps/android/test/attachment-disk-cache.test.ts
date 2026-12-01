@@ -38,7 +38,6 @@ function fixture(limit: number) {
   let downloads = 0;
   const cache = new AttachmentDiskCache(storage, () => ++clock, limit);
   return {
-    storage,
     cache,
     downloads: () => downloads,
     load(key: string, body: string) {
@@ -47,6 +46,7 @@ function fixture(limit: number) {
         storage.files.set(key, body);
       });
     },
+    storage,
   };
 }
 
@@ -196,7 +196,9 @@ describe("attachment freshness and byte ranges", () => {
     });
     const metadata = attachmentMetadata(headers, "bytes=10-99");
     expect(metadata).toMatchObject({ bytes: 40, start: 10, totalBytes: 50 });
-    if (metadata === null) throw new Error("missing metadata");
+    if (metadata === null) {
+      throw new Error("missing metadata");
+    }
     expect(cachedResponseHeaders(metadata).get("content-range")).toBe("bytes 10-49/50");
     headers.delete("x-content-sha256");
     expect(attachmentMetadata(headers, null)).toBeNull();
@@ -221,8 +223,8 @@ describe("cached response body contract", () => {
   it("decodes UTF-8 and lets a clone consume the same bytes independently", async () => {
     const body = new TextEncoder().encode('{"title":"Привет 👋"}').buffer;
     const response = new AttachmentResponse(body, {
-      status: 200,
       headers: { "content-type": "application/json" },
+      status: 200,
     });
     const clone = response.clone();
     expect(await response.json()).toEqual({ title: "Привет 👋" });

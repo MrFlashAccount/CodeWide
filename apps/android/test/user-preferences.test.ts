@@ -68,11 +68,11 @@ describe("user preferences", () => {
     expect(
       decodeDocumentViewerPreferences(
         encodeDocumentViewerPreferences({
-          textScale: 1.2,
           layoutMode: "reading",
+          textScale: 1.2,
         }),
       ),
-    ).toEqual({ textScale: 1.2, layoutMode: "reading" });
+    ).toEqual({ layoutMode: "reading", textScale: 1.2 });
   });
 
   it("falls back safely for corrupt or obsolete stored values", () => {
@@ -80,8 +80,8 @@ describe("user preferences", () => {
       DEFAULT_DOCUMENT_VIEWER_PREFERENCES,
     );
     expect(decodeDocumentViewerPreferences('{"textScale":99,"layoutMode":"obsolete"}')).toEqual({
-      textScale: 1.4,
       layoutMode: "wide",
+      textScale: 1.4,
     });
     expect(normalizeDocumentTextScale(Number.NaN)).toBe(1);
   });

@@ -10,7 +10,7 @@ describe("timeline row identity", () => {
   it("preserves one list cell while an optimistic message becomes a remote turn", () => {
     const optimistic = optimisticTimelineKey("server/thread", "client-42");
     const accepted = remoteTurnTimelineKey("server/thread", "turn-9", [
-      { type: "userMessage", clientId: "client-42" },
+      { clientId: "client-42", type: "userMessage" },
       { type: "agentMessage" },
     ]);
     expect(accepted).toBe(optimistic);
@@ -28,7 +28,7 @@ describe("timeline row identity", () => {
       { type: "commandExecution" },
     ]);
     const after = retainedRemoteTurnTimelineKey(scope, "turn-live", [
-      { type: "userMessage", clientId: "client-live" },
+      { clientId: "client-live", type: "userMessage" },
       { type: "commandExecution" },
     ]);
 
@@ -39,7 +39,7 @@ describe("timeline row identity", () => {
     const scope = `server/thread/${crypto.randomUUID()}`;
     const optimistic = optimisticTimelineKey(scope, "client-completed");
     const live = retainedRemoteTurnTimelineKey(scope, "turn-completed", [
-      { type: "userMessage", clientId: "client-completed" },
+      { clientId: "client-completed", type: "userMessage" },
       { type: "agentMessage" },
     ]);
     const completed = retainedRemoteTurnTimelineKey(scope, "turn-completed", [

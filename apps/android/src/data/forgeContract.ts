@@ -174,51 +174,51 @@ export type ForgeAccountsSnapshot = {
 function authMethod(value: unknown, path: string): AuthMethod {
   const method = record(value, path);
   return {
-    available: flag(method.available, `${path}.available`),
-    detail: text(method.detail, `${path}.detail`),
-    disconnectModes: list(method.disconnectModes, `${path}.disconnectModes`, (mode, modePath) =>
+    available: flag(method["available"], `${path}.available`),
+    detail: text(method["detail"], `${path}.detail`),
+    disconnectModes: list(method["disconnectModes"], `${path}.disconnectModes`, (mode, modePath) =>
       oneOf(mode, ["unlink", "logoutHost", "forgetToken"], modePath),
     ),
-    existingLogins: textList(method.existingLogins, `${path}.existingLogins`),
+    existingLogins: textList(method["existingLogins"], `${path}.existingLogins`),
     kind: oneOf(
-      method.kind,
+      method["kind"],
       ["linkExisting", "hostLogin", "pasteToken", "instructions"],
       `${path}.kind`,
     ),
-    label: text(method.label, `${path}.label`),
-    links: list(method.links, `${path}.links`, (link, linkPath) => {
+    label: text(method["label"], `${path}.label`),
+    links: list(method["links"], `${path}.links`, (link, linkPath) => {
       const entry = record(link, linkPath);
       return {
-        label: text(entry.label, `${linkPath}.label`),
-        url: text(entry.url, `${linkPath}.url`),
+        label: text(entry["label"], `${linkPath}.label`),
+        url: text(entry["url"], `${linkPath}.url`),
       };
     }),
-    methodId: nonEmptyText(method.methodId, `${path}.methodId`),
-    purpose: oneOf(method.purpose, ["account", "checks"], `${path}.purpose`),
-    requiredPermissions: textList(method.requiredPermissions, `${path}.requiredPermissions`),
-    unavailableReason: optionalText(method.unavailableReason, `${path}.unavailableReason`),
+    methodId: nonEmptyText(method["methodId"], `${path}.methodId`),
+    purpose: oneOf(method["purpose"], ["account", "checks"], `${path}.purpose`),
+    requiredPermissions: textList(method["requiredPermissions"], `${path}.requiredPermissions`),
+    unavailableReason: optionalText(method["unavailableReason"], `${path}.unavailableReason`),
   };
 }
 
 function forgeProvider(value: unknown, path: string): ForgeProvider {
   const provider = record(value, path);
-  const checks = record(provider.checksCredential, `${path}.checksCredential`);
+  const checks = record(provider["checksCredential"], `${path}.checksCredential`);
   return {
-    authMethods: list(provider.authMethods, `${path}.authMethods`, authMethod),
-    builtIn: flag(provider.builtIn, `${path}.builtIn`),
-    capabilities: textList(provider.capabilities, `${path}.capabilities`),
+    authMethods: list(provider["authMethods"], `${path}.authMethods`, authMethod),
+    builtIn: flag(provider["builtIn"], `${path}.builtIn`),
+    capabilities: textList(provider["capabilities"], `${path}.capabilities`),
     checksCredential: oneOf(
-      checks.state,
+      checks["state"],
       ["connected", "missing", "notApplicable"],
       `${path}.checksCredential.state`,
     ),
-    defaultHost: optionalText(provider.defaultHost, `${path}.defaultHost`),
-    enabled: flag(provider.enabled, `${path}.enabled`),
-    forgeName: text(provider.forgeName, `${path}.forgeName`),
-    icon: providerIcon(provider.icon),
-    installation: providerInstallation(provider.installation, `${path}.installation`),
-    linkHosts: textList(provider.linkHosts ?? [], `${path}.linkHosts`),
-    pluginId: nonEmptyText(provider.pluginId, `${path}.pluginId`),
+    defaultHost: optionalText(provider["defaultHost"], `${path}.defaultHost`),
+    enabled: flag(provider["enabled"], `${path}.enabled`),
+    forgeName: text(provider["forgeName"], `${path}.forgeName`),
+    icon: providerIcon(provider["icon"]),
+    installation: providerInstallation(provider["installation"], `${path}.installation`),
+    linkHosts: textList(provider["linkHosts"] ?? [], `${path}.linkHosts`),
+    pluginId: nonEmptyText(provider["pluginId"], `${path}.pluginId`),
   };
 }
 
@@ -227,35 +227,35 @@ function providerInstallation(value: unknown, path: string): ProviderInstallatio
     return { state: "unknown" };
   }
   const installation = record(value, path);
-  const state = oneOf(installation.state, ["installed", "missing", "failed"], `${path}.state`);
+  const state = oneOf(installation["state"], ["installed", "missing", "failed"], `${path}.state`);
   return state === "installed"
     ? { state }
-    : { reason: text(installation.reason, `${path}.reason`), state };
+    : { reason: text(installation["reason"], `${path}.reason`), state };
 }
 
 function authFlow(value: unknown, path: string): AuthFlow {
   const flow = record(value, path);
   const identity = {
-    flowId: authFlowId(flow.flowId, `${path}.flowId`),
-    host: nonEmptyText(flow.host, `${path}.host`),
-    methodId: nonEmptyText(flow.methodId, `${path}.methodId`),
-    pluginId: nonEmptyText(flow.pluginId, `${path}.pluginId`),
+    flowId: authFlowId(flow["flowId"], `${path}.flowId`),
+    host: nonEmptyText(flow["host"], `${path}.host`),
+    methodId: nonEmptyText(flow["methodId"], `${path}.methodId`),
+    pluginId: nonEmptyText(flow["pluginId"], `${path}.pluginId`),
   };
-  const state = oneOf(flow.state, ["awaitingUser", "failed"], `${path}.state`);
+  const state = oneOf(flow["state"], ["awaitingUser", "failed"], `${path}.state`);
   if (state === "failed") {
     return {
       ...identity,
-      reason: text(flow.reason, `${path}.reason`),
-      retryable: flag(flow.retryable, `${path}.retryable`),
+      reason: text(flow["reason"], `${path}.reason`),
+      retryable: flag(flow["retryable"], `${path}.retryable`),
       state,
     };
   }
   return {
     ...identity,
-    expiresAt: text(flow.expiresAt, `${path}.expiresAt`),
+    expiresAt: text(flow["expiresAt"], `${path}.expiresAt`),
     state,
-    userCode: nonEmptyText(flow.userCode, `${path}.userCode`),
-    verificationUri: nonEmptyText(flow.verificationUri, `${path}.verificationUri`),
+    userCode: nonEmptyText(flow["userCode"], `${path}.userCode`),
+    verificationUri: nonEmptyText(flow["verificationUri"], `${path}.verificationUri`),
   };
 }
 
@@ -263,28 +263,28 @@ function authFlow(value: unknown, path: string): AuthFlow {
 export function accountState(value: unknown, path: string): AccountState {
   const account = record(value, path);
   const identity: AccountIdentity = {
-    account: forgeAccountKey(account.account, `${path}.account`),
+    account: forgeAccountKey(account["account"], `${path}.account`),
     catalogEnabled:
-      account.catalogEnabled === undefined
+      account["catalogEnabled"] === undefined
         ? null
-        : flag(account.catalogEnabled, `${path}.catalogEnabled`),
+        : flag(account["catalogEnabled"], `${path}.catalogEnabled`),
     credentialSource: oneOf(
-      account.credentialSource,
+      account["credentialSource"],
       ["savedToken", "environment", "ghCli", "arcToken"],
       `${path}.credentialSource`,
     ),
-    host: nonEmptyText(account.host, `${path}.host`),
-    linkedAt: text(account.linkedAt, `${path}.linkedAt`),
-    login: nonEmptyText(account.login, `${path}.login`),
-    pluginId: nonEmptyText(account.pluginId, `${path}.pluginId`),
-    scopes: account.scopes === null ? null : textList(account.scopes, `${path}.scopes`),
+    host: nonEmptyText(account["host"], `${path}.host`),
+    linkedAt: text(account["linkedAt"], `${path}.linkedAt`),
+    login: nonEmptyText(account["login"], `${path}.login`),
+    pluginId: nonEmptyText(account["pluginId"], `${path}.pluginId`),
+    scopes: account["scopes"] === null ? null : textList(account["scopes"], `${path}.scopes`),
   };
-  const state = oneOf(account.state, ["connected", "expired", "error"], `${path}.state`);
+  const state = oneOf(account["state"], ["connected", "expired", "error"], `${path}.state`);
   if (state === "expired") {
-    return { ...identity, hint: text(account.hint, `${path}.hint`), state };
+    return { ...identity, hint: text(account["hint"], `${path}.hint`), state };
   }
   if (state === "error") {
-    return { ...identity, reason: text(account.reason, `${path}.reason`), state };
+    return { ...identity, reason: text(account["reason"], `${path}.reason`), state };
   }
   return { ...identity, state };
 }
@@ -294,9 +294,9 @@ export function parseForgeAccounts(value: unknown): ForgeAccountsSnapshot | null
   return decodeOrNull(() => {
     const snapshot = record(value, "result");
     return {
-      accounts: list(snapshot.accounts, "accounts", accountState),
-      flows: list(snapshot.flows, "flows", authFlow),
-      providers: list(snapshot.providers, "providers", forgeProvider),
+      accounts: list(snapshot["accounts"], "accounts", accountState),
+      flows: list(snapshot["flows"], "flows", authFlow),
+      providers: list(snapshot["providers"], "providers", forgeProvider),
     };
   });
 }
@@ -310,21 +310,21 @@ export type AuthStartResult =
 export function parseAuthStart(value: unknown): AuthStartResult | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
-    const kind = oneOf(result.kind, ["flow", "connected"], "kind");
+    const kind = oneOf(result["kind"], ["flow", "connected"], "kind");
     return kind === "flow"
-      ? { flow: authFlow(result.flow, "flow"), kind }
-      : { account: accountState(result.account, "account"), kind };
+      ? { flow: authFlow(result["flow"], "flow"), kind }
+      : { account: accountState(result["account"], "account"), kind };
   });
 }
 
 /** Parses `companion/forge/auth/submitToken`; the result never contains the token. */
 export function parseSubmitToken(value: unknown): AccountState | null {
-  return decodeOrNull(() => accountState(record(value, "result").account, "account"));
+  return decodeOrNull(() => accountState(record(value, "result")["account"], "account"));
 }
 
 /** Parses `companion/forge/account/setEnabled`. */
 export function parseAccountResult(value: unknown): AccountState | null {
-  return decodeOrNull(() => accountState(record(value, "result").account, "account"));
+  return decodeOrNull(() => accountState(record(value, "result")["account"], "account"));
 }
 
 /** Brands a PR key taken from a route parameter; `null` when it is not a non-empty string. */

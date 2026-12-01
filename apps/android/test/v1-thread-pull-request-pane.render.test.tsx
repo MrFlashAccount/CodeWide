@@ -110,7 +110,6 @@ function MockPullRequestPane(props: PullRequestDetailPaneProps): React.JSX.Eleme
         accessibilityLabel="Open this review chat"
         onPress={() => {
           // WHY: the fixture names the mounted thread exactly as the screen's overview would.
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
           props.navigation.openReviewChat(
             "linked" as Parameters<typeof props.navigation.openThread>[0],
           );
@@ -120,7 +119,6 @@ function MockPullRequestPane(props: PullRequestDetailPaneProps): React.JSX.Eleme
         accessibilityLabel="Open other chat"
         onPress={() => {
           // WHY: the fixture names another thread exactly as the screen's overview would.
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
           props.navigation.openReviewChat(
             "other" as Parameters<typeof props.navigation.openThread>[0],
           );
@@ -303,7 +301,7 @@ it("closes the pane for this thread's review chat and navigates to another chat"
   fireEvent.press(view.getByLabelText("Open other chat"));
   expect(mockPrepareThreadLink).toHaveBeenCalledTimes(1);
   expect(currentRoute()).toEqual({
-    params: { connectionId: "server", threadId: "other", reviewPullRequest: "fpr1.github-91" },
+    params: { connectionId: "server", reviewPullRequest: "fpr1.github-91", threadId: "other" },
     pathname: THREAD_PATH,
   });
   view.unmount();

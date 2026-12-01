@@ -14,7 +14,7 @@ export function contentReviewNativeModule(value: unknown): ContentReviewNativeMo
   if (candidate === null) {
     return null;
   }
-  if (typeof candidate.install !== "function" || typeof candidate.uninstall !== "function") {
+  if (typeof candidate["install"] !== "function" || typeof candidate["uninstall"] !== "function") {
     return null;
   }
   // WHY: React Native exposes callable native methods without parameter metadata after registration; presence is the only runtime capability check available.

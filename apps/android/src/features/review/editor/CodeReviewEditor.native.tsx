@@ -312,54 +312,54 @@ function parseClientEvent(value: string): CodeReviewClientEvent | null {
     return null;
   }
   const event = unknownRecord(parsed);
-  if (event === null || event.version !== CODE_REVIEW_BRIDGE_VERSION) {
+  if (event === null || event["version"] !== CODE_REVIEW_BRIDGE_VERSION) {
     return null;
   }
-  if (event.type === "ready") {
+  if (event["type"] === "ready") {
     return {
       type: "ready",
       version: CODE_REVIEW_BRIDGE_VERSION,
-      workspaceView: event.workspaceView === true,
+      workspaceView: event["workspaceView"] === true,
     };
   }
-  if (event.type === "filesOpen" && typeof event.open === "boolean") {
-    return { open: event.open, type: "filesOpen", version: CODE_REVIEW_BRIDGE_VERSION };
+  if (event["type"] === "filesOpen" && typeof event["open"] === "boolean") {
+    return { open: event["open"], type: "filesOpen", version: CODE_REVIEW_BRIDGE_VERSION };
   }
-  if (typeof event.requestId !== "number") {
+  if (typeof event["requestId"] !== "number") {
     return null;
   }
-  const requestId = event.requestId;
-  if (event.type === "rendered" && typeof event.renderMs === "number") {
+  const requestId = event["requestId"];
+  if (event["type"] === "rendered" && typeof event["renderMs"] === "number") {
     return {
-      renderMs: event.renderMs,
+      renderMs: event["renderMs"],
       requestId,
       type: "rendered",
       version: CODE_REVIEW_BRIDGE_VERSION,
     };
   }
-  if (event.type === "fileSelect" && typeof event.path === "string") {
+  if (event["type"] === "fileSelect" && typeof event["path"] === "string") {
     return {
-      path: event.path,
+      path: event["path"],
       requestId,
       type: "fileSelect",
       version: CODE_REVIEW_BRIDGE_VERSION,
     };
   }
-  if (event.type === "commentTap" && typeof event.id === "string") {
-    return { id: event.id, requestId, type: "commentTap", version: CODE_REVIEW_BRIDGE_VERSION };
+  if (event["type"] === "commentTap" && typeof event["id"] === "string") {
+    return { id: event["id"], requestId, type: "commentTap", version: CODE_REVIEW_BRIDGE_VERSION };
   }
-  const reference = parseLineReference(event.reference);
-  if (event.type === "lineTap" && reference !== null) {
+  const reference = parseLineReference(event["reference"]);
+  if (event["type"] === "lineTap" && reference !== null) {
     return { reference, requestId, type: "lineTap", version: CODE_REVIEW_BRIDGE_VERSION };
   }
   if (
-    (event.type === "diffUnavailable" || event.type === "error") &&
-    typeof event.message === "string"
+    (event["type"] === "diffUnavailable" || event["type"] === "error") &&
+    typeof event["message"] === "string"
   ) {
     return {
-      message: event.message,
+      message: event["message"],
       requestId,
-      type: event.type,
+      type: event["type"],
       version: CODE_REVIEW_BRIDGE_VERSION,
     };
   }
@@ -373,26 +373,26 @@ function parseLineReference(value: unknown): CodeReviewLineReference | null {
   const reference = unknownRecord(value);
   if (
     reference === null ||
-    typeof reference.line !== "number" ||
-    typeof reference.path !== "string" ||
-    !(reference.side === "new" || reference.side === "old") ||
+    typeof reference["line"] !== "number" ||
+    typeof reference["path"] !== "string" ||
+    !(reference["side"] === "new" || reference["side"] === "old") ||
     !(
-      reference.coordinate === undefined ||
-      reference.coordinate === "file" ||
-      reference.coordinate === "diff"
+      reference["coordinate"] === undefined ||
+      reference["coordinate"] === "file" ||
+      reference["coordinate"] === "diff"
     ) ||
-    !(reference.column === undefined || typeof reference.column === "number") ||
-    !(reference.context === undefined || typeof reference.context === "string")
+    !(reference["column"] === undefined || typeof reference["column"] === "number") ||
+    !(reference["context"] === undefined || typeof reference["context"] === "string")
   ) {
     return null;
   }
   return {
-    line: reference.line,
-    path: reference.path,
-    side: reference.side,
-    ...(reference.column === undefined ? {} : { column: reference.column }),
-    ...(reference.context === undefined ? {} : { context: reference.context }),
-    ...(reference.coordinate === undefined ? {} : { coordinate: reference.coordinate }),
+    line: reference["line"],
+    path: reference["path"],
+    side: reference["side"],
+    ...(reference["column"] === undefined ? {} : { column: reference["column"] }),
+    ...(reference["context"] === undefined ? {} : { context: reference["context"] }),
+    ...(reference["coordinate"] === undefined ? {} : { coordinate: reference["coordinate"] }),
   };
 }
 

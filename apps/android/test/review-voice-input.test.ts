@@ -7,7 +7,7 @@ import {
 
 describe("review voice input", () => {
   it("keeps a line's voice identity stable and isolates other lines, files, windows and threads", () => {
-    const line: CodeReviewLineReference = { path: "a.ts", line: 7, side: "new" };
+    const line: CodeReviewLineReference = { line: 7, path: "a.ts", side: "new" };
     const scope = codeReviewVoiceInputScope("thread-a", "window-a", line);
     expect(
       codeReviewVoiceInputScope("thread-a", "window-a", {

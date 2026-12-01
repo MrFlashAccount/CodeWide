@@ -10,13 +10,13 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   return {
     Box: (props: {
       children?: ReactNode;
-      modifiers: { $type: string; width?: number; height?: number }[];
+      modifiers: { $type: string; height?: number; width?: number }[];
     }) => {
       const dimensions = props.modifiers.find((modifier) => modifier.$type === "size");
       return (
         <View
+          style={{ height: dimensions?.height, width: dimensions?.width }}
           testID="native-icon-slot"
-          style={{ width: dimensions?.width, height: dimensions?.height }}
         >
           {props.children}
         </View>
@@ -27,8 +27,8 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 });
 
 it("reserves exact icon geometry before the native painter loads and across recycled names", () => {
-  const view = render(<ComposeNamedIcon name="folder-outline" size={24} color="#ffffff" />);
-  expect(view.getByTestId("native-icon-slot")).toHaveStyle({ width: 24, height: 24 });
-  view.rerender(<ComposeNamedIcon name="checkmark" size={18} color="#888888" />);
-  expect(view.getByTestId("native-icon-slot")).toHaveStyle({ width: 18, height: 18 });
+  const view = render(<ComposeNamedIcon color="#ffffff" name="folder-outline" size={24} />);
+  expect(view.getByTestId("native-icon-slot")).toHaveStyle({ height: 24, width: 24 });
+  view.rerender(<ComposeNamedIcon color="#888888" name="checkmark" size={18} />);
+  expect(view.getByTestId("native-icon-slot")).toHaveStyle({ height: 18, width: 18 });
 });

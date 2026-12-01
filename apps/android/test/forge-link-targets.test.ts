@@ -11,31 +11,33 @@ import {
 import { connectedAccount, githubProvider, onboardingAccounts } from "./fixtures/forgeWireFixtures";
 
 const servers: readonly LinkServer[] = ["Buddy", "Studio"].map((id) => ({
-  id,
   displayName: id,
-  iconId: "desktop",
   enabled: true,
+  iconId: "desktop",
+  id,
   state: "live",
 }));
 const url = new URL("https://code.example/reviews/7");
 function fixture() {
   const snapshot = parseForgeAccounts({
     ...onboardingAccounts,
-    providers: [
-      { ...githubProvider, linkHosts: ["code.example"], capabilities: ["forge.pullRequestLink@1"] },
-    ],
     accounts: [
       { ...connectedAccount, catalogEnabled: false },
-      { ...connectedAccount, login: "second", account: "other-key" },
+      { ...connectedAccount, account: "other-key", login: "second" },
+    ],
+    providers: [
+      { ...githubProvider, capabilities: ["forge.pullRequestLink@1"], linkHosts: ["code.example"] },
     ],
   });
-  if (snapshot === null) throw new Error("Invalid fixture");
+  if (snapshot === null) {
+    throw new Error("Invalid fixture");
+  }
   const target = (account: string) => ({
     account,
     canonical: "canonical",
-    repository: "octo/repo",
     number: "7",
     pullRequest: "selected-" + account,
+    repository: "octo/repo",
   });
   const resolve = vi.fn<ForgeLinkAuthority["resolve"]>(async (server) =>
     server === "Buddy"
@@ -46,12 +48,12 @@ function fixture() {
 }
 it("prefers the chat's server even if another server has the same account", async () => {
   const authority = fixture();
-  const found = await findForgeLinkTargets({ servers, url, origin: "Buddy" }, authority);
+  const found = await findForgeLinkTargets({ origin: "Buddy", servers, url }, authority);
   expect(found.map((entry) => entry.connectionId)).toEqual(["Buddy"]);
   expect(authority.resolve.mock.calls).toEqual([["Buddy", githubProvider.pluginId, url.href]]);
 });
 it("shares through an account and retains its eligible chat servers", async () => {
-  const found = await findForgeLinkTargets({ servers, url, origin: null }, fixture());
+  const found = await findForgeLinkTargets({ origin: null, servers, url }, fixture());
   expect(groupForgeLinkTargets(found).map((group) => group.map((target) => target.server))).toEqual(
     [["Buddy", "Studio"], ["Studio"]],
   );
@@ -60,14 +62,14 @@ it("falls back to a reachable server and never sends other domains to a plugin",
   const authority = fixture();
   authority.resolve.mockRejectedValueOnce(new Error("offline"));
   expect(
-    (await findForgeLinkTargets({ servers, url, origin: "Buddy" }, authority)).map(
+    (await findForgeLinkTargets({ origin: "Buddy", servers, url }, authority)).map(
       (target) => target.server,
     ),
   ).toEqual(["Studio", "Studio"]);
   authority.resolve.mockClear();
   expect(
     await findForgeLinkTargets(
-      { servers, url: new URL("https://elsewhere.example/message"), origin: null },
+      { origin: null, servers, url: new URL("https://elsewhere.example/message") },
       authority,
     ),
   ).toEqual([]);
@@ -90,13 +92,13 @@ it("distinguishes a linked account on an older plugin from an unrelated URL", as
   });
   const authority = { directory, resolve: old.resolve };
   for (const origin of [null, "Buddy"]) {
-    await expect(findForgeLinkTargets({ servers, url, origin }, authority)).rejects.toBeInstanceOf(
+    await expect(findForgeLinkTargets({ origin, servers, url }, authority)).rejects.toBeInstanceOf(
       ForgeLinkUnsupportedError,
     );
   }
   expect(
     await findForgeLinkTargets(
-      { servers, url: new URL("https://other.example/review/1"), origin: null },
+      { origin: null, servers, url: new URL("https://other.example/review/1") },
       authority,
     ),
   ).toEqual([]);

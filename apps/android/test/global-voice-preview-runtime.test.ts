@@ -12,7 +12,6 @@ function sessionFixture(): WorkspaceSyncSession {
   const value = { connectionId: "home", rpc: vi.fn(), stop: vi.fn() };
   // WHY: RpcClient is an external concrete class, while this runtime test exercises only the
   // WorkspaceSyncSession identity consumed by the injected RPC adapter.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return value as WorkspaceSyncSession;
 }
 

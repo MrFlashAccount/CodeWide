@@ -9,12 +9,12 @@ import { ModelPickerOptions } from "../src/ui/ModelPickerOptions";
 function approval(params: Record<string, unknown>): PendingServerRequest {
   return {
     connectionId: "server",
-    requestKey: "request",
-    requestId: 1,
+    createdAt: 0,
     method: "item/commandExecution/requestApproval",
     params,
+    requestId: 1,
+    requestKey: "request",
     state: "pending",
-    createdAt: 0,
   };
 }
 
@@ -70,9 +70,9 @@ it("shows every declared provider and reserves the same slot for a legacy row", 
     pinned: false,
     preview: "Preview",
     serverId: "server",
+    timestamp: 1,
     title: "Title",
     unread: 0,
-    timestamp: 1,
   };
   const badged = render(
     <ThreadRowContent
@@ -109,7 +109,9 @@ it("marks provider-aware model rows with their provider and keeps a legacy catal
   };
   const claude = parseAgentProviderId("claude");
   const codex = parseAgentProviderId("codex");
-  if (claude === null || codex === null) throw new Error("invalid provider fixture");
+  if (claude === null || codex === null) {
+    throw new Error("invalid provider fixture");
+  }
   const picker = render(
     <ModelPickerOptions
       models={[

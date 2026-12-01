@@ -249,14 +249,16 @@ describe("feature-flagged conversation rows", () => {
     const partial = projectTimelineRows(items, enabled);
     const complete = { ...enabled, containsBeginning: true };
     const rows = projectTimelineRows(items, complete);
-    expect(rows[0]).toMatchObject({ kind: "historyBeginning", item: first });
+    expect(rows[0]).toMatchObject({ item: first, kind: "historyBeginning" });
     expect(rows.slice(1)).toEqual(partial);
     expect(projectTimelineRows(items, complete)).toBe(rows);
     const target = timelineResponseStartRow(rows, last.id)!;
     expect(rows[target.index]).toBe(partial.at(-1));
-    expect(projectTimelineRows(items, { ...complete, threadSearchActive: true }).some(
-      (row) => row.kind === "historyBeginning",
-    )).toBe(false);
+    expect(
+      projectTimelineRows(items, { ...complete, threadSearchActive: true }).some(
+        (row) => row.kind === "historyBeginning",
+      ),
+    ).toBe(false);
     expect(projectTimelineRows(items, enabled)).toEqual(partial);
     expect(projectTimelineRows([], complete)).toEqual([]);
   });
@@ -306,7 +308,7 @@ describe("feature-flagged conversation rows", () => {
         `${String(i + 4)}. Station ${i + 1}\n${" ".repeat(String(i + 4).length + 2)}- [x] Check 😀`,
     ).join("\n");
     const items = [turnRow("native-list", source)];
-    const options = { ...enabled, packMarkdown: true, nativeLists: true };
+    const options = { ...enabled, nativeLists: true, packMarkdown: true };
     const blocks = (rows: ReturnType<typeof projectTimelineRows>) =>
       rows.flatMap((row) =>
         row.kind === "turnSlice"
@@ -320,15 +322,15 @@ describe("feature-flagged conversation rows", () => {
     for (let i = 0; i < 10; i++) {
       const path = `segment-0/list-0/item-${i}`;
       expect(lines[i * 2]).toMatchObject({
+        body: `Station ${i + 1}`,
         depth: 0,
         marker: `${i + 4}.`,
-        body: `Station ${i + 1}`,
         path: `${path}-0`,
       });
       expect(lines[i * 2 + 1]).toMatchObject({
+        body: "Check 😀",
         depth: 1,
         marker: "checked",
-        body: "Check 😀",
         path: `${path}-1/item-0-0`,
       });
     }
@@ -372,9 +374,13 @@ describe("feature-flagged conversation rows", () => {
     expect(packed.length).toBeLessThan(original.length);
     expect(packed.length).toBeGreaterThan(1);
     for (const row of packed) {
-      if (row.kind !== "turnSlice") continue;
+      if (row.kind !== "turnSlice") {
+        continue;
+      }
       for (const part of row.parts) {
-        if (part.kind !== "markdownBlock" || part.block.node.type !== "paragraph") continue;
+        if (part.kind !== "markdownBlock" || part.block.node.type !== "paragraph") {
+          continue;
+        }
         const first = part.block.node.children[0];
         if (
           first?.type === "image" ||
@@ -686,12 +692,12 @@ describe("feature-flagged conversation rows", () => {
   });
 
   it.each([
-    { itemsView: "summary", kinds: ["commandExecution"], expected: "dynamic" },
-    { itemsView: "summary", kinds: ["reasoning"], expected: "exact" },
-    { itemsView: "full", kinds: ["commandExecution"], expected: "exact" },
+    { expected: "dynamic", itemsView: "summary", kinds: ["commandExecution"] },
+    { expected: "exact", itemsView: "summary", kinds: ["reasoning"] },
+    { expected: "exact", itemsView: "full", kinds: ["commandExecution"] },
   ] as const)(
     "uses visible history authority for $itemsView / $kinds instead of fixing unloaded history",
-    ({ itemsView, kinds, expected }) => {
+    ({ expected, itemsView, kinds }) => {
       const base = completedConversationTurnRow("summary-history", "Final answer");
       const turn: TurnRow["turn"] & { readonly codewide: ProjectedTurnMetadata } = {
         ...base.turn,

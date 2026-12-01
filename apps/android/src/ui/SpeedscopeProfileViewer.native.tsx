@@ -113,17 +113,17 @@ export function SpeedscopeProfileViewer({
     if (message === null) {
       return;
     }
-    if (message.type === "speedscope-ready") {
+    if (message["type"] === "speedscope-ready") {
       loadProfile();
     }
-    if (message.type === "speedscope-profile-loaded") {
+    if (message["type"] === "speedscope-profile-loaded") {
       setStatus("ready");
     }
-    if (message.type === "speedscope-error") {
+    if (message["type"] === "speedscope-error") {
       setStatus("error");
       setError(
-        typeof message.message === "string"
-          ? message.message
+        typeof message["message"] === "string"
+          ? message["message"]
           : "Speedscope failed to load the profile",
       );
     }

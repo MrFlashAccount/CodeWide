@@ -134,11 +134,11 @@ jest.mock("../src/services/workspace/workspaceRouteResources", () => ({
       desktop: mockDesktop,
       list: {
         loadedThreadSummaries: [],
-        settingsConnections: [mockLinkServer],
         prepareThreadLink: (selectionKey: string) => {
           mockOrder.push("prepare");
           mockPrepareThreadLink(selectionKey);
         },
+        settingsConnections: [mockLinkServer],
       },
       runtime: { ready: false },
       viewportWidth: mockViewportWidth,
@@ -153,7 +153,9 @@ function resizeWorkspace(desktop: boolean, viewportWidth: number): void {
   act(() => {
     mockDesktop = desktop;
     mockViewportWidth = viewportWidth;
-    mockWorkspaceListeners.forEach((listener) => listener());
+    mockWorkspaceListeners.forEach((listener) => {
+      listener();
+    });
   });
 }
 
@@ -162,7 +164,9 @@ function accessibleActionLabels(
 ): string[] {
   return [...view.queryAllByRole("button"), ...view.queryAllByRole("tab")]
     .map((action) =>
-      typeof action.props.accessibilityLabel === "string" ? action.props.accessibilityLabel : "",
+      typeof action.props["accessibilityLabel"] === "string"
+        ? action.props["accessibilityLabel"]
+        : "",
     )
     .filter((label) => label.length > 0)
     .toSorted();
@@ -222,7 +226,9 @@ it("retains the source chat when a compact in-app link opens a PR and the window
   cacheResolvedLink(1, "server");
   const view = renderProductionPullRequestRouter("/threads/server/source-chat");
   fireEvent.press(view.getByTestId("chat-pr-link"));
-  await waitFor(() => expect(view.getPathname()).toBe("/pulls/server/fpr1.alice"));
+  await waitFor(() => {
+    expect(view.getPathname()).toBe("/pulls/server/fpr1.alice");
+  });
   resizeWorkspace(true, 860);
   expect(view.getByTestId("production-pull-requests-catalog")).toBeSelected();
   fireEvent(view.getByRole("tab", { name: "Threads" }), "accessibilityTap");
@@ -238,7 +244,9 @@ it.each([1, 2])(
       fireEvent.press(await view.findByRole("button", { name: "@bob · Fixture Forge" }));
     }
     const expected = count === 2 ? "/pulls/server/fpr1.bob" : "/pulls/server/fpr1.alice";
-    await waitFor(() => expect(view.getPathname()).toBe(expected));
+    await waitFor(() => {
+      expect(view.getPathname()).toBe(expected);
+    });
     const detail = view.getByTestId("pull-request-primary-pane");
     expect(view.queryByTestId("production-pull-requests-catalog")).toBeNull();
     resizeWorkspace(true, 860);
@@ -380,12 +388,16 @@ it.each([
     const view = renderProductionPullRequestRouter();
     fireEvent.press(view.getByTestId("pull-request-linked-chat"));
 
-    act(() => router.navigate(destination));
+    act(() => {
+      router.navigate(destination);
+    });
     expect(view.getPathname()).toBe(destination);
     await act(async () => {
-      if (outcome === "resolve")
+      if (outcome === "resolve") {
         pending.resolve({ created: false, kind: "ready", threadId: "stale-thread" });
-      else pending.reject(new Error("stale failure"));
+      } else {
+        pending.reject(new Error("stale failure"));
+      }
       await pending.promise.catch(() => undefined);
     });
     testRouter.back();
@@ -403,10 +415,14 @@ it("shows the bar only on PR catalog roots while retaining the exact detail", ()
   expect(
     within(view.getByTestId("workspace-catalog-pane")).getByTestId("floating-catalog-mode-bar"),
   ).toBeVisible();
-  act(() => router.push("/pulls/server/fpr1.github-91"));
+  act(() => {
+    router.push("/pulls/server/fpr1.github-91");
+  });
   const detail = view.getByTestId("pull-request-workspace");
   expectCatalogModeBarHidden(view);
-  act(() => router.navigate("/"));
+  act(() => {
+    router.navigate("/");
+  });
   expect(view.getByTestId("production-threads-catalog")).toBeVisible();
   fireEvent(view.getByRole("tab", { name: "Pull requests" }), "accessibilityAction", {
     nativeEvent: { actionName: "activate" },
@@ -417,7 +433,9 @@ it("shows the bar only on PR catalog roots while retaining the exact detail", ()
   testRouter.back();
   expect(view.getPathname()).toBe("/pulls");
   expect(view.getByTestId("floating-catalog-mode-bar")).toBeVisible();
-  act(() => router.push("/pulls/server/fpr1.github-91/changes"));
+  act(() => {
+    router.push("/pulls/server/fpr1.github-91/changes");
+  });
   expect(view.getPathname()).toBe("/pulls/server/fpr1.github-91/changes");
   expectCatalogModeBarHidden(view);
 });
@@ -441,7 +459,9 @@ it("keys compact claims to the active route across resize, Back, close and resto
     opacity: 0,
   });
 
-  act(() => router.push("/pulls/server/fpr1.github-92"));
+  act(() => {
+    router.push("/pulls/server/fpr1.github-92");
+  });
   expect(view.getByTestId("floating-catalog-mode-bar")).toBeVisible();
   expect(view.getByTestId("workspace-catalog-pane")).toHaveStyle(RESTING_SIDEBAR);
 

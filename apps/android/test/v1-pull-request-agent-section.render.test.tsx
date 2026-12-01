@@ -85,7 +85,9 @@ function renderSection(
   views: ScenarioViews,
   startScenario: Start,
 ) {
-  const refused = async () => Promise.reject(new Error("not part of this test"));
+  const refused = async () => {
+    throw new Error("not part of this test");
+  };
   const capabilities: PullRequestDetailWorkspaceCapabilities = {
     createComment: refused,
     ensureReviewChat: refused,
@@ -111,7 +113,9 @@ function renderSection(
       usePullRequestActions({
         capabilities,
         model,
-        onDeferScenario: async () => Promise.reject(new Error("a live review chat needs no draft")),
+        onDeferScenario: async () => {
+          throw new Error("a live review chat needs no draft");
+        },
         onOpenThread,
         onRefresh: () => undefined,
         scenarioViews: views,
@@ -144,7 +148,7 @@ function renderSection(
 }
 
 function labelText(label: string) {
-  return screen.UNSAFE_getAllByType(AppText).find((node) => node.props.children === label);
+  return screen.UNSAFE_getAllByType(AppText).find((node) => node.props["children"] === label);
 }
 
 beforeEach(() => {
@@ -153,15 +157,17 @@ beforeEach(() => {
 
 it("lists each idle agent action under the Agent label with its own Run button", async () => {
   const actions = catalog(ENABLED);
-  const start = jest.fn<ReturnType<Start>, Parameters<Start>>(async () =>
-    Promise.resolve({ created: false, kind: "started", threadId: REVIEW_CHAT }),
-  );
+  const start = jest.fn<ReturnType<Start>, Parameters<Start>>(async () => ({
+    created: false,
+    kind: "started",
+    threadId: REVIEW_CHAT,
+  }));
   const { onOpenThread } = renderSection(actions, new Map(), start);
 
   expect(screen.getByText("Agent")).toBeOnTheScreen();
   expect(screen.getByLabelText("Review PR, not started")).toBeOnTheScreen();
   expect(screen.getByLabelText("Address comments, not started")).toBeOnTheScreen();
-  expect(labelText("Review PR")?.props.shimmering).toBe(false);
+  expect(labelText("Review PR")?.props["shimmering"]).toBe(false);
 
   fireEvent.press(screen.getByLabelText("Run Review PR"));
 
@@ -184,8 +190,8 @@ it("keeps a running review's label, shimmers it and opens its chat without start
   const { onOpenChat, setNow } = renderSection(actions, views, start);
 
   const row = screen.getByTestId(`agent-action-${REVIEW}`);
-  expect(row.props.accessibilityLabel).toBe("Review PR, running, opens the chat");
-  expect(labelText("Review PR")?.props.shimmering).toBe(true);
+  expect(row.props["accessibilityLabel"]).toBe("Review PR, running, opens the chat");
+  expect(labelText("Review PR")?.props["shimmering"]).toBe(true);
   expect(screen.getByText("Started 2 min ago · open chat")).toBeOnTheScreen();
   expect(screen.queryByText(PROGRESS_WORDS)).toBeNull();
   // A running row has no start control of its own.
@@ -212,7 +218,7 @@ it("says only open chat for a queued run that has not started yet", () => {
   });
   renderSection(actions, views, jest.fn<ReturnType<Start>, Parameters<Start>>());
 
-  expect(labelText("Review PR")?.props.shimmering).toBe(true);
+  expect(labelText("Review PR")?.props["shimmering"]).toBe(true);
   expect(screen.getByText("open chat")).toBeOnTheScreen();
   expect(screen.queryByText(/Started/u)).toBeNull();
 });
@@ -238,7 +244,7 @@ it("shows a failed run's real reason and starts it once again from Retry", async
   const { model, onOpenThread } = renderSection(actions, views, start);
 
   expect(screen.getByText("usage limit reached")).toBeOnTheScreen();
-  expect(screen.getByTestId(`agent-action-${REVIEW}`).props.accessibilityLabel).toBe(
+  expect(screen.getByTestId(`agent-action-${REVIEW}`).props["accessibilityLabel"]).toBe(
     "Review PR, failed: usage limit reached, opens the chat",
   );
   const retry = screen.getByLabelText("Retry Review PR");
@@ -248,7 +254,7 @@ it("shows a failed run's real reason and starts it once again from Retry", async
 
   expect(start).toHaveBeenCalledTimes(1);
   expect(start.mock.calls[0]?.[1].scenario).toBe("reviewPr");
-  expect(labelText("Review PR")?.props.shimmering).toBe(true);
+  expect(labelText("Review PR")?.props["shimmering"]).toBe(true);
   expect(screen.getByLabelText("Run Review PR")).toBeDisabled();
 
   await act(async () => {
@@ -269,7 +275,7 @@ it("shows a disabled action's reason on the row and accepts no press", () => {
 
   expect(screen.getByText("No unresolved comments")).toBeOnTheScreen();
   const row = screen.getByTestId(`agent-action-${ADDRESS}`);
-  expect(row.props.accessibilityLabel).toBe(
+  expect(row.props["accessibilityLabel"]).toBe(
     "Address comments, unavailable: No unresolved comments",
   );
   expect(row).toBeDisabled();

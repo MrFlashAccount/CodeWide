@@ -14,26 +14,26 @@ describe("QuickDraw image annotations", () => {
       document: {
         store: {
           "asset:codewide-background": {
-            id: "asset:codewide-background",
-            typeName: "asset",
-            src: "data:image/png;base64,iVBORw==",
-            w: 1600,
             h: 900,
+            id: "asset:codewide-background",
+            src: "data:image/png;base64,iVBORw==",
+            typeName: "asset",
+            w: 1600,
           },
           "shape:codewide-background": {
             id: "shape:codewide-background",
-            typeName: "shape",
-            type: "image",
-            x: 0,
-            y: 0,
-            rot: 0,
-            z: -1,
             props: {
               assetId: "asset:codewide-background",
+              h: 900,
               locked: true,
               w: 1600,
-              h: 900,
             },
+            rot: 0,
+            type: "image",
+            typeName: "shape",
+            x: 0,
+            y: 0,
+            z: -1,
           },
         },
       },
@@ -41,12 +41,18 @@ describe("QuickDraw image annotations", () => {
   });
 
   it("detects PNG bytes instead of trusting a misleading filename", () => {
-    expect(imageDataUrl(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), null, "image.jpg"))
-      .toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(
+      imageDataUrl(
+        new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        null,
+        "image.jpg",
+      ),
+    ).toBe("data:image/png;base64,iVBORw0KGgo=");
   });
 
   it("creates a bounded filesystem-safe attachment name", () => {
-    expect(annotatedImageName("Main screen mockup.png", new Date("2026-08-27T10:11:12.345Z")))
-      .toBe("annotated-Main-screen-mockup-2026-08-27T10-11-12-345Z.png");
+    expect(annotatedImageName("Main screen mockup.png", new Date("2026-08-27T10:11:12.345Z"))).toBe(
+      "annotated-Main-screen-mockup-2026-08-27T10-11-12-345Z.png",
+    );
   });
 });

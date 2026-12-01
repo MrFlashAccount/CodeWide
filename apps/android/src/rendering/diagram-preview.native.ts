@@ -24,7 +24,7 @@ export async function renderDiagramPreview(
   source: string,
   signal: AbortSignal,
 ): Promise<DiagramPreviewResult> {
-  const bridge: unknown = NativeModules.CodeWideDiagramPreview;
+  const bridge: unknown = NativeModules["CodeWideDiagramPreview"];
   if (!isDiagramPreviewBridge(bridge)) {
     throw new Error("Diagram previews require an updated Android app");
   }

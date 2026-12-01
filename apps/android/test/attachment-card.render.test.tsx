@@ -8,34 +8,34 @@ describe("attachment card presentation", () => {
       remove = jest.fn(),
       retry = jest.fn();
     const props = {
-      name: "drawing.png",
-      label: "Drawing",
-      uri: "file:///cache/drawing.png",
       bytes: 100,
+      label: "Drawing",
+      name: "drawing.png",
       onOpen: open,
       onRemove: remove,
       onRetry: retry,
+      uri: "file:///cache/drawing.png",
     };
     const view = render(
       <AttachmentCard
         {...props}
         state={{
+          progress: { phase: "transferring", total: 100, transferred: 50 },
           status: "uploading",
-          progress: { phase: "transferring", transferred: 50, total: 100 },
         }}
       />,
     );
     expect(view.getByText("Uploading · 50%")).toBeTruthy();
-    expect(view.getByRole("progressbar").props.accessibilityValue).toEqual({
-      min: 0,
+    expect(view.getByRole("progressbar").props["accessibilityValue"]).toEqual({
       max: 100,
+      min: 0,
       now: 50,
     });
-    expect(view.getByLabelText("drawing.png").props.source).toEqual({ uri: props.uri });
+    expect(view.getByLabelText("drawing.png").props["source"]).toEqual({ uri: props.uri });
     fireEvent.press(view.getByLabelText("Open drawing.png"));
     expect(open).toHaveBeenCalledTimes(1);
     view.rerender(
-      <AttachmentCard {...props} state={{ status: "error", message: "Upload unavailable" }} />,
+      <AttachmentCard {...props} state={{ message: "Upload unavailable", status: "error" }} />,
     );
     expect(view.getByText("Upload unavailable")).toBeTruthy();
     expect(view.getByText("Upload failed")).toBeTruthy();
@@ -44,29 +44,29 @@ describe("attachment card presentation", () => {
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.press(view.getByLabelText("Remove drawing.png"));
     expect(remove).toHaveBeenCalledTimes(1);
-    view.rerender(<AttachmentCard {...props} state={{ status: "uploading", progress: null }} />);
+    view.rerender(<AttachmentCard {...props} state={{ progress: null, status: "uploading" }} />);
     expect(view.getByText("Preparing…")).toBeTruthy();
     expect(view.queryByLabelText("Retry drawing.png")).toBeNull();
     expect(view.queryByRole("progressbar")).toBeNull();
     view.rerender(<AttachmentCard {...props} state={{ status: "ready" }} />);
     expect(view.getByText("Ready · 100 B")).toBeTruthy();
-    expect(view.getByLabelText("drawing.png").props.source).toEqual({ uri: props.uri });
+    expect(view.getByLabelText("drawing.png").props["source"]).toEqual({ uri: props.uri });
   });
   it("keeps the image preview on failure and opens the complete error on demand", () => {
     const details = jest.fn();
     const view = render(
       <AttachmentCard
-        name="photo.jpg"
         label="Image"
-        uri="file:///cache/photo.jpg"
+        name="photo.jpg"
         onErrorDetails={details}
         state={{
-          status: "error",
           message: "Upload resume check failed (HTTP 503): workspace upload staging unavailable",
+          status: "error",
         }}
+        uri="file:///cache/photo.jpg"
       />,
     );
-    expect(view.getByLabelText("photo.jpg").props.source).toEqual({
+    expect(view.getByLabelText("photo.jpg").props["source"]).toEqual({
       uri: "file:///cache/photo.jpg",
     });
     fireEvent.press(view.getByLabelText("Upload error details for photo.jpg"));
@@ -75,19 +75,19 @@ describe("attachment card presentation", () => {
   it("distinguishes preparation and verification from upload progress", () => {
     const view = render(
       <AttachmentCard
-        name="video.mp4"
         label="Video"
-        state={{ status: "uploading", progress: { phase: "hashing", transferred: 25, total: 100 } }}
+        name="video.mp4"
+        state={{ progress: { phase: "hashing", total: 100, transferred: 25 }, status: "uploading" }}
       />,
     );
     expect(view.getByText("Preparing · 25%")).toBeTruthy();
     view.rerender(
       <AttachmentCard
-        name="video.mp4"
         label="Video"
+        name="video.mp4"
         state={{
+          progress: { phase: "verifying", total: 100, transferred: 100 },
           status: "uploading",
-          progress: { phase: "verifying", transferred: 100, total: 100 },
         }}
       />,
     );
@@ -98,10 +98,10 @@ describe("attachment card presentation", () => {
     const open = jest.fn();
     const view = render(
       <AttachmentCard
-        name="plan.md"
-        label="markdown"
         bytes={1024}
         excerpt="A short plan"
+        label="markdown"
+        name="plan.md"
         onOpen={open}
       />,
     );

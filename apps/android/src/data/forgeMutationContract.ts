@@ -56,40 +56,40 @@ export type PullRequestFilesPage = {
 function viewedMark(value: unknown, path: string): ViewedMark {
   const mark = record(value, path);
   return {
-    source: oneOf(mark.source, ["forge", "companion"], `${path}.source`),
-    viewed: flag(mark.viewed, `${path}.viewed`),
+    source: oneOf(mark["source"], ["forge", "companion"], `${path}.source`),
+    viewed: flag(mark["viewed"], `${path}.viewed`),
   };
 }
 
 function file(value: unknown, path: string): PullRequestFile {
   const entry = record(value, path);
-  const patch = record(entry.patch, `${path}.patch`);
+  const patch = record(entry["patch"], `${path}.patch`);
   const patchState = oneOf(
-    patch.state,
+    patch["state"],
     ["present", "tooLarge", "binary", "notProvided"],
     `${path}.patch.state`,
   );
   return {
-    additions: count(entry.additions, `${path}.additions`),
-    deletions: count(entry.deletions, `${path}.deletions`),
+    additions: count(entry["additions"], `${path}.additions`),
+    deletions: count(entry["deletions"], `${path}.deletions`),
     patch:
       patchState === "present"
         ? {
-            hunks: list(patch.hunks, `${path}.patch.hunks`, hunk),
+            hunks: list(patch["hunks"], `${path}.patch.hunks`, hunk),
             state: patchState,
-            text: text(patch.text, `${path}.patch.text`),
+            text: text(patch["text"], `${path}.patch.text`),
           }
         : patchState === "tooLarge"
-          ? { bytes: optionalCount(patch.bytes, `${path}.patch.bytes`), state: patchState }
+          ? { bytes: optionalCount(patch["bytes"], `${path}.patch.bytes`), state: patchState }
           : { state: patchState },
-    path: nonEmptyText(entry.path, `${path}.path`),
-    previousPath: optionalText(entry.previousPath, `${path}.previousPath`),
+    path: nonEmptyText(entry["path"], `${path}.path`),
+    previousPath: optionalText(entry["previousPath"], `${path}.previousPath`),
     status: oneOf(
-      entry.status,
+      entry["status"],
       ["added", "modified", "removed", "renamed", "copied"],
       `${path}.status`,
     ),
-    viewed: viewedMark(entry.viewed, `${path}.viewed`),
+    viewed: viewedMark(entry["viewed"], `${path}.viewed`),
   };
 }
 
@@ -97,17 +97,17 @@ function file(value: unknown, path: string): PullRequestFile {
 export function parseFilesPage(value: unknown): PullRequestFilesPage | null {
   return decodeOrNull(() => {
     const page = record(value, "result");
-    const truncated = page.truncated === null ? null : record(page.truncated, "truncated");
+    const truncated = page["truncated"] === null ? null : record(page["truncated"], "truncated");
     return {
-      files: list(page.files, "files", file),
-      headRevision: headRevision(page.headRevision, "headRevision"),
-      nextCursor: optionalText(page.nextCursor, "nextCursor"),
+      files: list(page["files"], "files", file),
+      headRevision: headRevision(page["headRevision"], "headRevision"),
+      nextCursor: optionalText(page["nextCursor"], "nextCursor"),
       truncated:
         truncated === null
           ? null
           : {
-              shown: count(truncated.shown, "truncated.shown"),
-              total: count(truncated.total, "truncated.total"),
+              shown: count(truncated["shown"], "truncated.shown"),
+              total: count(truncated["total"], "truncated.total"),
             },
     };
   });
@@ -117,7 +117,7 @@ export function parseFilesPage(value: unknown): PullRequestFilesPage | null {
 export function parseViewedSet(value: unknown): ({ readonly path: string } & ViewedMark) | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
-    return { path: nonEmptyText(result.path, "path"), ...viewedMark(result, "result") };
+    return { path: nonEmptyText(result["path"], "path"), ...viewedMark(result, "result") };
   });
 }
 
@@ -143,11 +143,11 @@ export function parseActionRun(
   return decodeOrNull(() => {
     const result = record(value, "result");
     return {
-      catalog: actionCatalog(result.catalog, "catalog", reportDropped),
-      message: optionalText(result.message, "message"),
+      catalog: actionCatalog(result["catalog"], "catalog", reportDropped),
+      message: optionalText(result["message"], "message"),
       // An older Companion omits it.
-      openUrl: result.openUrl === undefined ? null : optionalText(result.openUrl, "openUrl"),
-      runId: nonEmptyText(result.runId, "runId"),
+      openUrl: result["openUrl"] === undefined ? null : optionalText(result["openUrl"], "openUrl"),
+      runId: nonEmptyText(result["runId"], "runId"),
     };
   });
 }
@@ -169,17 +169,17 @@ export function parseSubmitOutcome(value: unknown): SubmitOutcome | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
     return {
-      drafts: list(result.drafts, "drafts", (entry, path) => {
+      drafts: list(result["drafts"], "drafts", (entry, path) => {
         const draft = record(entry, path);
         return {
-          agent: oneOf(draft.agent, ["sent", "failed", "notRequested"], `${path}.agent`),
-          draftId: draftId(draft.draftId, `${path}.draftId`),
-          error: optionalText(draft.error, `${path}.error`),
-          pr: oneOf(draft.pr, ["published", "failed", "outdated"], `${path}.pr`),
+          agent: oneOf(draft["agent"], ["sent", "failed", "notRequested"], `${path}.agent`),
+          draftId: draftId(draft["draftId"], `${path}.draftId`),
+          error: optionalText(draft["error"], `${path}.error`),
+          pr: oneOf(draft["pr"], ["published", "failed", "outdated"], `${path}.pr`),
         };
       }),
-      reviewUrl: optionalText(result.reviewUrl, "reviewUrl"),
-      runId: nonEmptyText(result.runId, "runId"),
+      reviewUrl: optionalText(result["reviewUrl"], "reviewUrl"),
+      runId: nonEmptyText(result["runId"], "runId"),
     };
   });
 }
@@ -214,11 +214,11 @@ export type ScenarioStartOutcome =
 
 function needsWorkspace(result: Readonly<Record<string, unknown>>): ReviewChatNeedsWorkspace {
   return {
-    candidates: list(result.candidates, "candidates", (entry, path) => {
+    candidates: list(result["candidates"], "candidates", (entry, path) => {
       const candidate = record(entry, path);
       return {
-        path: nonEmptyText(candidate.path, `${path}.path`),
-        reason: oneOf(candidate.reason, ["pullRequestBranch", "repository"], `${path}.reason`),
+        path: nonEmptyText(candidate["path"], `${path}.path`),
+        reason: oneOf(candidate["reason"], ["pullRequestBranch", "repository"], `${path}.reason`),
       };
     }),
     kind: "needsWorkspace",
@@ -229,13 +229,13 @@ function needsWorkspace(result: Readonly<Record<string, unknown>>): ReviewChatNe
 export function parseScenarioStart(value: unknown): ScenarioStartOutcome | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
-    if (oneOf(result.kind, ["started", "needsWorkspace"], "kind") === "needsWorkspace") {
+    if (oneOf(result["kind"], ["started", "needsWorkspace"], "kind") === "needsWorkspace") {
       return needsWorkspace(result);
     }
     return {
-      created: flag(result.created, "created"),
+      created: flag(result["created"], "created"),
       kind: "started",
-      threadId: threadId(result.threadId, "threadId"),
+      threadId: threadId(result["threadId"], "threadId"),
     };
   });
 }
@@ -244,13 +244,13 @@ export function parseScenarioStart(value: unknown): ScenarioStartOutcome | null 
 export function parseReviewChatEnsure(value: unknown): ReviewChatOpening | null {
   return decodeOrNull(() => {
     const result = record(value, "result");
-    if (oneOf(result.kind, ["ready", "needsWorkspace"], "kind") === "needsWorkspace") {
+    if (oneOf(result["kind"], ["ready", "needsWorkspace"], "kind") === "needsWorkspace") {
       return needsWorkspace(result);
     }
     return {
-      created: flag(result.created, "created"),
+      created: flag(result["created"], "created"),
       kind: "ready",
-      threadId: threadId(result.threadId, "threadId"),
+      threadId: threadId(result["threadId"], "threadId"),
     };
   });
 }

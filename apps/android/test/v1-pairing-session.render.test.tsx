@@ -7,8 +7,8 @@ import { AppFullscreenOverlayProvider } from "../src/ui/AppFullscreenOverlay";
 // WHY: Node has no camera permission/runtime module. The real pairing owner and
 // overlay provider run here; device camera scanning remains a platform smoke check.
 jest.mock("expo-camera", () => ({
-  useCameraPermissions: () => [null, jest.fn()],
   CameraView: () => null,
+  useCameraPermissions: () => [null, jest.fn()],
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -31,16 +31,20 @@ function sessionProps() {
 
 it("keeps closing content mounted and resets the next manual pairing open", () => {
   const props = sessionProps();
-  const { result, rerender } = renderHook(usePairingSession, { initialProps: props, wrapper });
+  const { rerender, result } = renderHook(usePairingSession, { initialProps: props, wrapper });
   expect(result.current.navigationDirection).toBeNull();
   act(() => {
     result.current.setMode("manual");
     result.current.setDisplayName("Edited server");
   });
   expect(result.current.navigationDirection).toBe("forward");
-  act(() => result.current.setMode("choose"));
+  act(() => {
+    result.current.setMode("choose");
+  });
   expect(result.current.navigationDirection).toBe("back");
-  act(() => result.current.setMode("manual"));
+  act(() => {
+    result.current.setMode("manual");
+  });
   rerender({ ...props, visible: false });
   expect(result.current.displayName).toBe("Edited server");
   expect(result.current.mode).toBe("manual");

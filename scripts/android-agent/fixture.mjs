@@ -11,19 +11,21 @@ const upstream = new WebSocketServer({ server: http });
 upstream.on("connection", (peer) => {
   peer.on("message", (bytes) => {
     const { id, method } = JSON.parse(bytes.toString());
-    if (id === undefined || !method) return;
+    if (id === undefined || !method) {
+      return;
+    }
     if (method === "initialize") {
       peer.send(
         JSON.stringify({
           id,
-          result: { userAgent: "codex/test", platformFamily: "unix", platformOs: "linux" },
+          result: { platformFamily: "unix", platformOs: "linux", userAgent: "codex/test" },
         }),
       );
     } else if (method === "thread/list" || method === "model/list") {
       peer.send(JSON.stringify({ id, result: { data: [], nextCursor: null } }));
     } else {
       peer.send(
-        JSON.stringify({ id, error: { code: -32601, message: "Unsupported fixture method" } }),
+        JSON.stringify({ id, error: { code: -32_601, message: "Unsupported fixture method" } }),
       );
     }
   });
@@ -45,17 +47,17 @@ function eventFrames(kind, threadId) {
   return [
     {
       method: "thread/status/changed",
-      params: { threadId, status: { type: "active", activeFlags: [] } },
+      params: { status: { activeFlags: [], type: "active" }, threadId },
     },
     {
       method: "turn/completed",
       params: {
         threadId,
         turn: {
+          error: failed ? { message: "Test failure" } : null,
           id: turnId,
           items: [],
           status: failed ? "failed" : "completed",
-          error: failed ? { message: "Test failure" } : null,
         },
       },
     },
@@ -78,7 +80,9 @@ const events = createServer((req, res) => {
   }
   const threadId = randomUUID();
   for (const frame of eventFrames(req.url.slice(1), threadId)) {
-    for (const peer of peers) peer.send(JSON.stringify(frame));
+    for (const peer of peers) {
+      peer.send(JSON.stringify(frame));
+    }
   }
   res.end(threadId);
 });

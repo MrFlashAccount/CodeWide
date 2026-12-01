@@ -64,9 +64,9 @@ export function ToolCallProtocolBlock({ block, getTransferAccess }: ToolCallProt
 }
 
 function ToolCallProtocolDetails(props: ToolCallProtocolDetailsInput) {
-  const argumentsText = boundedJsonStringify(props.block.raw.arguments ?? null);
-  const progress = Array.isArray(props.block.raw.progress)
-    ? props.block.raw.progress.filter((entry): entry is string => typeof entry === "string")
+  const argumentsText = boundedJsonStringify(props.block.raw["arguments"] ?? null);
+  const progress = Array.isArray(props.block.raw["progress"])
+    ? props.block.raw["progress"].filter((entry): entry is string => typeof entry === "string")
     : [];
   return (
     <>
@@ -88,9 +88,14 @@ function ToolCallProtocolDetails(props: ToolCallProtocolDetailsInput) {
 
 function ToolCallResultContent(props: ToolCallResultContentInput) {
   if (props.block.kind === "dynamicToolCall") {
-    const items = Array.isArray(props.block.raw.contentItems) ? props.block.raw.contentItems : [];
+    const items = Array.isArray(props.block.raw["contentItems"])
+      ? props.block.raw["contentItems"]
+      : [];
     return items.length === 0 ? (
-      <LazyJsonProtocolBody section={props.section} value={{ success: props.block.raw.success }} />
+      <LazyJsonProtocolBody
+        section={props.section}
+        value={{ success: props.block.raw["success"] }}
+      />
     ) : (
       <ToolRichContent
         items={items}
@@ -101,18 +106,21 @@ function ToolCallResultContent(props: ToolCallResultContentInput) {
       />
     );
   }
-  if (props.block.raw.error !== null && props.block.raw.error !== undefined) {
-    return <LazyJsonProtocolBody section={props.section} value={props.block.raw.error} />;
+  if (props.block.raw["error"] !== null && props.block.raw["error"] !== undefined) {
+    return <LazyJsonProtocolBody section={props.section} value={props.block.raw["error"]} />;
   }
-  const result = recordValue(props.block.raw.result);
-  const items = Array.isArray(result.content) ? result.content : [];
-  const appContext = recordValue(props.block.raw.appContext);
-  const resourceUri = typeof appContext.resourceUri === "string" ? appContext.resourceUri : null;
+  const result = recordValue(props.block.raw["result"]);
+  const items = Array.isArray(result["content"]) ? result["content"] : [];
+  const appContext = recordValue(props.block.raw["appContext"]);
+  const resourceUri =
+    typeof appContext["resourceUri"] === "string" ? appContext["resourceUri"] : null;
   return (
     <>
       {resourceUri !== null && (
         <ToolResourceLink
-          label={typeof appContext.appName === "string" ? appContext.appName : "MCP App resource"}
+          label={
+            typeof appContext["appName"] === "string" ? appContext["appName"] : "MCP App resource"
+          }
           uri={resourceUri}
         />
       )}
@@ -124,14 +132,14 @@ function ToolCallResultContent(props: ToolCallResultContentInput) {
             ? {}
             : { getTransferAccess: props.getTransferAccess })}
         />
-      ) : result.structuredContent === undefined ? (
-        <LazyJsonProtocolBody section={props.section} value={props.block.raw.result ?? null} />
+      ) : result["structuredContent"] === undefined ? (
+        <LazyJsonProtocolBody section={props.section} value={props.block.raw["result"] ?? null} />
       ) : null}
-      {result.structuredContent !== null && result.structuredContent !== undefined && (
+      {result["structuredContent"] !== null && result["structuredContent"] !== undefined && (
         <>
           <Text style={styles.controlSectionLabel}>Structured result</Text>
           <ProtocolBody
-            body={boundedJsonStringify(result.structuredContent)}
+            body={boundedJsonStringify(result["structuredContent"])}
             code
             collapsible
             expandedMaxHeight={TOOL_RESULT_MAX_HEIGHT}

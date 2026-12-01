@@ -23,7 +23,11 @@ module.exports = (request, options) => {
 };
 
 function platformPriority(extension) {
-  if (extension.includes("android")) return 0;
-  if (extension.includes("native")) return 1;
+  if (extension.includes("android")) {
+    return 0;
+  }
+  if (extension.includes("native")) {
+    return 1;
+  }
   return 2;
 }

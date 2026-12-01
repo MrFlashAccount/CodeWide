@@ -130,12 +130,13 @@ export function rpcClosedInHistory(context: QuestionConversation): boolean {
     context.entries.some(
       (entry) =>
         entry.kind === "turn" &&
-        entry.turn.id === request.params.turnId &&
+        entry.turn.id === request.params["turnId"] &&
         (entry.turn.status !== "inProgress" ||
           entry.turn.items.some(isFinalQuestionTurnMessage) ||
           projectedQuestionHistory(entry.turn).some(
             (question) =>
-              question.itemId === request.params.itemId && question.outcome.status === "answered",
+              question.itemId === request.params["itemId"] &&
+              question.outcome.status === "answered",
           )),
     )
   );

@@ -57,13 +57,13 @@ export function UserMessageContent(props: UserMessageContentProps) {
   const bodyParts = parts.filter(
     (part) =>
       !["image", "localImage", "audio", "localAudio", "mention"].includes(
-        typeof part.type === "string" ? part.type : "",
+        typeof part["type"] === "string" ? part["type"] : "",
       ),
   );
   const only = bodyParts.length === 1 ? bodyParts[0] : undefined;
-  if (attachments.length === 0 && only?.type === "text" && typeof only.text === "string") {
-    return only.text.trim() === "" ? null : (
-      <CollapsibleUserMessage partIndex={0} pending={pendingText} text={only.text} />
+  if (attachments.length === 0 && only?.["type"] === "text" && typeof only["text"] === "string") {
+    return only["text"].trim() === "" ? null : (
+      <CollapsibleUserMessage partIndex={0} pending={pendingText} text={only["text"]} />
     );
   }
   const bodyPartOccurrences = new Map<string, number>();
@@ -77,21 +77,21 @@ export function UserMessageContent(props: UserMessageContentProps) {
         />
       )}
       {bodyParts.map((part, index) => {
-        const type = typeof part.type === "string" ? part.type : "unknown";
+        const type = typeof part["type"] === "string" ? part["type"] : "unknown";
         const key = occurrenceKey(bodyPartOccurrences, userMessagePartIdentity(part, type));
-        if (type === "text" && typeof part.text === "string") {
-          return part.text.trim() === "" ? null : (
+        if (type === "text" && typeof part["text"] === "string") {
+          return part["text"].trim() === "" ? null : (
             <CollapsibleUserMessage
               key={key}
               partIndex={index}
               pending={pendingText}
-              text={part.text}
+              text={part["text"]}
             />
           );
         }
         const label =
-          type === "skill" && typeof part.name === "string"
-            ? `Skill · ${part.name}`
+          type === "skill" && typeof part["name"] === "string"
+            ? `Skill · ${part["name"]}`
             : `Attachment · ${type}`;
         return (
           <View key={key} style={styles.attachmentChip}>
@@ -129,8 +129,8 @@ export function UserMessageContent(props: UserMessageContentProps) {
 }
 
 function userMessagePartIdentity(part: Record<string, unknown>, type: string): string {
-  if (typeof part.id === "string") {
-    return `${type}:id:${part.id}`;
+  if (typeof part["id"] === "string") {
+    return `${type}:id:${part["id"]}`;
   }
   for (const field of ["text", "name", "path", "url"] as const) {
     const value = part[field];

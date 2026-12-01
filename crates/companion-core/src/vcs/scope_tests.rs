@@ -206,3 +206,49 @@ async fn a_natively_declared_uncommitted_scope_is_served_by_the_provider() -> Te
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn missing_project_can_create_a_workspace_only_with_explicit_provider_support() -> TestResult
+{
+    let fixture = Fixture::new("store", &[])?;
+    let source = fixture.workspace.join("saved-project");
+    let storage = fixture.workspace.join("destinations");
+    let support = json!({"capability":"workspace.create@1","provider":"store","displayName":"Store checkout","repositoryRoot":"@WORKSPACE@"});
+    let created = json!({"capability":"workspace.create@1","provider":"store","created":true,"repositoryRoot": storage, "cwd": storage.join("project")});
+    std::fs::write(
+        fixture.results.join("workspace.inspect.json"),
+        support.to_string(),
+    )?;
+    std::fs::write(
+        fixture.results.join("workspace.create.json"),
+        created.to_string(),
+    )?;
+    for (capabilities, can_resolve) in [
+        (vec!["workspace.create@1"], false),
+        (vec!["workspace.storedSource@1", "workspace.create@1"], true),
+    ] {
+        std::fs::write(
+            fixture.results.join("initialize.json"),
+            json!({"protocolVersion":1,"provider":"store","capabilities":capabilities}).to_string(),
+        )?;
+        let offered = fixture.service.workspace_support(&source).await?;
+        assert_eq!(
+            offered.map(|entry| entry.repository_root),
+            can_resolve.then(|| source.clone())
+        );
+        let result = fixture
+            .service
+            .create_workspace(&source, "request", &storage)
+            .await;
+        if can_resolve {
+            assert_eq!(result?.cwd, storage.join("project"));
+        } else {
+            assert!(matches!(result, Err(VcsError::UnsupportedWorkspace(_))));
+        }
+    }
+    assert!(matches!(
+        fixture.service.changes(&source, VcsScope::Branch).await,
+        Err(VcsError::UnsupportedWorkspace(_))
+    ));
+    Ok(())
+}

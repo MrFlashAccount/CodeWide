@@ -92,8 +92,12 @@ async function addComment(
   fireEvent.press(view.getByText(trigger));
   fireEvent.changeText(view.getByPlaceholderText("What should change here?"), body);
   fireEvent.press(view.getByLabelText("Save review comment"));
-  await waitFor(() => expect(attach).toHaveBeenCalledTimes(previousAttachmentCount + 1));
-  await waitFor(() => expect(view.queryByPlaceholderText("What should change here?")).toBeNull());
+  await waitFor(() => {
+    expect(attach).toHaveBeenCalledTimes(previousAttachmentCount + 1);
+  });
+  await waitFor(() => {
+    expect(view.queryByPlaceholderText("What should change here?")).toBeNull();
+  });
 }
 
 beforeEach(() => {
@@ -108,11 +112,15 @@ it("edits one comment and republishes the aggregate review without moving its an
   fireEvent.press(view.getByLabelText("Show 1 review comments"));
   fireEvent.press(view.getByLabelText("Edit review comment 1"));
 
-  expect(view.getByPlaceholderText("What should change here?").props.value).toBe("Original note");
+  expect(view.getByPlaceholderText("What should change here?").props["value"]).toBe(
+    "Original note",
+  );
   fireEvent.changeText(view.getByPlaceholderText("What should change here?"), "Updated note");
   fireEvent.press(view.getByLabelText("Save review comment"));
 
-  await waitFor(() => expect(attach).toHaveBeenCalledTimes(2));
+  await waitFor(() => {
+    expect(attach).toHaveBeenCalledTimes(2);
+  });
   const updatedMarkdown = attach.mock.calls[1]?.[0];
   expect(updatedMarkdown).toContain("Updated note");
   expect(updatedMarkdown).not.toContain("Original note");
@@ -130,7 +138,9 @@ it("deletes one comment and republishes the aggregate review with the survivor",
     invokeAppDialogAction("Delete");
   });
 
-  await waitFor(() => expect(attach).toHaveBeenCalledTimes(3));
+  await waitFor(() => {
+    expect(attach).toHaveBeenCalledTimes(3);
+  });
   const updatedMarkdown = attach.mock.calls[2]?.[0];
   expect(updatedMarkdown).toContain("comments: 1");
   expect(updatedMarkdown).toContain("Keep this note");
@@ -148,7 +158,9 @@ it("deletes the last comment by removing its aggregate review attachment", async
     invokeAppDialogAction("Delete");
   });
 
-  await waitFor(() => expect(removeAttachment).toHaveBeenCalledWith("content-review-attachment"));
+  await waitFor(() => {
+    expect(removeAttachment).toHaveBeenCalledWith("content-review-attachment");
+  });
   expect(attach).toHaveBeenCalledTimes(1);
   expect(view.queryByLabelText("Show 1 review comments")).toBeNull();
   expect(view.queryByLabelText("Hide 1 review comments")).toBeNull();

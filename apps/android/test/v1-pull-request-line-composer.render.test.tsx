@@ -34,7 +34,7 @@ jest.mock("react-native-enriched-markdown", () => {
     ) {
       React.useImperativeHandle(ref, () => ({
         focus: jest.fn(),
-        getMarkdown: async () => Promise.resolve(""),
+        getMarkdown: async () => "",
         setSelection: jest.fn(),
         setValue: jest.fn(),
       }));
@@ -200,7 +200,9 @@ function companion() {
 }
 
 function capabilities(): PullRequestDetailWorkspaceCapabilities {
-  const unused = async (): Promise<never> => Promise.reject(new Error("not part of this test"));
+  const unused = async (): Promise<never> => {
+    throw new Error("not part of this test");
+  };
   return {
     createComment: unused,
     ensureReviewChat: unused,
@@ -218,7 +220,7 @@ function capabilities(): PullRequestDetailWorkspaceCapabilities {
 
 /** The retained voice controller as the composer sees it; nothing records in this test. */
 function voiceRuntime(): AppVoiceInputRuntime {
-  const resolved = async () => Promise.resolve();
+  const resolved = async () => {};
   return {
     controller: {
       activeCaptureScope: () => null,
@@ -280,7 +282,7 @@ async function renderChanges(
             navigation={{
               back: () => undefined,
               closeChanges: () => undefined,
-              deferReviewChatScenario: async () => Promise.resolve(null),
+              deferReviewChatScenario: async () => null,
               openChanges: () => undefined,
               openReviewChat: () => undefined,
               openThread: () => undefined,
@@ -296,7 +298,12 @@ async function renderChanges(
       </AppNoticeProvider>
     </SafeAreaProvider>,
   );
-  mounted.push({ clear: () => server.forge.queryClient.clear(), unmount: view.unmount });
+  mounted.push({
+    clear: () => {
+      server.forge.queryClient.clear();
+    },
+    unmount: view.unmount,
+  });
   await view.findByTestId("pull-request-diff");
   await act(async () => {
     latestWebViewProps?.onMessage?.({
@@ -375,8 +382,8 @@ async function tapLine(
 function typeComment(view: ReturnType<typeof render>, text: string): void {
   const editor = within(view.getByTestId("review-line-composer")).getByTestId("native-editor");
   act(() => {
-    editor.props.onChangeText(text);
-    editor.props.onChangeMarkdown(text);
+    editor.props["onChangeText"](text);
+    editor.props["onChangeMarkdown"](text);
   });
 }
 
@@ -595,7 +602,7 @@ it("closes at once on send and shows the PR draft while it is saved", async () =
   const toggle = view.getByTestId("pr-file-drafts-toggle");
   expect(toggle).toHaveTextContent("▸ 1 draft in this file");
   fireEvent.press(toggle);
-  const draftId = String(server.puts[0]?.params.draft.id);
+  const draftId = String(server.puts[0]?.params.draft["id"]);
   expect(view.getByTestId(`review-draft-put-${draftId}`)).toHaveTextContent(/Rename this call/u);
 
   await act(async () => {
@@ -619,20 +626,22 @@ it("edits a saved inline PR draft with its original anchor, identity and version
   await tapLine();
   typeComment(view, "Original");
   fireEvent.press(view.getByTestId("review-comment-send"));
-  await waitFor(() => expect(server.puts).toHaveLength(1));
+  await waitFor(() => {
+    expect(server.puts).toHaveLength(1);
+  });
   await act(async () => {
     server.puts[0]?.resolve();
     await Promise.resolve();
   });
-  await waitFor(() =>
-    expect(inlineComments()[0]).toMatchObject({ editable: true, state: "saved" }),
-  );
+  await waitFor(() => {
+    expect(inlineComments()[0]).toMatchObject({ editable: true, state: "saved" });
+  });
   const original = server.puts[0]?.params.draft;
   await act(async () => {
     latestWebViewProps?.onMessage?.({
       nativeEvent: {
         data: JSON.stringify({
-          id: original?.id,
+          id: original?.["id"],
           requestId: documentRequestId(),
           type: "commentTap",
           version: 1,
@@ -645,7 +654,9 @@ it("edits a saved inline PR draft with its original anchor, identity and version
   expect(view.queryByLabelText("Start linked review chat")).toBeNull();
   typeComment(view, "Edited in place");
   fireEvent.press(view.getByTestId("review-comment-send"));
-  await waitFor(() => expect(server.puts).toHaveLength(2));
+  await waitFor(() => {
+    expect(server.puts).toHaveLength(2);
+  });
   expect(server.puts[1]?.params).toMatchObject({
     draft: { ...original, body: "Edited in place" },
     expectedVersion: 1,
@@ -661,7 +672,7 @@ it("shows the companion's reason on a refused draft and Edit reopens the docked 
   await waitFor(() => {
     expect(server.puts).toHaveLength(1);
   });
-  const draftId = String(server.puts[0]?.params.draft.id);
+  const draftId = String(server.puts[0]?.params.draft["id"]);
 
   await act(async () => {
     server.puts[0]?.reject(new RpcResponseError(-32_088, "The line is outside the diff"));

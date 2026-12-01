@@ -21,7 +21,7 @@ it("seeds the native unread last row at its top rather than its bottom", () => {
   const lastIndex = rows.length - 1;
   const topInset = 62;
   const request = new TimelineResponseStart("initialUnread", "turn");
-  const height = (item: (typeof rows)[number]) => (item.id === lastIndex ? 1_200 : 100);
+  const height = (item: (typeof rows)[number]) => (item.id === lastIndex ? 1200 : 100);
   const view = render(
     <LegendList
       contentContainerStyle={{ paddingTop: topInset }}
@@ -39,7 +39,7 @@ it("seeds the native unread last row at its top rather than its bottom", () => {
     />,
   );
   const responseTop = lastIndex * 100 + topInset;
-  const nativeOffset = view.getByTestId("native-offset-scroll").props.contentOffset.y;
+  const nativeOffset = view.getByTestId("native-offset-scroll").props["contentOffset"].y;
   // Native contentOffset is the mount seed. A numeric last index would show the answer's end.
   expect(responseTop - nativeOffset).toBe(topInset);
   view.unmount();
@@ -73,7 +73,7 @@ it.each(["tail", "unread"] as const)(
     fireEvent(view.getByTestId("native-offset-scroll"), "layout", {
       nativeEvent: { layout: { height: 360, width: 420, x: 0, y: 0 } },
     });
-    const initialOffset = view.getByTestId("native-offset-scroll").props.contentOffset;
+    const initialOffset = view.getByTestId("native-offset-scroll").props["contentOffset"];
     expect(initialOffset.y).toBeGreaterThan(0);
     act(() => {
       void ref.current?.scrollToEnd({ animated: false });
@@ -85,7 +85,7 @@ it.each(["tail", "unread"] as const)(
 
     // This is a native protocol contract: removing this prop sends null, and Android
     // ReactScrollView.setContentOffset(null) explicitly executes scrollTo(0, 0).
-    expect(view.getByTestId("native-offset-scroll").props.contentOffset).toEqual(initialOffset);
+    expect(view.getByTestId("native-offset-scroll").props["contentOffset"]).toEqual(initialOffset);
     view.unmount();
   },
 );

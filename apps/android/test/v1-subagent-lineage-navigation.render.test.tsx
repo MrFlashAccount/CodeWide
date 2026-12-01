@@ -95,14 +95,14 @@ it("restores an offscreen nested selection before returning accessibility focus"
   });
   const nestedRow = view
     .UNSAFE_getAllByType(SubagentRow)
-    .find((row) => row.props.summary.remoteThreadId === "nested");
-  if (nestedRow === undefined || typeof nestedRow.props.focusRef !== "function") {
+    .find((row) => row.props["summary"].remoteThreadId === "nested");
+  if (nestedRow === undefined || typeof nestedRow.props["focusRef"] !== "function") {
     throw new Error("Expected the restored native row ref callback");
   }
   // React Test Renderer does not materialize host refs; invoking the real row callback models
   // the native host mount that follows LegendList's offscreen scroll.
   act(() => {
-    nestedRow.props.focusRef(42);
+    nestedRow.props["focusRef"](42);
   });
   expect(focus).toHaveBeenCalledTimes(1);
   expect(legendListScrollToIndex.mock.invocationCallOrder[0]).toBeLessThan(
@@ -165,7 +165,7 @@ it("visibly ends known lineage around unknown rows without inventing ancestry", 
   expect(view.getAllByTestId("subagent-lineage-boundary")).toHaveLength(2);
   expect(view.queryByText("Lineage unavailable")).toBeNull();
   expect(
-    view.UNSAFE_getAllByType(SubagentRow).map((row) => row.props.summary.remoteThreadId),
+    view.UNSAFE_getAllByType(SubagentRow).map((row) => row.props["summary"].remoteThreadId),
   ).toEqual(["known-before", "unknown", "known-after"]);
   expect(view.getByLabelText("Open subagent Unknown, lineage unavailable")).toBeVisible();
 });

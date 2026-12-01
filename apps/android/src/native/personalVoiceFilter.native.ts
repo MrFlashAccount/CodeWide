@@ -18,7 +18,7 @@ type PersonalVoiceFilterBridge = {
 const FILTER_DECISION_EVENT = "CodeWidePersonalVoiceFilterDecision";
 
 function bridgeOrNull(): PersonalVoiceFilterBridge | null {
-  const candidate: unknown = NativeModules.CodeWidePersonalVoiceFilter;
+  const candidate: unknown = NativeModules["CodeWidePersonalVoiceFilter"];
   if (candidate === null || typeof candidate !== "object") {
     return null;
   }

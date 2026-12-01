@@ -62,7 +62,9 @@ jest.mock("@expo/ui/jetpack-compose", () => {
       }),
       [],
     );
-    if (!visible) return null;
+    if (!visible) {
+      return null;
+    }
     return (
       <View testID="native-sheet">
         {children}
@@ -86,12 +88,12 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 
 function server(id: string, title: string, account: string) {
   return {
-    id,
-    title,
+    content: <Text>{account}</Text>,
     description: "Connected",
+    id,
     leading: <Text>{`${title} avatar`}</Text>,
     statusIcon: <Text>{`${title} status`}</Text>,
-    content: <Text>{account}</Text>,
+    title,
   };
 }
 
@@ -289,31 +291,31 @@ afterEach(() => {
 });
 
 it.each([
-  { rtl: false, back: "Back to settings", childEdge: 40, parentEdge: -20 },
-  { rtl: false, back: "Android Back", childEdge: 40, parentEdge: -20 },
-  { rtl: true, back: "Back to settings", childEdge: -40, parentEdge: 20 },
-  { rtl: true, back: "Android Back", childEdge: -40, parentEdge: 20 },
+  { back: "Back to settings", childEdge: 40, parentEdge: -20, rtl: false },
+  { back: "Android Back", childEdge: 40, parentEdge: -20, rtl: false },
+  { back: "Back to settings", childEdge: -40, parentEdge: 20, rtl: true },
+  { back: "Android Back", childEdge: -40, parentEdge: 20, rtl: true },
 ])(
   "uses pop for $back (RTL=$rtl) while keeping the native sheet open",
-  ({ rtl, back, childEdge, parentEdge }) => {
+  ({ back, childEdge, parentEdge, rtl }) => {
     I18nManager.isRTL = rtl;
     const props = setup();
     const view = render(<SettingsSheet {...props} />);
     for (let visit = 0; visit < 3; visit += 1) {
-      const parentExit = view.getByTestId("sheet-page:overview").props.exiting;
+      const parentExit = view.getByTestId("sheet-page:overview").props["exiting"];
       fireEvent.press(view.getByLabelText("Advanced"));
-      const childExit = view.getByTestId("sheet-page:advanced").props.exiting;
+      const childExit = view.getByTestId("sheet-page:advanced").props["exiting"];
       const departingParent = parentExit({ windowWidth: 1000 });
       expect(departingParent.initialValues.transform).toEqual([{ translateX: 0 }]);
       expect(departingParent.animations.transform).toEqual([{ translateX: parentEdge }]);
-      const push = view.getByTestId("sheet-page:advanced").props.entering({ windowWidth: 1000 });
+      const push = view.getByTestId("sheet-page:advanced").props["entering"]({ windowWidth: 1000 });
       expect(push.initialValues.transform).toEqual([{ translateX: childEdge }]);
       expect(push.animations.transform).toEqual([{ translateX: 0 }]);
       fireEvent.press(view.getByLabelText(back));
       const departingChild = childExit({ windowWidth: 1000 });
       expect(departingChild.initialValues.transform).toEqual([{ translateX: 0 }]);
       expect(departingChild.animations.transform).toEqual([{ translateX: childEdge }]);
-      const pop = view.getByTestId("sheet-page:overview").props.entering({ windowWidth: 1000 });
+      const pop = view.getByTestId("sheet-page:overview").props["entering"]({ windowWidth: 1000 });
       expect(pop.initialValues.transform).toEqual([{ translateX: parentEdge }]);
       expect(pop.animations.transform).toEqual([{ translateX: 0 }]);
       expect(view.getByTestId("native-sheet")).toBeTruthy();
@@ -323,15 +325,15 @@ it.each([
 );
 
 it("opens agent notifications and restores each selection after disabling notifications and reopening the sheet", async () => {
-  let saved = { enabled: true, answer: "silent", input: "system", failure: "system" };
-  NativeModules.CodeWideAgentNotificationSettings = {
+  let saved = { answer: "silent", enabled: true, failure: "system", input: "system" };
+  NativeModules["CodeWideAgentNotificationSettings"] = {
     read: async () => saved,
-    setMode: async (event: "answer" | "input" | "failure", mode: string) => {
-      saved = { ...saved, [event]: mode };
-      return saved;
-    },
     setEnabled: async (enabled: boolean) => {
       saved = { ...saved, enabled };
+      return saved;
+    },
+    setMode: async (event: "answer" | "input" | "failure", mode: string) => {
+      saved = { ...saved, [event]: mode };
       return saved;
     },
   };
@@ -366,6 +368,6 @@ it("opens agent notifications and restores each selection after disabling notifi
     expect(view.getByLabelText("Answer ready, Silent")).toBeEnabled();
     expect(view.getByLabelText("Needs your input, Android default")).toBeEnabled();
   } finally {
-    delete NativeModules.CodeWideAgentNotificationSettings;
+    delete NativeModules["CodeWideAgentNotificationSettings"];
   }
 });

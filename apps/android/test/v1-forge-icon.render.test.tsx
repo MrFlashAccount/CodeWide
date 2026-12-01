@@ -32,17 +32,17 @@ it("shows a raster image untinted from its data uri at the requested size", () =
   );
   expect(view.getByTestId("forge-icon-image", hidden)).toBeTruthy();
   const image = view.UNSAFE_getByType(Image);
-  expect(image.props.source).toEqual({ uri: `data:image/png;base64,${PNG}` });
-  expect(image.props.resizeMode).toBe("contain");
-  expect(image.props.style).toEqual({ height: 18, width: 18 });
-  expect(image.props.tintColor).toBeUndefined();
+  expect(image.props["source"]).toEqual({ uri: `data:image/png;base64,${PNG}` });
+  expect(image.props["resizeMode"]).toBe("contain");
+  expect(image.props["style"]).toEqual({ height: 18, width: 18 });
+  expect(image.props["tintColor"]).toBeUndefined();
 });
 
 it("shows the neutral icon without a provider icon and stays decorative", () => {
   const view = render(<ForgeIcon icon={null} size={16} />);
   const slot = view.getByTestId("forge-icon-generic", hidden);
-  expect(slot.props.accessibilityElementsHidden).toBe(true);
-  expect(slot.props.importantForAccessibility).toBe("no-hide-descendants");
+  expect(slot.props["accessibilityElementsHidden"]).toBe(true);
+  expect(slot.props["importantForAccessibility"]).toBe("no-hide-descendants");
   expect(view.getByText("git-pull-request-outline", hidden)).toBeTruthy();
   expect(view.UNSAFE_queryByType(Image)).toBeNull();
 });

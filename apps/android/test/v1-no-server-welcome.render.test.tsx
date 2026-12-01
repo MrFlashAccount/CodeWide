@@ -34,9 +34,9 @@ it("shows welcome only after the saved server collection has hydrated empty", ()
   expect(isNoServerWorkspace({ ...runtime, ready: true })).toBe(true);
   profiles.collection.insert({
     displayName: "Home",
-    iconId: "desktop",
     enabled: true,
     endpoint: "https://example.com",
+    iconId: "desktop",
     id: "home",
     sortOrder: 0,
     tlsPinSha256: "",

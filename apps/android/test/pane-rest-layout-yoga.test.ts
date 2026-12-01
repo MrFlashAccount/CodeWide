@@ -38,33 +38,59 @@ type BoxStyle = {
 };
 
 function inset(value: Dimension): number | `${number}%` {
-  if (value === "auto") throw new Error("An edge cannot be auto");
+  if (value === "auto") {
+    throw new Error("An edge cannot be auto");
+  }
   return value;
 }
 
 function bound(value: Dimension): number | `${number}%` {
-  if (value === "auto") throw new Error("A width bound cannot be auto");
+  if (value === "auto") {
+    throw new Error("A width bound cannot be auto");
+  }
   return value;
 }
 
 function box(config: Config, style: BoxStyle, children: readonly Node[] = []): Node {
   const node = Yoga.Node.create(config);
-  if (style.flexDirection === "row") node.setFlexDirection(FlexDirection.Row);
+  if (style.flexDirection === "row") {
+    node.setFlexDirection(FlexDirection.Row);
+  }
   if (style.position !== undefined) {
     node.setPositionType(
       style.position === "absolute" ? PositionType.Absolute : PositionType.Relative,
     );
   }
-  if (style.flexGrow !== undefined) node.setFlexGrow(style.flexGrow);
-  if (style.flexShrink !== undefined) node.setFlexShrink(style.flexShrink);
-  if (style.flexBasis !== undefined) node.setFlexBasis(style.flexBasis);
-  if (style.width !== undefined) node.setWidth(style.width);
-  if (style.minWidth !== undefined) node.setMinWidth(bound(style.minWidth));
-  if (style.maxWidth !== undefined) node.setMaxWidth(bound(style.maxWidth));
-  if (style.left !== undefined) node.setPosition(Edge.Left, inset(style.left));
-  if (style.top !== undefined) node.setPosition(Edge.Top, style.top);
-  if (style.bottom !== undefined) node.setPosition(Edge.Bottom, style.bottom);
-  for (const [index, child] of children.entries()) node.insertChild(child, index);
+  if (style.flexGrow !== undefined) {
+    node.setFlexGrow(style.flexGrow);
+  }
+  if (style.flexShrink !== undefined) {
+    node.setFlexShrink(style.flexShrink);
+  }
+  if (style.flexBasis !== undefined) {
+    node.setFlexBasis(style.flexBasis);
+  }
+  if (style.width !== undefined) {
+    node.setWidth(style.width);
+  }
+  if (style.minWidth !== undefined) {
+    node.setMinWidth(bound(style.minWidth));
+  }
+  if (style.maxWidth !== undefined) {
+    node.setMaxWidth(bound(style.maxWidth));
+  }
+  if (style.left !== undefined) {
+    node.setPosition(Edge.Left, inset(style.left));
+  }
+  if (style.top !== undefined) {
+    node.setPosition(Edge.Top, style.top);
+  }
+  if (style.bottom !== undefined) {
+    node.setPosition(Edge.Bottom, style.bottom);
+  }
+  for (const [index, child] of children.entries()) {
+    node.insertChild(child, index);
+  }
   return node;
 }
 

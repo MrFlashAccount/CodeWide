@@ -79,65 +79,65 @@ type CandidateManifest = {
 function readCandidateManifest(value: unknown): CandidateManifest {
   if (
     !isRecord(value) ||
-    typeof value.generatedAt !== "string" ||
-    Number.isNaN(Date.parse(value.generatedAt)) ||
-    typeof value.revision !== "string" ||
-    !isRecord(value.ota)
+    typeof value["generatedAt"] !== "string" ||
+    Number.isNaN(Date.parse(value["generatedAt"])) ||
+    typeof value["revision"] !== "string" ||
+    !isRecord(value["ota"])
   ) {
     throw new Error("Candidate manifest is invalid");
   }
-  const artifacts = value.artifacts;
+  const artifacts = value["artifacts"];
   const artifact = Array.isArray(artifacts) ? artifacts[0] : undefined;
   if (
     !isRecord(artifact) ||
-    typeof artifact.applicationId !== "string" ||
-    typeof artifact.architecture !== "string" ||
-    typeof artifact.checksumFile !== "string" ||
-    typeof artifact.file !== "string" ||
-    typeof artifact.kind !== "string" ||
-    typeof artifact.publishedAt !== "string" ||
-    Number.isNaN(Date.parse(artifact.publishedAt)) ||
-    typeof artifact.sha256 !== "string" ||
-    typeof artifact.size !== "number" ||
-    typeof artifact.versionCode !== "number" ||
-    typeof artifact.versionName !== "string"
+    typeof artifact["applicationId"] !== "string" ||
+    typeof artifact["architecture"] !== "string" ||
+    typeof artifact["checksumFile"] !== "string" ||
+    typeof artifact["file"] !== "string" ||
+    typeof artifact["kind"] !== "string" ||
+    typeof artifact["publishedAt"] !== "string" ||
+    Number.isNaN(Date.parse(artifact["publishedAt"])) ||
+    typeof artifact["sha256"] !== "string" ||
+    typeof artifact["size"] !== "number" ||
+    typeof artifact["versionCode"] !== "number" ||
+    typeof artifact["versionName"] !== "string"
   ) {
     throw new Error("Candidate APK descriptor is invalid");
   }
-  const expectedFile = `CodeWide-Preview-${artifact.versionCode}.apk`;
-  if (artifact.file !== expectedFile || artifact.checksumFile !== `${expectedFile}.sha256`) {
+  const expectedFile = `CodeWide-Preview-${artifact["versionCode"]}.apk`;
+  if (artifact["file"] !== expectedFile || artifact["checksumFile"] !== `${expectedFile}.sha256`) {
     throw new Error("Candidate APK filename must contain its versionCode");
   }
-  const ota = value.ota;
+  const ota = value["ota"];
   if (
-    typeof ota.createdAt !== "string" ||
-    typeof ota.runtimeVersion !== "string" ||
-    typeof ota.updateId !== "string" ||
-    typeof ota.updateUrl !== "string"
+    typeof ota["createdAt"] !== "string" ||
+    typeof ota["runtimeVersion"] !== "string" ||
+    typeof ota["updateId"] !== "string" ||
+    typeof ota["updateUrl"] !== "string"
   ) {
     throw new Error("Candidate OTA descriptor is invalid");
   }
   return {
     artifact: {
-      applicationId: artifact.applicationId,
-      architecture: artifact.architecture,
-      checksumFile: artifact.checksumFile,
-      file: artifact.file,
-      kind: artifact.kind,
-      publishedAt: artifact.publishedAt,
-      sha256: artifact.sha256,
-      size: artifact.size,
-      versionCode: artifact.versionCode,
-      versionName: artifact.versionName,
+      applicationId: artifact["applicationId"],
+      architecture: artifact["architecture"],
+      checksumFile: artifact["checksumFile"],
+      file: artifact["file"],
+      kind: artifact["kind"],
+      publishedAt: artifact["publishedAt"],
+      sha256: artifact["sha256"],
+      size: artifact["size"],
+      versionCode: artifact["versionCode"],
+      versionName: artifact["versionName"],
     },
-    generatedAt: value.generatedAt,
+    generatedAt: value["generatedAt"],
     ota: {
-      createdAt: ota.createdAt,
-      runtimeVersion: ota.runtimeVersion,
-      updateId: ota.updateId,
-      updateUrl: ota.updateUrl,
+      createdAt: ota["createdAt"],
+      runtimeVersion: ota["runtimeVersion"],
+      updateId: ota["updateId"],
+      updateUrl: ota["updateUrl"],
     },
-    revision: value.revision,
+    revision: value["revision"],
   };
 }
 
@@ -154,16 +154,24 @@ function parseArguments(values: readonly string[]): {
   for (let index = 0; index < values.length; index += 1) {
     const argument = values[index];
     const value = values[index + 1];
-    if (argument === "--manifest") manifestPath = value;
-    else if (argument === "--public-url") publicUrl = value;
-    else throw new Error(`Unknown candidate verification argument: ${argument ?? ""}`);
-    if (value === undefined) throw new Error(`${argument ?? "argument"} requires a value`);
+    if (argument === "--manifest") {
+      manifestPath = value;
+    } else if (argument === "--public-url") {
+      publicUrl = value;
+    } else {
+      throw new Error(`Unknown candidate verification argument: ${argument ?? ""}`);
+    }
+    if (value === undefined) {
+      throw new Error(`${argument ?? "argument"} requires a value`);
+    }
     index += 1;
   }
   if (manifestPath === undefined || publicUrl === undefined) {
     throw new Error("Usage: verify-release-candidate.ts --manifest PATH --public-url HTTPS_URL");
   }
   const url = new URL(publicUrl);
-  if (url.protocol !== "https:") throw new Error(`Unsafe candidate public URL: ${publicUrl}`);
+  if (url.protocol !== "https:") {
+    throw new Error(`Unsafe candidate public URL: ${publicUrl}`);
+  }
   return { manifestPath: resolve(manifestPath), publicUrl: url.toString() };
 }

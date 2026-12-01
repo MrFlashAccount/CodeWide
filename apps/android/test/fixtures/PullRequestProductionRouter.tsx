@@ -50,11 +50,11 @@ function PullRequestsCatalog(): React.JSX.Element {
 }
 
 export const linkServer = {
-  id: "server",
-  enabled: true,
-  state: "live",
   displayName: "Fixture server",
+  enabled: true,
   iconId: "desktop",
+  id: "server",
+  state: "live",
 } as const;
 export const prLink = "https://forge.test/octo/repo/7";
 
@@ -77,11 +77,19 @@ function CanonicalThread(): React.JSX.Element {
 const routeOverrides = {
   _layout: RootLayout,
   "(workspace)/_layout": StackLayout,
-  "(workspace)/openpr": SharedPullRequest,
   "(workspace)/(tabs)/_layout": {
     default: WorkspaceTabsRouteLayout,
     unstable_settings: { initialRouteName: "(threads)" },
   },
+  "(workspace)/(tabs)/(pull-requests)/_layout": {
+    default: PullRequestsWorkspaceRouteLayout,
+    unstable_settings: { anchor: "pulls/index", initialRouteName: "pulls/index" },
+  },
+  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/changes":
+    V1PullRequestChangesDestination,
+  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/index":
+    V1PullRequestDetailsDestination,
+  "(workspace)/(tabs)/(pull-requests)/pulls/index": PullRequestsCatalog,
   "(workspace)/(tabs)/(threads)/_layout": {
     default: StackLayout,
     unstable_settings: { anchor: "(lists)", initialRouteName: "(lists)" },
@@ -93,15 +101,7 @@ const routeOverrides = {
   "(workspace)/(tabs)/(threads)/(lists)/index": ThreadsCatalog,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/_layout": StackLayout,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/index": CanonicalThread,
-  "(workspace)/(tabs)/(pull-requests)/_layout": {
-    default: PullRequestsWorkspaceRouteLayout,
-    unstable_settings: { anchor: "pulls/index", initialRouteName: "pulls/index" },
-  },
-  "(workspace)/(tabs)/(pull-requests)/pulls/index": PullRequestsCatalog,
-  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/index":
-    V1PullRequestDetailsDestination,
-  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/changes":
-    V1PullRequestChangesDestination,
+  "(workspace)/openpr": SharedPullRequest,
 };
 
 /** Renders the real retained-tabs and Pull request layout chain for interaction regressions. */

@@ -18,42 +18,30 @@ let script;
 before(async () => {
   const bundle = await build({
     absWorkingDir: androidRoot,
-    entryPoints: ["test/fixtures/pullRequestPreview.tsx"],
     alias: { "react-native": "react-native-web" },
-    resolveExtensions: [
-      ".web.tsx",
-      ".web.ts",
-      ".web.jsx",
-      ".web.js",
-      ".tsx",
-      ".ts",
-      ".jsx",
-      ".js",
-      ".json",
-    ],
-    mainFields: ["browser", "module", "main"],
-    conditions: ["browser", "import", "default"],
     bundle: true,
+    conditions: ["browser", "import", "default"],
     define: {
-      "process.env.NODE_ENV": '"production"',
       __DEV__: "false",
       global: "globalThis",
       "process.env.EXPO_OS": '"web"',
+      "process.env.NODE_ENV": '"production"',
     },
+    entryPoints: ["test/fixtures/pullRequestPreview.tsx"],
     format: "iife",
     jsx: "automatic",
-    loader: { ".ttf": "dataurl", ".png": "dataurl", ".xml": "text", ".html": "text", ".js": "jsx" },
-    platform: "browser",
-    write: false,
+    loader: { ".html": "text", ".js": "jsx", ".png": "dataurl", ".ttf": "dataurl", ".xml": "text" },
     logLevel: "error",
+    mainFields: ["browser", "module", "main"],
+    platform: "browser",
     plugins: [
       {
         name: "web-preview-boundaries",
         setup(builder) {
           // Expo Font's server-rendering context is unused in a browser preview.
           builder.onResolve({ filter: /^node:async_hooks$/ }, () => ({
-            path: "async_hooks",
             namespace: "stub",
+            path: "async_hooks",
           }));
           builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
             contents:
@@ -76,6 +64,18 @@ before(async () => {
         },
       },
     ],
+    resolveExtensions: [
+      ".web.tsx",
+      ".web.ts",
+      ".web.jsx",
+      ".web.js",
+      ".tsx",
+      ".ts",
+      ".jsx",
+      ".js",
+      ".json",
+    ],
+    write: false,
   });
   script = bundle.outputFiles[0].text;
   browser = await chromium.launch({ headless: true });
@@ -98,7 +98,7 @@ async function open(scenario, width, height = 780) {
     window.process = { env: { EXPO_OS: "web", NODE_ENV: "production" } };
     // about:blank is not a secure context, so the page lacks crypto.randomUUID.
     crypto.randomUUID ??= () =>
-      "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+      "10000000-1000-4000-8000-100000000000".replaceAll(/[018]/g, (c) =>
         (
           Number(c) ^
           (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))
@@ -193,7 +193,7 @@ test("the welcome action opens the server-declared provider tray", async () => {
 test("a stale head writes once and reports the error above the PR", async () => {
   const { errors, page } = await open("pr", 360);
   try {
-    const menu = page.getByRole("button", { name: "Pull request menu", exact: true });
+    const menu = page.getByRole("button", { exact: true, name: "Pull request menu" });
     await menu.waitFor();
     assert.equal(await page.getByText("Update branch", { exact: true }).count(), 0);
     await menu.click();
@@ -246,9 +246,9 @@ for (const scenario of [
       const expected = {
         "checks-unavailable": "No Arc CI token",
         "companion-old": "Update the companion",
-        "onboarding-failed": "did not finish",
         conflict: "Conflicts with main",
         offline: "Offline · last updated",
+        "onboarding-failed": "did not finish",
       }[scenario];
       if (scenario === "onboarding-failed") {
         await openGithubProvider(page);

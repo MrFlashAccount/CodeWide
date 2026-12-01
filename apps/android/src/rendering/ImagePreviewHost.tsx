@@ -126,14 +126,18 @@ export function ImagePreviewHost({ children }: { children: ReactNode }) {
       return () => {
         const current = registryRef.current.get(groupId);
         current?.delete(item.id);
-        if (current?.size === 0) registryRef.current.delete(groupId);
+        if (current?.size === 0) {
+          registryRef.current.delete(groupId);
+        }
       };
     },
     registerAnnotationHandler(handler) {
       const registration = handler;
       annotationRegistrationRef.current = registration;
       return () => {
-        if (annotationRegistrationRef.current !== registration) return;
+        if (annotationRegistrationRef.current !== registration) {
+          return;
+        }
         annotationRegistrationRef.current = null;
       };
     },
@@ -176,14 +180,18 @@ function ImagePreviewSession({
   useEffect(() => {
     const releases = initialSession.items.map((item) => retainCachedAttachment(item.source.uri));
     return () => {
-      for (const release of releases) release();
+      for (const release of releases) {
+        release();
+      }
     };
   }, [initialSession]);
   const [preparingAnnotation, setPreparingAnnotation] = useState(false);
   const requestAnnotation = useEvent(() => {
     const annotationHandler = getAnnotationHandler();
     const item = session.items[session.index];
-    if (annotationHandler === null || item === undefined || preparingAnnotation) return;
+    if (annotationHandler === null || item === undefined || preparingAnnotation) {
+      return;
+    }
     setPreparingAnnotation(true);
     annotatePreviewImage(item, annotationHandler, onClose).then(
       () => {
@@ -249,7 +257,9 @@ export function useRegisterImagePreviewItem(groupId: string | null, item: ImageP
   const { register } = useContext(ImagePreviewContext);
   const headersKey = JSON.stringify(item.source.headers ?? {});
   const registerCurrentItem = useEvent(() => {
-    if (groupId === null) return undefined;
+    if (groupId === null) {
+      return undefined;
+    }
     return register(groupId, item);
   });
   useEffect(
@@ -295,7 +305,9 @@ function ImageViewer({
   const [pinMode, setPinMode] = useState(false);
   const chrome = useMediaChrome();
   const item = session.items[session.index];
-  if (item === undefined) return null;
+  if (item === undefined) {
+    return null;
+  }
   const imageActions: ActionMenuItem[] = [
     ...(item.download === null || item.download === undefined
       ? []

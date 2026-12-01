@@ -89,20 +89,30 @@ export function projectUserMessageAttachments(
       );
       continue;
     }
-    if (part.type === "localAudio" && typeof part.path === "string" && part.path.length > 0) {
+    if (
+      part["type"] === "localAudio" &&
+      typeof part["path"] === "string" &&
+      part["path"].length > 0
+    ) {
       push(
-        { kind: "audio", name: basename(part.path), source: { path: part.path, type: "path" } },
+        {
+          kind: "audio",
+          name: basename(part["path"]),
+          source: { path: part["path"], type: "path" },
+        },
         part,
       );
       continue;
     }
-    if (part.type === "mention" && typeof part.path === "string" && part.path.length > 0) {
+    if (part["type"] === "mention" && typeof part["path"] === "string" && part["path"].length > 0) {
       push(
         {
-          kind: fileMediaKind(part.path) ?? "file",
+          kind: fileMediaKind(part["path"]) ?? "file",
           name:
-            typeof part.name === "string" && part.name.length > 0 ? part.name : basename(part.path),
-          source: { path: part.path, type: "path" },
+            typeof part["name"] === "string" && part["name"].length > 0
+              ? part["name"]
+              : basename(part["path"]),
+          source: { path: part["path"], type: "path" },
         },
         part,
       );
@@ -132,10 +142,10 @@ function visitProjectedAttachments(value: unknown, visit: VisitAttachment): void
   if (projection === null) {
     return;
   }
-  if (projection.version !== 1 || !Array.isArray(projection.items)) {
+  if (projection["version"] !== 1 || !Array.isArray(projection["items"])) {
     return;
   }
-  for (const raw of projection.items) {
+  for (const raw of projection["items"]) {
     visitProjectedAttachment(raw, visit);
   }
 }
@@ -145,15 +155,15 @@ function visitProjectedAttachment(raw: unknown, visit: VisitAttachment): void {
   if (item === null) {
     return;
   }
-  if (item.kind !== "image" && item.kind !== "audio" && item.kind !== "file") {
+  if (item["kind"] !== "image" && item["kind"] !== "audio" && item["kind"] !== "file") {
     return;
   }
-  if (typeof item.name !== "string" || item.name.length === 0) {
+  if (typeof item["name"] !== "string" || item["name"].length === 0) {
     return;
   }
-  const source = parseProjectedSource(item.source);
+  const source = parseProjectedSource(item["source"]);
   if (source !== null) {
-    visit({ kind: item.kind, name: item.name, source }, item);
+    visit({ kind: item["kind"], name: item["name"], source }, item);
   }
 }
 
@@ -163,19 +173,19 @@ function parseProjectedSource(value: unknown): UserMessageAttachmentSource | nul
     return null;
   }
   if (
-    source.type === "path" &&
-    typeof source.path === "string" &&
-    source.path.startsWith("/") &&
-    !source.path.includes("\0")
+    source["type"] === "path" &&
+    typeof source["path"] === "string" &&
+    source["path"].startsWith("/") &&
+    !source["path"].includes("\0")
   ) {
-    return { path: source.path, type: "path" };
+    return { path: source["path"], type: "path" };
   }
-  if (source.type === "content") {
-    const asset = privateImageAssetProjection(source.asset);
+  if (source["type"] === "content") {
+    const asset = privateImageAssetProjection(source["asset"]);
     return asset === null ? null : { asset, type: "content" };
   }
-  if (source.type === "url") {
-    const url = safeImageUri(source.url);
+  if (source["type"] === "url") {
+    const url = safeImageUri(source["url"]);
     return url === null ? null : { type: "url", url };
   }
   return null;

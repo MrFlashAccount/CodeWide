@@ -13,18 +13,15 @@ export type JsonRpcNotification = {
 
 export type JsonRpcError = {
   code: number;
-  message: string;
   data?: unknown;
+  message: string;
 };
 
 export type JsonRpcResponse =
   | { id: JsonRpcId; result: unknown }
-  | { id: JsonRpcId; error: JsonRpcError };
+  | { error: JsonRpcError; id: JsonRpcId };
 
-export type AppServerMessage =
-  | JsonRpcRequest
-  | JsonRpcNotification
-  | JsonRpcResponse;
+export type AppServerMessage = JsonRpcRequest | JsonRpcNotification | JsonRpcResponse;
 
 export class AppServerRpcError extends Error {
   readonly code: number;
@@ -37,4 +34,3 @@ export class AppServerRpcError extends Error {
     this.data = error.data;
   }
 }
-

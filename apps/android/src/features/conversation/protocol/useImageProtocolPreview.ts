@@ -83,11 +83,11 @@ export function useImageProtocolPreview({
 function projectImage(block: RenderBlock): ImageProjection {
   const localPath =
     block.kind === "imageView"
-      ? typeof block.raw.path === "string"
-        ? block.raw.path
+      ? typeof block.raw["path"] === "string"
+        ? block.raw["path"]
         : null
-      : typeof block.raw.savedPath === "string"
-        ? block.raw.savedPath
+      : typeof block.raw["savedPath"] === "string"
+        ? block.raw["savedPath"]
         : null;
   if (localPath !== null) {
     return {
@@ -98,7 +98,7 @@ function projectImage(block: RenderBlock): ImageProjection {
       status: "available",
     };
   }
-  const asset = privateImageAssetProjection(block.raw.codewideAsset);
+  const asset = privateImageAssetProjection(block.raw["codewideAsset"]);
   if (asset !== null) {
     return {
       galleryReference: `content:${asset.id}`,
@@ -108,7 +108,7 @@ function projectImage(block: RenderBlock): ImageProjection {
       status: "available",
     };
   }
-  const remoteResult = safeImageUri(block.raw.result);
+  const remoteResult = safeImageUri(block.raw["result"]);
   if (remoteResult === null) {
     return { status: "unavailable" };
   }

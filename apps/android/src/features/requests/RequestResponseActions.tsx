@@ -86,7 +86,7 @@ export function RequestResponseActions({
             void respond({
               answers: Object.fromEntries(
                 questions.map((question) => {
-                  const id = typeof question.id === "string" ? question.id : "question";
+                  const id = typeof question["id"] === "string" ? question["id"] : "question";
                   return [id, { answers: [answers[id] ?? ""] }];
                 }),
               ),
@@ -105,14 +105,16 @@ export function RequestResponseActions({
           <ApprovalActionButton
             disabled={waiting}
             label="Allow turn"
-            onPress={() => void respond({ permissions: params.permissions ?? {}, scope: "turn" })}
+            onPress={() =>
+              void respond({ permissions: params["permissions"] ?? {}, scope: "turn" })
+            }
             variant="primary"
           />
           <ApprovalActionButton
             disabled={waiting}
             label="For session"
             onPress={() =>
-              void respond({ permissions: params.permissions ?? {}, scope: "session" })
+              void respond({ permissions: params["permissions"] ?? {}, scope: "session" })
             }
             variant="secondary"
           />

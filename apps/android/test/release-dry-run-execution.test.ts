@@ -20,12 +20,14 @@ const repositoryRoot = resolve(import.meta.dirname, "../../..");
 const temporaryRoots: string[] = [];
 
 type CommandResult = {
-  stdout: string;
   stderr: string;
+  stdout: string;
 };
 
 afterEach(() => {
-  for (const root of temporaryRoots.splice(0)) rmSync(root, { force: true, recursive: true });
+  for (const root of temporaryRoots.splice(0)) {
+    rmSync(root, { force: true, recursive: true });
+  }
 });
 
 describe("release dry runs", () => {
@@ -52,7 +54,7 @@ printf '%s\\n' "$*" >>"$COMMAND_LOG"
       COMMAND_LOG: commandLog,
       HOME: join(fixture, "home"),
       JAVA_HOME: javaHome,
-      PATH: `${commands}:${process.env.PATH ?? ""}`,
+      PATH: `${commands}:${process.env["PATH"] ?? ""}`,
     };
 
     runCommand(
@@ -73,12 +75,10 @@ printf '%s\\n' "$*" >>"$COMMAND_LOG"
       fixture,
       environment,
     );
-    runCommand(
-      "sh",
-      ["scripts/android-gradle.sh", "--", ":app:assemblePreview"],
-      fixture,
-      { ...environment, CODEWIDE_RELEASE_ARCHITECTURES: "x86_64" },
-    );
+    runCommand("sh", ["scripts/android-gradle.sh", "--", ":app:assemblePreview"], fixture, {
+      ...environment,
+      CODEWIDE_RELEASE_ARCHITECTURES: "x86_64",
+    });
 
     const log = readFileSync(commandLog, "utf8").split("\n");
     expect(log).toHaveLength(5);
@@ -98,8 +98,9 @@ printf '%s\\n' "$*" >>"$COMMAND_LOG"
       "scripts/release-candidate-server.test.py",
       "scripts/release-candidate-site.html",
       "scripts/update-release-candidate-manifest.mjs",
-    ])
+    ]) {
       copyFixtureFile(fixture, path);
+    }
     chmodSync(join(fixture, "scripts/release-candidate-android"), 0o755);
     chmodSync(join(fixture, "scripts/release-candidate-android-ota"), 0o755);
     chmodSync(join(fixture, "scripts/release-candidate-companion"), 0o755);
@@ -161,7 +162,7 @@ if [ "$1 $2" = "branch --show-current" ]; then printf '%s\\n' integration/releas
     const environment = {
       CODEWIDE_RELEASE_CANDIDATE_SITE_ROOT: siteRoot,
       COMMAND_LOG: commandLog,
-      PATH: `${commands}:${process.env.PATH ?? ""}`,
+      PATH: `${commands}:${process.env["PATH"] ?? ""}`,
       TMPDIR: join(fixture, "tmp"),
     };
 
@@ -221,13 +222,13 @@ if [ "$1 $2" = "branch --show-current" ]; then printf '%s\\n' integration/releas
       },
       artifacts: [
         {
-          kind: "android-preview-apk",
           applicationId: "dev.codexremote.app.preview",
           checksumFile: "CodeWide-Preview-42.apk.sha256",
           file: "CodeWide-Preview-42.apk",
+          kind: "android-preview-apk",
           publishedAt: expect.any(String),
-          versionName: "0.0.0.0",
           versionCode: 42,
+          versionName: "0.0.0.0",
         },
       ],
     });
@@ -300,8 +301,9 @@ if [ "$1 $2" = "branch --show-current" ]; then printf '%s\\n' integration/releas
       "apps/companion-linux/deploy/codewide-companion.service",
       "apps/companion-linux/deploy/codewide-companion-memory-watch.service",
       "apps/companion-linux/deploy/codewide-companion-memory-watch.timer",
-    ])
+    ]) {
       copyFixtureFile(fixture, path);
+    }
     chmodSync(join(fixture, "scripts/release-companion"), 0o755);
     chmodSync(join(fixture, "scripts/build-companion.sh"), 0o755);
     chmodSync(join(fixture, "scripts/cargo-target-budget.sh"), 0o755);
@@ -348,7 +350,7 @@ exit 97
       COMMAND_LOG: commandLog,
       HOME: join(fixture, "home"),
       MUTATION_LOG: mutationLog,
-      PATH: `${commands}:${process.env.PATH ?? ""}`,
+      PATH: `${commands}:${process.env["PATH"] ?? ""}`,
       TMPDIR: join(fixture, "tmp"),
     });
 
@@ -412,7 +414,7 @@ exit 0
       COMMAND_LOG: commandLog,
       HOME: join(fixture, "home"),
       JAVA_HOME: toolchain.javaHome,
-      PATH: `${commands}:${process.env.PATH ?? ""}`,
+      PATH: `${commands}:${process.env["PATH"] ?? ""}`,
       XDG_DATA_HOME: join(fixture, "data"),
     };
     const originalSources = readAndroidSources(fixture);
@@ -425,15 +427,19 @@ exit 0
     );
     const result = parseBuildResult(apk.stdout);
     expect(result).toMatchObject({
-      ok: true,
-      kind: "apk",
-      channel: "release",
       applicationId: "dev.codexremote.app",
-      next: { versionName: "9.8.7", versionCode: 9008007, runtimeVersion: "9.8.7-native-9008007" },
+      artifact: "built-signed-scanned",
+      channel: "release",
+      kind: "apk",
+      next: {
+        runtimeVersion: "9.8.7-native-9008007",
+        versionCode: 9_008_007,
+        versionName: "9.8.7",
+      },
+      ok: true,
+      sha256: createHash("sha256").update("apk").digest("hex"),
       updatesEnabled: false,
       updateUrl: null,
-      sha256: createHash("sha256").update("apk").digest("hex"),
-      artifact: "built-signed-scanned",
     });
     expect(readAndroidSources(fixture)).toEqual(originalSources);
 
@@ -456,16 +462,16 @@ exit 0
       environment,
     );
     expect(parseBuildResult(preview.stdout)).toMatchObject({
-      ok: true,
-      kind: "apk",
-      channel: "preview",
+      apkPath: "apps/android/android/app/build/outputs/apk/preview/app-preview.apk",
       applicationId: "dev.codexremote.app.preview",
-      next: { versionName: "0.0.0.0", versionCode: 42, runtimeVersion: "0.0.0.0-native-42" },
+      artifact: "built-signed-scanned",
+      channel: "preview",
+      kind: "apk",
+      next: { runtimeVersion: "0.0.0.0-native-42", versionCode: 42, versionName: "0.0.0.0" },
+      ok: true,
+      sha256: createHash("sha256").update("apk").digest("hex"),
       updatesEnabled: false,
       updateUrl: null,
-      apkPath: "apps/android/android/app/build/outputs/apk/preview/app-preview.apk",
-      sha256: createHash("sha256").update("apk").digest("hex"),
-      artifact: "built-signed-scanned",
     });
     expect(readAndroidSources(fixture)).toEqual(originalSources);
 
@@ -478,8 +484,8 @@ exit 0
     expect(parseBuildResult(previewWithUpdates.stdout)).toMatchObject({
       channel: "preview",
       next: { runtimeVersion: "0.0.0.0-native-43", versionCode: 43 },
-      updateUrl: "https://candidate.invalid/api/updates",
       updatesEnabled: true,
+      updateUrl: "https://candidate.invalid/api/updates",
     });
     expect(readAndroidSources(fixture)).toEqual(originalSources);
 
@@ -522,7 +528,7 @@ exit 0
           CODEWIDE_UPDATE_URL: "",
           HOME: join(fixture, "home"),
           JAVA_HOME: toolchain.javaHome,
-          PATH: `${commands}:${process.env.PATH ?? ""}`,
+          PATH: `${commands}:${process.env["PATH"] ?? ""}`,
           XDG_DATA_HOME: join(fixture, "data"),
         },
       },
@@ -551,8 +557,9 @@ function createAndroidFixture(): string {
     "apps/android/app.json",
     "apps/android/android/app/build.gradle",
     "apps/android/android/app/src/main/AndroidManifest.xml",
-  ])
+  ]) {
     copyFixtureFile(root, path);
+  }
   return root;
 }
 
@@ -588,7 +595,7 @@ function runCommand(
       `Command failed with ${result.status ?? result.signal}:\n${result.stdout}\n${result.stderr}`,
     );
   }
-  return { stdout: result.stdout, stderr: result.stderr };
+  return { stderr: result.stderr, stdout: result.stdout };
 }
 
 function createFakeAndroidToolchain(fixture: string): {

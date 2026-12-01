@@ -1,6 +1,6 @@
 import { AppNoticeProvider } from "../src/ui/AppNotice";
 import { useSelector } from "@legendapp/state/react";
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react-native";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react-native";
 
 import { parseActionCatalog, type ActionDescriptor } from "../src/data/forgeActionCatalog";
 import { headRevision, parsePullRequestKeyParam } from "../src/data/forgeContract";
@@ -95,7 +95,9 @@ function reviewLabel(views: ScenarioViews): string | undefined {
 type Start = PullRequestDetailWorkspaceCapabilities["startScenario"];
 
 function renderActions(startScenario: Start, views: ScenarioViews) {
-  const refused = async () => Promise.reject(new Error("not part of this test"));
+  const refused = async () => {
+    throw new Error("not part of this test");
+  };
   const capabilities: PullRequestDetailWorkspaceCapabilities = {
     createComment: refused,
     ensureReviewChat: refused,
@@ -120,7 +122,9 @@ function renderActions(startScenario: Start, views: ScenarioViews) {
       usePullRequestActions({
         capabilities,
         model,
-        onChooseWorkspace: async () => Promise.reject(new Error("a live chat needs no choice")),
+        onChooseWorkspace: async () => {
+          throw new Error("a live chat needs no choice");
+        },
         onOpenThread,
         onRefresh: () => undefined,
         scenarioViews: views,
@@ -284,7 +288,7 @@ it("shimmers and disables the tapped button at once and sends one request for a 
     hook.result.current.run(action(REVIEW), null);
   });
 
-  expect(button.props.accessibilityState).toEqual({
+  expect(button.props["accessibilityState"]).toEqual({
     busy: true,
     disabled: true,
   });
@@ -298,7 +302,7 @@ it("shimmers and disables the tapped button at once and sends one request for a 
   await waitFor(() => {
     expect(model.pending.get()).toEqual({});
   });
-  expect(screen.getByTestId(`catalog-action-${REVIEW}`).props.accessibilityState).toEqual({
+  expect(screen.getByTestId(`catalog-action-${REVIEW}`).props["accessibilityState"]).toEqual({
     busy: false,
     disabled: false,
   });
@@ -331,7 +335,7 @@ it("opens the running review's chat instead of starting another", () => {
     </ScenarioViewsContext.Provider>,
   );
   const button = screen.getByTestId(`catalog-action-${REVIEW}`);
-  expect(button.props.accessibilityState).toEqual({
+  expect(button.props["accessibilityState"]).toEqual({
     busy: true,
     disabled: false,
   });
@@ -339,9 +343,11 @@ it("opens the running review's chat instead of starting another", () => {
 });
 
 it("runs a finished review again directly, without a confirmation", async () => {
-  const start = jest.fn<ReturnType<Start>, Parameters<Start>>(async () =>
-    Promise.resolve({ created: false, kind: "started", threadId: REVIEW_CHAT }),
-  );
+  const start = jest.fn<ReturnType<Start>, Parameters<Start>>(async () => ({
+    created: false,
+    kind: "started",
+    threadId: REVIEW_CHAT,
+  }));
   const views = reviewViews({
     finishedAt: "2026-10-28T12:05:00Z",
     headRevision: "head-2",

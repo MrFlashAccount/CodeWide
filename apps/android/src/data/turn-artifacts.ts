@@ -36,29 +36,29 @@ export function compactTurnArtifactReferences(turn: unknown): readonly ArtifactR
   if (!isRecord(turn)) {
     return references;
   }
-  if (isRecord(turn.codewide) && Array.isArray(turn.codewide.artifacts)) {
-    for (const reference of turn.codewide.artifacts) {
+  if (isRecord(turn["codewide"]) && Array.isArray(turn["codewide"]["artifacts"])) {
+    for (const reference of turn["codewide"]["artifacts"]) {
       append(reference);
     }
   }
-  if (!Array.isArray(turn.items)) {
+  if (!Array.isArray(turn["items"])) {
     return references;
   }
-  for (const item of turn.items) {
+  for (const item of turn["items"]) {
     if (!isRecord(item)) {
       continue;
     }
-    if (item.type === "imageGeneration") {
+    if (item["type"] === "imageGeneration") {
       append(item);
     }
-    if (item.type !== "dynamicToolCall" && item.type !== "mcpToolCall") {
+    if (item["type"] !== "dynamicToolCall" && item["type"] !== "mcpToolCall") {
       continue;
     }
     for (const content of [
-      item.content,
-      item.contentItems,
-      item.output,
-      isRecord(item.result) ? item.result.content : null,
+      item["content"],
+      item["contentItems"],
+      item["output"],
+      isRecord(item["result"]) ? item["result"]["content"] : null,
     ]) {
       if (!Array.isArray(content)) {
         continue;
@@ -67,11 +67,11 @@ export function compactTurnArtifactReferences(turn: unknown): readonly ArtifactR
         if (!isRecord(part)) {
           continue;
         }
-        if (part.codewideAsset !== undefined) {
-          append({ codewideAsset: part.codewideAsset });
+        if (part["codewideAsset"] !== undefined) {
+          append({ codewideAsset: part["codewideAsset"] });
         }
-        if (part.type === "resource_link") {
-          append({ uri: part.uri });
+        if (part["type"] === "resource_link") {
+          append({ uri: part["uri"] });
         }
       }
     }
@@ -83,22 +83,22 @@ function artifactReference(value: unknown): ArtifactReference | null {
   if (!isRecord(value)) {
     return null;
   }
-  if (absolutePath(value.savedPath)) {
-    return { savedPath: value.savedPath };
+  if (absolutePath(value["savedPath"])) {
+    return { savedPath: value["savedPath"] };
   }
-  const asset = privateImageAssetProjection(value.codewideAsset);
+  const asset = privateImageAssetProjection(value["codewideAsset"]);
   if (asset !== null) {
     return { codewideAsset: { version: 1, ...asset } };
   }
-  if (absolutePath(value.uri)) {
-    return { uri: value.uri };
+  if (absolutePath(value["uri"])) {
+    return { uri: value["uri"] };
   }
   if (
-    typeof value.uri === "string" &&
-    value.uri.startsWith("sandbox:") &&
-    absolutePath(value.uri.slice(8))
+    typeof value["uri"] === "string" &&
+    value["uri"].startsWith("sandbox:") &&
+    absolutePath(value["uri"].slice(8))
   ) {
-    return { uri: value.uri.slice(8) };
+    return { uri: value["uri"].slice(8) };
   }
   return null;
 }

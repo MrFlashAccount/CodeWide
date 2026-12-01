@@ -77,15 +77,15 @@ export function subagentIsActive(summary: StoredThreadSummary): boolean {
 // oxlint-disable-next-line eslint/complexity
 export function subagentActivityTargetThreadId(item: unknown): string | null {
   const record = unknownRecord(item);
-  if (record?.type === "subAgentActivity") {
-    return typeof record.agentThreadId === "string" ? nonEmpty(record.agentThreadId) : null;
+  if (record?.["type"] === "subAgentActivity") {
+    return typeof record["agentThreadId"] === "string" ? nonEmpty(record["agentThreadId"]) : null;
   }
-  if (record?.type !== "collabAgentToolCall" || !Array.isArray(record.receiverThreadIds)) {
+  if (record?.["type"] !== "collabAgentToolCall" || !Array.isArray(record["receiverThreadIds"])) {
     return null;
   }
   const receiverIds = [
     ...new Set(
-      record.receiverThreadIds
+      record["receiverThreadIds"]
         .filter((value): value is string => typeof value === "string")
         .map(nonEmpty)
         .filter((value): value is string => value !== null),

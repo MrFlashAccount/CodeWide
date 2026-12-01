@@ -2,12 +2,8 @@ import { act, fireEvent, render, within } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { KeyboardAvoidingView, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-  State,
-} from "react-native-gesture-handler";
+import type { Gesture } from "react-native-gesture-handler";
+import { GestureDetector, GestureHandlerRootView, State } from "react-native-gesture-handler";
 import { fireGestureHandler } from "react-native-gesture-handler/jest-utils";
 
 import {
@@ -139,7 +135,7 @@ it("keeps provider choices behind one welcome action", () => {
   expect(firstHeader.getByText("1 of 4")).toBeOnTheScreen();
   expect(view.queryByRole("button", { name: "Close" })).toBeNull();
   expect(
-    StyleSheet.flatten(view.getByTestId("provider-tray-header-copy-step-1").props.style),
+    StyleSheet.flatten(view.getByTestId("provider-tray-header-copy-step-1").props["style"]),
   ).toMatchObject({ alignItems: "baseline", flexDirection: "row" });
 });
 
@@ -420,7 +416,7 @@ it("keeps the terminal success visible after the authoritative account snapshot 
 it("caps the tray at the same width as an Android Material sheet", () => {
   const view = renderWelcome(SINGLE_PROVIDER);
 
-  expect(StyleSheet.flatten(view.UNSAFE_getByType(Tray.Content).props.style)).toMatchObject({
+  expect(StyleSheet.flatten(view.UNSAFE_getByType(Tray.Content).props["style"])).toMatchObject({
     alignSelf: "center",
     maxWidth: 640,
     width: "100%",
@@ -459,7 +455,7 @@ it("dismisses the Android modal tray with a downward swipe", () => {
   fireEvent.press(view.getByRole("button", { name: "Connect a provider" }));
 
   expect(view.UNSAFE_getByType(GestureHandlerRootView)).toBeTruthy();
-  const pan = view.UNSAFE_getByType(GestureDetector).props.gesture;
+  const pan = view.UNSAFE_getByType(GestureDetector).props["gesture"];
   act(() => {
     fireGestureHandler<ReturnType<typeof Gesture.Pan>>(pan, [
       { state: State.BEGAN, translationX: 0, translationY: 0, velocityY: 0 },

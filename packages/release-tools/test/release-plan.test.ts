@@ -19,19 +19,23 @@ function plan(files: readonly string[]): Plan {
     { cwd: repoRoot, encoding: "utf8" },
   );
   const value: unknown = JSON.parse(output);
-  if (!isRecord(value) || !Array.isArray(value.affectedProjects) || !Array.isArray(value.targets)) {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value["affectedProjects"]) ||
+    !Array.isArray(value["targets"])
+  ) {
     throw new Error("release plan output is invalid");
   }
-  if (value.affectedProjects.some((project) => typeof project !== "string")) {
+  if (value["affectedProjects"].some((project) => typeof project !== "string")) {
     throw new Error("release plan affectedProjects is invalid");
   }
-  const targets = value.targets.map((target) => {
-    if (!isRecord(target) || typeof target.id !== "string") {
+  const targets = value["targets"].map((target) => {
+    if (!isRecord(target) || typeof target["id"] !== "string") {
       throw new Error("release plan target is invalid");
     }
-    return { id: target.id };
+    return { id: target["id"] };
   });
-  return { affectedProjects: value.affectedProjects, targets };
+  return { affectedProjects: value["affectedProjects"], targets };
 }
 
 function targetIds(files: readonly string[]): readonly string[] {
@@ -51,15 +55,13 @@ describe("Nx release graph", () => {
   });
 
   it("releases only macOS for a native menu app change", () => {
-    expect(targetIds(["apps/companion-macos/Sources/CodeWide/CodeWideApp.swift"])).toEqual(["macos"]);
+    expect(targetIds(["apps/companion-macos/Sources/CodeWide/CodeWideApp.swift"])).toEqual([
+      "macos",
+    ]);
   });
 
   it("keeps the current Relay coupling conservative until its adapter is split", () => {
-    expect(targetIds(["apps/relay/src/lib.rs"])).toEqual([
-      "relay",
-      "companion-linux",
-      "macos",
-    ]);
+    expect(targetIds(["apps/relay/src/lib.rs"])).toEqual(["relay", "companion-linux", "macos"]);
   });
 
   it("releases an APK for JavaScript-only Android changes", () => {
@@ -94,9 +96,7 @@ describe("Nx release graph", () => {
   });
 
   it("does not release artifacts for documentation-only changes", () => {
-    expect(
-      targetIds(["docs/macos-companion.md", "apps/companion-macos/README.md"]),
-    ).toEqual([]);
+    expect(targetIds(["docs/macos-companion.md", "apps/companion-macos/README.md"])).toEqual([]);
   });
 
   it("does not release artifacts for test-only changes", () => {
@@ -109,8 +109,9 @@ describe("Nx release graph", () => {
   });
 
   it("keeps both sides of a rename in the affected calculation", () => {
-    expect(
-      parseGitNameStatus("R100\0crates/companion-core/src/old.rs\0docs/old.rs\0"),
-    ).toEqual(["crates/companion-core/src/old.rs", "docs/old.rs"]);
+    expect(parseGitNameStatus("R100\0crates/companion-core/src/old.rs\0docs/old.rs\0")).toEqual([
+      "crates/companion-core/src/old.rs",
+      "docs/old.rs",
+    ]);
   });
 });

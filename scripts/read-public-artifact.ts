@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 
 const DOWNLOAD_ATTEMPTS = 3;
-const RETRY_DELAY_MS = 1_000;
+const RETRY_DELAY_MS = 1000;
 const TRANSIENT_CODES = new Set([
   "ECONNRESET",
   "ETIMEDOUT",
@@ -27,7 +27,9 @@ export async function readPublicArtifact(
     try {
       return await readArtifactAttempt(url, headers);
     } catch (error) {
-      if (attempt >= DOWNLOAD_ATTEMPTS || !isTransientDownloadError(error)) throw error;
+      if (attempt >= DOWNLOAD_ATTEMPTS || !isTransientDownloadError(error)) {
+        throw error;
+      }
       process.stderr.write(
         `Public artifact download interrupted; retrying (${attempt + 1}/${DOWNLOAD_ATTEMPTS}).\n`,
       );
@@ -46,7 +48,9 @@ async function readArtifactAttempt(
     throw new Error(`Public artifact download failed with HTTP ${response.status}`);
   }
   const digest = createHash("sha256");
-  for await (const chunk of response.body) digest.update(chunk);
+  for await (const chunk of response.body) {
+    digest.update(chunk);
+  }
   return {
     contentEncoding: response.headers.get("content-encoding"),
     sha256: digest.digest("hex"),
@@ -54,7 +58,9 @@ async function readArtifactAttempt(
 }
 
 function isTransientDownloadError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
+  if (!(error instanceof Error)) {
+    return false;
+  }
   if ("code" in error && typeof error.code === "string" && TRANSIENT_CODES.has(error.code)) {
     return true;
   }

@@ -31,14 +31,18 @@ function applicationConfig() {
 
 function childState(state: RouteState, routeName: string): RouteState {
   const child = state.routes.find((route) => route.name === routeName)?.state;
-  if (child === undefined) throw new Error(`Missing ${routeName} state`);
+  if (child === undefined) {
+    throw new Error(`Missing ${routeName} state`);
+  }
   return child;
 }
 
 function workspaceState(pathname: string): RouteState {
   const state = getStateFromPath(pathname, applicationConfig());
   const workspace = state?.routes.find((route) => route.name === "(workspace)")?.state;
-  if (workspace === undefined) throw new Error(`${pathname} did not resolve inside the workspace`);
+  if (workspace === undefined) {
+    throw new Error(`${pathname} did not resolve inside the workspace`);
+  }
   return workspace;
 }
 
@@ -142,17 +146,19 @@ it("keeps invisible groups out of every permanent public URL", () => {
 
 it("reads project selection through the exact nested Threads catalog owner", () => {
   const listOptions = {
+    routeGetIdList: {},
     routeNames: ["index", "project/[sessionId]"],
     routeParamList: {},
-    routeGetIdList: {},
   };
   const listRouter = StackRouter({ initialRouteName: "index" });
   const list = listRouter.getStateForAction(
     listRouter.getInitialState(listOptions),
-    { type: "PUSH", payload: { name: "project/[sessionId]", params: { sessionId: "selected" } } },
+    { payload: { name: "project/[sessionId]", params: { sessionId: "selected" } }, type: "PUSH" },
     listOptions,
   );
-  if (list === null) throw new Error("Project navigation failed");
+  if (list === null) {
+    throw new Error("Project navigation failed");
+  }
   const state = {
     routes: [
       {

@@ -23,7 +23,7 @@ const { COMMAND_FOLLOW_RESIDENT_CHARS, followCommandOutput, resetFollowedCommand
 function segment(name: string, text: string): CommandOutputReference {
   const id = name.padEnd(64, "0");
   texts.set(id, text);
-  return { byteLength: text.length, contentType: "text/plain", encoding: "utf-8", id };
+  return { byteLength: text.length, contentType: "text/plain", encoding: "utf8", id };
 }
 
 function follow(

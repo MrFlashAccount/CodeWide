@@ -52,11 +52,30 @@ function providers(claude: Record<string, unknown>): AgentProvidersState {
   const value = parseAgentProvidersResult({
     hostCapabilities: {},
     providers: [
-      { auth: "unknown", capabilities: { "accounts.pool": true }, id: "codex", name: "Codex", planLabel: null, primary: true, status: "live" },
-      { auth: "authenticated", capabilities: {}, id: "claude", name: "Claude", planLabel: "max", primary: false, status: "live", ...claude },
+      {
+        auth: "unknown",
+        capabilities: { "accounts.pool": true },
+        id: "codex",
+        name: "Codex",
+        planLabel: null,
+        primary: true,
+        status: "live",
+      },
+      {
+        auth: "authenticated",
+        capabilities: {},
+        id: "claude",
+        name: "Claude",
+        planLabel: "max",
+        primary: false,
+        status: "live",
+        ...claude,
+      },
     ],
   });
-  if (value === null) throw new Error("fixture must parse");
+  if (value === null) {
+    throw new Error("fixture must parse");
+  }
   return { status: "ready", value };
 }
 
@@ -71,12 +90,19 @@ describe("usage account rows", () => {
     ];
     for (const laptop of olderCompanion) {
       const rows = usageAccountRows(
-        [source("buddy", [profile("dev@example.com", true)]), source("laptop", [profile("dev@example.com", false)])],
+        [
+          source("buddy", [profile("dev@example.com", true)]),
+          source("laptop", [profile("dev@example.com", false)]),
+        ],
         servers,
         { buddy: providers({ accountLabel: null, auth: "unauthenticated" }), laptop },
       );
       // The older Companion's pool shares the reported owner, so the account is one row.
-      expect(rows.filter((row) => row.label === "dev@example.com").map((row) => [row.provider?.id, row.servers.length])).toEqual([["codex", 0]]);
+      expect(
+        rows
+          .filter((row) => row.label === "dev@example.com")
+          .map((row) => [row.provider?.id, row.servers.length]),
+      ).toEqual([["codex", 0]]);
     }
   });
 
@@ -87,10 +113,15 @@ describe("usage account rows", () => {
         source("laptop", [profile("DEV@example.com", false)]),
       ],
       servers,
-      { buddy: providers({ accountLabel: null, auth: "unauthenticated" }), laptop: providers({ accountLabel: null, auth: "unauthenticated" }) },
+      {
+        buddy: providers({ accountLabel: null, auth: "unauthenticated" }),
+        laptop: providers({ accountLabel: null, auth: "unauthenticated" }),
+      },
     );
     // One row per account; an account on every listed server shows no server icons.
-    expect(rows.map((row) => [row.label, row.provider?.id, row.servers.map((server) => server.id)])).toEqual([
+    expect(
+      rows.map((row) => [row.label, row.provider?.id, row.servers.map((server) => server.id)]),
+    ).toEqual([
       ["dev@example.com", "codex", []],
       ["other@example.com", "codex", ["buddy"]],
       ["Claude account", "claude", ["buddy"]],
@@ -108,7 +139,17 @@ describe("usage account rows", () => {
         accountLabel: "me@example.com",
         rateLimits: {
           updatedAt: 1,
-          windows: [{ id: "seven_day", kind: "weekly", label: "Weekly", resetsAt: 2_000_000_000, status: "allowed", usedPercent: 40, windowDurationMins: 10_080 }],
+          windows: [
+            {
+              id: "seven_day",
+              kind: "weekly",
+              label: "Weekly",
+              resetsAt: 2_000_000_000,
+              status: "allowed",
+              usedPercent: 40,
+              windowDurationMins: 10_080,
+            },
+          ],
         },
       }),
       laptop: providers({ accountLabel: "me@example.com", rateLimits: null }),

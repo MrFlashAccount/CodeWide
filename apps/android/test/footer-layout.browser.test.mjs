@@ -10,7 +10,8 @@ let script;
 before(async () => {
   const bundle = await build({
     absWorkingDir: fileURLToPath(new URL("../", import.meta.url)),
-    stdin: { contents: `
+    stdin: {
+      contents: `
       import React from "react";
       import { createRoot } from "react-dom/client";
       import { Text, View } from "react-native";
@@ -25,14 +26,24 @@ before(async () => {
           </MessageFooterRow>
         </View>
       );
-    `, loader: "tsx", resolveDir: fileURLToPath(new URL("../", import.meta.url)) },
-    bundle: true, write: false, format: "iife", platform: "browser", jsx: "automatic",
-    alias: { "react-native": "react-native-web" }, define: { "process.env.NODE_ENV": '"production"', __DEV__: "false" },
+    `,
+      loader: "tsx",
+      resolveDir: fileURLToPath(new URL("../", import.meta.url)),
+    },
+    bundle: true,
+    write: false,
+    format: "iife",
+    platform: "browser",
+    jsx: "automatic",
+    alias: { "react-native": "react-native-web" },
+    define: { __DEV__: "false", "process.env.NODE_ENV": '"production"' },
   });
   script = bundle.outputFiles[0].text;
   browser = await chromium.launch({ headless: true });
 });
-after(async () => { await browser?.close(); });
+after(async () => {
+  await browser?.close();
+});
 
 test("an intrinsic bubble keeps one footer line when its available width changes", async () => {
   const page = await browser.newPage();
@@ -43,13 +54,26 @@ test("an intrinsic bubble keeps one footer line when its available width changes
     await expect(footer).toBeVisible();
     const height = (await footer.boundingBox()).height;
     for (const width of [260, 180, 420]) {
-      await page.locator("#app").evaluate((node, width) => { node.style.width = `${width}px`; }, width);
+      await page.locator("#app").evaluate((node, width) => {
+        node.style.width = `${width}px`;
+      }, width);
       await expect.poll(async () => (await footer.boundingBox()).width).toBeLessThanOrEqual(width);
       await expect.poll(async () => (await footer.boundingBox()).height).toBe(height);
       const bounds = await footer.boundingBox();
       const changes = await page.getByText("Changes", { exact: true }).boundingBox();
-      assert.ok(changes.x + changes.width <= bounds.x + bounds.width, "Changes stays within the bubble");
+      assert.ok(
+        changes.x + changes.width <= bounds.x + bounds.width,
+        "Changes stays within the bubble",
+      );
     }
-    await expect.poll(() => page.getByTestId("turn-footer-tokens-segment").evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
-  } finally { await page.close(); }
+    await expect
+      .poll(() =>
+        page
+          .getByTestId("turn-footer-tokens-segment")
+          .evaluate((node) => getComputedStyle(node).opacity),
+      )
+      .toBe("1");
+  } finally {
+    await page.close();
+  }
 });

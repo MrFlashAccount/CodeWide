@@ -15,7 +15,7 @@ it("uploads the selected image on Send, then retries just the comment after a wr
   draft.change("Before");
   await draft.pick();
   expect(upload).not.toHaveBeenCalled();
-  const publish = jest.fn(async () => ({ status: "failed", message: "Offline" }) as const);
+  const publish = jest.fn(async () => ({ message: "Offline", status: "failed" }) as const);
   await expect(draft.send(publish, upload)).resolves.toBe(false);
   const markdown = "Before\n\n![fold \\[1\\].png](https://forge.test/file%281%29)";
   expect(publish).toHaveBeenCalledWith(markdown);
@@ -35,7 +35,7 @@ it("retains an unuploaded file and its caption when the upload fails", async () 
     throw new Error("File type refused");
   });
   expect(publish).not.toHaveBeenCalled();
-  expect(draft.state.peek()).toEqual({ status: "failed", message: "File type refused" });
+  expect(draft.state.peek()).toEqual({ message: "File type refused", status: "failed" });
   expect(draft.files.peek()[0]?.name).toBe("fold [1].png");
   draft.remove("content://test-image");
   await draft.send(publish, null);
@@ -43,7 +43,7 @@ it("retains an unuploaded file and its caption when the upload fails", async () 
 });
 
 it("adds a checklist to selected complete lines and keeps adjacent lines untouched", () => {
-  expect(formatComment("one\ntwo\nthree", { start: 0, end: 8 }, "task").text).toBe(
+  expect(formatComment("one\ntwo\nthree", { end: 8, start: 0 }, "task").text).toBe(
     "- [ ] one\n- [ ] two\nthree",
   );
   expect(attachmentMarkdown("demo.mp4", "https://forge.test/demo", false)).toBe(

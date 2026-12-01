@@ -100,14 +100,9 @@ function renderSheet(
         advanced={null}
         chats={null}
         downloads={null}
-        security={null}
-        servers={[]}
-        version={null}
         entryPage="pullRequests"
         onAddServer={() => undefined}
         onClose={() => undefined}
-        visible
-        voiceAssistant={{ content: null, description: "", onOpen: () => undefined }}
         renderPullRequests={(page) => (
           <ConnectionForgeAccounts
             capabilities={workspaceCapabilities}
@@ -117,6 +112,11 @@ function renderSheet(
             snapshot={snapshot}
           />
         )}
+        security={null}
+        servers={[]}
+        version={null}
+        visible
+        voiceAssistant={{ content: null, description: "", onOpen: () => undefined }}
       />
     </SafeAreaProvider>,
   );
@@ -127,7 +127,7 @@ function accountSwitch(view: ReturnType<typeof render>, login: string) {
   const name = `Show pull requests from @${login}`;
   const found = view
     .UNSAFE_getAllByType(Switch)
-    .find((candidate) => candidate.props.accessibilityLabel === name);
+    .find((candidate) => candidate.props["accessibilityLabel"] === name);
   if (found === undefined) {
     throw new Error(`No switch named ${name}`);
   }
@@ -156,15 +156,15 @@ it("lists accounts from different providers together and offers Add account once
       {
         ...connectedAccount,
         account: "arc-review",
-        login: "arc-review",
         host: arcanumProvider.defaultHost,
+        login: "arc-review",
         pluginId: arcanumProvider.pluginId,
       },
       secondAccount,
     ],
   });
   const view = renderSheet(mixed, capabilities());
-  const buttons = view.getAllByRole("button").map((button) => button.props.accessibilityLabel);
+  const buttons = view.getAllByRole("button").map((button) => button.props["accessibilityLabel"]);
   expect(buttons).toEqual([
     "Back to settings",
     "@sergeigarin, github.com",
@@ -179,7 +179,7 @@ it("lists accounts from different providers together and offers Add account once
   ).toBeOnTheScreen();
   expect(view.UNSAFE_queryAllByType(Switch)).toHaveLength(0);
   fireEvent.press(view.getByRole("button", { name: "@reviewer, github.com" }));
-  expect(accountSwitch(view, "reviewer").props.value).toBe(false);
+  expect(accountSwitch(view, "reviewer").props["value"]).toBe(false);
   expect(view.getAllByTestId("native-sheet-window")).toHaveLength(1);
   expect(view.getByRole("header", { name: "@reviewer" })).toBeOnTheScreen();
   expect(view.queryByText("Add account")).toBeNull();
@@ -201,7 +201,7 @@ it("explains a missing plugin in the shared chooser and keeps it unavailable for
 it("keeps the provider choice even on an empty single-provider server and returns to settings after sign-in", async () => {
   const empty = snapshotOf({ ...onboardingAccounts, accounts: [], providers: [githubProvider] });
   const linked = POOL.accounts[0];
-  const startAuth = jest.fn(async () => ({ kind: "connected" as const, account: linked }));
+  const startAuth = jest.fn(async () => ({ account: linked, kind: "connected" as const }));
   const view = renderSheet(empty, capabilities({ startAuth }));
   fireEvent.press(view.getByRole("button", { name: "Add account" }));
   fireEvent.press(view.getByRole("button", { name: "GitHub" }));
@@ -266,7 +266,7 @@ it("calls the account switch, holds the requested value while pending and restor
   const view = renderSheet(POOL, capabilities({ setAccountEnabled }));
   fireEvent.press(view.getByRole("button", { name: "@sergeigarin, github.com" }));
   act(() => {
-    accountSwitch(view, "sergeigarin").props.onValueChange(false);
+    accountSwitch(view, "sergeigarin").props["onValueChange"](false);
   });
 
   expect(setAccountEnabled).toHaveBeenCalledWith("server", connectedAccount.account, false);

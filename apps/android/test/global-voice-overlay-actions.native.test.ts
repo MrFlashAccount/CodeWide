@@ -81,12 +81,16 @@ describe("Global Voice overlay actions", () => {
 
     platform.listeners.get("CodeWideGlobalVoiceOverlayStop")?.({ token: "first-lease" });
 
-    await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(stop).toHaveBeenCalledOnce();
+    });
 
     platform.listeners.get("CodeWideGlobalVoiceOverlayMicrophoneToggle")?.({
       token: "first-lease",
     });
-    await vi.waitFor(() => expect(toggleMicrophone).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(toggleMicrophone).toHaveBeenCalledOnce();
+    });
     microphoneMuted$.set(true);
     expect(platform.bridge.setMicrophoneMuted).toHaveBeenLastCalledWith(true);
     releaseGlobalVoiceOverlayActions("first-lease");
@@ -168,9 +172,13 @@ describe("Global Voice overlay actions", () => {
     expect(platform.bridge.setOrbStyle).toHaveBeenLastCalledWith("particles");
     applyGlobalVoiceOrbState("speaking");
     expect(platform.bridge.setOrbState).toHaveBeenLastCalledWith("speaking");
-    platform.reduceMotionListeners.forEach((listener) => listener(true));
+    platform.reduceMotionListeners.forEach((listener) => {
+      listener(true);
+    });
     expect(platform.bridge.setOrbReducedMotion).toHaveBeenLastCalledWith(true);
-    await vi.waitFor(() => expect(platform.bridge.setOrbReducedMotion).toHaveBeenCalledWith(false));
+    await vi.waitFor(() => {
+      expect(platform.bridge.setOrbReducedMotion).toHaveBeenCalledWith(false);
+    });
     globalVoiceOrbStyle$.set("nebula");
   });
 });

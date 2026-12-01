@@ -82,11 +82,11 @@ async function serverTargets(
         const rows = list(raw, "targets", (value, path) => {
           const row = record(value, path);
           return {
-            account: forgeAccountKey(row.account, path),
-            canonical: pullRequestKey(row.canonical, path),
-            number: nonEmptyText(row.number, path),
-            pullRequest: pullRequestKey(row.pullRequest, path),
-            repository: nonEmptyText(row.repository, path),
+            account: forgeAccountKey(row["account"], path),
+            canonical: pullRequestKey(row["canonical"], path),
+            number: nonEmptyText(row["number"], path),
+            pullRequest: pullRequestKey(row["pullRequest"], path),
+            repository: nonEmptyText(row["repository"], path),
           };
         });
         return rows.flatMap((row) => {

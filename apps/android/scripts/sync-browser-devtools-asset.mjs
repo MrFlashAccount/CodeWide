@@ -11,8 +11,10 @@ const destination = path.join(destinationDirectory, "browser-devtools");
 const chiiRoot = path.dirname(require.resolve("chii/package.json"));
 
 await mkdir(destinationDirectory, { recursive: true });
-await rm(destination, { recursive: true, force: true });
+await rm(destination, { force: true, recursive: true });
 await mkdir(destination, { recursive: true });
-await cp(path.join(chiiRoot, "public/front_end"), path.join(destination, "front_end"), { recursive: true });
+await cp(path.join(chiiRoot, "public/front_end"), path.join(destination, "front_end"), {
+  recursive: true,
+});
 await copyFile(path.join(chiiRoot, "LICENSE"), path.join(destination, "CHII_LICENSE"));
 await chmod(path.join(destination, "CHII_LICENSE"), 0o644);

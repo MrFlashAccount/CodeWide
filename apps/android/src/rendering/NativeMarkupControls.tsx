@@ -10,25 +10,25 @@ type ControlProps = CustomRendererProps<TBlock | TPhrasing | TText>;
 /** Form snippets are readable examples, not executable controls or credential inputs. */
 export function MarkupInput(props: ControlProps) {
   const attributes = props.tnode.attributes;
-  if (attributes.type === "hidden") {
+  if (attributes["type"] === "hidden") {
     return null;
   }
-  const checkable = attributes.type === "checkbox" || attributes.type === "radio";
+  const checkable = attributes["type"] === "checkbox" || attributes["type"] === "radio";
   const value = checkable
     ? Object.hasOwn(attributes, "checked")
       ? "☑"
       : "☐"
-    : attributes.type === "password"
+    : attributes["type"] === "password"
       ? "••••"
-      : (attributes.value ?? attributes.placeholder ?? "");
+      : (attributes["value"] ?? attributes["placeholder"] ?? "");
   return <Text style={styles.text}>{value}</Text>;
 }
 
 export function MarkupProgress(props: ControlProps) {
   const attributes = props.tnode.attributes;
-  const min = finite(attributes.min, 0);
-  const max = finite(attributes.max, 1);
-  const value = finite(attributes.value, min);
+  const min = finite(attributes["min"], 0);
+  const max = finite(attributes["max"], 1);
+  const value = finite(attributes["value"], min);
   const fraction = max > min ? Math.max(0, Math.min(1, (value - min) / (max - min))) : 0;
   return (
     <View

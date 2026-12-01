@@ -14,11 +14,15 @@ const sqlite = await vi.hoisted(async () => {
   const executor = {
     async execute(sql: string, params: readonly SqliteValue[] = []) {
       const values = params.map((value) => {
-        if (value === null || typeof value === "string" || typeof value === "number") return value;
+        if (value === null || typeof value === "string" || typeof value === "number") {
+          return value;
+        }
         throw new Error("Unexpected summary SQL parameter");
       });
       const statement = native.prepare(sql);
-      return statement.columns().length > 0 ? { rows: statement.all(...values) } : statement.run(...values);
+      return statement.columns().length > 0
+        ? { rows: statement.all(...values) }
+        : statement.run(...values);
     },
   };
   let tail = Promise.resolve();
@@ -31,16 +35,19 @@ const sqlite = await vi.hoisted(async () => {
           const result = await operation(executor);
           native.exec("COMMIT");
           return result;
-        } catch (cause) {
+        } catch (error) {
           native.exec("ROLLBACK");
-          throw cause;
+          throw error;
         }
       });
-      tail = next.then(() => undefined, () => undefined);
+      tail = next.then(
+        () => undefined,
+        () => undefined,
+      );
       return next;
     },
   };
-  return { native, database };
+  return { database, native };
 });
 
 // WHY: Node cannot open the Android JSI database. Only that native connection boundary is
@@ -53,7 +60,11 @@ import { createThreadSummaryDatabase } from "../src/data/thread-summary-database
 import { createThreadSummarySqlite } from "../src/data/thread-summary-sqlite.native";
 import { createThreadSyncRuntime } from "../src/data/thread-sync-runtime";
 
-beforeEach(() => sqlite.native.exec("DROP TABLE IF EXISTS codewide_thread_summaries; DROP TABLE IF EXISTS codewide_legacy_thread_pins"));
+beforeEach(() => {
+  sqlite.native.exec(
+    "DROP TABLE IF EXISTS codewide_thread_summaries; DROP TABLE IF EXISTS codewide_legacy_thread_pins",
+  );
+});
 
 /** A root whose own turn ended while the catalog still records one of its agents as working. */
 async function seedWorkingAgent() {
@@ -63,7 +74,10 @@ async function seedWorkingAgent() {
   writer.write({ type: "insert", value: summary("root", { activeSubagents: true }) });
   writer.write({
     type: "insert",
-    value: summary("root:agent:a1", { parentThreadId: "root", status: { activeFlags: [], type: "active" } }),
+    value: summary("root:agent:a1", {
+      parentThreadId: "root",
+      status: { activeFlags: [], type: "active" },
+    }),
   });
   await writer.commit({ durable: true });
   await writer.close();
@@ -74,9 +88,18 @@ async function seedWorkingAgent() {
 
 function agentRow(running: boolean | undefined) {
   return {
-    agentNickname: "Explore", agentRole: null, archived: false, cliVersion: "claude", createdAt: 1,
-    cwd: "/repo", id: "root:agent:a1", modelProvider: "anthropic", parentThreadId: "root",
-    running, source: "appServer", updatedAt: 2,
+    agentNickname: "Explore",
+    agentRole: null,
+    archived: false,
+    cliVersion: "claude",
+    createdAt: 1,
+    cwd: "/repo",
+    id: "root:agent:a1",
+    modelProvider: "anthropic",
+    parentThreadId: "root",
+    running,
+    source: "appServer",
+    updatedAt: 2,
   };
 }
 
@@ -106,6 +129,7 @@ function syncRuntime(database: ReturnType<typeof createThreadSummaryDatabase>, a
     historySourceWitness: () => undefined,
     latestSealedTurnId: async () => null,
     liveRevision: () => 0,
+    needsHostQueueSnapshot: () => false,
     reconcileNativeCommands: async () => undefined,
     synchronizeThread: async () => undefined,
   } as unknown as ThreadDetailDatabase;
@@ -125,7 +149,7 @@ function syncRuntime(database: ReturnType<typeof createThreadSummaryDatabase>, a
     refreshThreadCatalog: async () => undefined,
     // WHY: the runtime selects the result type of this generic RPC and validates the answer.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    rpcAfterAttach: async <T,>() => answer as T,
+    rpcAfterAttach: async <T>() => answer as T,
     transferAccess: async () => {
       throw new Error("no transfer authority");
     },
@@ -136,7 +160,10 @@ function syncRuntime(database: ReturnType<typeof createThreadSummaryDatabase>, a
 describe("thread sync subagent snapshot", () => {
   it("settles an agent the snapshot reports finished and the root's working state", async () => {
     const database = await seedWorkingAgent();
-    const { refreshSubagents, sync } = syncRuntime(database, syncAnswer({ threads: [agentRow(false)] }));
+    const { refreshSubagents, sync } = syncRuntime(
+      database,
+      syncAnswer({ threads: [agentRow(false)] }),
+    );
 
     await sync.readThread("server", "root", undefined, true);
 
@@ -174,7 +201,9 @@ describe("thread sync subagent snapshot", () => {
 
     await sync.readThread("server", "root", undefined, true);
 
-    await vi.waitFor(() => expect(refreshSubagents).toHaveBeenCalledWith("server", "root"));
+    await vi.waitFor(() => {
+      expect(refreshSubagents).toHaveBeenCalledWith("server", "root");
+    });
     expect((await database.get("server", "root:agent:a1"))?.status.type).toBe("active");
     expect((await database.get("server", "root"))?.activeSubagents).toBe(true);
     database.close();

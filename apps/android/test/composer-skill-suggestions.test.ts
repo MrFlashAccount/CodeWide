@@ -9,34 +9,34 @@ import {
 
 const skills: CatalogSkill[] = [
   {
-    name: "quality:review",
-    path: "/skills/review",
+    catalog: {
+      description: "Stress-test a change",
+      pluginLink: { plugin: { icon: null, id: "quality", label: "Quality" }, status: "resolved" },
+      source: "user",
+      title: "quality:review",
+    },
     description: "Review code",
     enabled: true,
-    catalog: {
-      title: "quality:review",
-      description: "Stress-test a change",
-      source: "user",
-      pluginLink: { status: "resolved", plugin: { id: "quality", label: "Quality", icon: null } },
-    },
+    name: "quality:review",
+    path: "/skills/review",
   },
-  { name: "disabled", path: "/skills/disabled", description: "Hidden", enabled: false },
+  { description: "Hidden", enabled: false, name: "disabled", path: "/skills/disabled" },
 ];
 
 describe("composer skill suggestions", () => {
   it("maps enabled catalog results to canonical dollar invocations", () => {
     expect(composerSkillSuggestions(skills, "review")).toEqual([
       {
-        kind: "skill",
-        id: "skill:/skills/review",
-        label: "review",
-        insertText: "$quality:review",
-        url: "codewide-skill://%2Fskills%2Freview",
         description: "Stress-test a change",
         group: "Quality",
+        id: "skill:/skills/review",
+        insertText: "$quality:review",
+        kind: "skill",
+        label: "review",
         name: "quality:review",
         path: "/skills/review",
-        plugin: { id: "quality", label: "Quality", icon: null },
+        plugin: { icon: null, id: "quality", label: "Quality" },
+        url: "codewide-skill://%2Fskills%2Freview",
       },
     ]);
     expect(composerSkillSuggestions(skills, "disabled")).toEqual([]);

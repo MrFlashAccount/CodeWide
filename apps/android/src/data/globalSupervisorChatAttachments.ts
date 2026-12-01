@@ -136,21 +136,21 @@ function parseAttachment(
   if (item === null) {
     throw new Error("The chat attachment is invalid");
   }
-  const key = boundedSource(item.key, "identity");
+  const key = boundedSource(item["key"], "identity");
   if (key === null) {
     throw new Error("The chat attachment identity is invalid");
   }
-  const kind = attachmentKind(item.kind);
-  const path = boundedSource(item.path, "path");
-  boundedSource(item.url, "URL");
-  const turnId = boundedTechnicalId(item.turnId, "turn identity");
-  const itemId = boundedTechnicalId(item.itemId, "item identity");
+  const kind = attachmentKind(item["kind"]);
+  const path = boundedSource(item["path"], "path");
+  boundedSource(item["url"], "URL");
+  const turnId = boundedTechnicalId(item["turnId"], "turn identity");
+  const itemId = boundedTechnicalId(item["itemId"], "item identity");
   return {
     attachmentId: opaqueAttachmentId({ itemId, key, target, turnId }),
     itemId,
     kind,
-    name: attachmentName(item.name),
-    origin: attachmentOrigin(item.origin),
+    name: attachmentName(item["name"]),
+    origin: attachmentOrigin(item["origin"]),
     path,
     textReadable: kind === "file" && path !== null && path.startsWith("/"),
     turnId,
@@ -164,16 +164,16 @@ function latestAttachments(
   const response = unknownRecord(value);
   if (
     response === null ||
-    response.threadId !== target.threadId ||
-    typeof response.revision !== "string" ||
-    !Array.isArray(response.attachments)
+    response["threadId"] !== target.threadId ||
+    typeof response["revision"] !== "string" ||
+    !Array.isArray(response["attachments"])
   ) {
     throw new Error("The chat attachment response is invalid");
   }
-  const start = Math.max(0, response.attachments.length - attachmentListMaxEntries);
+  const start = Math.max(0, response["attachments"].length - attachmentListMaxEntries);
   const attachments: ResolvedChatAttachment[] = [];
-  for (let index = start; index < response.attachments.length; index += 1) {
-    attachments.push(parseAttachment(response.attachments[index], target));
+  for (let index = start; index < response["attachments"].length; index += 1) {
+    attachments.push(parseAttachment(response["attachments"][index], target));
   }
   return {
     attachments,

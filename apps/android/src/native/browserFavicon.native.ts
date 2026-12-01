@@ -4,7 +4,7 @@ const MAX_ICON_DATA_LENGTH = 22_000;
 
 /** Returns only a bounded engine-provided PNG; older APKs have no favicon bridge. */
 export async function readBrowserFavicon(target: number, url: string): Promise<string | null> {
-  const bridge: unknown = NativeModules.CodeWideNative;
+  const bridge: unknown = NativeModules["CodeWideNative"];
   if (
     typeof bridge !== "object" ||
     bridge === null ||

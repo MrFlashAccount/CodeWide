@@ -176,10 +176,10 @@ impl VcsService {
         workspace: &Path,
     ) -> Result<Option<WorkspaceSupport>, VcsError> {
         validate_workspace(workspace)?;
-        validate_existing_workspace(workspace).await?;
+        let source = WorkspaceSource::inspect(workspace).await?;
         let mut start_error = None;
         for plugin in self.registry.enabled_plugins()? {
-            match plugin::workspace_support(&plugin, workspace).await {
+            match plugin::workspace_support(&plugin, source).await {
                 Ok(support) => return Ok(Some(support)),
                 Err(
                     plugin::PluginCallError::WorkspaceNotOwned
@@ -244,14 +244,14 @@ impl VcsService {
         validate_workspace(workspace)?;
         validate_workspace(storage_root)?;
         validate_workspace_request_id(request_id)?;
-        validate_existing_workspace(workspace).await?;
+        let source = WorkspaceSource::inspect(workspace).await?;
         let mut start_error = None;
         for plugin in self.registry.enabled_plugins()? {
-            match plugin::workspace_support(&plugin, workspace).await {
+            match plugin::workspace_support(&plugin, source).await {
                 Ok(_) => {
                     return plugin::workspace_create(
                         &plugin,
-                        workspace,
+                        source,
                         request_id,
                         storage_root,
                         progress,
@@ -345,16 +345,38 @@ fn validate_workspace(workspace: &Path) -> Result<(), VcsError> {
 }
 
 async fn validate_existing_workspace(workspace: &Path) -> Result<(), VcsError> {
-    match WorkspaceIo::shared().metadata(workspace).await {
-        Ok(metadata) if metadata.is_dir() => Ok(()),
-        Ok(_) => Err(VcsError::UnsupportedWorkspace(workspace.to_path_buf())),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            Err(VcsError::UnsupportedWorkspace(workspace.to_path_buf()))
+    match WorkspaceSource::inspect(workspace).await? {
+        WorkspaceSource::Directory(_) => Ok(()),
+        WorkspaceSource::Missing(_) => Err(VcsError::UnsupportedWorkspace(workspace.to_owned())),
+    }
+}
+
+/// A missing source may be resolvable in provider storage for isolated checkout creation.
+#[derive(Clone, Copy)]
+enum WorkspaceSource<'a> {
+    Directory(&'a Path),
+    Missing(&'a Path),
+}
+
+impl<'a> WorkspaceSource<'a> {
+    async fn inspect(workspace: &'a Path) -> Result<Self, VcsError> {
+        match WorkspaceIo::shared().metadata(workspace).await {
+            Ok(metadata) if metadata.is_dir() => Ok(Self::Directory(workspace)),
+            Ok(_) => Err(VcsError::UnsupportedWorkspace(workspace.to_owned())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Ok(Self::Missing(workspace))
+            }
+            Err(error) => Err(VcsError::Command(format!(
+                "could not inspect workspace {}: {error}",
+                workspace.display()
+            ))),
         }
-        Err(error) => Err(VcsError::Command(format!(
-            "could not inspect workspace {}: {error}",
-            workspace.display()
-        ))),
+    }
+
+    fn path(self) -> &'a Path {
+        match self {
+            Self::Directory(path) | Self::Missing(path) => path,
+        }
     }
 }
 

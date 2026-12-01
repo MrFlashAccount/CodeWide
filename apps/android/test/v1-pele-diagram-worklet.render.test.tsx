@@ -92,7 +92,7 @@ it("executes the PR flowchart after the Android Bundle Mode transfer", () => {
     }
     return loadGeneratedWorklet(moduleName);
   });
-  const renderDiagram = rendererModule.renderPeleDiagramSvg;
+  const renderDiagram = rendererModule["renderPeleDiagramSvg"];
   if (typeof renderDiagram !== "function") {
     throw new Error("Transformed Pele renderer export is missing");
   }

@@ -30,7 +30,11 @@ export type TrackedConnection = UiCacheNativeConnection & {
  */
 function openTrackedConnection(path: string): TrackedConnection {
   const native = new DatabaseSync(path);
-  requestIncrementalAutoVacuum({ executeSync: (sql) => native.exec(sql) });
+  requestIncrementalAutoVacuum({
+    executeSync: (sql) => {
+      native.exec(sql);
+    },
+  });
   native.exec("PRAGMA foreign_keys = ON");
   const holds = new Map<string, Promise<void>>();
   let tail = Promise.resolve();
@@ -75,9 +79,9 @@ function openTrackedConnection(path: string): TrackedConnection {
         try {
           await operation(executor);
           native.exec("COMMIT");
-        } catch (cause) {
+        } catch (error) {
           native.exec("ROLLBACK");
-          throw cause;
+          throw error;
         }
       });
       tail = next.catch(() => undefined);

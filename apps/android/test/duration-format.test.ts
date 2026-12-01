@@ -5,7 +5,7 @@ it.each([
   [0, "0 ms"],
   [125, "125 ms"],
   [999, "999 ms"],
-  [1_000, "1.0 s"],
+  [1000, "1.0 s"],
   [12_345, "12.3 s"],
   [59_000, "59.0 s"],
 ])("keeps short duration precision for %s milliseconds", (milliseconds, label) => {

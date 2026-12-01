@@ -6,7 +6,7 @@ import { listRowHeight } from "../src/ui/AppListRow.types";
 
 // WHY: Node cannot mount the Compose view manager; retain the real adapter and modifier callbacks and replace only Expo's native hosts.
 jest.mock("@expo/ui/jetpack-compose", () => {
-  const { View, Text, Pressable } =
+  const { Pressable, Text, View } =
     jest.requireActual<typeof import("react-native")>("react-native");
   const Host = (props: ViewProps) => <View {...props} testID="skill-native-host" />;
   const Item = ({
@@ -36,14 +36,14 @@ it("invokes the current skill through the native modifier after a recycled row c
   const first = jest.fn();
   const second = jest.fn();
   const view = render(
-    <SkillPickerRow title="First skill" description="Brief purpose" onPress={first} />,
+    <SkillPickerRow description="Brief purpose" onPress={first} title="First skill" />,
   );
   expect(view.getAllByTestId("skill-native-host")[0]).toHaveStyle({ height: listRowHeight.double });
-  expect(view.getAllByTestId("skill-native-host")[0]?.props.matchContents).toBe(false);
+  expect(view.getAllByTestId("skill-native-host")[0]?.props["matchContents"]).toBe(false);
   expect(view.getByText("Brief purpose")).toBeVisible();
   fireEvent.press(view.getByRole("button"));
   expect(first).toHaveBeenCalledTimes(1);
-  view.rerender(<SkillPickerRow title="Second skill" description="" onPress={second} />);
+  view.rerender(<SkillPickerRow description="" onPress={second} title="Second skill" />);
   expect(view.getAllByTestId("skill-native-host")[0]).toHaveStyle({ height: listRowHeight.double });
   expect(view.queryByText("Brief purpose")).toBeNull();
   fireEvent.press(view.getByRole("button"));

@@ -32,7 +32,11 @@ const settle = async () =>
 function committed(cursor: number) {
   return {
     cursor,
-    payload: JSON.stringify({ cursor, payload: { method: "turn/completed", params: {} }, type: "event" }),
+    payload: JSON.stringify({
+      cursor,
+      payload: { method: "turn/completed", params: {} },
+      type: "event",
+    }),
   };
 }
 
@@ -109,7 +113,11 @@ describe("interest-filtered journal drain", () => {
 
   it("acknowledges an advance-only page without projecting anything", async () => {
     const test = setup();
-    native.readCommittedFrames.mockResolvedValueOnce({ baseCursor: 10, frames: [], headCursor: 14 });
+    native.readCommittedFrames.mockResolvedValueOnce({
+      baseCursor: 10,
+      frames: [],
+      headCursor: 14,
+    });
 
     test.journal(14);
     await settle();
@@ -138,7 +146,11 @@ describe("interest-filtered journal drain", () => {
 
   it("still rejects an empty page that does not reach the signalled head", async () => {
     const test = setup();
-    native.readCommittedFrames.mockResolvedValueOnce({ baseCursor: 10, frames: [], headCursor: 10 });
+    native.readCommittedFrames.mockResolvedValueOnce({
+      baseCursor: 10,
+      frames: [],
+      headCursor: 10,
+    });
 
     test.journal(14);
     await settle();

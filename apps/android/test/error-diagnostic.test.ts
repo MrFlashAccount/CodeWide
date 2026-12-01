@@ -7,7 +7,14 @@ describe("explicit local error reports", () => {
     const failure = new Error("Unable to save", { cause: native });
     Object.assign(failure, {
       code: "ERR_FILESYSTEM_WRITE",
-      nativeStackAndroid: [{ class: "FileOutputStream", methodName: "write", file: "FileOutputStream.java", lineNumber: 42 }],
+      nativeStackAndroid: [
+        {
+          class: "FileOutputStream",
+          file: "FileOutputStream.java",
+          lineNumber: 42,
+          methodName: "write",
+        },
+      ],
       payload: "must not serialize arbitrary payloads",
     });
     const report = errorDiagnostic("Download failed", failure);
@@ -25,7 +32,11 @@ describe("explicit local error reports", () => {
 
   it("survives cyclic causes and native error properties that throw", () => {
     const failure = new Error("Original error");
-    Object.defineProperty(failure, "nativeStackAndroid", { get() { throw new Error("Getter failed"); } });
+    Object.defineProperty(failure, "nativeStackAndroid", {
+      get() {
+        throw new Error("Getter failed");
+      },
+    });
     Object.defineProperty(failure, "cause", { value: failure });
     const report = errorDiagnostic("Download failed", failure);
     expect(report).toContain("Original error");
@@ -34,7 +45,7 @@ describe("explicit local error reports", () => {
   });
 
   it("accepts native plain-object failures and retains long reports in full", () => {
-    expect(errorDiagnostic("Save", { message: "EBADF", code: 9 })).toContain("code: 9");
+    expect(errorDiagnostic("Save", { code: 9, message: "EBADF" })).toContain("code: 9");
     const failure = new Error("x".repeat(100_000));
     const report = errorDiagnostic("Save", failure);
     expect(report).toContain(failure.message);

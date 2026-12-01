@@ -17,10 +17,10 @@ describe("browser database adapter contracts", () => {
       expect(ui.read("server", "thread")).toBe(pending);
       const row = await pending;
       expect(row).toMatchObject({
-        connectionId: "server",
-        threadId: "thread",
-        draftText: "",
         attachments: [],
+        connectionId: "server",
+        draftText: "",
+        threadId: "thread",
       });
       expect(ui.row$("server", "thread").peek()).toEqual(row);
     } finally {
@@ -32,6 +32,8 @@ describe("browser database adapter contracts", () => {
   it("rejects unavailable persisted stores explicitly", () => {
     expect(() => createPendingRequestDatabase()).toThrow("Android only");
     expect(() => createThreadDetailDatabase()).toThrow("Android only");
-    expect(() => createThreadSummaryDatabase(testListStream().options)).toThrow("Android build only");
+    expect(() => createThreadSummaryDatabase(testListStream().options)).toThrow(
+      "Android build only",
+    );
   });
 });

@@ -111,7 +111,7 @@ type NativeCommittedFramePage = {
 
 // WHY: React Native owns this same-binary registry and exposes no generated TypeScript contract for the registered module.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const bridge = NativeModules.CodeWideNative as NativeBridge | undefined;
+const bridge = NativeModules["CodeWideNative"] as NativeBridge | undefined;
 const MAX_COALESCED_LIVE_EVENTS = 1024;
 const RESOLVED_CHECKPOINT = Promise.resolve();
 
@@ -397,18 +397,18 @@ export class NativeEngineSession implements RpcClient {
       }
       const syncEvents = frames.map((rawFrame) => {
         const frameEnvelope = unknownRecord(rawFrame);
-        const frame = unknownRecord(frameEnvelope?.frame);
-        const payload = unknownRecord(frame?.payload);
+        const frame = unknownRecord(frameEnvelope?.["frame"]);
+        const payload = unknownRecord(frame?.["payload"]);
         if (
           frame === null ||
-          frame.type !== "event" ||
-          typeof frame.cursor !== "number" ||
-          !Number.isSafeInteger(frame.cursor) ||
+          frame["type"] !== "event" ||
+          typeof frame["cursor"] !== "number" ||
+          !Number.isSafeInteger(frame["cursor"]) ||
           payload === null
         ) {
           throw new Error("Native event projection is invalid");
         }
-        return { cursor: frame.cursor, payload } satisfies SyncEvent;
+        return { cursor: frame["cursor"], payload } satisfies SyncEvent;
       });
       if (projectionCursor !== syncEvents.at(-1)?.cursor) {
         throw new Error("Native event projection cursor is invalid");
@@ -423,12 +423,12 @@ export class NativeEngineSession implements RpcClient {
   /** List rows bypass the durable projection gate: they are not journaled or acknowledged. */
   #receiveThreadListRows(data: string): void {
     const envelope = parseNativeLiveEnvelope(data);
-    const generation = envelope?.generation;
+    const generation = envelope?.["generation"];
     if (envelope === null || typeof generation !== "number") {
       this.#rejectThreadListRows();
       return;
     }
-    this.#publishThreadListStream({ frame: envelope.frame, generation, kind: "rows" });
+    this.#publishThreadListStream({ frame: envelope["frame"], generation, kind: "rows" });
   }
 
   #publishThreadListStream(signal: ThreadListStreamSignal): void {
@@ -535,12 +535,12 @@ export class NativeEngineSession implements RpcClient {
         const envelope = unknownRecord(
           parseJson<unknown>(stored.payload, "native committed frame"),
         );
-        const payload = unknownRecord(envelope?.payload);
+        const payload = unknownRecord(envelope?.["payload"]);
         rawBytes += stored.payload.length;
         if (
           envelope === null ||
-          envelope.type !== "event" ||
-          envelope.cursor !== stored.cursor ||
+          envelope["type"] !== "event" ||
+          envelope["cursor"] !== stored.cursor ||
           payload === null
         ) {
           throw new Error("Native committed frame envelope is invalid");
@@ -1018,9 +1018,9 @@ function parseNativeLivePayload(
   envelope: Readonly<Record<string, unknown>>,
   channelId: string,
 ): NativeLiveRealtimeEvent | null {
-  const payload = unknownRecord(envelope.payload);
-  const sequence = envelope.sequence;
-  const threadId = envelope.threadId;
+  const payload = unknownRecord(envelope["payload"]);
+  const sequence = envelope["sequence"];
+  const threadId = envelope["threadId"];
   return payload !== null &&
     typeof sequence === "number" &&
     Number.isSafeInteger(sequence) &&
@@ -1038,7 +1038,7 @@ function parseNativeLiveSubscribed(
   envelope: Readonly<Record<string, unknown>>,
   channelId: string,
 ): NativeLiveRealtimeEvent | null {
-  const threadId = nonEmptyNativeString(envelope.threadId);
+  const threadId = nonEmptyNativeString(envelope["threadId"]);
   return threadId === null ? null : { channelId, event: "subscribed", threadId };
 }
 
@@ -1046,7 +1046,7 @@ function parseNativeLiveTerminal(
   envelope: Readonly<Record<string, unknown>>,
   channelId: string,
 ): NativeLiveRealtimeEvent | null {
-  const reason = nonEmptyNativeString(envelope.reason);
+  const reason = nonEmptyNativeString(envelope["reason"]);
   return reason === null ? null : { channelId, event: "terminal", reason };
 }
 
@@ -1058,7 +1058,7 @@ function parseNativeLiveRealtimeEvent(
   if (envelope === null) {
     return null;
   }
-  const channelId = nonEmptyNativeString(envelope.channelId);
+  const channelId = nonEmptyNativeString(envelope["channelId"]);
   if (channelId === null) {
     return null;
   }
@@ -1075,7 +1075,7 @@ function recordNativeOutboxStorage(connectionId: string, value: unknown): void {
   if (projection === null) {
     return;
   }
-  const fields = unknownRecord(projection.storage);
+  const fields = unknownRecord(projection["storage"]);
   if (fields === null) {
     return;
   }
@@ -1098,11 +1098,11 @@ function recordNativeOutboxStorage(connectionId: string, value: unknown): void {
     }
     values[field] = metric;
   }
-  const threadId = typeof projection.threadId === "string" ? projection.threadId : undefined;
+  const threadId = typeof projection["threadId"] === "string" ? projection["threadId"] : undefined;
   recordTelemetryEvent(connectionId, {
     name: "outbox.native_sqlite_storage",
     ...(threadId === undefined ? {} : { sessionId: threadId, threadId }),
-    tags: { state: typeof projection.state === "string" ? projection.state : "unknown" },
+    tags: { state: typeof projection["state"] === "string" ? projection["state"] : "unknown" },
     values,
   });
 }
@@ -1190,29 +1190,34 @@ function agentMessageDeltaMetric(
   connectionId: string,
   event: SyncEvent,
 ): { chars: number; itemId: string; streamKey: string; threadId: string; turnId: string } | null {
-  if (event.payload.method !== "item/agentMessage/delta") {
+  if (event.payload["method"] !== "item/agentMessage/delta") {
     return null;
   }
-  const value = unknownRecord(event.payload.params);
+  const value = unknownRecord(event.payload["params"]);
   if (value === null) {
     return null;
   }
   if (
-    typeof value.delta !== "string" ||
-    typeof value.threadId !== "string" ||
-    typeof value.turnId !== "string" ||
-    typeof value.itemId !== "string"
+    typeof value["delta"] !== "string" ||
+    typeof value["threadId"] !== "string" ||
+    typeof value["turnId"] !== "string" ||
+    typeof value["itemId"] !== "string"
   ) {
     return null;
   }
-  const streamKey = liveStreamMetricKey(connectionId, value.threadId, value.turnId, value.itemId);
+  const streamKey = liveStreamMetricKey(
+    connectionId,
+    value["threadId"],
+    value["turnId"],
+    value["itemId"],
+  );
   return streamKey === null
     ? null
     : {
-        chars: value.delta.length,
-        itemId: value.itemId,
+        chars: value["delta"].length,
+        itemId: value["itemId"],
         streamKey,
-        threadId: value.threadId,
-        turnId: value.turnId,
+        threadId: value["threadId"],
+        turnId: value["turnId"],
       };
 }

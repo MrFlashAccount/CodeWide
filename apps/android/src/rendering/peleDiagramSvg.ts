@@ -16,10 +16,10 @@ export function parsePeleDiagramSvg(source: string): PeleDiagramSvgContent {
   }
   return {
     children: root.children,
-    fill: requiredString(root.props.fill, "fill"),
-    fontFamily: requiredString(root.props.fontFamily, "font family"),
-    fontSize: requiredNumber(root.props.fontSize, "font size"),
-    viewBox: requiredString(root.props.viewBox, "viewBox"),
+    fill: requiredString(root.props["fill"], "fill"),
+    fontFamily: requiredString(root.props["fontFamily"], "font family"),
+    fontSize: requiredNumber(root.props["fontSize"], "font size"),
+    viewBox: requiredString(root.props["viewBox"], "viewBox"),
   };
 }
 

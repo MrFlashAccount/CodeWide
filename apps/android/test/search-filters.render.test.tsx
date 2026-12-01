@@ -1,18 +1,55 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
-import { SearchFilters, type SearchFilterValue, type SearchProject } from "../src/features/search/SearchFilters";
+import {
+  SearchFilters,
+  type SearchFilterValue,
+  type SearchProject,
+} from "../src/features/search/SearchFilters";
 
-const empty: SearchFilterValue = { serverId: "", threadId: "", project: "", from: "", until: "" };
-const servers = [{ id: "one", name: "Buddy" }, { id: "two", name: "Work" }];
+const empty: SearchFilterValue = { from: "", project: "", serverId: "", threadId: "", until: "" };
+const servers = [
+  { id: "one", name: "Buddy" },
+  { id: "two", name: "Work" },
+];
 const projects: readonly SearchProject[] = [
-  { id: "one:other", serverId: "one", path: "/other", name: "Other project", subtitle: "Buddy · /other", pinned: false },
-  { id: "two:work", serverId: "two", path: "/work", name: "Pinned Work", subtitle: "Work · /work", pinned: true },
-  { id: "one:work", serverId: "one", path: "/work", name: "Pinned Buddy", subtitle: "Buddy · /work", pinned: true },
+  {
+    id: "one:other",
+    name: "Other project",
+    path: "/other",
+    pinned: false,
+    serverId: "one",
+    subtitle: "Buddy · /other",
+  },
+  {
+    id: "two:work",
+    name: "Pinned Work",
+    path: "/work",
+    pinned: true,
+    serverId: "two",
+    subtitle: "Work · /work",
+  },
+  {
+    id: "one:work",
+    name: "Pinned Buddy",
+    path: "/work",
+    pinned: true,
+    serverId: "one",
+    subtitle: "Buddy · /work",
+  },
 ];
 
 it("puts pinned projects first and keeps same-path projects bound to their server", () => {
   const change = jest.fn();
-  const view = render(<SearchFilters value={empty} servers={servers} threads={[]} projects={projects} onChange={change} onPickDate={jest.fn()} />);
+  const view = render(
+    <SearchFilters
+      onChange={change}
+      onPickDate={jest.fn()}
+      projects={projects}
+      servers={servers}
+      threads={[]}
+      value={empty}
+    />,
+  );
   fireEvent.press(view.getByLabelText("Search project"));
   const options = view.getAllByRole("radio");
   expect(options).toHaveLength(4);
@@ -28,8 +65,17 @@ it("puts pinned projects first and keeps same-path projects bound to their serve
 
 it("filters projects by server and clears an incompatible project when switching server", () => {
   const change = jest.fn();
-  const value = { ...empty, serverId: "one", project: "/work", threadId: "chat" };
-  const view = render(<SearchFilters value={value} servers={servers} threads={[]} projects={projects} onChange={change} onPickDate={jest.fn()} />);
+  const value = { ...empty, project: "/work", serverId: "one", threadId: "chat" };
+  const view = render(
+    <SearchFilters
+      onChange={change}
+      onPickDate={jest.fn()}
+      projects={projects}
+      servers={servers}
+      threads={[]}
+      value={value}
+    />,
+  );
   fireEvent.press(view.getByLabelText("Search project"));
   expect(view.queryByText("Pinned Work")).toBeNull();
   fireEvent.press(view.getByLabelText("Search server"));
@@ -41,7 +87,16 @@ it("opens calendars for both bounds and clears dates without text entry", () => 
   const pick = jest.fn();
   const change = jest.fn();
   const value = { ...empty, from: "2026-09-07", until: "2026-09-09" };
-  const view = render(<SearchFilters value={value} servers={servers} threads={[]} projects={projects} onChange={change} onPickDate={pick} />);
+  const view = render(
+    <SearchFilters
+      onChange={change}
+      onPickDate={pick}
+      projects={projects}
+      servers={servers}
+      threads={[]}
+      value={value}
+    />,
+  );
   fireEvent.press(view.getByLabelText("From date"));
   expect(pick).toHaveBeenLastCalledWith("from");
   fireEvent.press(view.getByLabelText("Through date"));

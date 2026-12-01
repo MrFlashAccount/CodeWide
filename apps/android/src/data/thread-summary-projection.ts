@@ -31,7 +31,7 @@ function isClosedTurnStart(
   if (operation.kind !== "turnStarted") {
     return false;
   }
-  const turnId = unknownRecord(operation.turn)?.id;
+  const turnId = unknownRecord(operation["turn"])?.["id"];
   return typeof turnId === "string" && turnId === summary.closedQuestionTurnId;
 }
 
@@ -222,7 +222,7 @@ export function threadSummaryEventAffectsDevice(payload: Record<string, unknown>
   }
   return (
     DEVICE_SUMMARY_PATCHES.has(patch.operation.kind) ||
-    object(patch.operation.summary)?.activity === true
+    object(patch.operation["summary"])?.["activity"] === true
   );
 }
 
@@ -277,7 +277,7 @@ function applyFinalAgentResponse(
   next: StoredThreadSummary,
   operation: ThreadProjectionPatchV1["operation"],
 ): void {
-  const completedTurnId = object(operation.turn)?.id;
+  const completedTurnId = object(operation["turn"])?.["id"];
   const wasUnread = next.unread > 0;
   next.unread = next.unread > 0 || next.latestActivityCursor > next.lastSeenCursor ? 1 : 0;
   if (
@@ -297,14 +297,14 @@ function retiresPendingQuestion(
 ): boolean {
   return (
     operation.kind === "turnStarted" ||
-    (operation.kind === "itemUpsert" && closesAsyncQuestions(operation.item)) ||
+    (operation.kind === "itemUpsert" && closesAsyncQuestions(operation["item"])) ||
     (operation.kind === "turnCompleted" &&
-      object(operation.turn)?.id === next.pendingQuestion?.turnId)
+      object(operation["turn"])?.["id"] === next.pendingQuestion?.turnId)
   );
 }
 
 function isAsyncQuestionItem(operation: ThreadProjectionPatchV1["operation"]): boolean {
-  return operation.kind === "itemUpsert" && hasAsyncQuestions(operation.item);
+  return operation.kind === "itemUpsert" && hasAsyncQuestions(operation["item"]);
 }
 
 /** Adds an async-question item of an open turn to the pending question. */
@@ -312,8 +312,8 @@ function recordAsyncQuestion(
   next: StoredThreadSummary,
   operation: ThreadProjectionPatchV1["operation"],
 ): void {
-  const turnId = operation.turnId;
-  const itemId = object(operation.item)?.id;
+  const turnId = operation["turnId"];
+  const itemId = object(operation["item"])?.["id"];
   if (
     !isAsyncQuestionItem(operation) ||
     typeof turnId !== "string" ||
@@ -334,16 +334,16 @@ function closeQuestionTurn(
   next: StoredThreadSummary,
   operation: ThreadProjectionPatchV1["operation"],
 ): void {
-  const completedId = object(operation.turn)?.id;
+  const completedId = object(operation["turn"])?.["id"];
   if (operation.kind === "turnCompleted" && typeof completedId === "string") {
     next.closedQuestionTurnId = completedId;
   }
   if (
     operation.kind === "itemUpsert" &&
-    isFinalQuestionTurnMessage(operation.item) &&
-    typeof operation.turnId === "string"
+    isFinalQuestionTurnMessage(operation["item"]) &&
+    typeof operation["turnId"] === "string"
   ) {
-    next.closedQuestionTurnId = operation.turnId;
+    next.closedQuestionTurnId = operation["turnId"];
   }
 }
 
@@ -372,12 +372,12 @@ function projectDevicePatch(
   const attentionChanged =
     next.pendingQuestion !== previous.pendingQuestion ||
     next.closedQuestionTurnId !== previous.closedQuestionTurnId;
-  const summary = object(operation.summary);
-  if (summary?.activity !== true) {
+  const summary = object(operation["summary"]);
+  if (summary?.["activity"] !== true) {
     return attentionChanged ? { key, value: next } : null;
   }
   next.latestActivityCursor = Math.max(next.latestActivityCursor, cursor);
-  if (summary.finalAgentResponse === true) {
+  if (summary["finalAgentResponse"] === true) {
     applyFinalAgentResponse(next, operation);
   }
   return { key, value: next };
@@ -398,7 +398,7 @@ function projectThreadSummaryPatch(
 ): ThreadSummaryMutation | null {
   const operation = patch.operation;
   if (operation.kind === "threadStarted") {
-    const thread = operation.thread;
+    const thread = operation["thread"];
     return isThread(thread)
       ? projectStartedThread(connectionId, thread, previousFor(thread.id))
       : null;

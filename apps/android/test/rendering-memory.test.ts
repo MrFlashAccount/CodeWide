@@ -6,7 +6,10 @@ import {
   richMarkdownCacheStats,
 } from "@codewide/rendering-core";
 import { privateImageResourceKey } from "../src/rendering/private-image-resource-key";
-import { attachmentRenderKey, projectUserMessageAttachments } from "../src/rendering/user-message-attachments";
+import {
+  attachmentRenderKey,
+  projectUserMessageAttachments,
+} from "../src/rendering/user-message-attachments";
 import { parseDiagramPreviewResult } from "../src/rendering/diagram-preview-result";
 
 describe("rendering memory ownership", () => {
@@ -17,7 +20,9 @@ describe("rendering memory ownership", () => {
     for (let index = 1; index <= 100; index += 1) {
       const text = `# Reply\n\n${"stream ".repeat(index)}`;
       const parsed = parseRichMarkdown(text, false);
-      expect(plainRichMarkdownRootText(parsed.root)).toBe(`Reply\nstream${" stream".repeat(index - 1)}`);
+      expect(plainRichMarkdownRootText(parsed.root)).toBe(
+        `Reply\nstream${" stream".repeat(index - 1)}`,
+      );
     }
     expect(richMarkdownCacheStats()).toEqual(baseline);
     expect(parseRichMarkdown("# Completed\n\nStable content")).toBe(completed);
@@ -31,15 +36,18 @@ describe("rendering memory ownership", () => {
     expect(key).not.toContain("data:");
     expect(privateImageResourceKey({ kind: "direct", uri })).toBe(key);
     expect(privateImageResourceKey({ kind: "direct", uri: `${uri}AAAA` })).not.toBe(key);
-    expect(privateImageResourceKey({ kind: "path", path: "same" }))
-      .not.toBe(privateImageResourceKey({ kind: "content", id: "same" }));
+    expect(privateImageResourceKey({ kind: "path", path: "same" })).not.toBe(
+      privateImageResourceKey({ id: "same", kind: "content" }),
+    );
   });
 
   it("keeps raw attachment identity through projection and changes it for a same-size replacement", () => {
     const part = { type: "image", url: "https://private.test/image?token=aaaa" };
     const key = () => {
       const [attachment] = projectUserMessageAttachments([part]);
-      if (attachment === undefined) throw new Error("Missing image attachment");
+      if (attachment === undefined) {
+        throw new Error("Missing image attachment");
+      }
       return attachmentRenderKey(attachment.source);
     };
     const first = key();
@@ -56,7 +64,11 @@ describe("rendering memory ownership", () => {
     expect(privateImageResourceKey({ ...scoped, path: "b:c", rootId: "a" })).not.toBe(first);
     expect(privateImageResourceKey({ ...scoped, cacheRevision: "2" })).not.toBe(first);
 
-    const direct = { kind: "direct", uri: "https://example.test/secret", headers: { a: "one", b: "two" } } as const;
+    const direct = {
+      headers: { a: "one", b: "two" },
+      kind: "direct",
+      uri: "https://example.test/secret",
+    } as const;
     const key = privateImageResourceKey(direct);
     expect(key).not.toMatch(/secret|one|two/);
     expect(privateImageResourceKey({ ...direct, headers: { b: "two", a: "one" } })).toBe(key);
@@ -65,19 +77,23 @@ describe("rendering memory ownership", () => {
 
   it("validates native diagram preview results", () => {
     const uri = "file:///data/user/0/dev.codewide.app/cache/diagram.png";
-    expect(parseDiagramPreviewResult(JSON.stringify({ type: "preview", uri, width: 20, height: 10 })))
-      .toEqual({ status: "ready", preview: { uri, width: 20, height: 10 } });
-    expect(parseDiagramPreviewResult(JSON.stringify({ type: "error", message: "Invalid diagram" })))
-      .toEqual({ status: "error", message: "Invalid diagram" });
+    expect(
+      parseDiagramPreviewResult(JSON.stringify({ type: "preview", uri, width: 20, height: 10 })),
+    ).toEqual({ preview: { height: 10, uri, width: 20 }, status: "ready" });
+    expect(
+      parseDiagramPreviewResult(JSON.stringify({ type: "error", message: "Invalid diagram" })),
+    ).toEqual({ message: "Invalid diagram", status: "error" });
     for (const invalid of [
       null,
       {},
-      { type: "preview", uri, width: 0, height: 1 },
-      { type: "preview", uri, width: 1, height: -1 },
-      { type: "preview", uri: "https://example.test/diagram.png", width: 1, height: 1 },
-      { type: "error", message: "" },
+      { height: 1, type: "preview", uri, width: 0 },
+      { height: -1, type: "preview", uri, width: 1 },
+      { height: 1, type: "preview", uri: "https://example.test/diagram.png", width: 1 },
+      { message: "", type: "error" },
     ]) {
-      expect(() => parseDiagramPreviewResult(JSON.stringify(invalid))).toThrow("Invalid diagram renderer");
+      expect(() => parseDiagramPreviewResult(JSON.stringify(invalid))).toThrow(
+        "Invalid diagram renderer",
+      );
     }
   });
 });

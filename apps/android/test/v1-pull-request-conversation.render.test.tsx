@@ -33,7 +33,7 @@ jest.mock("react-native-enriched-markdown", () => {
     ) {
       React.useImperativeHandle(ref, () => ({
         focus: jest.fn(),
-        getMarkdown: async () => Promise.resolve(""),
+        getMarkdown: async () => "",
         setSelection: jest.fn(),
         setValue: jest.fn(),
       }));
@@ -81,7 +81,7 @@ function discussionOrder(conversation: Parameters<typeof within>[0]): string[] {
     .getAllByTestId(
       /^(pull-request-discussion-more$|conversation-(comment|event)-[a-z]+-\d+$|conversation-review-r-\d$|review-thread-rt-\d$)/u,
     )
-    .map((node) => String(node.props.testID));
+    .map((node) => String(node.props["testID"]));
 }
 
 it("uses the position below the loaded status rows when the placeholder was initially visible", async () => {
@@ -95,18 +95,20 @@ it("uses the position below the loaded status rows when the placeholder was init
   await view.findByTestId("pull-request-conversation-loading");
   const page = view.getByTestId("pull-request-overview");
   fireEvent(view.getByTestId("pull-request-conversation"), "layout", {
-    nativeEvent: { layout: { y: 280, height: 104 } },
+    nativeEvent: { layout: { height: 104, y: 280 } },
   });
   fireEvent(page, "layout", { nativeEvent: { layout: { height: 600 } } });
-  await act(async () => finish(conversationArcanum));
+  await act(async () => {
+    finish(conversationArcanum);
+  });
   await view.findByTestId("discussion-issues");
   fireEvent(view.getByTestId("pull-request-conversation"), "layout", {
     nativeEvent: { layout: { y: 1400 } },
   });
   expect(view.queryByTestId("conversation-comment-ac-2")).toBeNull();
-  await act(async () =>
-    fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 800 } } }),
-  );
+  await act(async () => {
+    fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 800 } } });
+  });
   expect(view.getByTestId("conversation-comment-ac-2")).toBeOnTheScreen();
 });
 
@@ -115,19 +117,24 @@ it("mounts the discussion at 200 dp of the viewport and retains it after scrolli
   await view.findByTestId("pull-request-discussion-heading-count");
   const page = view.getByTestId("pull-request-overview");
   const section = view.getByTestId("pull-request-conversation");
-  const padding = Number(StyleSheet.flatten(page.props.contentContainerStyle).paddingTop);
+  const padding = Number(StyleSheet.flatten(page.props["contentContainerStyle"]).paddingTop);
   fireEvent(page, "layout", { nativeEvent: { layout: { height: 600 } } });
   fireEvent(section, "layout", { nativeEvent: { layout: { y: 1400 - padding } } });
-  const scroll = (y: number) =>
+  const scroll = (y: number) => {
     fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y } } });
+  };
   scroll(599);
   expect(view.queryByTestId("conversation-comment-c-1")).toBeNull();
   expect(view.getByTestId("pull-request-comment-button")).toBeOnTheScreen();
 
-  await act(async () => scroll(600));
+  await act(async () => {
+    scroll(600);
+  });
   expect(view.getByTestId("conversation-comment-c-1")).toBeOnTheScreen();
   const toggle = view.getByTestId("review-thread-rt-2-toggle");
-  await act(async () => fireEvent.press(toggle));
+  await act(async () => {
+    fireEvent.press(toggle);
+  });
   scroll(0);
   expect(view.getByTestId("conversation-comment-c-5")).toBeOnTheScreen();
 });
@@ -231,7 +238,7 @@ it("mounts a long loaded discussion as it is read before offering the older remo
   expect(view.queryByTestId("pull-request-discussion-more")).toBeNull();
   const page = view.getByTestId("pull-request-overview");
   fireEvent(page, "layout", { nativeEvent: { layout: { height: 600 } } });
-  for (let height = 1800; height < 18000 && view.queryByTestId(last) === null; height += 500) {
+  for (let height = 1800; height < 18_000 && view.queryByTestId(last) === null; height += 500) {
     fireEvent(page, "contentSizeChange", 400, height);
     fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: height - 600 } } });
   }
@@ -303,7 +310,7 @@ it("replies once with the thread id and a key, shimmering the text until it clea
   // The typed text stays in place as the shimmer target; the native decoration needs a device.
   const pending = reply.getByTestId("review-thread-rt-1-reply-pending");
   expect(pending).toHaveTextContent("Keeping the host hint");
-  expect(pending.props.accessibilityState).toEqual({ busy: true });
+  expect(pending.props["accessibilityState"]).toEqual({ busy: true });
   expect(reply.getByTestId("review-thread-rt-1-reply-send")).toBeDisabled();
 
   await act(async () => {
@@ -320,7 +327,9 @@ it("keeps the text and shows the companion's error when a reply fails", async ()
   const replyToReviewThread = jest.fn<
     ReturnType<Capabilities["replyToReviewThread"]>,
     Parameters<Capabilities["replyToReviewThread"]>
-  >(async () => Promise.reject(new RpcResponseError(-32_083, "The forge refused the reply")));
+  >(async () => {
+    throw new RpcResponseError(-32_083, "The forge refused the reply");
+  });
   const { view } = await renderVisibleDiscussion({ capabilityOverrides: { replyToReviewThread } });
   const reply = within(await view.findByTestId("review-thread-rt-1-reply"));
 
@@ -339,7 +348,9 @@ it("retries an unreached reply with the same key, and edited text with a new key
   const replyToReviewThread = jest.fn<
     ReturnType<Capabilities["replyToReviewThread"]>,
     Parameters<Capabilities["replyToReviewThread"]>
-  >(async () => Promise.reject(new Error("The companion is unreachable")));
+  >(async () => {
+    throw new Error("The companion is unreachable");
+  });
   const { view } = await renderVisibleDiscussion({ capabilityOverrides: { replyToReviewThread } });
   const reply = within(await view.findByTestId("review-thread-rt-1-reply"));
   const send = async (): Promise<void> => {
@@ -365,7 +376,7 @@ it("starts addressComments focused on the thread and opens the review chat", asy
   const startScenario = jest.fn<
     ReturnType<Capabilities["startScenario"]>,
     Parameters<Capabilities["startScenario"]>
-  >(async () => Promise.resolve({ created: false, kind: "started", threadId: REVIEW_CHAT }));
+  >(async () => ({ created: false, kind: "started", threadId: REVIEW_CHAT }));
   const openThread = jest.fn();
   const { view } = await renderVisibleDiscussion({
     capabilityOverrides: { startScenario },
@@ -442,7 +453,7 @@ it("renders an Arcanum-shaped discussion: the Issues row, iterations, verdict ro
   expect(
     within(issues)
       .getAllByTestId(/^discussion-issue-is-[a-z]+(?:-line|-pr)?$/u)
-      .map((node) => String(node.props.testID)),
+      .map((node) => String(node.props["testID"])),
   ).toEqual(["discussion-issue-is-open-pr", "discussion-issue-is-open-line"]);
   const line = view.getByTestId("discussion-issue-is-open-line");
   expect(within(line).getByText("disk/volga/api.py:10-12")).toBeOnTheScreen();
@@ -459,7 +470,7 @@ it("renders an Arcanum-shaped discussion: the Issues row, iterations, verdict ro
   expect(
     within(issues)
       .getAllByTestId(/^discussion-issue-is-[a-z]+(?:-line|-pr)?$/u)
-      .map((node) => String(node.props.testID)),
+      .map((node) => String(node.props["testID"])),
   ).toEqual([
     "discussion-issue-is-open-pr",
     "discussion-issue-is-open-line",
@@ -528,7 +539,7 @@ it("starts settled issues collapsed and reveals one from the Issues row", async 
     fireEvent.press(view.getByTestId("discussion-issue-is-resolved-reveal"));
 
     expect(view.getByTestId("conversation-comment-ic-4")).toBeOnTheScreen();
-    const pageStyle = view.getByTestId("pull-request-overview").props.contentContainerStyle;
+    const pageStyle = view.getByTestId("pull-request-overview").props["contentContainerStyle"];
     const pageTop = Number(StyleSheet.flatten(pageStyle).paddingTop ?? 0);
     expect(scrollTo).toHaveBeenCalledWith({ animated: true, y: pageTop + threadTop - spacing.md });
   } finally {
@@ -541,7 +552,7 @@ it("addresses an issue from the Issues row with its thread id", async () => {
   const startScenario = jest.fn<
     ReturnType<Capabilities["startScenario"]>,
     Parameters<Capabilities["startScenario"]>
-  >(async () => Promise.resolve({ created: false, kind: "started", threadId: REVIEW_CHAT }));
+  >(async () => ({ created: false, kind: "started", threadId: REVIEW_CHAT }));
   const openThread = jest.fn();
   const { view } = renderScreen({
     capabilityOverrides: { startScenario },
@@ -578,7 +589,7 @@ it("groups nearby comments under one header and collapses a run of pushes, newes
   expect(
     within(view.getByTestId("conversation-events-ev-3"))
       .getAllByTestId(/^conversation-event-ev-\d$/u)
-      .map((node) => String(node.props.testID)),
+      .map((node) => String(node.props["testID"])),
   ).toEqual(["conversation-event-ev-3", "conversation-event-ev-2", "conversation-event-ev-1"]);
   expect(view.getByTestId("conversation-event-ev-2")).toHaveTextContent(
     /olga\.v uploaded iteration 2/u,

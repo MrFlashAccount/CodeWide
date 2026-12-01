@@ -19,24 +19,24 @@ function summary(
   overrides: Partial<StoredThreadSummary> = {},
 ): StoredThreadSummary {
   return {
-    connectionId: "server",
-    remoteThreadId: id,
-    parentThreadId,
     agentNickname: null,
     agentRole: null,
-    name: null,
-    preview: "",
-    cwd: "/workspace",
-    updatedAt: recencyAt,
-    recencyAt,
-    status: { type: "idle" },
-    pinned: false,
     archived: false,
-    pendingRequestCount: 0,
-    latestActivityCursor: 0,
-    lastSeenCursor: 0,
-    unread: 0,
+    connectionId: "server",
+    cwd: "/workspace",
     deleteCommandId: null,
+    lastSeenCursor: 0,
+    latestActivityCursor: 0,
+    name: null,
+    parentThreadId,
+    pendingRequestCount: 0,
+    pinned: false,
+    preview: "",
+    recencyAt,
+    remoteThreadId: id,
+    status: { type: "idle" },
+    unread: 0,
+    updatedAt: recencyAt,
     ...overrides,
   };
 }
@@ -129,8 +129,8 @@ describe("subagent projection", () => {
   it("uses the app-server nickname as the visible title", () => {
     const value = summary("agent", "root", 1, {
       agentNickname: "frontend_taste",
-      name: "Fallback",
       agentRole: "frontend",
+      name: "Fallback",
     });
     expect(subagentDisplayName(value)).toBe("frontend_taste");
   });
@@ -138,39 +138,39 @@ describe("subagent projection", () => {
   it("resolves a concrete subagent navigation target without guessing among several receivers", () => {
     expect(
       subagentActivityTargetThreadId({
-        type: "subAgentActivity",
+        agentPath: "/root/child",
+        agentThreadId: "child",
         id: "activity",
         kind: "started",
-        agentThreadId: "child",
-        agentPath: "/root/child",
+        type: "subAgentActivity",
       }),
     ).toBe("child");
     expect(
       subagentActivityTargetThreadId({
-        type: "collabAgentToolCall",
+        agentsStates: {},
         id: "spawn",
-        tool: "spawnAgent",
-        status: "completed",
-        senderThreadId: "root",
-        receiverThreadIds: ["child"],
-        prompt: null,
         model: null,
+        prompt: null,
         reasoningEffort: null,
-        agentsStates: {},
+        receiverThreadIds: ["child"],
+        senderThreadId: "root",
+        status: "completed",
+        tool: "spawnAgent",
+        type: "collabAgentToolCall",
       }),
     ).toBe("child");
     expect(
       subagentActivityTargetThreadId({
-        type: "collabAgentToolCall",
-        id: "wait",
-        tool: "wait",
-        status: "completed",
-        senderThreadId: "root",
-        receiverThreadIds: ["first", "second"],
-        prompt: null,
-        model: null,
-        reasoningEffort: null,
         agentsStates: {},
+        id: "wait",
+        model: null,
+        prompt: null,
+        reasoningEffort: null,
+        receiverThreadIds: ["first", "second"],
+        senderThreadId: "root",
+        status: "completed",
+        tool: "wait",
+        type: "collabAgentToolCall",
       }),
     ).toBeNull();
   });

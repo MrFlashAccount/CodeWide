@@ -117,8 +117,8 @@ function hunkHeader(raw: string): { readonly count: number; readonly start: numb
     return null;
   }
   return {
-    count: groups.count === undefined ? 1 : Number(groups.count),
-    start: Math.max(0, Number(groups.start) - 1),
+    count: groups["count"] === undefined ? 1 : Number(groups["count"]),
+    start: Math.max(0, Number(groups["start"]) - 1),
   };
 }
 

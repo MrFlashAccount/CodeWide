@@ -18,9 +18,9 @@ function fixture() {
   let ready: "ready" | "waiting" | "blocked" = "ready";
   const listeners = new Set<() => void>();
   const transports: Array<{
-    stop: ReturnType<typeof vi.fn>;
-    setMicrophoneMuted: ReturnType<typeof vi.fn>;
     options: GlobalSupervisorTransportStart;
+    setMicrophoneMuted: ReturnType<typeof vi.fn>;
+    stop: ReturnType<typeof vi.fn>;
   }> = [];
   const failed = vi.fn();
   const reconnecting = vi.fn();
@@ -51,17 +51,19 @@ function fixture() {
     startTransport,
   });
   return {
-    owner,
-    transports,
-    startTransport,
     failed,
-    recovered,
-    reconnecting,
     listeners,
+    owner,
     readiness(next: typeof ready) {
       ready = next;
-      for (const changed of listeners) changed();
+      for (const changed of listeners) {
+        changed();
+      }
     },
+    reconnecting,
+    recovered,
+    startTransport,
+    transports,
   };
 }
 
@@ -242,7 +244,9 @@ describe("Global Voice outage recovery contract", () => {
     input.transports[0]?.options.onTerminal();
     await vi.advanceTimersByTimeAsync(250);
     const attempt = input.startTransport.mock.calls.at(-1)?.[0];
-    if (attempt === undefined) throw new Error("Expected a pending replacement");
+    if (attempt === undefined) {
+      throw new Error("Expected a pending replacement");
+    }
     const stopping = input.owner.stop();
     expect(attempt.signal.aborted).toBe(true);
     const late = {
@@ -264,7 +268,9 @@ describe("Global Voice outage recovery contract", () => {
     input.transports[0]?.options.onTerminal();
     await vi.advanceTimersByTimeAsync(250);
     const attempt = input.startTransport.mock.calls.at(-1)?.[0];
-    if (attempt === undefined) throw new Error("Expected a pending replacement");
+    if (attempt === undefined) {
+      throw new Error("Expected a pending replacement");
+    }
     input.readiness("waiting");
     const stop = vi.fn(async () => {
       throw new Error("cleanup uncertain");

@@ -18,7 +18,7 @@ function fixture() {
     onFailure: failed,
     signal: abort.signal,
   });
-  return { abort, admission, appendText, accepted, failed, isReady, notify };
+  return { abort, accepted, admission, appendText, failed, isReady, notify };
 }
 
 describe("live recovery acknowledgement", () => {
@@ -40,7 +40,9 @@ describe("live recovery acknowledgement", () => {
     input.appendText.mockImplementationOnce(async () => pending.promise);
     const first = input.notify();
     const duplicate = input.notify();
-    await vi.waitFor(() => expect(input.appendText).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(input.appendText).toHaveBeenCalledOnce();
+    });
     expect(input.appendText.mock.calls[0]?.[0]).toContain("one short sentence");
     expect(input.appendText.mock.calls[0]?.[0]).toContain("preferred language");
     expect(input.appendText.mock.calls[0]?.[0]).toContain("repeat previous requests or actions");

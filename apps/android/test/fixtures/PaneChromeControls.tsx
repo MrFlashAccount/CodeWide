@@ -41,6 +41,6 @@ export function PaneCapabilityControls({
 }
 
 /** Real pane header for screen fixtures with lightweight body content. */
-export function PaneChromeControls({name}:{readonly name:string}):React.JSX.Element {
- return <ThreePanelsHeader back={null} testID={`${name} chrome`} title={<Text>{name}</Text>}/>;
+export function PaneChromeControls({ name }: { readonly name: string }): React.JSX.Element {
+  return <ThreePanelsHeader back={null} testID={`${name} chrome`} title={<Text>{name}</Text>} />;
 }

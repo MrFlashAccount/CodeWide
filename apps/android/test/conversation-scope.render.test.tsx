@@ -16,17 +16,17 @@ import {
 import { TEST_COMPOSER_PREFERENCES } from "./composer-session-fixture";
 
 interface ProbeHandle {
-  setSearch: Dispatch<SetStateAction<string>>;
+  composer: ComposerSessionOwner;
   owner: ConversationOwner;
   scroll: { current: number };
-  composer: ComposerSessionOwner;
+  setSearch: Dispatch<SetStateAction<string>>;
 }
 
 interface ProbeProps {
-  scope: string;
+  disposed(scope: string, scroll: number, search: string): void;
   handles: ProbeHandle[];
   mounted(): void;
-  disposed(scope: string, scroll: number, search: string): void;
+  scope: string;
 }
 
 function Probe(props: ProbeProps) {
@@ -41,7 +41,9 @@ function Probe(props: ProbeProps) {
   useLayoutEffect(() => {
     props.handles.push({ setSearch, owner, scroll, composer: composer.capture() });
   });
-  useConversationCleanup(props.scope, () => props.disposed(props.scope, scroll.current, search));
+  useConversationCleanup(props.scope, () => {
+    props.disposed(props.scope, scroll.current, search);
+  });
   return (
     <View>
       <StableChrome mounted={props.mounted} />
@@ -63,7 +65,7 @@ describe("persistent conversation shell", () => {
     const mounted = jest.fn();
     const disposed = jest.fn();
     const view = render(
-      <Probe scope="a" handles={handles} mounted={mounted} disposed={disposed} />,
+      <Probe disposed={disposed} handles={handles} mounted={mounted} scope="a" />,
     );
     const first = handles.at(-1)!;
     act(() => {
@@ -71,17 +73,21 @@ describe("persistent conversation shell", () => {
       first.scroll.current = 123;
     });
     expect(view.getByText("a:needle")).toBeTruthy();
-    view.rerender(<Probe scope="b" handles={handles} mounted={mounted} disposed={disposed} />);
+    view.rerender(<Probe disposed={disposed} handles={handles} mounted={mounted} scope="b" />);
     expect(view.getByText("b:")).toBeTruthy();
     expect(handles.at(-1)!.scroll.current).toBe(0);
     expect(disposed).toHaveBeenCalledWith("a", 123, "needle");
     expect(mounted).toHaveBeenCalledTimes(1);
     expect(first.owner.isCurrent()).toBe(false);
     expect(handles.at(-1)!.owner.isCurrent()).toBe(true);
-    act(() => first.setSearch("late completion"));
+    act(() => {
+      first.setSearch("late completion");
+    });
     expect(view.getByText("b:")).toBeTruthy();
-    view.rerender(<Probe scope="a" handles={handles} mounted={mounted} disposed={disposed} />);
-    act(() => first.setSearch("old activation"));
+    view.rerender(<Probe disposed={disposed} handles={handles} mounted={mounted} scope="a" />);
+    act(() => {
+      first.setSearch("old activation");
+    });
     expect(view.getByText("a:")).toBeTruthy();
     expect(first.owner.hasReplacement()).toBe(true);
     expect(first.owner.isCurrent()).toBe(false);
@@ -94,10 +100,10 @@ describe("persistent conversation shell", () => {
     const mounted = jest.fn();
     const disposed = jest.fn();
     const view = render(
-      <Probe scope="a" handles={handles} mounted={mounted} disposed={disposed} />,
+      <Probe disposed={disposed} handles={handles} mounted={mounted} scope="a" />,
     );
     const first = handles.at(-1)!;
-    view.rerender(<Probe scope="b" handles={handles} mounted={mounted} disposed={disposed} />);
+    view.rerender(<Probe disposed={disposed} handles={handles} mounted={mounted} scope="b" />);
     const second = handles.at(-1)!;
     expect(first.composer.read().plainText).toBe("draft-a");
     expect(second.composer.read().plainText).toBe("draft-b");

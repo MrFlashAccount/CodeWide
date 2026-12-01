@@ -26,11 +26,11 @@ export async function uploadCommentAttachment(
   const body = unknownRecord(await response.json());
   if (!response.ok) {
     throw new Error(
-      typeof body?.error === "string" ? body.error : "The forge could not attach this file.",
+      typeof body?.["error"] === "string" ? body["error"] : "The forge could not attach this file.",
     );
   }
-  if (typeof body?.url !== "string" || !body.url.startsWith("https://")) {
+  if (typeof body?.["url"] !== "string" || !body["url"].startsWith("https://")) {
     throw new Error("The forge returned an invalid attachment URL.");
   }
-  return body.url;
+  return body["url"];
 }

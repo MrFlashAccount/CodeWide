@@ -125,7 +125,9 @@ it("captures a preset or navigation once and delegates a drag landing to the dis
     motion.captureBodies();
     // A preset press and its subsequent React commit both visit the same capture owner.
     motion.captureBodies();
-    if (generation !== null) motion.settle(generation);
+    if (generation !== null) {
+      motion.settle(generation);
+    }
   }
   motion.rearrange(applyLayout);
   expect(capture).toHaveBeenCalledTimes(1);
@@ -138,7 +140,10 @@ it("restores the exact visible width after releasing between percentage presets"
   const width = 1600;
   const edge = 781;
   const percent = settledDividerPercent("left+center", edge, width);
-  const rest = paneGeometry({ ...arrangement("beside", "offscreen"), catalogPercent: percent }, width);
+  const rest = paneGeometry(
+    { ...arrangement("beside", "offscreen"), catalogPercent: percent },
+    width,
+  );
   expect(rest.catalogWidth).toBeCloseTo(edge);
   expect(rest.centerWidth).toBeCloseTo(width - edge);
 });
@@ -468,7 +473,10 @@ describe("starting a rearrangement on the UI thread", () => {
     measureFrame(1000);
     const current = { ...arrangement("beside", "offscreen"), catalogPercent: 40 };
     const state = motionState({
-      from: paneGeometry(current, 1000), moving: false, progress: 1, to: current,
+      from: paneGeometry(current, 1000),
+      moving: false,
+      progress: 1,
+      to: current,
     });
     const onSettled = jest.fn();
     startPresetMotion(state, { pair: "left+center", percent: 30 }, { generation: 3, onSettled });
@@ -476,7 +484,12 @@ describe("starting a rearrangement on the UI thread", () => {
     expect(movingPaneGeometry(state).detailX).toBe(400);
     state.progress.set(0.5);
     expect(movingPaneGeometry(state).detailX).toBe(350);
-    startPaneMotion(state, { animate: true, generation: 3, next: { ...current, catalogPercent: 30 }, onSettled });
+    startPaneMotion(state, {
+      animate: true,
+      generation: 3,
+      next: { ...current, catalogPercent: 30 },
+      onSettled,
+    });
     expect(movingPaneGeometry(state).detailX).toBe(350);
     finish();
     expect(onSettled).toHaveBeenCalledWith(3);
@@ -682,7 +695,9 @@ describe("right pane insets", () => {
         <Text>Threads</Text>
       </ThreadListHeaderRow>,
     );
-    const reference = StyleSheet.flatten(catalogHeader.getByTestId("catalog-header").props.style);
+    const reference = StyleSheet.flatten(
+      catalogHeader.getByTestId("catalog-header").props["style"],
+    );
     catalogHeader.unmount();
     expect(reference.paddingRight).toBe(threadListLayout.edgeInset);
 

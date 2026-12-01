@@ -138,7 +138,7 @@ it("reads a root's subagents on every request and shares a concurrent read", asy
 
 it("re-reads on every request without a freshness window, with one trailing run behind a running one, also after a failure", async () => {
   jest.useFakeTimers();
-  const replies: Array<{ resolve: (value: unknown) => void; reject: (error: Error) => void }> = [];
+  const replies: Array<{ reject: (error: Error) => void; resolve: (value: unknown) => void }> = [];
   const listCalls = jest.fn();
   // WHY: RpcClient has a caller-selected generic result. This fixture answers pin reads
   // with their validated wire shape and holds each thread/list reply until the test settles it.

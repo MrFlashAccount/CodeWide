@@ -12,20 +12,24 @@ function compileAndroidModule(
   dependencies: ReadonlyMap<string, Record<string, unknown>>,
 ): Record<string, unknown> {
   const result = transformSync(readFileSync(sourceUrl, "utf8"), {
-    filename: sourceUrl.pathname,
     babelrc: false,
+    caller: { isDev: false, name: "metro", platform: "android" },
     configFile: false,
-    caller: { name: "metro", platform: "android", isDev: false },
+    filename: sourceUrl.pathname,
     presets: [appRequire.resolve("babel-preset-expo")],
   });
-  if (typeof result?.code !== "string") throw new Error("Android transform produced no code");
+  if (typeof result?.code !== "string") {
+    throw new Error("Android transform produced no code");
+  }
   const exports: Record<string, unknown> = {};
   const context = createContext({
-    exports,
     __DEV__: false,
+    exports,
     require: (name: string) => {
       const dependency = dependencies.get(name);
-      if (!dependency) throw new Error(`Unexpected geometry dependency: ${name}`);
+      if (!dependency) {
+        throw new Error(`Unexpected geometry dependency: ${name}`);
+      }
       return dependency;
     },
   });
@@ -35,8 +39,12 @@ function compileAndroidModule(
 }
 
 function transferToUi(value: unknown): unknown {
-  if (typeof value === "number") return value;
-  if (typeof value !== "function") throw new Error("Uninitialized UI dependency");
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value !== "function") {
+    throw new Error("Uninitialized UI dependency");
+  }
   const data: unknown = Reflect.get(value, "__initData");
   const captured: unknown = Reflect.get(value, "__closure");
   if (
@@ -48,18 +56,24 @@ function transferToUi(value: unknown): unknown {
     throw new Error("Missing worklet metadata");
   }
   const code: unknown = Reflect.get(data, "code");
-  if (typeof code !== "string") throw new Error("Missing UI executable code");
+  if (typeof code !== "string") {
+    throw new Error("Missing UI executable code");
+  }
   const closure: Record<string, unknown> = {};
   for (const [key, dependency] of Object.entries(captured)) {
     closure[key] = transferToUi(dependency);
   }
   const executable: unknown = runInContext(`(${code})`, createContext({}));
-  if (typeof executable !== "function") throw new Error("Invalid UI executable code");
+  if (typeof executable !== "function") {
+    throw new Error("Invalid UI executable code");
+  }
   return executable.bind({ __closure: closure });
 }
 
 function invoke(callable: unknown, args: readonly unknown[]): unknown {
-  if (typeof callable !== "function") throw new Error("Missing geometry function");
+  if (typeof callable !== "function") {
+    throw new Error("Missing geometry function");
+  }
   return Reflect.apply(callable, undefined, args);
 }
 
@@ -90,13 +104,13 @@ describe("Android-transformed pane geometry", () => {
       const width = 1000;
       for (const pair of ["left+center", "center+right"] as const) {
         const position = (raw: number, locked: string) =>
-          invoke(fn("dividerPosition"), [pair, width, { raw, locked }]);
+          invoke(fn("dividerPosition"), [pair, width, { locked, raw }]);
         expect(position(295, "none")).toEqual({ edge: 300, locked: "none" });
         expect(position(140, "none")).toEqual({ edge: 0, locked: "leading" });
         expect(position(158, "leading")).toEqual({ edge: 0, locked: "leading" });
         expect(position(320, "leading")).toEqual({ edge: 320, locked: "none" });
         for (const edge of [280, 230, 180, 0]) {
-          const frame = invoke(fn("previewDivider"), [pair, { width, edge }, FROM]);
+          const frame = invoke(fn("previewDivider"), [pair, { edge, width }, FROM]);
           expect(frame).toMatchObject(
             pair === "left+center"
               ? { catalogWidth: 300, detailX: edge }
@@ -105,20 +119,20 @@ describe("Android-transformed pane geometry", () => {
         }
       }
       for (const edge of [710, 750, 800, 1000]) {
-        expect(invoke(fn("previewDivider"), ["center+right", { width, edge }, TO])).toMatchObject({
+        expect(invoke(fn("previewDivider"), ["center+right", { edge, width }, TO])).toMatchObject({
           centerClipWidth: edge,
-          rightX: 700,
           rightWidth: 300,
+          rightX: 700,
         });
       }
       expect(
-        invoke(fn("dividerPosition"), ["left+center", width, { raw: 999, locked: "none" }]),
+        invoke(fn("dividerPosition"), ["left+center", width, { locked: "none", raw: 999 }]),
       ).toEqual({ edge: 500, locked: "none" });
       expect(
-        invoke(fn("dividerPosition"), ["center+right", width, { raw: 900, locked: "none" }]),
+        invoke(fn("dividerPosition"), ["center+right", width, { locked: "none", raw: 900 }]),
       ).toEqual({ edge: 1000, locked: "trailing" });
       expect(
-        invoke(fn("dividerPosition"), ["center+right", width, { raw: 690, locked: "trailing" }]),
+        invoke(fn("dividerPosition"), ["center+right", width, { locked: "trailing", raw: 690 }]),
       ).toEqual({ edge: 690, locked: "none" });
       const shade = (visible: number) => Number(invoke(fn("paneScrimProgress"), [visible, width]));
       expect(shade(400)).toBe(0);
@@ -135,7 +149,8 @@ describe("Android-transformed pane geometry", () => {
   const rights = ["beside", "cover", "offscreen"] as const;
 
   it.each(["RN", "UI"] as const)("places every arrangement on %s", (runtime) => {
-    const resolve = runtime === "UI" ? transferToUi(geometry.paneGeometry) : geometry.paneGeometry;
+    const resolve =
+      runtime === "UI" ? transferToUi(geometry["paneGeometry"]) : geometry["paneGeometry"];
     for (const left of lefts) {
       for (const right of rights) {
         const arrangement: PaneArrangement = {
@@ -176,8 +191,8 @@ describe("Android-transformed pane geometry", () => {
   it.each(["RN", "UI"] as const)("interpolates pane positions on %s", (runtime) => {
     const resolve =
       runtime === "UI"
-        ? transferToUi(geometry.interpolatePaneGeometry)
-        : geometry.interpolatePaneGeometry;
+        ? transferToUi(geometry["interpolatePaneGeometry"])
+        : geometry["interpolatePaneGeometry"];
     expect(invoke(resolve, [FROM, TO, 0.5])).toEqual({
       catalogOpacity: 0.5,
       catalogVisibleWidth: 150,
@@ -198,10 +213,10 @@ describe("Android-transformed pane geometry", () => {
   it.each(["RN", "UI"] as const)("derives the pane chrome inset on %s", (runtime) => {
     const interpolate =
       runtime === "UI"
-        ? transferToUi(geometry.interpolatePaneGeometry)
-        : geometry.interpolatePaneGeometry;
+        ? transferToUi(geometry["interpolatePaneGeometry"])
+        : geometry["interpolatePaneGeometry"];
     const inset =
-      runtime === "UI" ? transferToUi(geometry.paneChromeInset) : geometry.paneChromeInset;
+      runtime === "UI" ? transferToUi(geometry["paneChromeInset"]) : geometry["paneChromeInset"];
     const halfway = invoke(interpolate, [FROM, TO, 0.5]);
     // Only panes partially exposed by their neighbour have a trailing inset.
     expect(invoke(inset, [halfway, "catalog"])).toBe(150);

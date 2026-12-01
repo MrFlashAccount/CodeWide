@@ -27,12 +27,12 @@ describe("turn changes footer", () => {
       target,
       [
         {
-          path: "file.ts",
-          patch: diff,
-          kind: "update",
-          itemId: "recorded-diff:0",
           additions: 1,
           deletions: 1,
+          itemId: "recorded-diff:0",
+          kind: "update",
+          patch: diff,
+          path: "file.ts",
         },
       ],
       "turn",
@@ -80,7 +80,7 @@ it("defers diff parsing until press and uses the latest recorded turn", () => {
     expect(parse).toHaveBeenCalledTimes(1);
     expect(present).toHaveBeenCalledWith(
       next,
-      [expect.objectContaining({ path: "latest", patch: nextDiff, additions: 1, deletions: 1 })],
+      [expect.objectContaining({ additions: 1, deletions: 1, patch: nextDiff, path: "latest" })],
       "turn",
     );
   } finally {

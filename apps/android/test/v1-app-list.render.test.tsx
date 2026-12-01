@@ -14,7 +14,7 @@ it("owns grouped item geometry without virtualization", () => {
   expect(rowSurfaceStyle(view.getByTestId("row-one"))).toMatchObject({
     borderTopLeftRadius: radii.medium,
   });
-  expect(rowSurfaceStyle(view.getByTestId("row-one")).borderBottomLeftRadius).not.toBe(
+  expect(rowSurfaceStyle(view.getByTestId("row-one"))["borderBottomLeftRadius"]).not.toBe(
     radii.medium,
   );
   expect(rowSurfaceStyle(view.getByTestId("row-two"))).toMatchObject({
@@ -23,7 +23,7 @@ it("owns grouped item geometry without virtualization", () => {
 
   view.rerender(<Fixture items={["one", "two", "three"]} />);
 
-  expect(rowSurfaceStyle(view.getByTestId("row-two")).borderBottomLeftRadius).not.toBe(
+  expect(rowSurfaceStyle(view.getByTestId("row-two"))["borderBottomLeftRadius"]).not.toBe(
     radii.medium,
   );
   expect(rowSurfaceStyle(view.getByTestId("row-three"))).toMatchObject({
@@ -34,15 +34,17 @@ it("owns grouped item geometry without virtualization", () => {
 it("recomputes grouped item geometry through windowed virtualization", () => {
   const view = render(<VirtualizedFixture items={["one", "two"]} />);
 
-  expect(view.UNSAFE_getByType(LegendList).props.data).toEqual(["one", "two"]);
-  expect(rowSurfaceStyle(view.getByTestId("row-two")).borderBottomLeftRadius).toBe(radii.medium);
+  expect(view.UNSAFE_getByType(LegendList).props["data"]).toEqual(["one", "two"]);
+  expect(rowSurfaceStyle(view.getByTestId("row-two"))["borderBottomLeftRadius"]).toBe(radii.medium);
 
   view.rerender(<VirtualizedFixture items={["one", "two", "three"]} />);
 
-  expect(rowSurfaceStyle(view.getByTestId("row-two")).borderBottomLeftRadius).not.toBe(
+  expect(rowSurfaceStyle(view.getByTestId("row-two"))["borderBottomLeftRadius"]).not.toBe(
     radii.medium,
   );
-  expect(rowSurfaceStyle(view.getByTestId("row-three")).borderBottomLeftRadius).toBe(radii.medium);
+  expect(rowSurfaceStyle(view.getByTestId("row-three"))["borderBottomLeftRadius"]).toBe(
+    radii.medium,
+  );
 });
 
 it("renders header, empty state and footer in the non-virtualized mode", () => {
@@ -88,7 +90,7 @@ function VirtualizedFixture({ items }: { readonly items: readonly string[] }): R
 function rowSurface(row: ReactTestInstance): ReactTestInstance {
   let candidate = row.parent;
   while (candidate !== null) {
-    const style = StyleSheet.flatten(candidate.props.style);
+    const style = StyleSheet.flatten(candidate.props["style"]);
     if (style?.backgroundColor === colors.surfaceContainer && style.width === "100%") {
       return candidate;
     }
@@ -98,5 +100,5 @@ function rowSurface(row: ReactTestInstance): ReactTestInstance {
 }
 
 function rowSurfaceStyle(row: ReactTestInstance): Record<string, unknown> {
-  return StyleSheet.flatten(rowSurface(row).props.style);
+  return StyleSheet.flatten(rowSurface(row).props["style"]);
 }

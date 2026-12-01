@@ -25,9 +25,9 @@ afterEach(() => {
 function Timeline({
   awayFromLatest = false,
   bottomChromeHeight = 0,
-  gestureActive$ = observable(false),
   bottomChromeMeasured = true,
   children = <View testID="ready-timeline" />,
+  gestureActive$ = observable(false),
   liveStatusVisible = false,
   scope = "server/thread",
   state,
@@ -37,9 +37,9 @@ function Timeline({
 }: {
   awayFromLatest?: boolean;
   bottomChromeHeight?: number;
-  gestureActive$?: Observable<boolean>;
   bottomChromeMeasured?: boolean;
   children?: ReactElement;
+  gestureActive$?: Observable<boolean>;
   liveStatusVisible?: boolean;
   scope?: string;
   state: MessageListState;
@@ -155,17 +155,19 @@ it("keeps one mounted conversation layout while timeline and composer become rea
   const view = render(<Screen loading />);
 
   expect(view.getByTestId("thread-detail-pane-shell")).toBeTruthy();
-  expect(view.getByTestId("canonical-conversation-title").props.children).toBe("Chat title");
+  expect(view.getByTestId("canonical-conversation-title").props["children"]).toBe("Chat title");
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
   expect(view.getByTestId("composer-loading-placeholder")).toBeTruthy();
 
-  act(() => jest.advanceTimersByTime(200));
+  act(() => {
+    jest.advanceTimersByTime(200);
+  });
   expect(view.getByTestId("message-list-skeleton")).toBeVisible();
 
   view.rerender(<Screen loading={false} />);
 
   expect(view.getByTestId("thread-detail-pane-shell")).toBeTruthy();
-  expect(view.getByTestId("canonical-conversation-title").props.children).toBe("Chat title");
+  expect(view.getByTestId("canonical-conversation-title").props["children"]).toBe("Chat title");
   expect(view.getByTestId("ready-timeline")).toBeTruthy();
   expect(view.getByTestId("ready-composer")).toBeTruthy();
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
@@ -181,12 +183,16 @@ it("prepares a nonempty timeline invisibly and reveals it as soon as positioning
 
   expect(view.getByTestId("ready-timeline", { includeHiddenElements: true })).not.toBeVisible();
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
-  act(() => jest.advanceTimersByTime(7));
+  act(() => {
+    jest.advanceTimersByTime(7);
+  });
   view.rerender(<Timeline state={{ status: "ready" }} timelineModelReady timelinePositioned />);
 
   expect(view.getByTestId("ready-timeline")).toBeVisible();
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
-  act(() => jest.advanceTimersByTime(500));
+  act(() => {
+    jest.advanceTimersByTime(500);
+  });
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
 });
 
@@ -266,7 +272,9 @@ it("keeps draft, loading existing, and confirmed empty thread states distinct", 
   );
   expect(loadingView.queryByTestId("message-list-skeleton")).toBeNull();
   expect(loadingView.queryByText("Start by typing a message")).toBeNull();
-  act(() => jest.advanceTimersByTime(200));
+  act(() => {
+    jest.advanceTimersByTime(200);
+  });
   expect(loadingView.getByTestId("message-list-skeleton")).toBeTruthy();
   expect(loadingView.queryByText("What would you like to work on?")).toBeNull();
   expect(loadingView.queryByText("Start by typing a message")).toBeNull();
@@ -279,11 +287,11 @@ it("keeps draft, loading existing, and confirmed empty thread states distinct", 
 
 it("reserves the measured composer and header space while loading, including geometry changes", () => {
   function LoadingScreen({
-    searchVisible,
     liveStatusVisible,
+    searchVisible,
   }: {
-    searchVisible: boolean;
     liveStatusVisible: boolean;
+    searchVisible: boolean;
   }) {
     const [bottomChromeHeight, setBottomChromeHeight] = useState(0);
     const reportBottomChromeHeight = (height: number) => {
@@ -302,8 +310,8 @@ it("reserves the measured composer and header space while loading, including geo
           currentOutcome={null}
           failureNotice={null}
           readOnly
-          reportBottomChromeHeight={reportBottomChromeHeight}
           remoteThread={null}
+          reportBottomChromeHeight={reportBottomChromeHeight}
           requestPrompt={null}
           timeline={[]}
         />
@@ -314,7 +322,9 @@ it("reserves the measured composer and header space while loading, including geo
   fireEvent(view.getByTestId("conversation-bottom-chrome"), "layout", {
     nativeEvent: { layout: { height: 126.4, width: 400, x: 0, y: 650 } },
   });
-  act(() => jest.advanceTimersByTime(200));
+  act(() => {
+    jest.advanceTimersByTime(200);
+  });
 
   expect(view.getByTestId("message-list-skeleton")).toHaveStyle({
     paddingBottom: conversationBottomContentInset(127, false),
@@ -334,15 +344,21 @@ it("reserves the measured composer and header space while loading, including geo
 
 it("resets only the pending skeleton on direct chat switches", () => {
   const view = render(<Timeline scope="chat-a" state={{ status: "loading" }} />);
-  act(() => jest.advanceTimersByTime(200));
+  act(() => {
+    jest.advanceTimersByTime(200);
+  });
   expect(view.getByTestId("message-list-skeleton")).toBeVisible();
 
   view.rerender(<Timeline scope="chat-b" state={{ status: "loading" }} />);
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
-  act(() => jest.advanceTimersByTime(40));
+  act(() => {
+    jest.advanceTimersByTime(40);
+  });
   view.rerender(<Timeline scope="chat-b" state={{ status: "ready" }} />);
   expect(view.getByTestId("ready-timeline")).toBeVisible();
-  act(() => jest.advanceTimersByTime(500));
+  act(() => {
+    jest.advanceTimersByTime(500);
+  });
   expect(view.queryByTestId("message-list-skeleton")).toBeNull();
 });
 
@@ -350,7 +366,7 @@ it("keeps an immediate load error and its retry action clear of the composer", (
   const view = render(
     <Timeline
       bottomChromeHeight={144}
-      state={{ status: "error", message: "History unavailable", retry: async () => undefined }}
+      state={{ message: "History unavailable", retry: async () => undefined, status: "error" }}
     />,
   );
 

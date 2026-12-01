@@ -258,12 +258,12 @@ class ThreadDetailSource extends Map<string, ThreadDetailRow> {
     );
     for (const patch of patches) {
       const operation = patch.operation;
-      if (typeof operation.turnId === "string") {
-        selectedTurnIds.add(operation.turnId);
+      if (typeof operation["turnId"] === "string") {
+        selectedTurnIds.add(operation["turnId"]);
       }
-      const turn = unknownRecord(operation.turn);
-      if (typeof turn?.id === "string") {
-        selectedTurnIds.add(turn.id);
+      const turn = unknownRecord(operation["turn"]);
+      if (typeof turn?.["id"] === "string") {
+        selectedTurnIds.add(turn["id"]);
       }
     }
     const rows: ThreadDetailRow[] = [];
@@ -1174,15 +1174,23 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
       await persistPendingMutation({ deletes: [current.id], upserts: [] });
       return;
     }
-    // Edit, move, and retry receipts describe completion of the management
+    if (
+      (delivery.method === "companion/queue/put" &&
+        current.pending.companionUpdatedAt !== undefined) ||
+      delivery.method === "companion/queue/retry"
+    ) {
+      // The RPC receipt settles this button press. Only the queue snapshot can
+      // say whether the target prompt is still failed, queued again, or delivered.
+      return;
+    }
+    // Edit and move receipts describe completion of the management
     // command, not delivery of the queued prompt itself. The Companion queue
     // snapshot remains authoritative for that prompt, so a successful
     // non-consuming mutation must leave it queued.
     const preservesQueuedItem =
       delivery.method === "companion/queue/put" ||
       delivery.method === "companion/queue/edit" ||
-      delivery.method === "companion/queue/move" ||
-      delivery.method === "companion/queue/retry";
+      delivery.method === "companion/queue/move";
     const state: PendingTimelineEntry["state"] =
       delivery.state === "delivered" && preservesQueuedItem ? "queued" : delivery.state;
     await persistPendingRow({
@@ -2160,7 +2168,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           if (next !== current.thread) {
             let startedTurnId: string | null = null;
             for (const { operation } of patches) {
-              const value = operation.turn;
+              const value = operation["turn"];
               if (
                 operation.kind === "turnStarted" &&
                 typeof value === "object" &&
@@ -2429,6 +2437,16 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           isCurrent,
         );
       });
+    },
+    needsHostQueueSnapshot(connectionId, threadId) {
+      return source
+        .rowsForThread(connectionId, threadId)
+        .some(
+          (row) =>
+            row.kind === "pending" &&
+            row.pending?.method === "turn/start" &&
+            row.pending.state !== "appServerAccepted",
+        );
     },
     planQueuedEdit(connectionId, commandId, text, attachments) {
       return planQueuedEditMutation(source.pendingRow(connectionId, commandId), text, attachments);
@@ -3013,9 +3031,14 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           .filter((command) => command.remoteThreadId === threadId)
           .flatMap((command) => {
             const existing = source.pendingRow(connectionId, command.commandId)?.pending;
-            // Non-terminal receipts may advance an optimistic row created by
-            // this app, but must never reconstruct historical direct messages.
-            if (command.presentation === "delivery" && existing?.presentation !== "delivery") {
+            // An unresolved rejection belongs in the open chat even if the
+            // phone missed the enqueue. Historical success receipts cannot
+            // recreate authored rows outside the loaded history window.
+            if (
+              command.presentation === "delivery" &&
+              existing?.presentation !== "delivery" &&
+              !(command.state === "failed" && source.has(threadMetaKey(connectionId, threadId)))
+            ) {
               return [];
             }
             // Once Companion has forwarded an explicit queue entry to App Server,
@@ -3036,6 +3059,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
               attachments: queuedInput.attachments,
               attempts: existing?.attempts ?? 0,
               commandId: command.commandId,
+              companionUpdatedAt: command.updatedAt,
               createdAt: command.createdAt,
               lastError: command.lastError,
               method: "turn/start",
@@ -4032,6 +4056,7 @@ function samePendingTimelineEntry(
 ): boolean {
   return (
     left.commandId === right.commandId &&
+    left.companionUpdatedAt === right.companionUpdatedAt &&
     left.method === right.method &&
     left.presentation === right.presentation &&
     left.workspaceRequestId === right.workspaceRequestId &&

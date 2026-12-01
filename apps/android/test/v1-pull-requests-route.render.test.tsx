@@ -58,7 +58,7 @@ jest.mock("../src/routeComposition/pullRequestNavigation", () => ({
 jest.mock("../src/services/workspace/workspaceRouteResources", () => ({
   useWorkspaceRouteResources: () => ({
     desktop: mockDesktop,
-    list: { serverScope: null, servers: [] },
+    list: { servers: [], serverScope: null },
     runtime: { threadSummaries: null },
   }),
 }));
@@ -81,7 +81,7 @@ it("projects the Pull requests catalog without owning workspace split geometry",
   expect(view.getByTestId("pull-requests-catalog-content")).toBeVisible();
   expect(view.queryByTestId("pull-requests-preview-pane")).toBeNull();
   expect(
-    StyleSheet.flatten(view.getByTestId("pull-requests-catalog-pane").props.style),
+    StyleSheet.flatten(view.getByTestId("pull-requests-catalog-pane").props["style"]),
   ).not.toHaveProperty("borderRightWidth");
 });
 

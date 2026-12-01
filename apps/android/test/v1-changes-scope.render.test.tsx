@@ -29,8 +29,6 @@ it("reloads and displays the selected Changes scope without remounting", async (
     calls.push(scope);
     const value: ThreadResourcesValue = {
       attachments: [],
-      changeScope: scope ?? "branch",
-      changeScopes: SCOPES,
       changes:
         scope === "session"
           ? [
@@ -55,6 +53,8 @@ it("reloads and displays the selected Changes scope without remounting", async (
               },
             ]
           : [],
+      changeScope: scope ?? "branch",
+      changeScopes: SCOPES,
       revision: `${scope ?? "branch"}-r1`,
       threadId: "thread",
     };
@@ -81,7 +81,9 @@ it("reloads and displays the selected Changes scope without remounting", async (
     <ThreadResourceContextChips {...common} preferences={preferences("branch")} />,
   );
 
-  await waitFor(() => expect(calls).toEqual(["branch"]));
+  await waitFor(() => {
+    expect(calls).toEqual(["branch"]);
+  });
   expect(
     view.getByRole("button", {
       name: "Changes, Branch · 0. Long press to choose changes scope.",
@@ -90,7 +92,9 @@ it("reloads and displays the selected Changes scope without remounting", async (
 
   view.rerender(<ThreadResourceContextChips {...common} preferences={preferences("session")} />);
 
-  await waitFor(() => expect(calls).toEqual(["branch", "session"]));
+  await waitFor(() => {
+    expect(calls).toEqual(["branch", "session"]);
+  });
   expect(
     view.getByRole("button", {
       name: "Changes, Session · 1. Long press to choose changes scope.",
@@ -101,7 +105,9 @@ it("reloads and displays the selected Changes scope without remounting", async (
     <ThreadResourceContextChips {...common} preferences={preferences("uncommitted")} />,
   );
 
-  await waitFor(() => expect(calls).toEqual(["branch", "session", "uncommitted"]));
+  await waitFor(() => {
+    expect(calls).toEqual(["branch", "session", "uncommitted"]);
+  });
   expect(
     view.getByRole("button", {
       name: "Changes, Uncommitted · 0. Long press to choose changes scope.",
@@ -122,8 +128,6 @@ it("does not send a restored scope until this provider advertises it", async () 
     calls.push(scope);
     const value: ThreadResourcesValue = {
       attachments: [],
-      changeScope: "branch",
-      changeScopes: ["session", "branch"],
       changes: [
         {
           additions: 1,
@@ -135,6 +139,8 @@ it("does not send a restored scope until this provider advertises it", async () 
           turnId: "turn-1",
         },
       ],
+      changeScope: "branch",
+      changeScopes: ["session", "branch"],
       revision: "arc-branch-r1",
       threadId: "thread",
     };
@@ -162,13 +168,13 @@ it("does not send a restored scope until this provider advertises it", async () 
     />,
   );
 
-  await waitFor(() =>
+  await waitFor(() => {
     expect(
       view.getByRole("button", {
         name: "Changes, Branch · 1. Long press to choose changes scope.",
       }),
-    ).toBeVisible(),
-  );
+    ).toBeVisible();
+  });
   expect(calls).toEqual([undefined]);
 });
 
@@ -198,9 +204,9 @@ it("keeps a failed Changes chip visible and red without hiding healthy attachmen
           url: null,
         },
       ],
+      changes: [],
       changeScope: "branch",
       changeScopes: ["session", "branch"],
-      changes: [],
       revision: "previous",
       threadId: "thread",
     },
@@ -250,8 +256,6 @@ it("offers the repository scopes in the Changes chip of a Claude thread", async 
     // `companion/threadChanges/read` of a Claude thread whose cwd is a git repository.
     const value: ThreadResourcesValue = {
       attachments: [],
-      changeScope: scope ?? "branch",
-      changeScopes: ["session", "uncommitted", "branch"],
       changes: [
         {
           additions: 1,
@@ -263,6 +267,8 @@ it("offers the repository scopes in the Changes chip of a Claude thread", async 
           turnId: "",
         },
       ],
+      changeScope: scope ?? "branch",
+      changeScopes: ["session", "uncommitted", "branch"],
       revision: "vcs.snapshot.attachments",
       threadId: "claude-thread",
     };
@@ -312,5 +318,7 @@ it("offers the repository scopes in the Changes chip of a Claude thread", async 
     scope: "uncommitted",
     wrapLines: false,
   });
-  await waitFor(() => expect(calls).toEqual([undefined, "uncommitted"]));
+  await waitFor(() => {
+    expect(calls).toEqual([undefined, "uncommitted"]);
+  });
 });

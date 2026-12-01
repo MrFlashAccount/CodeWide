@@ -44,7 +44,7 @@ function harness(overrides: Partial<DownloadPorts> = {}) {
   const fileKey = (directory: SelectedDirectory, path: string) =>
     JSON.stringify([directory.uri, path.split("/").at(-1)]);
   let storedFolder: string | null = null;
-  let clock = 1_000;
+  let clock = 1000;
   const ports: DownloadPorts = {
     deleteFile: vi.fn(),
     discardPartial: vi.fn(),
@@ -53,7 +53,7 @@ function harness(overrides: Partial<DownloadPorts> = {}) {
     ),
     isPickerCancellation: (error) => error instanceof Error && error.message === "picker cancelled",
     now: () => {
-      clock += 1_000;
+      clock += 1000;
       return clock;
     },
     pickDirectory: vi.fn(async () => folder),
@@ -159,7 +159,7 @@ describe("download manager", () => {
       .fn()
       .mockRejectedValueOnce(new Error("Name already exists"))
       .mockResolvedValue(renamed);
-    const { manager, transfer, reopen, ports } = harness({ renameFile });
+    const { manager, ports, reopen, transfer } = harness({ renameFile });
     const run = manager.start(video);
     await settled();
     transfer(0).finish(saved);
@@ -205,15 +205,15 @@ describe("download manager", () => {
     await check;
     await edit;
     await expect(again).resolves.toMatchObject({
-      status: "alreadySaved",
       name: renamed.name,
+      status: "alreadySaved",
       uri: renamed.uri,
     });
     expect(only(manager)).toMatchObject({ id, name: renamed.name });
   });
 
   it("admits one writer for a destination and recognizes the saved file immediately after restart", async () => {
-    const { manager, ports, transfer, reopen, files } = harness();
+    const { files, manager, ports, reopen, transfer } = harness();
     const first = manager.start(video);
     const again = manager.start(video);
     await expect(again).resolves.toEqual({ status: "busy" });
@@ -222,7 +222,7 @@ describe("download manager", () => {
     await first;
     const id = only(manager).id;
     const restarted = reopen();
-    await expect(restarted.start(video)).resolves.toMatchObject({ status: "alreadySaved", id });
+    await expect(restarted.start(video)).resolves.toMatchObject({ id, status: "alreadySaved" });
     expect(ports.start).toHaveBeenCalledTimes(1);
     files.clear();
     const redownload = restarted.start(video);
@@ -233,25 +233,25 @@ describe("download manager", () => {
   });
 
   it("collapses old rows for the same saved URI while preserving distinct copies and their files", async () => {
-    const { storage, reopen, ports } = harness();
+    const { ports, reopen, storage } = harness();
     for (const [index, uri] of [saved.uri, "content://another/repro.mp4", saved.uri].entries()) {
       const id = createDownloadId(index);
       await storage.put({
-        id,
-        startedAt: index,
         entry: {
           id,
           name: video.name,
           source: video.source,
           startedAt: index,
           state: {
-            status: "completed",
             bytes: 2048,
             completedAt: index,
             mimeType: "video/mp4",
+            status: "completed",
             uri,
           },
         },
+        id,
+        startedAt: index,
       });
     }
     const restarted = reopen();

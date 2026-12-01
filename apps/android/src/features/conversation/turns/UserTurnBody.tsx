@@ -59,7 +59,7 @@ function UserTurnBubble({
 }) {
   const focus = useContext(SearchMessageFocus);
   const only = blocks.length === 1 ? blocks[0] : undefined;
-  if (only !== undefined && (focus === null || focus.itemId !== only.raw.id)) {
+  if (only !== undefined && (focus === null || focus.itemId !== only.raw["id"])) {
     const text = plainBubbleText(only);
     if (text !== null) {
       return <UserTextBubble text={text} />;
@@ -69,14 +69,14 @@ function UserTurnBubble({
     <ImagePreviewGroup id={groupId}>
       <UserBubbleSurface style={styles.userMessageContent} testID="user-bubble">
         {blocks.map((block) => (
-          <SearchMessage itemId={block.raw.id} key={block.key}>
+          <SearchMessage itemId={block.raw["id"]} key={block.key}>
             <ContentDocumentPress
               accessibilityLabel="Open full message"
               document={userMessageDocument(block, getTransferAccess ?? null)}
             >
               <UserMessageContent
-                content={Array.isArray(block.raw.content) ? block.raw.content : []}
-                projectedAttachments={block.raw.codewideAttachments}
+                content={Array.isArray(block.raw["content"]) ? block.raw["content"] : []}
+                projectedAttachments={block.raw["codewideAttachments"]}
                 {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
               />
             </ContentDocumentPress>

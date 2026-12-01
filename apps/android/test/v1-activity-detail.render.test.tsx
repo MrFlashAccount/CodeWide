@@ -87,7 +87,7 @@ it("updates a recycled row when an appended step changes the list tail", () => {
 function activityRowSurface(row: ReactTestInstance): ReactTestInstance {
   let candidate = row.parent;
   while (candidate !== null) {
-    const style = StyleSheet.flatten(candidate.props.style);
+    const style = StyleSheet.flatten(candidate.props["style"]);
     if (style?.backgroundColor === colors.surfaceContainer && style.width === "100%") {
       return candidate;
     }

@@ -7,12 +7,12 @@ const native = vi.hoisted(() => ({
   listener: null as
     | null
     | ((event: {
-        sessionId: string;
         connectionId: string;
-        threadId: string;
-        type: "connecting" | "open" | "output" | "closed" | "error" | "removed";
         message?: string;
         offset?: number;
+        sessionId: string;
+        threadId: string;
+        type: "connecting" | "open" | "output" | "closed" | "error" | "removed";
       }) => void),
   nextId: 1,
 }));
@@ -58,51 +58,51 @@ describe("interactive terminal store", () => {
   it("owns tabs per thread and creates them in the thread cwd", () => {
     const first = createInteractiveTerminalTab({
       connectionId: "server",
-      threadId: "thread-a",
       cwd: "/repo/a",
+      threadId: "thread-a",
     });
     const second = createInteractiveTerminalTab({
       connectionId: "server",
-      threadId: "thread-a",
       cwd: "/repo/a",
+      threadId: "thread-a",
     });
-    createInteractiveTerminalTab({ connectionId: "server", threadId: "thread-b", cwd: "/repo/b" });
+    createInteractiveTerminalTab({ connectionId: "server", cwd: "/repo/b", threadId: "thread-b" });
 
     expect(readInteractiveTerminalWorkspace("server", "thread-a")).toMatchObject({
       activeId: second,
       tabs: [
-        { id: first, title: "Terminal 1", cwd: "/repo/a", threadId: "thread-a" },
-        { id: second, title: "Terminal 2", cwd: "/repo/a", threadId: "thread-a" },
+        { cwd: "/repo/a", id: first, threadId: "thread-a", title: "Terminal 1" },
+        { cwd: "/repo/a", id: second, threadId: "thread-a", title: "Terminal 2" },
       ],
     });
     expect(readInteractiveTerminalWorkspace("server", "thread-b").tabs).toHaveLength(1);
     expect(native.open).toHaveBeenCalledWith(
-      expect.objectContaining({ threadId: "thread-a", cwd: "/repo/a" }),
+      expect.objectContaining({ cwd: "/repo/a", threadId: "thread-a" }),
     );
   });
 
   it("keeps completed tabs until explicit close and selects a neighbor", () => {
     const first = createInteractiveTerminalTab({
       connectionId: "server",
-      threadId: "thread-a",
       cwd: "/repo",
+      threadId: "thread-a",
     });
     const second = createInteractiveTerminalTab({
       connectionId: "server",
-      threadId: "thread-a",
       cwd: "/repo",
+      threadId: "thread-a",
     });
     selectInteractiveTerminalTab("server", "thread-a", first);
 
     native.listener?.({
-      sessionId: first,
       connectionId: "server",
+      sessionId: first,
       threadId: "thread-a",
       type: "open",
     });
     native.listener?.({
-      sessionId: first,
       connectionId: "server",
+      sessionId: first,
       threadId: "thread-a",
       type: "closed",
     });
@@ -150,12 +150,12 @@ describe("interactive terminal store", () => {
   it("removes tabs discarded by the native connection lifecycle", () => {
     const id = createInteractiveTerminalTab({
       connectionId: "server",
-      threadId: "thread-a",
       cwd: "/repo",
+      threadId: "thread-a",
     });
     native.listener?.({
-      sessionId: id,
       connectionId: "server",
+      sessionId: id,
       threadId: "thread-a",
       type: "removed",
     });
@@ -165,15 +165,15 @@ describe("interactive terminal store", () => {
   it("keeps a monotonic renderer offset across workspace remounts", () => {
     const id = createInteractiveTerminalTab({
       connectionId: "server",
-      threadId: "thread-a",
       cwd: "/repo",
+      threadId: "thread-a",
     });
     expect(readInteractiveTerminalRenderedOffset(id)).toBe(0);
     commitInteractiveTerminalRenderedOffset(id, 120);
     expect(readInteractiveTerminalRenderedOffset(id)).toBe(120);
-    expect(() => commitInteractiveTerminalRenderedOffset(id, 119)).toThrow(
-      "Terminal render offset is invalid",
-    );
+    expect(() => {
+      commitInteractiveTerminalRenderedOffset(id, 119);
+    }).toThrow("Terminal render offset is invalid");
     closeInteractiveTerminalTab("server", "thread-a", id);
     expect(readInteractiveTerminalRenderedOffset(id)).toBe(0);
     expect(native.releaseRenderer).toHaveBeenCalledWith(id);

@@ -78,7 +78,12 @@ function ThreadsCatalog(): React.JSX.Element {
 function PullRequestsCatalog(): React.JSX.Element {
   return (
     <View testID="pull-requests-catalog">
-      <Pressable onPress={() => router.push("/pulls/server/pr")} testID="open-pull-request">
+      <Pressable
+        onPress={() => {
+          router.push("/pulls/server/pr");
+        }}
+        testID="open-pull-request"
+      >
         <Text>Open pull request</Text>
       </Pressable>
     </View>
@@ -93,11 +98,18 @@ function PullRequestDetails(): React.JSX.Element {
   return (
     <View testID="pull-request-details">
       <Text>{`${connectionId}:${pullRequestKey}:overview`}</Text>
-      <Pressable onPress={() => router.back()} testID="back-to-pulls">
+      <Pressable
+        onPress={() => {
+          router.back();
+        }}
+        testID="back-to-pulls"
+      >
         <Text>Back</Text>
       </Pressable>
       <Pressable
-        onPress={() => router.push(`/pulls/${connectionId}/${pullRequestKey}/changes`)}
+        onPress={() => {
+          router.push(`/pulls/${connectionId}/${pullRequestKey}/changes`);
+        }}
         testID="open-changes"
       >
         <Text>Changes</Text>
@@ -125,7 +137,12 @@ function PullRequestChanges(): React.JSX.Element {
   }>();
   return (
     <View testID="pull-request-changes">
-      <Pressable onPress={() => router.back()} testID="open-details">
+      <Pressable
+        onPress={() => {
+          router.back();
+        }}
+        testID="open-details"
+      >
         <Text>Details</Text>
       </Pressable>
     </View>
@@ -147,6 +164,15 @@ const routeOverrides = {
     default: TabsLayout,
     unstable_settings: { initialRouteName: "(threads)" },
   },
+  "(workspace)/(tabs)/(pull-requests)/_layout": {
+    default: StackLayout,
+    unstable_settings: { anchor: "pulls/index", initialRouteName: "pulls/index" },
+  },
+  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/changes":
+    PullRequestChanges,
+  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/index":
+    PullRequestDetails,
+  "(workspace)/(tabs)/(pull-requests)/pulls/index": PullRequestsCatalog,
   "(workspace)/(tabs)/(threads)/_layout": {
     default: StackLayout,
     unstable_settings: { anchor: "(lists)", initialRouteName: "(lists)" },
@@ -155,15 +181,6 @@ const routeOverrides = {
   "(workspace)/(tabs)/(threads)/(lists)/index": ThreadsCatalog,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/_layout": StackLayout,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/index": ThreadDetail,
-  "(workspace)/(tabs)/(pull-requests)/_layout": {
-    default: StackLayout,
-    unstable_settings: { anchor: "pulls/index", initialRouteName: "pulls/index" },
-  },
-  "(workspace)/(tabs)/(pull-requests)/pulls/index": PullRequestsCatalog,
-  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/index":
-    PullRequestDetails,
-  "(workspace)/(tabs)/(pull-requests)/pulls/[connectionId]/[pullRequestKey]/changes":
-    PullRequestChanges,
 };
 
 function renderProductionTree(initialUrl: string) {
@@ -176,11 +193,17 @@ function renderProductionTree(initialUrl: string) {
 type RouterState = NonNullable<ReturnType<ReturnType<typeof renderRouter>["getRouterState"]>>;
 
 function findRoute(state: RouterState | undefined, routeName: string) {
-  if (state === undefined) return undefined;
+  if (state === undefined) {
+    return undefined;
+  }
   for (const route of state.routes) {
-    if (route.name === routeName) return route;
+    if (route.name === routeName) {
+      return route;
+    }
     const nested = findRoute(route.state, routeName);
-    if (nested !== undefined) return nested;
+    if (nested !== undefined) {
+      return nested;
+    }
   }
   return undefined;
 }

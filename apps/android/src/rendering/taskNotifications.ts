@@ -99,12 +99,14 @@ function itemReports(item: TurnItem): readonly TaskNotificationReport[] {
  * that summary.
  */
 function parseItem(raw: Record<string, unknown>): readonly TaskNotificationReport[] {
-  const kind = oneOf(KINDS, raw.kind);
-  const delivery = oneOf(DELIVERIES, raw.delivery);
+  const kind = oneOf(KINDS, raw["kind"]);
+  const delivery = oneOf(DELIVERIES, raw["delivery"]);
   if (kind === null || delivery === null) {
     return NO_REPORTS;
   }
-  const batch = Array.isArray(raw.reports) ? batchReports(raw.reports, delivery, kind) : NO_REPORTS;
+  const batch = Array.isArray(raw["reports"])
+    ? batchReports(raw["reports"], delivery, kind)
+    : NO_REPORTS;
   if (batch.length > 0) {
     return batch;
   }
@@ -117,23 +119,23 @@ function singleReport(
   delivery: TaskNotificationReport["delivery"],
   kind: TaskNotificationReport["kind"],
 ): TaskNotificationReport | null {
-  const id = nonEmptyString(raw.id);
-  const taskId = nonEmptyString(raw.taskId);
+  const id = nonEmptyString(raw["id"]);
+  const taskId = nonEmptyString(raw["taskId"]);
   if (id === null || taskId === null) {
     return null;
   }
   // Both wire shapes build their reports with one property order.
   return {
-    agentThreadId: nonEmptyString(raw.agentThreadId),
+    agentThreadId: nonEmptyString(raw["agentThreadId"]),
     delivery,
-    durationMs: nonNegativeNumber(raw.durationMs),
+    durationMs: nonNegativeNumber(raw["durationMs"]),
     id,
     kind,
-    name: nonEmptyString(raw.name) ?? "Background task",
-    result: nonEmptyString(raw.result),
-    status: oneOf(STATUSES, raw.status) ?? "unknown",
+    name: nonEmptyString(raw["name"]) ?? "Background task",
+    result: nonEmptyString(raw["result"]),
+    status: oneOf(STATUSES, raw["status"]) ?? "unknown",
     taskId,
-    toolUses: nonNegativeNumber(raw.toolUses),
+    toolUses: nonNegativeNumber(raw["toolUses"]),
   };
 }
 
@@ -162,20 +164,20 @@ function batchEntry(
   delivery: TaskNotificationReport["delivery"],
   kind: TaskNotificationReport["kind"],
 ): TaskNotificationReport | null {
-  const id = raw === null ? null : nonEmptyString(raw.id);
-  const taskId = raw === null ? null : nonEmptyString(raw.taskId);
+  const id = raw === null ? null : nonEmptyString(raw["id"]);
+  const taskId = raw === null ? null : nonEmptyString(raw["taskId"]);
   if (raw === null || id === null || taskId === null) {
     return null;
   }
   return {
-    agentThreadId: nonEmptyString(raw.agentThreadId),
+    agentThreadId: nonEmptyString(raw["agentThreadId"]),
     delivery,
     durationMs: null,
     id,
     kind,
-    name: nonEmptyString(raw.name) ?? "Background task",
+    name: nonEmptyString(raw["name"]) ?? "Background task",
     result: null,
-    status: oneOf(STATUSES, raw.status) ?? "unknown",
+    status: oneOf(STATUSES, raw["status"]) ?? "unknown",
     taskId,
     toolUses: null,
   };

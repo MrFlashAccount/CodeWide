@@ -10,7 +10,7 @@ type DocumentActions = {
 // WHY: React Native exposes custom bridge modules without type declarations. Methods are
 // optional on earlier runtimes and the document provider's result is validated below.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const bridge = NativeModules.CodeWideNative as DocumentActions | undefined;
+const bridge = NativeModules["CodeWideNative"] as DocumentActions | undefined;
 
 /** Renames the saved document and returns the name and URI assigned by its provider. */
 export async function renameDownload(
@@ -26,10 +26,10 @@ export async function renameDownload(
     throw new Error("Renaming downloads requires a newer CodeWide APK");
   }
   const result = unknownRecord(await bridge.renameDownload(uri, name));
-  if (typeof result?.name !== "string" || typeof result.uri !== "string") {
+  if (typeof result?.["name"] !== "string" || typeof result["uri"] !== "string") {
     throw new Error("Invalid renamed document");
   }
-  return { name: result.name, uri: result.uri };
+  return { name: result["name"], uri: result["uri"] };
 }
 
 /** Grants the receiving Android app read access to the selected documents. */

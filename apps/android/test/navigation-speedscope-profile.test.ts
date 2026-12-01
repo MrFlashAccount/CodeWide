@@ -8,29 +8,29 @@ describe("navigation Speedscope projection", () => {
     const result = JSON.parse(serializeNavigationSpeedscopeProfile(profile())) as {
       $schema: string;
       profiles: Array<Record<string, unknown>>;
-      shared: { frames: Array<{ name: string; file?: string }> };
+      shared: { frames: Array<{ file?: string; name: string }> };
     };
 
     expect(result.$schema).toBe("https://www.speedscope.app/file-format-schema.json");
     expect(result.profiles).toHaveLength(3);
     expect(result.profiles[0]).toMatchObject({
-      type: "evented",
-      name: "Navigation stages",
-      startValue: 0,
       endValue: 950.01,
       events: [
-        { type: "O", at: 0, frame: 0 },
-        { type: "C", at: 100, frame: 0 },
-        { type: "O", at: 100, frame: 1 },
-        { type: "C", at: 900, frame: 1 },
+        { at: 0, frame: 0, type: "O" },
+        { at: 100, frame: 0, type: "C" },
+        { at: 100, frame: 1, type: "O" },
+        { at: 900, frame: 1, type: "C" },
       ],
+      name: "Navigation stages",
+      startValue: 0,
+      type: "evented",
     });
     expect(result.profiles[1]).toMatchObject({
-      type: "sampled",
+      endValue: 16.5,
       name: "Measured work",
       samples: [[2]],
+      type: "sampled",
       weights: [16.5],
-      endValue: 16.5,
     });
     expect(result.shared.frames[2]?.name).toBe("db_materialize_sealed_turns");
     expect(result.shared.frames[2]?.file?.split(" · ")).toEqual(
@@ -42,18 +42,18 @@ describe("navigation Speedscope projection", () => {
       ]),
     );
     expect(result.profiles[2]).toMatchObject({
-      type: "evented",
-      name: "Visible UI states",
-      startValue: 0,
       endValue: 950.01,
       events: [
-        { type: "O", at: 950, frame: 3 },
-        { type: "C", at: 950.01, frame: 3 },
+        { at: 950, frame: 3, type: "O" },
+        { at: 950.01, frame: 3, type: "C" },
       ],
+      name: "Visible UI states",
+      startValue: 0,
+      type: "evented",
     });
     expect(result.shared.frames[3]).toEqual({
-      name: "suspense_fallback_visible",
       file: "status=loading-history",
+      name: "suspense_fallback_visible",
     });
   });
 
@@ -61,13 +61,13 @@ describe("navigation Speedscope projection", () => {
     const input: ThreadNavigationProfile = {
       ...profile(),
       visualEvents: [
-        { name: "first", elapsedMs: 10, values: {}, tags: {} },
-        { name: "second", elapsedMs: 10.001, values: {}, tags: {} },
-        { name: "third", elapsedMs: 9.999, values: {}, tags: {} },
+        { elapsedMs: 10, name: "first", tags: {}, values: {} },
+        { elapsedMs: 10.001, name: "second", tags: {}, values: {} },
+        { elapsedMs: 9.999, name: "third", tags: {}, values: {} },
       ],
     };
     const result = JSON.parse(serializeNavigationSpeedscopeProfile(input)) as {
-      profiles: Array<{ name: string; events?: Array<{ type: "O" | "C"; at: number }> }>;
+      profiles: Array<{ events?: Array<{ at: number; type: "O" | "C" }>; name: string }>;
     };
     const events = result.profiles.find(({ name }) => name === "Visible UI states")?.events ?? [];
     expect(events).toHaveLength(6);
@@ -80,39 +80,39 @@ describe("navigation Speedscope projection", () => {
 
 function profile(): ThreadNavigationProfile {
   return {
-    id: "navigation-1",
-    connectionId: "connection-1",
-    threadId: "thread-1",
-    trigger: "thread_list",
-    status: "completed",
-    startedAtMs: 0,
-    totalMs: 900,
-    currentStage: "timeline_model_ready",
-    bottleneckStage: "timeline_model_ready",
     bottleneckMs: 800,
-    rowCommits: 1,
-    uniqueRowsCommitted: 1,
-    stages: [
-      { stage: "scope_commit", elapsedMs: 100, sincePreviousMs: 100, values: {}, tags: {} },
-      { stage: "timeline_model_ready", elapsedMs: 900, sincePreviousMs: 800, values: {}, tags: {} },
-    ],
+    bottleneckStage: "timeline_model_ready",
+    connectionId: "connection-1",
+    currentStage: "timeline_model_ready",
+    frames: null,
+    id: "navigation-1",
     measures: [
       {
-        name: "db_materialize_sealed_turns",
         durationMs: 16.5,
         elapsedMs: 210,
-        values: { rowCount: 258 },
+        name: "db_materialize_sealed_turns",
         tags: { cache: "miss" },
+        values: { rowCount: 258 },
       },
     ],
+    rowCommits: 1,
+    stages: [
+      { elapsedMs: 100, sincePreviousMs: 100, stage: "scope_commit", tags: {}, values: {} },
+      { elapsedMs: 900, sincePreviousMs: 800, stage: "timeline_model_ready", tags: {}, values: {} },
+    ],
+    startedAtMs: 0,
+    status: "completed",
+    threadId: "thread-1",
+    totalMs: 900,
+    trigger: "thread_list",
+    uniqueRowsCommitted: 1,
     visualEvents: [
       {
-        name: "suspense_fallback_visible",
         elapsedMs: 950,
-        values: {},
+        name: "suspense_fallback_visible",
         tags: { status: "loading-history" },
+        values: {},
       },
     ],
-    frames: null,
   };
 }

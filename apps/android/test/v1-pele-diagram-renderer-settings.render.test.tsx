@@ -27,12 +27,12 @@ it("shows the fail-disabled Pele experiment and persists an explicit opt-in", as
   const view = render(<PeleDiagramRendererSettings />);
   const toggle = view
     .getAllByLabelText("Pele diagram renderer")
-    .find((candidate) => candidate.props.accessibilityRole === "switch");
+    .find((candidate) => candidate.props["accessibilityRole"] === "switch");
   if (toggle === undefined) {
     throw new Error("Pele diagram renderer switch is missing");
   }
 
-  expect(toggle.props.on).toBe(false);
+  expect(toggle.props["on"]).toBe(false);
   expect(view.getByText(/native SVG on a lazy worker instead of a WebView/u)).toBeTruthy();
 
   fireEvent(toggle, "change", { nativeEvent: { value: true } });
@@ -41,8 +41,8 @@ it("shows the fail-disabled Pele experiment and persists an explicit opt-in", as
     expect(writePeleDiagramRendererPreference).toHaveBeenCalledWith(true);
     const updatedToggle = view
       .getAllByLabelText("Pele diagram renderer")
-      .find((candidate) => candidate.props.accessibilityRole === "switch");
-    expect(updatedToggle?.props.on).toBe(true);
+      .find((candidate) => candidate.props["accessibilityRole"] === "switch");
+    expect(updatedToggle?.props["on"]).toBe(true);
   });
   act(() => {
     peleDiagramRendererEnabled$.set(false);

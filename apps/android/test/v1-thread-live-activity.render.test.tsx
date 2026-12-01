@@ -22,7 +22,9 @@ afterEach(() => {
 });
 
 it("shows the reasoning step without shimmer while running and the preview once it clears", () => {
-  const view = render(<ThreadRowContent selected={false} thread={{ ...thread, state: "running" }} />);
+  const view = render(
+    <ThreadRowContent selected={false} thread={{ ...thread, state: "running" }} />,
+  );
   expect(view.getByTestId("thread-preview")).toHaveTextContent("Latest answer");
 
   act(() => {
@@ -31,8 +33,9 @@ it("shows the reasoning step without shimmer while running and the preview once 
   expect(view.getByTestId("thread-live-activity")).toHaveTextContent("Inspecting tests");
   expect(view.queryByTestId("thread-preview")).toBeNull();
   expect(
-    view.UNSAFE_getAllByType(AppText).find((node) => node.props.testID === "thread-live-activity")
-      ?.props.shimmering,
+    view
+      .UNSAFE_getAllByType(AppText)
+      .find((node) => node.props["testID"] === "thread-live-activity")?.props["shimmering"],
   ).not.toBe(true);
 
   act(() => {

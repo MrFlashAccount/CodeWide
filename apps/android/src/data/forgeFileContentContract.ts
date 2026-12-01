@@ -17,12 +17,12 @@ export type PullRequestFileContent =
 export function parsePullRequestFileContent(value: unknown): PullRequestFileContent | null {
   return decodeOrNull((): PullRequestFileContent => {
     const result = record(value, "result");
-    const state = oneOf(result.state, ["text", "tooLarge", "binary", "missing"], "state");
+    const state = oneOf(result["state"], ["text", "tooLarge", "binary", "missing"], "state");
     if (state === "text") {
-      return { content: text(result.content, "content"), state };
+      return { content: text(result["content"], "content"), state };
     }
     if (state === "tooLarge") {
-      return { bytes: optionalCount(result.bytes, "bytes"), state };
+      return { bytes: optionalCount(result["bytes"], "bytes"), state };
     }
     return { state };
   });

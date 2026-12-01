@@ -67,7 +67,7 @@ type FileTransferBridge = {
 // WHY: React Native's module registry exposes the installed native bridge as any and has no
 // generated TypeScript declaration for these optional OTA-compatible methods.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const fileTransferBridge = NativeModules.CodeWideNative as FileTransferBridge | undefined;
+const fileTransferBridge = NativeModules["CodeWideNative"] as FileTransferBridge | undefined;
 
 export async function openDownloadedFile(uri: string, mimeType?: string): Promise<void> {
   if (fileTransferBridge?.openDocument !== undefined) {
@@ -299,12 +299,12 @@ export function startUpload(
       const parsedBody = unknownRecord(JSON.parse(bodyText));
       if (
         parsedBody === null ||
-        typeof parsedBody.bytes !== "number" ||
-        typeof parsedBody.sha256 !== "string"
+        typeof parsedBody["bytes"] !== "number" ||
+        typeof parsedBody["sha256"] !== "string"
       ) {
         throw new Error("Upload completion response is invalid");
       }
-      finalBody = { bytes: parsedBody.bytes, sha256: parsedBody.sha256 };
+      finalBody = { bytes: parsedBody["bytes"], sha256: parsedBody["sha256"] };
       offset = file.size;
       onProgress({ phase: "transferring", total: file.size, transferred: offset });
     }

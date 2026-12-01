@@ -14,15 +14,15 @@ import {
 import { summary } from "./fixtures/thread-summary";
 
 const request: ThreadSummaryViewRequest = {
-  viewId: "project",
+  archivedLimit: 2,
   connectionId: "server",
   projectCwd: "/repo",
   recentLimit: 2,
-  archivedLimit: 2,
   selectedConnectionId: null,
   selectedThreadId: null,
   subagentConnectionId: null,
   subagentLimit: 0,
+  viewId: "project",
 };
 
 describe("sidebar project navigation", () => {
@@ -32,7 +32,7 @@ describe("sidebar project navigation", () => {
       { kind: "header", title: "Recent" },
     ]);
     const projects = sidebarProjects(
-      { server: [{ path: "/repo", name: "Repo", addedAt: 1, lastUsedAt: 1, pinned: true }] },
+      { server: [{ addedAt: 1, lastUsedAt: 1, name: "Repo", path: "/repo", pinned: true }] },
       [{ id: "server", name: "Buddy" }],
       [],
     );
@@ -60,7 +60,7 @@ describe("sidebar project navigation", () => {
     "shows pinned chats in %s only while there are matching chats",
     (scope) => {
       const ordinary = summary("ordinary", { archived: scope === "archive" });
-      const pinned = summary("pinned", { pinned: true, archived: scope === "archive" });
+      const pinned = summary("pinned", { archived: scope === "archive", pinned: true });
       expect(
         sidebarRows([ordinary], [], scope).some(
           (row) => row.kind === "header" && row.title === "Pinned chats",
@@ -82,8 +82,8 @@ describe("sidebar project navigation", () => {
   );
 
   it("does not reorder projects with activity or merge names across servers", () => {
-    const first = { path: "/one", name: "Repo", addedAt: 1, lastUsedAt: 1, pinned: true };
-    const second = { path: "/two", name: "Repo", addedAt: 2, lastUsedAt: 100, pinned: false };
+    const first = { addedAt: 1, lastUsedAt: 1, name: "Repo", path: "/one", pinned: true };
+    const second = { addedAt: 2, lastUsedAt: 100, name: "Repo", path: "/two", pinned: false };
     const servers = [
       { id: "a", name: "Alpha" },
       { id: "b", name: "Beta" },
@@ -92,16 +92,16 @@ describe("sidebar project navigation", () => {
       projectScopeKey("b", "/one"),
     ]);
     expect(
-      projects.map(({ connectionId, path, unread, pinned }) => ({
+      projects.map(({ connectionId, path, pinned, unread }) => ({
         connectionId,
         path,
-        unread,
         pinned,
+        unread,
       })),
     ).toEqual([
-      { connectionId: "a", path: "/one", unread: false, pinned: true },
-      { connectionId: "a", path: "/two", unread: false, pinned: false },
-      { connectionId: "b", path: "/one", unread: true, pinned: true },
+      { connectionId: "a", path: "/one", pinned: true, unread: false },
+      { connectionId: "a", path: "/two", pinned: false, unread: false },
+      { connectionId: "b", path: "/one", pinned: true, unread: true },
     ]);
     expect(projects[0]?.subtitle).toContain("Alpha");
     expect(projects[2]?.subtitle).toContain("Beta");
@@ -115,7 +115,7 @@ describe("sidebar project navigation", () => {
   });
 
   it("adds server labels only for colliding pinned names, not hidden projects", () => {
-    const repo = { path: "/repo", name: "Repo", addedAt: 1, lastUsedAt: 1, pinned: true };
+    const repo = { addedAt: 1, lastUsedAt: 1, name: "Repo", path: "/repo", pinned: true };
     const servers = [
       { id: "a", name: "Alpha" },
       { id: "b", name: "Beta" },
@@ -219,16 +219,16 @@ describe("project unread membership", () => {
   it("excludes archives, subagents and pending deletion, and keeps servers independent", async () => {
     const model = new ProjectUnreadModel();
     await model.resource(async () => [
-      summary("archived", { unread: 1, archived: true }),
-      summary("agent", { unread: 1, parentThreadId: "root" }),
-      summary("deleted", { unread: 1, deleteCommandId: "delete" }),
-      summary("other", { unread: 1, connectionId: "other" }),
+      summary("archived", { archived: true, unread: 1 }),
+      summary("agent", { parentThreadId: "root", unread: 1 }),
+      summary("deleted", { deleteCommandId: "delete", unread: 1 }),
+      summary("other", { connectionId: "other", unread: 1 }),
     ]);
     expect(model.projects$.peek()).toEqual([projectScopeKey("other", "/repo")]);
     model.publish([
       {
         type: "update",
-        value: summary("other", { unread: 1, archived: true, connectionId: "other" }),
+        value: summary("other", { archived: true, connectionId: "other", unread: 1 }),
       },
     ]);
     expect(model.projects$.peek()).toEqual([]);

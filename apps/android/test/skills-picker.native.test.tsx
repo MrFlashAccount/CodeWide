@@ -9,11 +9,11 @@ import { urlTransport } from "../src/native/urlTransport";
 
 // WHY: Node cannot mount the Expo sheet window; the actual list and row sizing remain under test.
 jest.mock("@expo/ui/community/bottom-sheet", () => {
-  const { View, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { ScrollView, View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     BottomSheet: ({ children }: { children: ReactNode }) => <View>{children}</View>,
-    BottomSheetView: View,
     BottomSheetScrollView: ScrollView,
+    BottomSheetView: View,
   };
 });
 
@@ -28,24 +28,24 @@ const skills = assignSkillPlugins(
       {
         skills: [
           {
+            description: "Inspect a change",
+            enabled: true,
             name: "inspect",
             path: "/inspect",
-            enabled: true,
-            description: "Inspect a change",
             scope: "repo",
           },
           {
+            description: "Write a summary",
+            enabled: true,
             name: "write",
             path: "/write",
-            enabled: true,
-            description: "Write a summary",
             scope: "user",
           },
           {
+            description: "Hidden",
+            enabled: false,
             name: "disabled-skill",
             path: "/disabled",
-            enabled: false,
-            description: "Hidden",
             scope: "repo",
           },
         ],
@@ -53,8 +53,8 @@ const skills = assignSkillPlugins(
     ],
   }),
   new Map([
-    ["/inspect", { id: "tools", label: "Developer tools", icon: null }],
-    ["/write", { id: "writing", label: "Writing", icon: null }],
+    ["/inspect", { icon: null, id: "tools", label: "Developer tools" }],
+    ["/write", { icon: null, id: "writing", label: "Writing" }],
   ]),
   true,
 );
@@ -62,15 +62,15 @@ const skills = assignSkillPlugins(
 it("renders plugin sections, hides disabled skills and invokes the canonical skill on tap", () => {
   const onSelect = jest.fn();
   const view = render(
-    <SkillsPicker skills={skills} loading={false} error={null} onSelect={onSelect} />,
+    <SkillsPicker error={null} loading={false} onSelect={onSelect} skills={skills} />,
   );
   expect(view.getByText("Developer tools")).toBeVisible();
   expect(view.getByText("Writing")).toBeVisible();
   expect(view.queryByText("disabled-skill")).toBeNull();
   expect(view.queryByRole("radio")).toBeNull();
   const list = view.UNSAFE_getByType(AppList);
-  expect(list.props.virtualized).toBe(true);
-  expect(list.props.data).toHaveLength(4);
+  expect(list.props["virtualized"]).toBe(true);
+  expect(list.props["data"]).toHaveLength(4);
   expect(view.getByRole("button", { name: "inspect" })).toHaveStyle({
     height: listRowHeight.double,
   });
@@ -80,7 +80,7 @@ it("renders plugin sections, hides disabled skills and invokes the canonical ski
 
 it("keeps search and source filters independent of plugin grouping", () => {
   const view = render(
-    <SkillsPicker skills={skills} loading={false} error={null} onSelect={() => undefined} />,
+    <SkillsPicker error={null} loading={false} onSelect={() => undefined} skills={skills} />,
   );
   fireEvent.changeText(view.getByLabelText("Search skills"), "summary");
   expect(view.queryByText("Developer tools")).toBeNull();
@@ -95,24 +95,24 @@ it("keeps search and source filters independent of plugin grouping", () => {
 });
 
 it("distinguishes loading, unavailable and an empty enabled catalog", () => {
-  const view = render(<SkillsPicker skills={[]} loading error={null} onSelect={() => undefined} />);
+  const view = render(<SkillsPicker error={null} loading onSelect={() => undefined} skills={[]} />);
   expect(view.queryByText("No enabled skills for this workspace")).toBeNull();
   view.rerender(
     <SkillsPicker
-      skills={[]}
-      loading={false}
       error="Server unavailable"
+      loading={false}
       onSelect={() => undefined}
+      skills={[]}
     />,
   );
   expect(view.getByText("Server unavailable")).toBeVisible();
   expect(view.queryByText("No enabled skills for this workspace")).toBeNull();
   view.rerender(
     <SkillsPicker
-      skills={skills.filter((skill) => !skill.enabled)}
-      loading={false}
       error={null}
+      loading={false}
       onSelect={() => undefined}
+      skills={skills.filter((skill) => !skill.enabled)}
     />,
   );
   expect(view.getByText("No enabled skills for this workspace")).toBeVisible();
@@ -128,21 +128,23 @@ it("loads plugin SVG artwork through authenticated host transfer, not a phone fi
       ),
     );
   const getAccess = jest.fn(async () => ({
+    authorization: "Bearer test",
     baseUrl: "https://companion.example",
     transport: urlTransport,
-    authorization: "Bearer test",
   }));
   render(
     <SkillPluginIcon
+      getTransferAccess={getAccess}
       plugin={{
+        icon: { kind: "path", path: "/plugins/example/logo.svg" },
         id: "svg-plugin",
         label: "Example",
-        icon: { kind: "path", path: "/plugins/example/logo.svg" },
       }}
-      getTransferAccess={getAccess}
     />,
   );
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  await waitFor(() => {
+    expect(fetch).toHaveBeenCalled();
+  });
   expect(getAccess).toHaveBeenCalled();
   const [url, options] = fetch.mock.calls[0] ?? [];
   expect(String(url)).toContain("https://companion.example/");

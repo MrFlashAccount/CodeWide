@@ -28,17 +28,17 @@ it("keeps the footer closer to its own bubble than to the following message", ()
   const result = render(
     <View>
       <Bubble
-        variant="agent"
-        testID="answer"
         footer={
           <MessageFooterRow time="15:28">
             <Text>Completed</Text>
           </MessageFooterRow>
         }
+        testID="answer"
+        variant="agent"
       >
         <Text>Answer</Text>
       </Bubble>
-      <Bubble variant="user" testID="next-message">
+      <Bubble testID="next-message" variant="user">
         <Text>Next question</Text>
       </Bubble>
     </View>,
@@ -56,7 +56,7 @@ it("keeps the footer closer to its own bubble than to the following message", ()
 
   result.rerender(
     <View>
-      <Bubble variant="agent" testID="answer">
+      <Bubble testID="answer" variant="agent">
         <Text>No footer</Text>
       </Bubble>
     </View>,
@@ -73,8 +73,8 @@ it("keeps the footer fixed while the live bubble animates size changes", () => {
   const frames = result.UNSAFE_getAllByType(FluidLayoutFrame);
 
   expect(frames).toHaveLength(2);
-  expect(frames[0]?.props.animate).toBe(true);
-  expect(frames[1]?.props.animate).toBe(false);
+  expect(frames[0]?.props["animate"]).toBe(true);
+  expect(frames[1]?.props["animate"]).toBe(false);
 });
 
 it("keeps metadata and the running status on one line", () => {
@@ -103,10 +103,10 @@ it("keeps metadata and the running status on one line", () => {
 it("hides tokens before cost, preserves Changes and time, and restores details when space returns", () => {
   const result = render(
     <MessageFooterRow
+      changes={<Text>Changes</Text>}
+      cost={<Text>$1.20</Text>}
       time="15:28"
       tokens={<Text>815K tokens</Text>}
-      cost={<Text>$1.20</Text>}
-      changes={<Text>Changes</Text>}
     >
       <MessageFooterStatus>
         <Text>●</Text>
@@ -114,10 +114,11 @@ it("hides tokens before cost, preserves Changes and time, and restores details w
       </MessageFooterStatus>
     </MessageFooterRow>,
   );
-  const layout = (id: string, width: number) =>
+  const layout = (id: string, width: number) => {
     fireEvent(result.getByTestId(id), "layout", {
-      nativeEvent: { layout: { width, height: 16, x: 0, y: 0 } },
+      nativeEvent: { layout: { height: 16, width, x: 0, y: 0 } },
     });
+  };
   layout("turn-footer", 400);
   layout("turn-footer-metadata", 70);
   layout("turn-footer-tokens-segment", 100);
@@ -145,33 +146,33 @@ it("gives an agent body and footer the same intrinsic-width owner", () => {
     </MessageFooterRow>
   );
   const result = render(
-    <Bubble variant="agent" testID="answer" footer={footer}>
+    <Bubble footer={footer} testID="answer" variant="agent">
       <Text>OK</Text>
     </Bubble>,
   );
   const frame = result.getByTestId("agent-bubble-frame");
-  expect(frame).toHaveStyle({ maxWidth: "100%", alignSelf: "flex-start", flexShrink: 1 });
+  expect(frame).toHaveStyle({ alignSelf: "flex-start", flexShrink: 1, maxWidth: "100%" });
   expect(frame).not.toHaveStyle({ width: "100%" });
   expect(within(frame).getByTestId("answer")).toHaveStyle({ alignSelf: "stretch" });
   expect(within(frame).getByTestId("turn-footer")).toHaveStyle({ alignSelf: "stretch" });
   // An auto flex basis preserves metadata's intrinsic contribution to the column width.
   expect(result.getByTestId("turn-footer-metadata")).not.toHaveStyle({ flex: 1 });
   result.rerender(
-    <Bubble variant="agent" fill testID="answer" footer={footer}>
+    <Bubble fill footer={footer} testID="answer" variant="agent">
       <Text>Code or table</Text>
     </Bubble>,
   );
-  expect(result.getByTestId("agent-bubble-frame")).toHaveStyle({ flexGrow: 1, flexBasis: 0 });
+  expect(result.getByTestId("agent-bubble-frame")).toHaveStyle({ flexBasis: 0, flexGrow: 1 });
   expect(result.getByTestId("answer")).toHaveStyle({ alignSelf: "stretch" });
-  expect(result.getByTestId("turn-footer-time").props.numberOfLines).toBe(1);
+  expect(result.getByTestId("turn-footer-time").props["numberOfLines"]).toBe(1);
 });
 
 it("leaves user bubble sizing independent of the agent footer", () => {
   const result = render(
-    <Bubble variant="user" testID="user">
+    <Bubble testID="user" variant="user">
       <Text>Hello</Text>
     </Bubble>,
   );
   expect(result.queryByTestId("agent-bubble-frame")).toBeNull();
-  expect(result.getByTestId("user")).toHaveStyle({ maxWidth: "82%", alignSelf: "flex-end" });
+  expect(result.getByTestId("user")).toHaveStyle({ alignSelf: "flex-end", maxWidth: "82%" });
 });

@@ -31,7 +31,7 @@ function messageSearchText(rawItem: TurnItem): string {
   return rawItem.type === "agentMessage" ? rawItem.text : "";
 }
 
-import { useRef } from "react";
+import { useRef, useDeferredValue } from "react";
 import { useEvent } from "../../../react/useEvent";
 import { useConversationRef, useConversationState } from "../../../ui/use-conversation-scope";
 import type { SearchConversationWindow } from "../../search/search-conversation-window";
@@ -81,7 +81,6 @@ export function useTimelineSearchState(
   };
 }
 
-import { useDeferredValue } from "react";
 import type { View } from "react-native";
 import { spacing } from "../../../theme";
 import type { useTimelineViewportState } from "./timelineViewport";

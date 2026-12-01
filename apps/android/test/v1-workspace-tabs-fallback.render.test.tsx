@@ -16,16 +16,20 @@ jest.mock("../src/features/pullRequests/CatalogModeBar", () => {
     CatalogModeBar: ({ onSelect }: { readonly onSelect: (mode: string) => void }) => (
       <MockView>
         <MockView
-          accessible
           accessibilityLabel="Threads"
           accessibilityRole="tab"
-          onAccessibilityTap={() => onSelect("threads")}
+          accessible
+          onAccessibilityTap={() => {
+            onSelect("threads");
+          }}
         />
         <MockView
-          accessible
           accessibilityLabel="Pull requests"
           accessibilityRole="tab"
-          onAccessibilityTap={() => onSelect("pullRequests")}
+          accessible
+          onAccessibilityTap={() => {
+            onSelect("pullRequests");
+          }}
         />
       </MockView>
     ),

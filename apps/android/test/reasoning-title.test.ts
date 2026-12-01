@@ -4,13 +4,15 @@ import { reasoningActivityTitle } from "../src/rendering/reasoning-title";
 
 describe("reasoning activity title", () => {
   it("uses the latest visible line while reasoning is active", () => {
-    expect(reasoningActivityTitle("Reviewing state\n\n- Planning redesign…", "inProgress"))
-      .toBe("Planning redesign…");
+    expect(reasoningActivityTitle("Reviewing state\n\n- Planning redesign…", "inProgress")).toBe(
+      "Planning redesign…",
+    );
   });
 
   it("ignores trailing code fences", () => {
-    expect(reasoningActivityTitle("## Inspecting layout\n```", "running"))
-      .toBe("Inspecting layout");
+    expect(reasoningActivityTitle("## Inspecting layout\n```", "running")).toBe(
+      "Inspecting layout",
+    );
   });
 
   it("falls back for empty or settled reasoning", () => {

@@ -3,7 +3,15 @@ import { CatalogSummaryModel, parseArchivedCatalogCount } from "../src/data/cata
 
 describe("server-owned catalog totals", () => {
   it("distinguishes missing metadata from a confirmed empty archive", () => {
-    for (const value of [null, undefined, {}, { archivedCount: -1 }, { archivedCount: 1.5 }, { archivedCount: "80" }, { archivedCount: Infinity }]) {
+    for (const value of [
+      null,
+      undefined,
+      {},
+      { archivedCount: -1 },
+      { archivedCount: 1.5 },
+      { archivedCount: "80" },
+      { archivedCount: Infinity },
+    ]) {
       expect(parseArchivedCatalogCount(value)).toBeNull();
     }
     expect(parseArchivedCatalogCount({ archivedCount: 0 })).toBe(0);

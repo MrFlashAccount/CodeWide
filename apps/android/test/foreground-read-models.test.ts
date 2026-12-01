@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { refreshForegroundReadModels, type ForegroundReadModels } from "../src/data/foreground-read-models";
+import {
+  refreshForegroundReadModels,
+  type ForegroundReadModels,
+} from "../src/data/foreground-read-models";
 
 function fixture() {
   const models: ForegroundReadModels = {
@@ -58,7 +61,9 @@ describe("foreground read-model freshness", () => {
   it("surfaces conversation repair errors even if the sidebar refreshed", async () => {
     const models = fixture();
     const failure = new Error("Conversation refresh failed");
-    models.refreshThread = async () => { throw failure; };
+    models.refreshThread = async () => {
+      throw failure;
+    };
     await expect(refreshForegroundReadModels("server-a", models)).rejects.toBe(failure);
   });
 
@@ -66,7 +71,9 @@ describe("foreground read-model freshness", () => {
     const models = fixture();
     const thread = Promise.withResolvers<void>();
     const failure = new Error("Catalog unavailable");
-    models.refreshCatalog = async () => { throw failure; };
+    models.refreshCatalog = async () => {
+      throw failure;
+    };
     models.refreshThread = () => thread.promise;
     const failed = vi.fn();
     const operation = refreshForegroundReadModels("server-a", models).catch(failed);

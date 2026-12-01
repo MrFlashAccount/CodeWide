@@ -29,6 +29,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     { Items: Slot, Trigger: Slot },
   );
   return {
+    Button: NativePressable,
     CircularProgressIndicator: Slot,
     DropdownMenu,
     Host: Slot,
@@ -37,7 +38,6 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     RNHostView: Slot,
     Row: Slot,
     Text: NativeText,
-    Button: NativePressable,
   };
 });
 
@@ -76,14 +76,18 @@ it("selects a ChatGPT voice and previews the selected GPT Live voice once", asyn
   const preview = jest.fn(() => previewCompletion.promise);
   const view = render(<VoiceSettings onPreview={preview} onSelect={select} selectedVoice="cove" />);
 
-  expect(view.getByRole("radio", { name: "Select Cove voice", checked: true })).toBeTruthy();
+  expect(view.getByRole("radio", { checked: true, name: "Select Cove voice" })).toBeTruthy();
   expect(view.getByText("Composed and direct")).toBeTruthy();
   expect(view.getByRole("button", { name: "Play Cove voice sample" })).toBeTruthy();
   expect(view.queryByRole("button", { name: "Play Juniper voice sample" })).toBeNull();
   expect(view.queryByText("Play sample")).toBeNull();
   fireEvent.press(view.getByRole("radio", { name: "Select Juniper voice" }));
-  await waitFor(() => expect(select).toHaveBeenCalledWith("juniper"));
-  await waitFor(() => expect(preview).toHaveBeenCalledWith("juniper"));
+  await waitFor(() => {
+    expect(select).toHaveBeenCalledWith("juniper");
+  });
+  await waitFor(() => {
+    expect(preview).toHaveBeenCalledWith("juniper");
+  });
 
   view.rerender(<VoiceSettings onPreview={preview} onSelect={select} selectedVoice="juniper" />);
   const sample = view.getByRole("button", { name: "Play Juniper voice sample" });
@@ -91,14 +95,14 @@ it("selects a ChatGPT voice and previews the selected GPT Live voice once", asyn
   fireEvent.press(sample);
   fireEvent.press(sample);
   expect(preview).toHaveBeenCalledTimes(1);
-  expect(sample.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  expect(sample.props["accessibilityState"]).toMatchObject({ busy: true, disabled: true });
 
   previewCompletion.resolve();
-  await waitFor(() =>
+  await waitFor(() => {
     expect(
-      view.getByRole("button", { name: "Play Juniper voice sample" }).props.accessibilityState,
-    ).toMatchObject({ busy: false, disabled: false }),
-  );
+      view.getByRole("button", { name: "Play Juniper voice sample" }).props["accessibilityState"],
+    ).toMatchObject({ busy: false, disabled: false });
+  });
 });
 
 it("surfaces preview failure without changing the selected voice", async () => {
@@ -112,9 +116,11 @@ it("surfaces preview failure without changing the selected voice", async () => {
     />,
   );
 
-  fireEvent.press(view.getByRole("radio", { name: "Select Spruce voice", checked: true }));
-  await waitFor(() => expect(view.getByText("Could not play this voice sample.")).toBeTruthy());
-  expect(view.getByRole("radio", { name: "Select Spruce voice", checked: true })).toBeTruthy();
+  fireEvent.press(view.getByRole("radio", { checked: true, name: "Select Spruce voice" }));
+  await waitFor(() => {
+    expect(view.getByText("Could not play this voice sample.")).toBeTruthy();
+  });
+  expect(view.getByRole("radio", { checked: true, name: "Select Spruce voice" })).toBeTruthy();
 });
 
 it("surfaces the Companion API-key requirement without waiting for a generic timeout", async () => {
@@ -129,11 +135,11 @@ it("surfaces the Companion API-key requirement without waiting for a generic tim
   );
 
   fireEvent.press(view.getByRole("button", { name: "Play Cove voice sample" }));
-  await waitFor(() =>
+  await waitFor(() => {
     expect(
       view.getByText("Voice samples require OpenAI API key authentication on Companion."),
-    ).toBeTruthy(),
-  );
+    ).toBeTruthy();
+  });
 });
 
 it("saves one unlabeled personality without changing the synthesized voice", async () => {
@@ -146,9 +152,9 @@ it("saves one unlabeled personality without changing the synthesized voice", asy
       onEnrollPersonalVoice={async () => undefined}
       onPreviewVoice={previewVoice}
       onSavePersonality={savePersonality}
-      onSetPersonalVoiceFilterEnabled={async () => undefined}
       onSelectOrbStyle={async () => undefined}
       onSelectVoice={selectVoice}
+      onSetPersonalVoiceFilterEnabled={async () => undefined}
       personality={{ character: "", communicationStyle: "", rules: "" }}
       personalVoiceFilterEnabled={false}
       personalVoiceProfileAvailable={false}
@@ -159,7 +165,7 @@ it("saves one unlabeled personality without changing the synthesized voice", asy
 
   const saveButton = view.getByRole("button", { name: "Save Voice Assistant personality" });
   expect(saveButton).toHaveStyle({ alignSelf: "stretch" });
-  expect(saveButton.props.accessibilityState).toMatchObject({
+  expect(saveButton.props["accessibilityState"]).toMatchObject({
     disabled: true,
   });
   expect(view.queryByText("Character")).toBeNull();
@@ -168,13 +174,13 @@ it("saves one unlabeled personality without changing the synthesized voice", asy
   fireEvent.changeText(view.getByLabelText("Voice Assistant personality"), "  Calm and candid  ");
   fireEvent.press(view.getByRole("button", { name: "Save Voice Assistant personality" }));
 
-  await waitFor(() =>
+  await waitFor(() => {
     expect(savePersonality).toHaveBeenCalledWith({
       character: "Calm and candid",
       communicationStyle: "",
       rules: "",
-    }),
-  );
+    });
+  });
   expect(selectVoice).not.toHaveBeenCalled();
   expect(previewVoice).not.toHaveBeenCalled();
   expect(
@@ -214,12 +220,12 @@ it("opens the ordinary model and thinking picker from one compact Agent model ro
   fireEvent.press(view.getByRole("button", { name: "GPT Background" }));
   fireEvent.press(view.getByRole("button", { name: "Apply model settings" }));
 
-  await waitFor(() =>
+  await waitFor(() => {
     expect(selectBackgroundModel).toHaveBeenCalledWith({
       effort: "high",
       model: "gpt-background",
-    }),
-  );
+    });
+  });
 });
 
 it("keeps an unsaved personality draft visible when persistence fails", async () => {
@@ -231,9 +237,9 @@ it("keeps an unsaved personality draft visible when persistence fails", async ()
       onSavePersonality={async () => {
         throw new Error("disk unavailable");
       }}
-      onSetPersonalVoiceFilterEnabled={async () => undefined}
       onSelectOrbStyle={async () => undefined}
       onSelectVoice={async () => undefined}
+      onSetPersonalVoiceFilterEnabled={async () => undefined}
       personality={{ character: "", communicationStyle: "", rules: "" }}
       personalVoiceFilterEnabled={false}
       personalVoiceProfileAvailable={false}
@@ -248,9 +254,9 @@ it("keeps an unsaved personality draft visible when persistence fails", async ()
   );
   fireEvent.press(view.getByRole("button", { name: "Save Voice Assistant personality" }));
 
-  await waitFor(() =>
-    expect(view.getByText("Could not save the Voice Assistant personality.")).toBeTruthy(),
-  );
+  await waitFor(() => {
+    expect(view.getByText("Could not save the Voice Assistant personality.")).toBeTruthy();
+  });
   expect(view.getByDisplayValue("Never pretend certainty")).toBeTruthy();
 });
 
@@ -264,9 +270,9 @@ it("shows deterministic orb previews and switches only the visual preference", a
       onEnrollPersonalVoice={async () => undefined}
       onPreviewVoice={async () => undefined}
       onSavePersonality={savePersonality}
-      onSetPersonalVoiceFilterEnabled={async () => undefined}
       onSelectOrbStyle={selectOrbStyle}
       onSelectVoice={selectVoice}
+      onSetPersonalVoiceFilterEnabled={async () => undefined}
       personality={{ character: "", communicationStyle: "", rules: "" }}
       personalVoiceFilterEnabled={false}
       personalVoiceProfileAvailable={false}
@@ -276,20 +282,22 @@ it("shows deterministic orb previews and switches only the visual preference", a
   );
 
   expect(
-    view.getByRole("radio", { name: "Use Nebula Voice Assistant orb", checked: true }),
+    view.getByRole("radio", { checked: true, name: "Use Nebula Voice Assistant orb" }),
   ).toBeTruthy();
   expect(view.getByText("◉  Nebula")).toBeTruthy();
   expect(view.getByText("·••·  Particles")).toBeTruthy();
   expect(
     view
       .getAllByRole("radio")
-      .map((row) => row.props.accessibilityLabel)
+      .map((row) => row.props["accessibilityLabel"])
       .filter((label) => label.endsWith(" Voice Assistant orb")),
   ).toEqual(["Use Particles Voice Assistant orb", "Use Nebula Voice Assistant orb"]);
 
   fireEvent.press(view.getByRole("radio", { name: "Use Particles Voice Assistant orb" }));
 
-  await waitFor(() => expect(selectOrbStyle).toHaveBeenCalledWith("particles"));
+  await waitFor(() => {
+    expect(selectOrbStyle).toHaveBeenCalledWith("particles");
+  });
   expect(selectVoice).not.toHaveBeenCalled();
   expect(savePersonality).not.toHaveBeenCalled();
 });
@@ -301,9 +309,9 @@ it("omits audio input and labels microphone filtering as experimental", () => {
       onEnrollPersonalVoice={async () => undefined}
       onPreviewVoice={async () => undefined}
       onSavePersonality={async () => undefined}
-      onSetPersonalVoiceFilterEnabled={async () => undefined}
       onSelectOrbStyle={async () => undefined}
       onSelectVoice={async () => undefined}
+      onSetPersonalVoiceFilterEnabled={async () => undefined}
       personality={{ character: "", communicationStyle: "", rules: "" }}
       personalVoiceFilterEnabled={false}
       personalVoiceProfileAvailable={false}
@@ -339,11 +347,15 @@ it("records and enables the experimental personal voice filter explicitly", asyn
   const disabledFilter = view.getByTestId("personal-voice-filter-switch");
   expect(disabledFilter).toBeDisabled();
   fireEvent.press(view.getByRole("button", { name: "Record personal voice profile" }));
-  await waitFor(() => expect(enroll).toHaveBeenCalledTimes(1));
+  await waitFor(() => {
+    expect(enroll).toHaveBeenCalledTimes(1);
+  });
 
   view.rerender(<VoiceAssistantSettings {...baseProps} personalVoiceProfileAvailable={true} />);
   const enabledFilter = view.getByTestId("personal-voice-filter-switch");
   fireEvent(enabledFilter, "valueChange", true);
-  await waitFor(() => expect(setEnabled).toHaveBeenCalledWith(true));
+  await waitFor(() => {
+    expect(setEnabled).toHaveBeenCalledWith(true);
+  });
   expect(view.getByText(/opens new local voice segments optimistically/iu)).toBeTruthy();
 });

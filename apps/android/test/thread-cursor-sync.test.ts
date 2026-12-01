@@ -1,15 +1,36 @@
 import type { Turn } from "@codewide/codex-protocol/v0.155.1/v2";
 import { describe, expect, it } from "vitest";
-import { preserveProjectedTurnMetadata, projectedThreadExecutionSettings, projectedTurnMetadata, seedThreadExecutionSettings } from "@codewide/sync-client";
+import {
+  preserveProjectedTurnMetadata,
+  projectedThreadExecutionSettings,
+  projectedTurnMetadata,
+  seedThreadExecutionSettings,
+} from "@codewide/sync-client";
 
-import { ThreadSyncCatchUp, ThreadSyncLane, assertThreadSyncReachedHead, hydrateThreadSyncActiveText, latestSealedTurnId, materializeThreadSync, parseThreadSyncResponse } from "../src/data/thread-cursor-sync";
+import {
+  ThreadSyncCatchUp,
+  ThreadSyncLane,
+  assertThreadSyncReachedHead,
+  hydrateThreadSyncActiveText,
+  latestSealedTurnId,
+  materializeThreadSync,
+  parseThreadSyncResponse,
+} from "../src/data/thread-cursor-sync";
 
 describe("thread cursor sync", () => {
   it("accepts the deployed v3 history contract without inventing Fast settings", () => {
     const response = parseThreadSyncResponse({
-      readModelVersion: 3, throughCursor: 17, thread: thread([]), activeTurn: null,
-      history: { kind: "reset", headTurnId: "received", turns: [turn("received")],
-        hasMore: false, olderCursor: null },
+      readModelVersion: 3,
+      throughCursor: 17,
+      thread: thread([]),
+      activeTurn: null,
+      history: {
+        hasMore: false,
+        headTurnId: "received",
+        kind: "reset",
+        olderCursor: null,
+        turns: [turn("received")],
+      },
     });
     const result = materializeThreadSync(null, response, null);
     expect(result.thread.turns.map(({ id }) => id)).toEqual(["received"]);
@@ -19,14 +40,34 @@ describe("thread cursor sync", () => {
   it("preserves reset and its cursor through subsequent catch-up pages", () => {
     const catchUp = new ThreadSyncCatchUp(thread([turn("obsolete")]), "old-cursor", "old-source");
     catchUp.accept({
-      readModelVersion: 4, executionSettings: null, throughCursor: 1, thread: thread([]), activeTurn: null,
-      history: { kind: "reset", headTurnId: "b", turns: [turn("a")], hasMore: true,
-        olderCursor: "new-cursor", sourceWitness: "new-source" },
+      readModelVersion: 4,
+      executionSettings: null,
+      throughCursor: 1,
+      thread: thread([]),
+      activeTurn: null,
+      history: {
+        hasMore: true,
+        headTurnId: "b",
+        kind: "reset",
+        olderCursor: "new-cursor",
+        sourceWitness: "new-source",
+        turns: [turn("a")],
+      },
     });
     const result = catchUp.accept({
-      readModelVersion: 4, executionSettings: null, throughCursor: 2, thread: thread([]), activeTurn: null,
-      history: { kind: "delta", headTurnId: "b", turns: [turn("b")], hasMore: false,
-        olderCursor: null, sourceWitness: "new-checkpoint" },
+      readModelVersion: 4,
+      executionSettings: null,
+      throughCursor: 2,
+      thread: thread([]),
+      activeTurn: null,
+      history: {
+        hasMore: false,
+        headTurnId: "b",
+        kind: "delta",
+        olderCursor: null,
+        sourceWitness: "new-checkpoint",
+        turns: [turn("b")],
+      },
     });
     expect(catchUp.mode).toBe("reset");
     expect(catchUp.sourceWitness).toBe("new-checkpoint");
@@ -36,49 +77,101 @@ describe("thread cursor sync", () => {
 
   it("does not preserve text from an invalidated source during reset", () => {
     const prior = turn("live", "inProgress");
-    prior.items = [{ delivery: null, questions: null, type: "agentMessage", id: "answer", text: "new obsolete suffix", phase: null, memoryCitation: null }];
+    prior.items = [
+      {
+        delivery: null,
+        id: "answer",
+        memoryCitation: null,
+        phase: null,
+        questions: null,
+        text: "new obsolete suffix",
+        type: "agentMessage",
+      },
+    ];
     const next = turn("live", "inProgress");
-    next.items = [{ delivery: null, questions: null, type: "agentMessage", id: "answer", text: "new", phase: null, memoryCitation: null }];
+    next.items = [
+      {
+        delivery: null,
+        id: "answer",
+        memoryCitation: null,
+        phase: null,
+        questions: null,
+        text: "new",
+        type: "agentMessage",
+      },
+    ];
     next.itemsView = "summary";
-    const result = materializeThreadSync(thread([prior]), {
-      readModelVersion: 4, executionSettings: null, throughCursor: 2, thread: thread([]), activeTurn: next,
-      history: { kind: "reset", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
-    }, undefined);
+    const result = materializeThreadSync(
+      thread([prior]),
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 2,
+        thread: thread([]),
+        activeTurn: next,
+        history: { hasMore: false, headTurnId: null, kind: "reset", olderCursor: null, turns: [] },
+      },
+      undefined,
+    );
     expect(result.thread.turns[0]?.items).toEqual(next.items);
   });
   it("rejects oversized source checkpoints on authoritative sync", () => {
-    expect(() => parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null, throughCursor: 0, thread: thread([]), activeTurn: null,
-      history: { kind: "current", headTurnId: null, turns: [], hasMore: false,
-        olderCursor: null, sourceWitness: "x".repeat(8192) },
-    })).toThrow("invalid response");
+    expect(() =>
+      parseThreadSyncResponse({
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        activeTurn: null,
+        history: {
+          kind: "current",
+          headTurnId: null,
+          turns: [],
+          hasMore: false,
+          olderCursor: null,
+          sourceWitness: "x".repeat(8192),
+        },
+      }),
+    ).toThrow("invalid response");
   });
 
   it("keeps current server model through parsing and sync even when history and local settings are older", () => {
-    const cached = Object.assign(thread([turn("a")]), { model: "gpt-5.6-sol", reasoningEffort: "medium" });
+    const cached = Object.assign(thread([turn("a")]), {
+      model: "gpt-5.6-sol",
+      reasoningEffort: "medium",
+    });
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: {
-        approvalPolicy: "never", effort: "high", model: "gpt-6-astra", permissions: null,
-        sandboxPolicy: "dangerFullAccess", serviceTier: "priority",
+      readModelVersion: 4,
+      executionSettings: {
+        approvalPolicy: "never",
+        effort: "high",
+        model: "gpt-6-astra",
+        permissions: null,
+        sandboxPolicy: "dangerFullAccess",
+        serviceTier: "priority",
       },
       throughCursor: 0,
       thread: { ...thread([]), model: "gpt-6-astra", reasoningEffort: "high" },
-      history: { kind: "current", headTurnId: "a", turns: [], hasMore: false, olderCursor: null },
+      history: { hasMore: false, headTurnId: "a", kind: "current", olderCursor: null, turns: [] },
       activeTurn: null,
     });
     const result = materializeThreadSync(cached, response, null);
     expect(result.thread.turns.map((item) => item.id)).toEqual(["a"]);
     expect(projectedThreadExecutionSettings(result.thread)).toMatchObject({
-      model: "gpt-6-astra", effort: "high", serviceTier: "priority",
+      effort: "high",
+      model: "gpt-6-astra",
+      serviceTier: "priority",
     });
   });
 
   it("keeps a matching Fast snapshot authoritative when its settings event arrived first", () => {
     const cached = seedThreadExecutionSettings(thread([]), executionSettings("priority"));
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: executionSettings("priority"), throughCursor: 1,
+      readModelVersion: 4,
+      executionSettings: executionSettings("priority"),
+      throughCursor: 1,
       thread: thread([]),
-      history: { kind: "current", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
+      history: { hasMore: false, headTurnId: null, kind: "current", olderCursor: null, turns: [] },
       activeTurn: null,
     });
     const synchronized = materializeThreadSync(cached, response, null).thread;
@@ -88,9 +181,11 @@ describe("thread cursor sync", () => {
 
   it("lets a later settings event replace an explicit default snapshot", () => {
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: executionSettings("default"), throughCursor: 1,
+      readModelVersion: 4,
+      executionSettings: executionSettings("default"),
+      throughCursor: 1,
       thread: thread([]),
-      history: { kind: "current", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
+      history: { hasMore: false, headTurnId: null, kind: "current", olderCursor: null, turns: [] },
       activeTurn: null,
     });
     const synchronized = materializeThreadSync(null, response, null).thread;
@@ -103,31 +198,45 @@ describe("thread cursor sync", () => {
       const shell = thread(activeTurn === null ? [] : [activeTurn]);
       shell.turns = [];
       const response = parseThreadSyncResponse({
-        readModelVersion: 4, executionSettings: executionSettings("priority"), throughCursor: 1,
+        readModelVersion: 4,
+        executionSettings: executionSettings("priority"),
+        throughCursor: 1,
         thread: shell,
-        history: { kind: "current", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
+        history: {
+          hasMore: false,
+          headTurnId: null,
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
         activeTurn,
       });
-      expect(projectedThreadExecutionSettings(materializeThreadSync(null, response, null).thread))
-        .toEqual(executionSettings("priority"));
+      expect(
+        projectedThreadExecutionSettings(materializeThreadSync(null, response, null).thread),
+      ).toEqual(executionSettings("priority"));
     }
   });
 
   it("keeps immutable cache rows and appends only the server delta", () => {
     const cached = thread([turn("a"), turn("b"), turn("stale-active", "inProgress")]);
-    const result = materializeThreadSync(cached, {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: {
-        kind: "delta",
-        headTurnId: "d",
-        turns: [turn("c"), turn("d")],
-        hasMore: false,
-        olderCursor: null,
+    const result = materializeThreadSync(
+      cached,
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "d",
+          kind: "delta",
+          olderCursor: null,
+          turns: [turn("c"), turn("d")],
+        },
+        activeTurn: turn("live", "inProgress"),
       },
-      activeTurn: turn("live", "inProgress"),
-    }, "older");
+      "older",
+    );
 
     expect(result.thread.turns.map(({ id }) => id)).toEqual(["a", "b", "c", "d", "live"]);
     expect(result.historyCursor).toBe("older");
@@ -135,37 +244,47 @@ describe("thread cursor sync", () => {
 
   it("does not turn an unknown older-history cursor into an exhausted cursor", () => {
     const cached = thread([turn("a")]);
-    const result = materializeThreadSync(cached, {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: {
-        kind: "current",
-        headTurnId: "a",
-        turns: [],
-        hasMore: false,
-        olderCursor: null,
+    const result = materializeThreadSync(
+      cached,
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "a",
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        activeTurn: null,
       },
-      activeTurn: null,
-    }, undefined);
+      undefined,
+    );
 
     expect(result.historyCursor).toBeUndefined();
   });
 
   it("replaces a disconnected cache with the bounded server reset", () => {
-    const result = materializeThreadSync(thread([turn("wrong")]), {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: {
-        kind: "reset",
-        headTurnId: "b",
-        turns: [turn("a"), turn("b")],
-        hasMore: false,
-        olderCursor: "older-reset",
+    const result = materializeThreadSync(
+      thread([turn("wrong")]),
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "b",
+          kind: "reset",
+          olderCursor: "older-reset",
+          turns: [turn("a"), turn("b")],
+        },
+        activeTurn: null,
       },
-      activeTurn: null,
-    }, "ignored");
+      "ignored",
+    );
 
     expect(result.thread.turns.map(({ id }) => id)).toEqual(["a", "b"]);
     expect(result.historyCursor).toBe("older-reset");
@@ -173,13 +292,19 @@ describe("thread cursor sync", () => {
 
   it("settles each snapshot without waiting for later invalidations to stop", async () => {
     const lane = new ThreadSyncLane<number>();
-    const snapshots = [Promise.withResolvers<number>(), Promise.withResolvers<number>(), Promise.withResolvers<number>()];
+    const snapshots = [
+      Promise.withResolvers<number>(),
+      Promise.withResolvers<number>(),
+      Promise.withResolvers<number>(),
+    ];
     let calls = 0;
     const synchronize = async (): Promise<number> => {
       const snapshot = snapshots[calls];
       calls += 1;
-      if (snapshot === undefined) throw new Error("Unexpected extra snapshot request");
-      return await snapshot.promise;
+      if (snapshot === undefined) {
+        throw new Error("Unexpected extra snapshot request");
+      }
+      return snapshot.promise;
     };
     const first = lane.run("server/thread", synchronize);
     const next = lane.run("server/thread", synchronize, "afterCurrent");
@@ -203,12 +328,16 @@ describe("thread cursor sync", () => {
     const lane = new ThreadSyncLane<string>();
     const oldSnapshot = Promise.withResolvers<string>();
     const freshSnapshot = Promise.withResolvers<string>();
-    const oldRead = lane.run("server/thread", async () => await oldSnapshot.promise);
+    const oldRead = lane.run("server/thread", async () => oldSnapshot.promise);
     let refreshed = false;
-    const foreground = lane.run("server/thread", async () => {
-      refreshed = true;
-      return await freshSnapshot.promise;
-    }, "afterCurrent");
+    const foreground = lane.run(
+      "server/thread",
+      async () => {
+        refreshed = true;
+        return freshSnapshot.promise;
+      },
+      "afterCurrent",
+    );
     expect(refreshed).toBe(false);
     oldSnapshot.resolve("before sleep");
     await expect(oldRead).resolves.toBe("before sleep");
@@ -220,7 +349,7 @@ describe("thread cursor sync", () => {
   it("runs a requested fresh snapshot even if the preceding request fails", async () => {
     const lane = new ThreadSyncLane<number>();
     const pending = Promise.withResolvers<number>();
-    const first = lane.run("server/thread", async () => await pending.promise);
+    const first = lane.run("server/thread", async () => pending.promise);
     const failure = expect(first).rejects.toThrow("connection lost");
     const next = lane.run("server/thread", async () => 2, "afterCurrent");
     pending.reject(new Error("connection lost"));
@@ -231,8 +360,14 @@ describe("thread cursor sync", () => {
   it("reports a failed follow-up without rejecting an already applied snapshot", async () => {
     const lane = new ThreadSyncLane<number>();
     const pending = Promise.withResolvers<number>();
-    const first = lane.run("server/thread", async () => await pending.promise);
-    const next = lane.run("server/thread", async () => { throw new Error("refresh failed"); }, "afterCurrent");
+    const first = lane.run("server/thread", async () => pending.promise);
+    const next = lane.run(
+      "server/thread",
+      async () => {
+        throw new Error("refresh failed");
+      },
+      "afterCurrent",
+    );
     const failure = expect(next).rejects.toThrow("refresh failed");
     pending.resolve(1);
     await expect(first).resolves.toBe(1);
@@ -243,7 +378,7 @@ describe("thread cursor sync", () => {
   it("does not block other threads or connections behind a pending snapshot", async () => {
     const lane = new ThreadSyncLane<number>();
     const pending = Promise.withResolvers<number>();
-    const first = lane.run("server/thread", async () => await pending.promise);
+    const first = lane.run("server/thread", async () => pending.promise);
     await expect(lane.run("server/other-thread", async () => 2)).resolves.toBe(2);
     await expect(lane.run("other-server/thread", async () => 3)).resolves.toBe(3);
     pending.resolve(1);
@@ -254,10 +389,11 @@ describe("thread cursor sync", () => {
     let resolve: ((value: number) => void) | undefined;
     let calls = 0;
     const lane = new ThreadSyncLane<number>();
-    const synchronize = async (): Promise<number> => await new Promise<number>((currentResolve) => {
-      calls += 1;
-      resolve = currentResolve;
-    });
+    const synchronize = async (): Promise<number> =>
+      new Promise<number>((currentResolve) => {
+        calls += 1;
+        resolve = currentResolve;
+      });
 
     const first = lane.run("server/thread", synchronize);
     const second = lane.run("server/thread", synchronize);
@@ -271,153 +407,190 @@ describe("thread cursor sync", () => {
   it("preserves an authoritative completed turn without a final-answer phase", () => {
     const unphased = {
       ...turn("unphased"),
-      items: [{
-        id: "agent-unphased",
-        type: "agentMessage" as const,
-        text: "done",
-        phase: null,
-      }],
+      items: [
+        {
+          id: "agent-unphased",
+          phase: null,
+          text: "done",
+          type: "agentMessage" as const,
+        },
+      ],
     };
-    const result = materializeThreadSync(thread([unphased]), {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: {
-        kind: "current",
-        headTurnId: "unphased",
-        turns: [],
-        hasMore: false,
-        olderCursor: null,
+    const result = materializeThreadSync(
+      thread([unphased]),
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "unphased",
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        activeTurn: null,
       },
-      activeTurn: null,
-    }, null);
+      null,
+    );
 
     expect(result.thread.turns).toEqual([unphased]);
   });
 
   it("rejects a malformed transport response before it reaches projection code", () => {
-    expect(() => parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: { id: "thread", cwd: "/workspace", status: { type: "idle" } },
-      history: { kind: "current", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
-      activeTurn: null,
-    })).toThrow("invalid response");
+    expect(() =>
+      parseThreadSyncResponse({
+        activeTurn: null,
+        executionSettings: null,
+        history: {
+          hasMore: false,
+          headTurnId: null,
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        readModelVersion: 4,
+        thread: { cwd: "/workspace", id: "thread", status: { type: "idle" } },
+        throughCursor: 0,
+      }),
+    ).toThrow("invalid response");
   });
 
   it("rejects a version-four snapshot without explicit execution settings availability", () => {
-    expect(() => parseThreadSyncResponse({
-      readModelVersion: 4, throughCursor: 0, thread: thread([]),
-      history: { kind: "current", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
-      activeTurn: null,
-    })).toThrow("invalid response");
+    expect(() =>
+      parseThreadSyncResponse({
+        readModelVersion: 4,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: null,
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        activeTurn: null,
+      }),
+    ).toThrow("invalid response");
   });
 
   it("materializes metadata-only recovery turns at the Conversation boundary", () => {
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null,
+      readModelVersion: 4,
+      executionSettings: null,
       throughCursor: 0,
       thread: thread([]),
       history: {
-        kind: "reset",
-        headTurnId: "legacy",
-        turns: [{
-          id: "legacy",
-          status: "interrupted",
-          error: null,
-          startedAt: 1,
-          completedAt: 2,
-          durationMs: 1,
-        }],
         hasMore: false,
+        headTurnId: "legacy",
+        kind: "reset",
         olderCursor: null,
+        turns: [
+          {
+            completedAt: 2,
+            durationMs: 1,
+            error: null,
+            id: "legacy",
+            startedAt: 1,
+            status: "interrupted",
+          },
+        ],
       },
       activeTurn: null,
     });
 
-    expect(response.history.turns).toEqual([{
-      id: "legacy",
-      items: [],
-      itemsView: "notLoaded",
-      status: "interrupted",
-      error: null,
-      startedAt: 1,
-      completedAt: 2,
-      durationMs: 1,
-    }]);
+    expect(response.history.turns).toEqual([
+      {
+        completedAt: 2,
+        durationMs: 1,
+        error: null,
+        id: "legacy",
+        items: [],
+        itemsView: "notLoaded",
+        startedAt: 1,
+        status: "interrupted",
+      },
+    ]);
   });
 
   it("materializes a size-bounded active turn at the Conversation boundary", () => {
     const contentReference = {
-      version: 1 as const,
       fields: {},
+      version: 1 as const,
       whole: {
-        id: "content-digest",
         byteLength: 311_730,
         contentType: "application/json",
+        id: "content-digest",
       },
     };
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null,
+      readModelVersion: 4,
+      executionSettings: null,
       throughCursor: 0,
       thread: thread([]),
       history: {
-        kind: "current",
-        headTurnId: null,
-        turns: [],
         hasMore: false,
+        headTurnId: null,
+        kind: "current",
         olderCursor: null,
+        turns: [],
       },
       activeTurn: {
-        id: "active",
-        itemsView: "full",
-        status: "inProgress",
-        error: null,
-        startedAt: 1,
+        codewideContent: contentReference,
         completedAt: null,
         durationMs: null,
-        codewideContent: contentReference,
+        error: null,
+        id: "active",
+        itemsView: "full",
+        startedAt: 1,
+        status: "inProgress",
       },
     });
 
     const result = materializeThreadSync(null, response, null);
 
-    expect(result.thread.turns).toEqual([{
-      id: "active",
-      items: [],
-      itemsView: "notLoaded",
-      status: "inProgress",
-      error: null,
-      startedAt: 1,
-      completedAt: null,
-      durationMs: null,
-      codewideContent: contentReference,
-    }]);
+    expect(result.thread.turns).toEqual([
+      {
+        codewideContent: contentReference,
+        completedAt: null,
+        durationMs: null,
+        error: null,
+        id: "active",
+        items: [],
+        itemsView: "notLoaded",
+        startedAt: 1,
+        status: "inProgress",
+      },
+    ]);
   });
 
   it("hydrates externalized active agent text before merging the recovery checkpoint", async () => {
     const reference = {
-      id: "a".repeat(64),
       byteLength: 24_000,
       contentType: "text/markdown; charset=utf-8",
+      id: "a".repeat(64),
     };
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null,
+      readModelVersion: 4,
+      executionSettings: null,
       throughCursor: 0,
       thread: thread([]),
-      history: { kind: "current", headTurnId: null, turns: [], hasMore: false, olderCursor: null },
+      history: { hasMore: false, headTurnId: null, kind: "current", olderCursor: null, turns: [] },
       activeTurn: {
         ...turn("active", "inProgress"),
-        items: [{
-          delivery: null,
-          questions: null,
-          id: "active-agent",
-          type: "agentMessage",
-          text: "bounded preview",
-          phase: null,
-          memoryCitation: null,
-          codewideContent: { version: 1, fields: { "/text": reference } },
-        }],
+        items: [
+          {
+            codewideContent: { fields: { "/text": reference }, version: 1 },
+            delivery: null,
+            id: "active-agent",
+            memoryCitation: null,
+            phase: null,
+            questions: null,
+            text: "bounded preview",
+            type: "agentMessage",
+          },
+        ],
       },
     });
 
@@ -436,10 +609,17 @@ describe("thread cursor sync", () => {
     const live = turn("active", "inProgress");
     live.itemsView = "full";
     const response = parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null,
+      readModelVersion: 4,
+      executionSettings: null,
       throughCursor: 0,
       thread: thread([]),
-      history: { kind: "current", headTurnId: "sealed", turns: [], hasMore: false, olderCursor: null },
+      history: {
+        hasMore: false,
+        headTurnId: "sealed",
+        kind: "current",
+        olderCursor: null,
+        turns: [],
+      },
       activeTurn: live,
     });
 
@@ -454,23 +634,50 @@ describe("thread cursor sync", () => {
   it("merges a bounded active checkpoint without discarding streamed activity", () => {
     const sealed = turn("sealed");
     const cachedActive: Turn = {
-      id: "active",
-      itemsView: "full",
-      status: "inProgress",
-      error: null,
-      startedAt: 2,
       completedAt: null,
       durationMs: null,
+      error: null,
+      id: "active",
       items: [
-        { id: "user", type: "userMessage", clientId: "client", content: [{ type: "text", text: "Run", text_elements: [] }] },
-        { id: "command", type: "commandExecution", pluginId: null, scriptPath: null, command: "pnpm test", cwd: "/workspace", processId: null, source: "agent", status: "completed", commandActions: [], aggregatedOutput: "passed", exitCode: 0, durationMs: 10 },
-        { delivery: null, questions: null, id: "agent", type: "agentMessage", text: "Still working", phase: null, memoryCitation: null },
+        {
+          clientId: "client",
+          content: [{ text: "Run", text_elements: [], type: "text" }],
+          id: "user",
+          type: "userMessage",
+        },
+        {
+          aggregatedOutput: "passed",
+          command: "pnpm test",
+          commandActions: [],
+          cwd: "/workspace",
+          durationMs: 10,
+          exitCode: 0,
+          id: "command",
+          pluginId: null,
+          processId: null,
+          scriptPath: null,
+          source: "agent",
+          status: "completed",
+          type: "commandExecution",
+        },
+        {
+          delivery: null,
+          id: "agent",
+          memoryCitation: null,
+          phase: null,
+          questions: null,
+          text: "Still working",
+          type: "agentMessage",
+        },
       ],
+      itemsView: "full",
+      startedAt: 2,
+      status: "inProgress",
     };
     const cachedWithMetadata = Object.assign(cachedActive, {
       codewide: {
-        diff: "locally streamed diff",
         activity: { count: 1, kinds: ["commandExecution"] },
+        diff: "locally streamed diff",
       },
     });
     const checkpoint: Turn = {
@@ -478,67 +685,145 @@ describe("thread cursor sync", () => {
       codewide: {
         activity: { count: 2, kinds: ["commandExecution", "agentMessage"] },
       },
-      itemsView: "summary",
       items: [
-        { id: "user", type: "userMessage", clientId: "client", content: [{ type: "text", text: "Run", text_elements: [] }] },
-        { delivery: null, questions: null, id: "agent", type: "agentMessage", text: "Still working on the final answer", phase: null, memoryCitation: null },
+        {
+          clientId: "client",
+          content: [{ text: "Run", text_elements: [], type: "text" }],
+          id: "user",
+          type: "userMessage",
+        },
+        {
+          delivery: null,
+          id: "agent",
+          memoryCitation: null,
+          phase: null,
+          questions: null,
+          text: "Still working on the final answer",
+          type: "agentMessage",
+        },
       ],
+      itemsView: "summary",
     };
 
-    const result = materializeThreadSync(thread([sealed, cachedWithMetadata]), {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: { kind: "current", headTurnId: "sealed", turns: [], hasMore: false, olderCursor: null },
-      activeTurn: checkpoint,
-    }, "older");
+    const result = materializeThreadSync(
+      thread([sealed, cachedWithMetadata]),
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "sealed",
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        activeTurn: checkpoint,
+      },
+      "older",
+    );
 
     expect(result.thread.turns[0]).toBe(sealed);
     expect(result.thread.turns[1]).toMatchObject({ id: "active", itemsView: "full" });
     expect(result.thread.turns[1]?.items).toMatchObject([
       { id: "user" },
-      { id: "command", aggregatedOutput: "passed" },
+      { aggregatedOutput: "passed", id: "command" },
       { id: "agent", text: "Still working on the final answer" },
     ]);
     expect(projectedTurnMetadata(result.thread.turns[1]!)).toMatchObject({
-      diff: "locally streamed diff",
       activity: { count: 2, kinds: ["commandExecution", "agentMessage"] },
+      diff: "locally streamed diff",
     });
   });
 
   it("keeps the observed active transcript when a foreground full checkpoint is shorter", () => {
     const sealed = turn("sealed");
     const cachedActive: Turn = {
-      id: "active",
-      itemsView: "full",
-      status: "inProgress",
-      error: null,
-      startedAt: 2,
       completedAt: null,
       durationMs: null,
+      error: null,
+      id: "active",
       items: [
-        { id: "user", type: "userMessage", clientId: "client", content: [{ type: "text", text: "Run", text_elements: [] }] },
-        { delivery: null, questions: null, id: "progress-before-compaction", type: "agentMessage", text: "First update", phase: "commentary", memoryCitation: null },
-        { id: "command", type: "commandExecution", pluginId: null, scriptPath: null, command: "pnpm test", cwd: "/workspace", processId: null, source: "agent", status: "completed", commandActions: [], aggregatedOutput: "passed", exitCode: 0, durationMs: 10 },
-        { id: "compaction", type: "contextCompaction", codewideLifecyclePhase: "completed" },
-        { delivery: null, questions: null, id: "latest", type: "agentMessage", text: "Latest update", phase: "commentary", memoryCitation: null },
+        {
+          clientId: "client",
+          content: [{ text: "Run", text_elements: [], type: "text" }],
+          id: "user",
+          type: "userMessage",
+        },
+        {
+          delivery: null,
+          id: "progress-before-compaction",
+          memoryCitation: null,
+          phase: "commentary",
+          questions: null,
+          text: "First update",
+          type: "agentMessage",
+        },
+        {
+          aggregatedOutput: "passed",
+          command: "pnpm test",
+          commandActions: [],
+          cwd: "/workspace",
+          durationMs: 10,
+          exitCode: 0,
+          id: "command",
+          pluginId: null,
+          processId: null,
+          scriptPath: null,
+          source: "agent",
+          status: "completed",
+          type: "commandExecution",
+        },
+        { codewideLifecyclePhase: "completed", id: "compaction", type: "contextCompaction" },
+        {
+          delivery: null,
+          id: "latest",
+          memoryCitation: null,
+          phase: "commentary",
+          questions: null,
+          text: "Latest update",
+          type: "agentMessage",
+        },
       ],
+      itemsView: "full",
+      startedAt: 2,
+      status: "inProgress",
     };
     const foregroundCheckpoint: Turn = {
       ...cachedActive,
       items: [
         { id: "compaction", type: "contextCompaction" },
-        { delivery: null, questions: null, id: "latest", type: "agentMessage", text: "Latest update", phase: "commentary", memoryCitation: null },
+        {
+          delivery: null,
+          id: "latest",
+          memoryCitation: null,
+          phase: "commentary",
+          questions: null,
+          text: "Latest update",
+          type: "agentMessage",
+        },
       ],
     };
 
-    const result = materializeThreadSync(thread([sealed, cachedActive]), {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: { kind: "current", headTurnId: "sealed", turns: [], hasMore: false, olderCursor: null },
-      activeTurn: foregroundCheckpoint,
-    }, null);
+    const result = materializeThreadSync(
+      thread([sealed, cachedActive]),
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "sealed",
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        activeTurn: foregroundCheckpoint,
+      },
+      null,
+    );
 
     expect(result.thread.turns[0]).toBe(sealed);
     expect(result.thread.turns[1]).toMatchObject({ id: "active", itemsView: "full" });
@@ -557,72 +842,128 @@ describe("thread cursor sync", () => {
   it("replaces an offline partial active turn with its sealed checkpoint", () => {
     const partial = turn("active", "inProgress");
     const completed = turn("active", "completed");
-    const result = materializeThreadSync(thread([partial]), {
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: { kind: "reset", headTurnId: "active", turns: [completed], hasMore: false, olderCursor: null },
-      activeTurn: null,
-    }, "stale");
+    const result = materializeThreadSync(
+      thread([partial]),
+      {
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: "active",
+          kind: "reset",
+          olderCursor: null,
+          turns: [completed],
+        },
+        activeTurn: null,
+      },
+      "stale",
+    );
 
     expect(result.thread.turns).toEqual([completed]);
     expect(result.thread.turns[0]?.status).toBe("completed");
   });
 
   it("keeps an unreferenced malformed active turn as a Conversation sync failure", () => {
-    expect(() => parseThreadSyncResponse({
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: {
-        kind: "current",
-        headTurnId: null,
-        turns: [],
-        hasMore: false,
-        olderCursor: null,
-      },
-      activeTurn: { id: "active", status: "inProgress" },
-    })).toThrow("invalid response");
+    expect(() =>
+      parseThreadSyncResponse({
+        readModelVersion: 4,
+        executionSettings: null,
+        throughCursor: 0,
+        thread: thread([]),
+        history: {
+          hasMore: false,
+          headTurnId: null,
+          kind: "current",
+          olderCursor: null,
+          turns: [],
+        },
+        activeTurn: { id: "active", status: "inProgress" },
+      }),
+    ).toThrow("invalid response");
   });
 
   it("rejects a terminal delta that did not reach the server head", () => {
-    expect(() => assertThreadSyncReachedHead({
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: {
-        kind: "delta",
-        headTurnId: "missing-head",
-        turns: [turn("partial")],
-        hasMore: false,
-        olderCursor: null,
-      },
-      activeTurn: null,
-    }, "cached")).toThrow("advertised history head");
+    expect(() => {
+      assertThreadSyncReachedHead(
+        {
+          readModelVersion: 4,
+          executionSettings: null,
+          throughCursor: 0,
+          thread: thread([]),
+          history: {
+            hasMore: false,
+            headTurnId: "missing-head",
+            kind: "delta",
+            olderCursor: null,
+            turns: [turn("partial")],
+          },
+          activeTurn: null,
+        },
+        "cached",
+      );
+    }).toThrow("advertised history head");
   });
 
   it("accepts current, delta, and reset responses only after reaching their head", () => {
-    expect(() => assertThreadSyncReachedHead({
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: { kind: "current", headTurnId: "cached", turns: [], hasMore: false, olderCursor: null },
-      activeTurn: null,
-    }, "cached")).not.toThrow();
-    expect(() => assertThreadSyncReachedHead({
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: { kind: "delta", headTurnId: "new", turns: [turn("new")], hasMore: false, olderCursor: null },
-      activeTurn: null,
-    }, "cached")).not.toThrow();
-    expect(() => assertThreadSyncReachedHead({
-      readModelVersion: 4, executionSettings: null,
-      throughCursor: 0,
-      thread: thread([]),
-      history: { kind: "reset", headTurnId: "tail", turns: [turn("tail")], hasMore: false, olderCursor: "older" },
-      activeTurn: null,
-    }, "disconnected")).not.toThrow();
+    expect(() => {
+      assertThreadSyncReachedHead(
+        {
+          readModelVersion: 4,
+          executionSettings: null,
+          throughCursor: 0,
+          thread: thread([]),
+          history: {
+            hasMore: false,
+            headTurnId: "cached",
+            kind: "current",
+            olderCursor: null,
+            turns: [],
+          },
+          activeTurn: null,
+        },
+        "cached",
+      );
+    }).not.toThrow();
+    expect(() => {
+      assertThreadSyncReachedHead(
+        {
+          readModelVersion: 4,
+          executionSettings: null,
+          throughCursor: 0,
+          thread: thread([]),
+          history: {
+            hasMore: false,
+            headTurnId: "new",
+            kind: "delta",
+            olderCursor: null,
+            turns: [turn("new")],
+          },
+          activeTurn: null,
+        },
+        "cached",
+      );
+    }).not.toThrow();
+    expect(() => {
+      assertThreadSyncReachedHead(
+        {
+          readModelVersion: 4,
+          executionSettings: null,
+          throughCursor: 0,
+          thread: thread([]),
+          history: {
+            hasMore: false,
+            headTurnId: "tail",
+            kind: "reset",
+            olderCursor: "older",
+            turns: [turn("tail")],
+          },
+          activeTurn: null,
+        },
+        "disconnected",
+      );
+    }).not.toThrow();
   });
 
   it("uses the latest completed turn as the stable cursor", () => {
@@ -631,10 +972,9 @@ describe("thread cursor sync", () => {
   });
 
   it("does not anchor after a completed turn whose final text is still missing", () => {
-    expect(latestSealedTurnId([
-      turn("stable"),
-      { ...turn("incomplete"), items: [] },
-    ])).toBe("stable");
+    expect(latestSealedTurnId([turn("stable"), { ...turn("incomplete"), items: [] }])).toBe(
+      "stable",
+    );
     expect(latestSealedTurnId([{ ...turn("incomplete"), items: [] }])).toBeNull();
     expect(latestSealedTurnId([turn("interrupted", "interrupted", false)])).toBe("interrupted");
   });
@@ -658,54 +998,63 @@ describe("thread cursor sync", () => {
 
 function turn(id: string, status: Turn["status"] = "completed", withAgent = true): Turn {
   return {
-    id,
-    itemsView: "summary",
-    status,
-    error: null,
-    startedAt: 1,
     completedAt: status === "inProgress" ? null : 2,
     durationMs: status === "inProgress" ? null : 1,
-    items: withAgent ? [{
-      delivery: null,
-      questions: null,
-      id: `${id}-agent`,
-      type: "agentMessage",
-      text: "done",
-      phase: "final_answer",
-      memoryCitation: null,
-    }] : [],
+    error: null,
+    id,
+    items: withAgent
+      ? [
+          {
+            delivery: null,
+            id: `${id}-agent`,
+            memoryCitation: null,
+            phase: "final_answer",
+            questions: null,
+            text: "done",
+            type: "agentMessage",
+          },
+        ]
+      : [],
+    itemsView: "summary",
+    startedAt: 1,
+    status,
   };
 }
 
 function thread(turns: Turn[]): import("@codewide/codex-protocol/v0.155.1/v2").Thread {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id: "thread",
-    preview: "",
-    modelProvider: "openai",
-    createdAt: 1,
-    updatedAt: 1,
-    status: { type: turns.some(({ status }) => status === "inProgress") ? "active" : "idle" },
-    path: null,
-    cwd: "/workspace",
-    cliVersion: "test",
-    source: "appServer",
     agentNickname: null,
     agentRole: null,
+    cliVersion: "test",
+    createdAt: 1,
+    cwd: "/workspace",
+    daybreakEnabled: null,
+    environments: null,
     gitInfo: null,
+    id: "thread",
+    model: null,
+    modelProvider: "openai",
     name: null,
+    originator: null,
+    path: null,
+    preview: "",
+    projectId: null,
+    reasoningEffort: null,
+    source: "appServer",
+    status: { type: turns.some(({ status }) => status === "inProgress") ? "active" : "idle" },
     turns,
+    updatedAt: 1,
   };
 }
 
 function executionSettings(serviceTier: "default" | "priority") {
   return {
-    approvalPolicy: "on-request", effort: "high", model: "gpt-5.6-sol", modelLabel: null,
-    permissions: ":workspace", sandboxPolicy: "workspaceWrite", serviceTier,
+    approvalPolicy: "on-request",
+    effort: "high",
+    model: "gpt-5.6-sol",
+    modelLabel: null,
+    permissions: ":workspace",
+    sandboxPolicy: "workspaceWrite",
+    serviceTier,
   } as const;
 }

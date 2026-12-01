@@ -20,6 +20,12 @@ describe("voice input policy", () => {
 
   it("honors an explicit override", () => {
     expect(shouldEnableVoiceInput({ voiceInput: false })).toBe(false);
-    expect(shouldEnableVoiceInput({ voiceInput: true, secureTextEntry: true, keyboardType: "number-pad" })).toBe(true);
+    expect(
+      shouldEnableVoiceInput({
+        keyboardType: "number-pad",
+        secureTextEntry: true,
+        voiceInput: true,
+      }),
+    ).toBe(true);
   });
 });

@@ -114,7 +114,7 @@ export function renderAgentTurnBody(
                         turn.connectionId,
                         turn.threadId,
                         presentation.rawTurn.id,
-                        part.block.raw.id,
+                        part.block.raw["id"],
                       )
                     : null
                 }

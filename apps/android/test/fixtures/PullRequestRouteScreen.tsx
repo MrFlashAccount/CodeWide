@@ -15,8 +15,8 @@ type PullRequestRouteScreenNavigation = {
   readonly back: () => void;
   readonly closeChanges: () => void;
   readonly deferReviewChatScenario: DeferReviewChatScenario;
-  readonly openReviewChat: (reviewThread: string | null) => void;
   readonly openChanges: (view: "files" | "guide") => void;
+  readonly openReviewChat: (reviewThread: string | null) => void;
   readonly openThread: (threadId: string) => void;
 };
 

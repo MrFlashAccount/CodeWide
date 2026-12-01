@@ -87,7 +87,7 @@ const DATA_KINDS: Readonly<Record<string, ForgeFailureKind>> = {
 };
 
 function dataKind(error: RpcResponseError): ForgeFailureKind | undefined {
-  const kind = unknownRecord(error.data)?.kind;
+  const kind = unknownRecord(error.data)?.["kind"];
   return typeof kind === "string" && Object.hasOwn(DATA_KINDS, kind) ? DATA_KINDS[kind] : undefined;
 }
 

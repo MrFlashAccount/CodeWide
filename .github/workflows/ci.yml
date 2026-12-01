@@ -77,6 +77,7 @@ jobs:
           cargo clippy --version
 
       - name: Install dependencies
+        id: dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Resolve affected range
@@ -87,6 +88,10 @@ jobs:
 
       - name: Check, test, and build affected Linux and Android projects
         run: pnpm nx affected -t check test build --exclude=macos --parallel=3
+
+      - name: Check workspace hygiene and structure
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: pnpm lint
 
   macos:
     runs-on: macos-26

@@ -159,7 +159,7 @@ it("adds a person token on comma without waiting for the field to blur", () => {
   fireEvent.changeText(authors.getByLabelText("Author"), "alice,");
 
   expect(authors.getByRole("button", { name: "Remove Author alice" })).toBeOnTheScreen();
-  expect(authors.getByLabelText("Author").props.value).toBe("");
+  expect(authors.getByLabelText("Author").props["value"]).toBe("");
 
   fireEvent.changeText(authors.getByLabelText("Author"), "bob");
   fireEvent(authors.getByLabelText("Author"), "submitEditing");
@@ -217,7 +217,9 @@ it("opens PR settings or adds an account directly from the catalog menu", async 
   expect(openSettings).toHaveBeenCalledTimes(1);
 
   fireEvent.press(menu);
-  await act(async () => fireEvent.press(view.getByLabelText("Pull request actions: Add account")));
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("Pull request actions: Add account"));
+  });
   expect(view.getByText("1 of 4")).toBeOnTheScreen();
   fireEvent.press(view.getByRole("button", { name: "GitHub" }));
   expect(view.getByText("Connect GitHub")).toBeOnTheScreen();

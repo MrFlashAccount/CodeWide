@@ -233,9 +233,9 @@ it("orders the chip after the branch chip and before attachments, ahead of later
   const load = async (): Promise<ThreadResourcesValue> => {
     const value: ThreadResourcesValue = {
       attachments: [],
+      changes: [],
       changeScope: "branch",
       changeScopes: ["branch"],
-      changes: [],
       revision: "branch-r1",
       threadId: "strip",
     };
@@ -292,12 +292,14 @@ it("orders the chip after the branch chip and before attachments, ahead of later
   registerMockRoute(THREAD_PATH, StripScreen);
   resetMockRouter({ params: { connectionId: "server", threadId: "strip" }, pathname: THREAD_PATH });
   const view = render(<V1ThreadLayout />);
-  await waitFor(() => expect(view.getByTestId("composer-attachments-label")).toBeOnTheScreen());
+  await waitFor(() => {
+    expect(view.getByTestId("composer-attachments-label")).toBeOnTheScreen();
+  });
 
   const order = view
     .getByTestId("composer-context-strip")
-    .findAll((node) => typeof node.type === "string" && typeof node.props.testID === "string")
-    .map((node) => String(node.props.testID))
+    .findAll((node) => typeof node.type === "string" && typeof node.props["testID"] === "string")
+    .map((node) => String(node.props["testID"]))
     .filter((id) =>
       [
         "composer-model-label",

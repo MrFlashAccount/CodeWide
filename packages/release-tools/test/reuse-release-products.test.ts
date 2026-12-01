@@ -44,11 +44,11 @@ function download(tamper: boolean) {
             ],
           },
           {
+            delivery: "build",
             id: "android-apk",
-            version: "0.5.1",
             sourceRevision: "b".repeat(40),
             sourceTag: "release-2026-09-30.1",
-            delivery: "build",
+            version: "0.5.1",
           },
         ],
       }),
@@ -62,9 +62,9 @@ function download(tamper: boolean) {
         encoding: "utf8",
         env: {
           ...process.env,
-          PATH: `${bin}:${process.env.PATH ?? ""}`,
-          CODEWIDE_TEST_PAYLOAD: source,
           CODEWIDE_TEST_GH_LOG: log,
+          CODEWIDE_TEST_PAYLOAD: source,
+          PATH: `${bin}:${process.env["PATH"] ?? ""}`,
         },
       },
     );
@@ -75,16 +75,16 @@ function download(tamper: boolean) {
       payload: readFileSync(join(destination, "CodeWide-0.5.0.dmg"), "utf8"),
     };
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 }
 
 describe("finished product reuse", () => {
   it("downloads only reused products from their original release and preserves their bytes", () => {
     expect(download(false)).toMatchObject({
-      status: 0,
-      requests: "release-2026-09-29.2\n",
       payload: "previous signed product",
+      requests: "release-2026-09-29.2\n",
+      status: 0,
     });
   });
 

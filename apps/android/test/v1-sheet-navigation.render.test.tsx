@@ -22,8 +22,8 @@ it("skips page motion when reduced motion is enabled", () => {
       <Text>Detail</Text>
     </SheetPageTransition>,
   );
-  expect(view.getByTestId("sheet-page:detail").props.entering).toBeUndefined();
-  expect(view.getByTestId("sheet-page:detail").props.exiting).toBeUndefined();
+  expect(view.getByTestId("sheet-page:detail").props["entering"]).toBeUndefined();
+  expect(view.getByTestId("sheet-page:detail").props["exiting"]).toBeUndefined();
 });
 
 function Detail({ close }: { readonly close: () => void }): React.JSX.Element {

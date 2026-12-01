@@ -43,7 +43,9 @@ it("keeps one row snapshot through drag and momentum, then publishes the latest 
 
   act(() => hook.result.current.onScrollEndDrag(scrollEvent(80)));
   act(() => hook.result.current.onMomentumScrollBegin());
-  act(() => jest.advanceTimersByTime(1_000));
+  act(() => {
+    jest.advanceTimersByTime(1000);
+  });
   expect(frozenOrder()).toEqual(["first", "second"]);
 
   act(() => hook.result.current.onMomentumScrollEnd(scrollEvent(24)));
@@ -67,10 +69,14 @@ it("releases the snapshot when a drag finishes without momentum", () => {
   act(() => hook.result.current.onScrollBeginDrag());
   hook.rerender({ rows: nextRows });
   act(() => hook.result.current.onScrollEndDrag(scrollEvent(12)));
-  act(() => jest.advanceTimersByTime(99));
+  act(() => {
+    jest.advanceTimersByTime(99);
+  });
   expect(hook.result.current.rows).toBe(initialRows);
 
-  act(() => jest.advanceTimersByTime(1));
+  act(() => {
+    jest.advanceTimersByTime(1);
+  });
   expect(hook.result.current.rows).toBe(nextRows);
 });
 
@@ -152,11 +158,17 @@ it("releases a gesture whose end event never arrives once it stops scrolling", (
   act(() => hook.result.current.onScrollBeginDrag());
   hook.rerender({ rows: nextRows });
   // Scrolling keeps the order frozen past the idle window.
-  act(() => jest.advanceTimersByTime(1_000));
+  act(() => {
+    jest.advanceTimersByTime(1000);
+  });
   act(() => hook.result.current.onScroll());
-  act(() => jest.advanceTimersByTime(1_000));
+  act(() => {
+    jest.advanceTimersByTime(1000);
+  });
   expect(hook.result.current.rows.map((row) => row.id)).toEqual(["first", "second"]);
   // A wrapping gesture took the touch: no end event, no further scrolling.
-  act(() => jest.advanceTimersByTime(500));
+  act(() => {
+    jest.advanceTimersByTime(500);
+  });
   expect(hook.result.current.rows).toBe(nextRows);
 });

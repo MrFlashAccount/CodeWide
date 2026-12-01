@@ -254,9 +254,9 @@ function parseStartTaskCall(
   if (!hasClosedKeys(argumentsValue, ["connectionId", "objective"], ["cwd"])) {
     return null;
   }
-  const connectionId = nonEmptyString(argumentsValue.connectionId);
-  const cwd = optionalNonEmptyString(argumentsValue.cwd);
-  const objective = nonEmptyString(argumentsValue.objective);
+  const connectionId = nonEmptyString(argumentsValue["connectionId"]);
+  const cwd = optionalNonEmptyString(argumentsValue["cwd"]);
+  const objective = nonEmptyString(argumentsValue["objective"]);
   return connectionId === null || cwd === undefined || objective === null
     ? null
     : { arguments: { connectionId, cwd, objective }, tool: "codewide_start_task" };
@@ -276,10 +276,10 @@ type FindChatArguments = Extract<
 >["arguments"];
 
 function findChatArguments(value: Readonly<Record<string, unknown>>): FindChatArguments | null {
-  const connectionId = optionalNonEmptyString(value.connectionId);
-  const project = optionalNonEmptyString(value.project);
-  const title = optionalNonEmptyString(value.title);
-  const topic = optionalNonEmptyString(value.topic);
+  const connectionId = optionalNonEmptyString(value["connectionId"]);
+  const project = optionalNonEmptyString(value["project"]);
+  const title = optionalNonEmptyString(value["title"]);
+  const topic = optionalNonEmptyString(value["topic"]);
   if ([connectionId, project, title, topic].some((candidate) => candidate === undefined)) {
     return null;
   }
@@ -328,7 +328,7 @@ function parseListChatsCall(
   if (!hasClosedKeys(argumentsValue, [], ["cursor"])) {
     return null;
   }
-  const cursor = optionalCursor(argumentsValue.cursor);
+  const cursor = optionalCursor(argumentsValue["cursor"]);
   return cursor === undefined ? null : { arguments: { cursor }, tool: "codewide_list_chats" };
 }
 
@@ -338,7 +338,7 @@ function parseReadChatCall(
   if (!hasClosedKeys(argumentsValue, ["connectionId", "threadId"], ["cursor"])) {
     return null;
   }
-  const cursor = optionalCursor(argumentsValue.cursor);
+  const cursor = optionalCursor(argumentsValue["cursor"]);
   const target = parseGlobalSupervisorQualifiedChatRef(argumentsValue);
   return cursor === undefined || target === null
     ? null
@@ -376,16 +376,16 @@ function parseReadChatAttachmentCall(
     return null;
   }
   const target = parseGlobalSupervisorQualifiedChatRef(argumentsValue);
-  const offset = chatAttachmentOffset(argumentsValue.offset);
+  const offset = chatAttachmentOffset(argumentsValue["offset"]);
   if (
     target === null ||
-    !isGlobalSupervisorAttachmentId(argumentsValue.attachmentId) ||
+    !isGlobalSupervisorAttachmentId(argumentsValue["attachmentId"]) ||
     offset === null
   ) {
     return null;
   }
   return {
-    arguments: { attachmentId: argumentsValue.attachmentId, offset, target },
+    arguments: { attachmentId: argumentsValue["attachmentId"], offset, target },
     tool: "codewide_read_chat_attachment",
   };
 }
@@ -406,10 +406,10 @@ function parseApprovalAnswer(
   if (!hasClosedKeys(answer, ["decision", "kind"])) {
     return null;
   }
-  return answer.decision === "accept" ||
-    answer.decision === "acceptForSession" ||
-    answer.decision === "decline"
-    ? { decision: answer.decision, kind: "approval" }
+  return answer["decision"] === "accept" ||
+    answer["decision"] === "acceptForSession" ||
+    answer["decision"] === "decline"
+    ? { decision: answer["decision"], kind: "approval" }
     : null;
 }
 
@@ -419,27 +419,27 @@ function parsePermissionsAnswer(
   if (!hasClosedKeys(answer, ["decision", "kind"])) {
     return null;
   }
-  return answer.decision === "allowSession" ||
-    answer.decision === "allowTurn" ||
-    answer.decision === "decline"
-    ? { decision: answer.decision, kind: "permissions" }
+  return answer["decision"] === "allowSession" ||
+    answer["decision"] === "allowTurn" ||
+    answer["decision"] === "decline"
+    ? { decision: answer["decision"], kind: "permissions" }
     : null;
 }
 
 function parseUserInputAnswer(
   answer: Readonly<Record<string, unknown>>,
 ): Extract<GlobalSupervisorRequestAnswer, { readonly kind: "userInput" }> | null {
-  if (!hasClosedKeys(answer, ["answers", "kind"]) || !Array.isArray(answer.answers)) {
+  if (!hasClosedKeys(answer, ["answers", "kind"]) || !Array.isArray(answer["answers"])) {
     return null;
   }
   const answers: { readonly answer: string; readonly questionId: string }[] = [];
-  for (const value of answer.answers) {
+  for (const value of answer["answers"]) {
     const row = unknownRecord(value);
     if (row === null || !hasClosedKeys(row, ["answer", "questionId"])) {
       return null;
     }
-    const response = nonEmptyString(row.answer);
-    const questionId = nonEmptyString(row.questionId);
+    const response = nonEmptyString(row["answer"]);
+    const questionId = nonEmptyString(row["questionId"]);
     if (response === null || questionId === null) {
       return null;
     }
@@ -454,14 +454,14 @@ function parseElicitationAnswer(
   if (!hasClosedKeys(answer, ["action", "kind"], ["content"])) {
     return null;
   }
-  if (answer.action !== "accept" && answer.action !== "decline") {
+  if (answer["action"] !== "accept" && answer["action"] !== "decline") {
     return null;
   }
-  if (answer.content === null || answer.content === undefined) {
-    return { action: answer.action, content: null, kind: "elicitation" };
+  if (answer["content"] === null || answer["content"] === undefined) {
+    return { action: answer["action"], content: null, kind: "elicitation" };
   }
-  const content = unknownRecord(answer.content);
-  return content === null ? null : { action: answer.action, content, kind: "elicitation" };
+  const content = unknownRecord(answer["content"]);
+  return content === null ? null : { action: answer["action"], content, kind: "elicitation" };
 }
 
 function parseRequestAnswer(value: unknown): GlobalSupervisorRequestAnswer | null {
@@ -469,7 +469,7 @@ function parseRequestAnswer(value: unknown): GlobalSupervisorRequestAnswer | nul
   if (answer === null) {
     return null;
   }
-  switch (answer.kind) {
+  switch (answer["kind"]) {
     case "approval":
       return parseApprovalAnswer(answer);
     case "permissions":
@@ -490,8 +490,8 @@ function parseRespondToRequestCall(
     return null;
   }
   const target = parseGlobalSupervisorQualifiedChatRef(argumentsValue);
-  const eventId = nonEmptyString(argumentsValue.eventId);
-  const answer = parseRequestAnswer(argumentsValue.answer);
+  const eventId = nonEmptyString(argumentsValue["eventId"]);
+  const answer = parseRequestAnswer(argumentsValue["answer"]);
   return target === null || eventId === null || answer === null
     ? null
     : { arguments: { answer, eventId, target }, tool: "codewide_respond_to_request" };
@@ -504,8 +504,8 @@ function parseSetSpokenAttentionCall(
     return null;
   }
   const target = parseGlobalSupervisorQualifiedChatRef(argumentsValue);
-  const mode = spokenAttentionMode(argumentsValue.mode);
-  const duration = argumentsValue.durationMinutes;
+  const mode = spokenAttentionMode(argumentsValue["mode"]);
+  const duration = argumentsValue["durationMinutes"];
   if (target === null || mode === null || hasUnexpectedSpokenAttentionDuration(mode, duration)) {
     return null;
   }
@@ -554,7 +554,7 @@ function parseSendTextCall(
     return null;
   }
   const target = parseGlobalSupervisorQualifiedChatRef(argumentsValue);
-  const text = nonEmptyString(argumentsValue.text);
+  const text = nonEmptyString(argumentsValue["text"]);
   return target === null || text === null
     ? null
     : { arguments: { target, text }, tool: "codewide_send_text" };
@@ -578,15 +578,15 @@ function parseToolEnvelope(value: unknown): ToolEnvelope | null {
     return null;
   }
   if (
-    nonEmptyString(params.callId) === null ||
-    nonEmptyString(params.threadId) === null ||
-    nonEmptyString(params.turnId) === null ||
-    !validOptionalNamespace(params.namespace)
+    nonEmptyString(params["callId"]) === null ||
+    nonEmptyString(params["threadId"]) === null ||
+    nonEmptyString(params["turnId"]) === null ||
+    !validOptionalNamespace(params["namespace"])
   ) {
     return null;
   }
-  const argumentsValue = unknownRecord(params.arguments);
-  return argumentsValue === null ? null : { arguments: argumentsValue, tool: params.tool };
+  const argumentsValue = unknownRecord(params["arguments"]);
+  return argumentsValue === null ? null : { arguments: argumentsValue, tool: params["tool"] };
 }
 
 function unreachableToolName(_tool: never): never {

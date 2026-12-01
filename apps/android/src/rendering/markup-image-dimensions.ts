@@ -9,13 +9,13 @@ export function markupImageDimensions(
   attributes: Readonly<Record<string, string>>,
 ): MarkupImageDimensions | undefined {
   if (
-    !/^\d+(?:\.\d+)?$/u.test(attributes.width ?? "") ||
-    !/^\d+(?:\.\d+)?$/u.test(attributes.height ?? "")
+    !/^\d+(?:\.\d+)?$/u.test(attributes["width"] ?? "") ||
+    !/^\d+(?:\.\d+)?$/u.test(attributes["height"] ?? "")
   ) {
     return undefined;
   }
-  const width = Number(attributes.width);
-  const height = Number(attributes.height);
+  const width = Number(attributes["width"]);
+  const height = Number(attributes["height"]);
   return width > 0 && height > 0 && width <= 65_535 && height <= 65_535
     ? { height, width }
     : undefined;

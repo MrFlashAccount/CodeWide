@@ -77,7 +77,9 @@ describe("forge persisted stale-while-revalidate", () => {
     const calls: { readonly method: string; readonly params: unknown }[] = [];
     const session: RpcClient = {
       connectionId: "server",
-      rpc: async <Result>(): Promise<Result> => Promise.reject(new Error("Unexpected direct RPC")),
+      rpc: async <Result>(): Promise<Result> => {
+        throw new Error("Unexpected direct RPC");
+      },
     };
     const resources = createForgeResources({
       getSession: () => session,

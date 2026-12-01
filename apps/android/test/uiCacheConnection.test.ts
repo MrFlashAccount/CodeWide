@@ -114,7 +114,9 @@ describe("recoverable UI cache connection", () => {
   it("waits for operations in flight on the stale connection before closing it", async () => {
     const database = await seed(harness);
     const stale = harness.connections[0];
-    if (stale === undefined) throw new Error("missing initial connection");
+    if (stale === undefined) {
+      throw new Error("missing initial connection");
+    }
     const releaseRead = stale.holdNext("SELECT value FROM drafts WHERE id = 'before'");
     const read = database.execute("SELECT value FROM drafts WHERE id = 'before'");
     harness.removeCacheDirectory();

@@ -14,7 +14,7 @@ export async function copySessionId(
 
 import type { ThreadForkOptions } from "../../data/thread-fork";
 import { threadSelectionKey } from "../../services/threads/threadRouteParams";
-import type { ActiveThreadMutations } from "./turnActionCapabilities";
+import type { ActiveThreadMutations, ThreadMutations } from "./turnActionCapabilities";
 export function useActiveThreadActions(
   remote: ActiveThreadMutations,
   hasActiveThread: boolean,
@@ -46,7 +46,6 @@ export function useActiveThreadActions(
 }
 
 import type { SelectWorkspaceThread } from "../../services/threads/threadRouteParams";
-import type { ThreadMutations } from "./turnActionCapabilities";
 export function useThreadMutationActions(
   remote: ThreadMutations,
   activeConnectionId: string,

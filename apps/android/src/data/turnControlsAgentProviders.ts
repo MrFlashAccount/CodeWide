@@ -17,12 +17,12 @@ type CatalogPermission = TurnControlsValue["permissions"][number];
 
 /** Reads the provider of one `model/list` row; `null` when the Companion did not annotate it. */
 export function modelRowAgentProvider(row: unknown): AgentProviderId | null {
-  return parseAgentProviderId(unknownRecord(row)?.codewideAgentProvider);
+  return parseAgentProviderId(unknownRecord(row)?.["codewideAgentProvider"]);
 }
 
 /** Converts one `permissionProfile/list` row into the catalog row with its provider annotation. */
 export function permissionRowWithProviders(row: PermissionProfileSummary): CatalogPermission {
-  const annotated: unknown = unknownRecord(row)?.codewideAgentProviders;
+  const annotated: unknown = unknownRecord(row)?.["codewideAgentProviders"];
   const providers = Array.isArray(annotated)
     ? annotated.flatMap((value: unknown) => {
         const provider = parseAgentProviderId(value);
@@ -60,7 +60,7 @@ export function defaultProviderModels<Model extends Pick<CatalogModel, "isDefaul
  * not live, or their catalog failed). Empty for a complete or legacy answer.
  */
 export function catalogUnavailableProviders(result: unknown): readonly AgentProviderId[] {
-  const annotated: unknown = unknownRecord(result)?.codewideAgentProvidersUnavailable;
+  const annotated: unknown = unknownRecord(result)?.["codewideAgentProvidersUnavailable"];
   if (!Array.isArray(annotated)) {
     return [];
   }

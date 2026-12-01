@@ -15,24 +15,28 @@ const platform = vi.hoisted(
     database: DatabaseSync | null;
     failSql: string;
     plans: string[] | null;
+    sqlGate: { entered: () => void; match: string; released: Promise<void> } | null;
     transactionTail: Promise<void>;
-    sqlGate: { match: string; entered: () => void; released: Promise<void> } | null;
   } => ({
     database: null,
     failSql: "",
     plans: null,
-    transactionTail: Promise.resolve(),
     sqlGate: null,
+    transactionTail: Promise.resolve(),
   }),
 );
 
 function sqlValue(value: unknown): SQLInputValue {
-  if (value === null || typeof value === "string" || typeof value === "number") return value;
+  if (value === null || typeof value === "string" || typeof value === "number") {
+    return value;
+  }
   throw new Error("Unsupported test SQL parameter");
 }
 
 function database(): DatabaseSync {
-  if (platform.database === null) throw new Error("Test database is closed");
+  if (platform.database === null) {
+    throw new Error("Test database is closed");
+  }
   return platform.database;
 }
 
@@ -43,8 +47,9 @@ async function execute(sql: string, params: readonly unknown[] = []) {
     gate.entered();
     await gate.released;
   }
-  if (platform.failSql !== "" && sql.includes(platform.failSql))
+  if (platform.failSql !== "" && sql.includes(platform.failSql)) {
     throw new Error("Injected SQLite interruption");
+  }
   if (platform.plans !== null && sql.startsWith("SELECT") && sql.includes("ORDER BY")) {
     platform.plans.push(
       ...database()
@@ -72,9 +77,9 @@ vi.mock("@op-engineering/op-sqlite", () => ({
         try {
           await operation({ execute });
           database().exec("COMMIT");
-        } catch (cause) {
+        } catch (error) {
           database().exec("ROLLBACK");
-          throw cause;
+          throw error;
         }
       });
       platform.transactionTail = transaction.catch(() => undefined);
@@ -116,80 +121,80 @@ import {
 
 function thread(): Thread {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id: "thread",
-    extra: null,
-    sessionId: "session",
-    forkedFromId: null,
-    parentThreadId: null,
-    preview: "",
-    ephemeral: false,
-    section: null,
-    sectionEnteredAt: null,
-    historyMode: "paginated",
-    modelProvider: "test",
-    createdAt: 1,
-    updatedAt: 2,
-    recencyAt: null,
-    status: { type: "idle" },
-    path: null,
-    cwd: "/repo",
-    cliVersion: "test",
-    source: "cli",
-    canAcceptDirectInput: null,
-    threadSource: null,
     agentNickname: null,
     agentRole: null,
+    canAcceptDirectInput: null,
+    cliVersion: "test",
+    createdAt: 1,
+    cwd: "/repo",
+    daybreakEnabled: null,
+    environments: null,
+    ephemeral: false,
+    extra: null,
+    forkedFromId: null,
     gitInfo: null,
+    historyMode: "paginated",
+    id: "thread",
+    model: null,
+    modelProvider: "test",
     name: "History",
+    originator: null,
+    parentThreadId: null,
+    path: null,
+    preview: "",
+    projectId: null,
+    reasoningEffort: null,
+    recencyAt: null,
+    section: null,
+    sectionEnteredAt: null,
+    sessionId: "session",
+    source: "cli",
+    status: { type: "idle" },
+    threadSource: null,
     turns: [],
+    updatedAt: 2,
   };
 }
 
 function turn(id: string): Turn {
   return {
-    id,
-    status: "completed",
-    itemsView: "full",
-    error: null,
-    startedAt: 1,
     completedAt: 2,
     durationMs: 1,
+    error: null,
+    id,
     items: [
       {
         delivery: null,
-        questions: null,
-        type: "agentMessage",
         id: `${id}-answer`,
-        text: `Answer ${id}`,
-        phase: "final_answer",
         memoryCitation: null,
+        phase: "final_answer",
+        questions: null,
+        text: `Answer ${id}`,
+        type: "agentMessage",
       },
     ],
+    itemsView: "full",
+    startedAt: 1,
+    status: "completed",
   };
 }
 
 function row(id: string, ordinal = 0): ThreadDetailRow {
   return {
+    activityItems: null,
+    connectionId: "server",
+    historyEpoch: 0,
     id,
     kind: "turn",
-    connectionId: "server",
+    lastOpenedAt: 0,
+    ordinal,
     remoteThreadId: "thread",
     remoteTurnId: id,
-    historyEpoch: 0,
-    ordinal,
-    sessionId: null,
-    lastOpenedAt: 0,
     sealed: true,
+    sessionId: null,
     thread: null,
     turn: turn(id),
     turnMetadata: null,
-    activityItems: null,
   };
 }
 
@@ -213,22 +218,22 @@ function pending(): ThreadDetailRow {
   return {
     ...row("pending", 10),
     kind: "pending",
-    sealed: false,
-    remoteTurnId: null,
-    turn: null,
     pending: {
-      commandId: "pending",
-      method: "turn/start",
-      presentation: "delivery",
-      text: "Queued prompt",
       attachments: [],
-      state: "sending",
       attempts: 1,
-      lastError: null,
+      commandId: "pending",
       createdAt: 1,
-      updatedAt: 2,
+      lastError: null,
+      method: "turn/start",
       order: 10,
+      presentation: "delivery",
+      state: "sending",
+      text: "Queued prompt",
+      updatedAt: 2,
     },
+    remoteTurnId: null,
+    sealed: false,
+    turn: null,
   };
 }
 
@@ -238,7 +243,7 @@ function seedV4(values: readonly ThreadDetailRow[]): void {
     INSERT INTO __tanstack_db_sqlite_meta VALUES ('thread-details-v2', 4);
     CREATE TABLE codewide_thread_details(__key TEXT PRIMARY KEY, __payload TEXT NOT NULL,
       connection_id TEXT, thread_id TEXT, turn_id TEXT, history_epoch INTEGER, kind TEXT, ordinal REAL, sealed INTEGER)`);
-  for (const value of values)
+  for (const value of values) {
     database()
       .prepare(`INSERT INTO codewide_thread_details VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(
@@ -252,6 +257,7 @@ function seedV4(values: readonly ThreadDetailRow[]): void {
         value.ordinal,
         value.sealed ? 1 : 0,
       );
+  }
 }
 
 function seedV5(values: readonly ThreadDetailRow[]): void {
@@ -300,7 +306,9 @@ async function write(
   values: readonly ThreadDetailRow[],
 ) {
   storage.begin();
-  for (const value of values) storage.write({ type: "update", value });
+  for (const value of values) {
+    storage.write({ type: "update", value });
+  }
   await storage.commit({ durable: true });
 }
 
@@ -313,11 +321,11 @@ async function reopen(storage: ReturnType<typeof createThreadDetailSqlite>) {
 
 async function readThread(storage: ReturnType<typeof createThreadDetailSqlite>) {
   const window = await storage.loadResolvedWindow({
-    connectionId: "server",
-    threadId: "thread",
     anchorTurnId: null,
-    turnLimit: 36,
+    connectionId: "server",
     newerBuffer: 12,
+    threadId: "thread",
+    turnLimit: 36,
   });
   return materializeThreadDetail(
     [...window.turnRows, ...window.detailRows, ...window.liveRows],
@@ -377,15 +385,16 @@ describe("sidebar access paths", () => {
     for (const next of [
       value,
       { ...value, remoteThreadId: "b" },
-      { ...value, remoteThreadId: "unknown", recencyAt: null },
-      { ...value, remoteThreadId: "archived", archived: true },
-      { ...value, remoteThreadId: "pinned", pinned: true },
-      { ...value, remoteThreadId: "child-older", parentThreadId: "a", recencyAt: 9 },
-      { ...value, remoteThreadId: "child-newer", parentThreadId: "b", recencyAt: 11 },
-      { ...value, remoteThreadId: "foreign", connectionId: "other", recencyAt: 20 },
-      { ...value, remoteThreadId: "deleted", deleteCommandId: "delete-intent" },
-    ])
+      { ...value, recencyAt: null, remoteThreadId: "unknown" },
+      { ...value, archived: true, remoteThreadId: "archived" },
+      { ...value, pinned: true, remoteThreadId: "pinned" },
+      { ...value, parentThreadId: "a", recencyAt: 9, remoteThreadId: "child-older" },
+      { ...value, parentThreadId: "b", recencyAt: 11, remoteThreadId: "child-newer" },
+      { ...value, connectionId: "other", recencyAt: 20, remoteThreadId: "foreign" },
+      { ...value, deleteCommandId: "delete-intent", remoteThreadId: "deleted" },
+    ]) {
       storage.write({ type: "insert", value: next });
+    }
     await storage.commit({ durable: true });
     await storage.close();
     database()
@@ -395,9 +404,9 @@ describe("sidebar access paths", () => {
     await storage.prepare();
     platform.plans = [];
     const request = {
+      archivedLimit: 10,
       connectionId: "server",
       recentLimit: 10,
-      archivedLimit: 10,
       selectedConnectionId: null,
       selectedThreadId: null,
       subagentConnectionId: "server",
@@ -439,9 +448,9 @@ describe("relational thread history", () => {
     await write(storage, [meta(1), { ...row("new-turn"), historyEpoch: 1 }]);
     const other = "other";
     await write(storage, [
-      { ...meta(), id: "other-meta", connectionId: other },
+      { ...meta(), connectionId: other, id: "other-meta" },
       { ...row("other-turn"), connectionId: other },
-      { ...pending(), id: "other-pending", connectionId: other },
+      { ...pending(), connectionId: other, id: "other-pending" },
     ]);
     await storage.deleteConnection("server");
     for (const table of [
@@ -460,7 +469,7 @@ describe("relational thread history", () => {
       const retained = database()
         .prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE connection_id = ?`)
         .get(other);
-      expect(Number(retained?.count)).toBeGreaterThan(0);
+      expect(Number(retained?.["count"])).toBeGreaterThan(0);
     }
     expect(
       database()
@@ -475,11 +484,11 @@ describe("relational thread history", () => {
     expect(
       (
         await storage.loadResolvedWindow({
-          connectionId: other,
-          threadId: "thread",
           anchorTurnId: null,
-          turnLimit: 36,
+          connectionId: other,
           newerBuffer: 12,
+          threadId: "thread",
+          turnLimit: 36,
         })
       ).turnRows.map((value) => value.remoteTurnId),
     ).toContain("other-turn");
@@ -487,27 +496,27 @@ describe("relational thread history", () => {
   });
 
   const receipt = {
-    threadId: "thread",
     commandId: "pending",
-    turnId: "sent-turn",
     itemId: "sent-user",
+    threadId: "thread",
+    turnId: "sent-turn",
   };
   const sentItem = {
-    type: "userMessage",
-    id: receipt.itemId,
     clientId: receipt.commandId,
     content: [],
+    id: receipt.itemId,
+    type: "userMessage",
   } as const;
   const receiptEvent = {
     cursor: 42,
     payload: {
-      method: "item/completed",
-      params: { threadId: receipt.threadId, turnId: receipt.turnId, item: sentItem },
       codewideThreadPatch: {
-        version: 1,
-        threadId: receipt.threadId,
         operation: { kind: "itemUpsert" },
+        threadId: receipt.threadId,
+        version: 1,
       },
+      method: "item/completed",
+      params: { item: sentItem, threadId: receipt.threadId, turnId: receipt.turnId },
     },
   };
 
@@ -527,11 +536,11 @@ describe("relational thread history", () => {
   async function readPendingDelivery() {
     const storage = createThreadDetailSqlite(() => undefined);
     const window = await storage.loadResolvedWindow({
-      connectionId: "server",
-      threadId: "thread",
       anchorTurnId: null,
-      turnLimit: 15,
+      connectionId: "server",
       newerBuffer: 0,
+      threadId: "thread",
+      turnLimit: 15,
     });
     await storage.close();
     return window.liveRows.find((value) => value.kind === "pending")?.pending;
@@ -547,9 +556,9 @@ describe("relational thread history", () => {
     expect(projected.threads.size).toBe(0);
     expect(details.getThread("server", "thread")).toBeNull();
     expect(await readPendingDelivery()).toMatchObject({
-      text: authored.pending?.text,
-      state: "appServerAccepted",
       confirmation: receipt,
+      state: "appServerAccepted",
+      text: authored.pending?.text,
     });
     await details.close();
 
@@ -557,14 +566,14 @@ describe("relational thread history", () => {
     await restarted.prepare();
     await restarted.applyEvents("server", [receiptEvent, receiptEvent]);
     expect(await readPendingDelivery()).toMatchObject({
-      state: "appServerAccepted",
       confirmation: receipt,
+      state: "appServerAccepted",
     });
-    await restarted.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await restarted.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     const window = restarted.readWindowRows(restarted.chat.window$("server", "thread").peek());
     expect(window.liveRows.find((value) => value.kind === "pending")?.pending).toMatchObject({
-      state: "appServerAccepted",
       confirmation: receipt,
+      state: "appServerAccepted",
     });
     await restarted.close();
   });
@@ -576,8 +585,8 @@ describe("relational thread history", () => {
     await write(storage, [authored]);
     await storage.close();
     expect(await readPendingDelivery()).toMatchObject({
-      state: "appServerAccepted",
       confirmation: receipt,
+      state: "appServerAccepted",
     });
   });
 
@@ -585,11 +594,11 @@ describe("relational thread history", () => {
     await seedPendingDelivery();
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     for (let index = 0; index < 6; index += 1) {
       const id = `other-${index}`;
       await details.importThreadSnapshot("server", { ...thread(), id }, "initial", null);
-      await details.loadWindow({ connectionId: "server", threadId: id, anchorTurnId: null });
+      await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: id });
     }
     expect(details.getThread("server", "thread")).toBeNull();
     await details.applyEvents("server", [receiptEvent]);
@@ -603,28 +612,28 @@ describe("relational thread history", () => {
     await details.prepare();
     await details.importThreadSnapshot("server", thread(), "initial", null);
     const authored = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 0,
       commandId: "pending",
+      connectionId: "server",
+      createdAt: 1,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "Staged prompt",
-      attachments: [],
       state: "queued",
-      attempts: 0,
-      lastError: null,
-      createdAt: 1,
+      text: "Staged prompt",
+      threadId: "thread",
       updatedAt: 1,
     });
-    const staged = details.stagePendingMutation({ upserts: [authored], deletes: [] });
+    const staged = details.stagePendingMutation({ deletes: [], upserts: [authored] });
     // The user item arrives without turn/started: UI repair is unavailable,
     // but its receipt must already be durable and must survive local rollback.
     await expect(details.applyEvents("server", [receiptEvent])).rejects.toThrow("remote loader");
     await details.commitPending(authored, { durable: true });
     staged.rollback();
     expect(await readPendingDelivery()).toMatchObject({
-      text: "Staged prompt",
       confirmation: receipt,
+      text: "Staged prompt",
     });
     await details.close();
   });
@@ -641,8 +650,8 @@ describe("relational thread history", () => {
     expect(await readPendingDelivery()).toMatchObject({ state: "sending" });
     await details.applyEvents("server", [receiptEvent]);
     expect(await readPendingDelivery()).toMatchObject({
-      state: "appServerAccepted",
       confirmation: receipt,
+      state: "appServerAccepted",
     });
     await details.close();
   });
@@ -654,7 +663,7 @@ describe("relational thread history", () => {
     const canonical: Turn = {
       ...turn(receipt.turnId),
       items: [
-        { type: "userMessage", id: receipt.itemId, clientId: receipt.commandId, content: [] },
+        { clientId: receipt.commandId, content: [], id: receipt.itemId, type: "userMessage" },
         ...turn(receipt.turnId).items,
       ],
     };
@@ -692,19 +701,19 @@ describe("relational thread history", () => {
   it("keeps current usage across history paging and reopening, but accepts a live compaction decrease", async () => {
     const usage = (tokens: number): TurnUsageProjection => {
       const counts = {
-        inputTokens: tokens,
         cachedInputTokens: 0,
+        inputTokens: tokens,
         outputTokens: 0,
         reasoningOutputTokens: 0,
         totalTokens: tokens,
       };
       return {
-        version: 1,
-        status: "live",
-        modelContextWindow: 200_000,
         latestRequest: counts,
-        turn: { tokens: counts, cost: null },
-        thread: { tokens: counts, cost: null },
+        modelContextWindow: 200_000,
+        status: "live",
+        thread: { cost: null, tokens: counts },
+        turn: { cost: null, tokens: counts },
+        version: 1,
       };
     };
     const usedTurn = (id: string, startedAt: number, tokens: number): Turn => {
@@ -719,7 +728,7 @@ describe("relational thread history", () => {
       "initial",
       "older",
     );
-    const request = { connectionId: "server", threadId: "thread", anchorTurnId: null };
+    const request = { anchorTurnId: null, connectionId: "server", threadId: "thread" };
     await details.loadWindow(request);
     const currentUsage = () => {
       const snapshot = details.chat.window$("server", "thread").peek();
@@ -768,20 +777,20 @@ describe("relational thread history", () => {
   it("persists the tail failure across paging and restart, and clears it on a new live turn", async () => {
     const failed: Turn = {
       ...turn("failed"),
+      error: { additionalDetails: null, codexErrorInfo: null, message: "Request rejected" },
       startedAt: 100,
       status: "failed",
-      error: { message: "Request rejected", codexErrorInfo: null, additionalDetails: null },
     };
     const failedThread: Thread = {
       ...thread(),
-      status: { type: "systemError" },
       canAcceptDirectInput: true,
+      status: { type: "systemError" },
       turns: [failed],
     };
     let details = createThreadDetailDatabase();
     await details.prepare();
     await details.importThreadSnapshot("server", failedThread, "initial", "older");
-    const request = { connectionId: "server", threadId: "thread", anchorTurnId: null };
+    const request = { anchorTurnId: null, connectionId: "server", threadId: "thread" };
     await details.loadWindow(request);
     const notice = () => {
       const snapshot = details.chat.window$("server", "thread").peek();
@@ -790,7 +799,7 @@ describe("relational thread history", () => {
         .find((value) => value.kind === "thread");
       return threadFailureNotice(metadata?.currentOutcome ?? null, metadata?.thread);
     };
-    expect(notice()).toEqual({ message: "Request rejected", acceptsInput: true, kind: "generic" });
+    expect(notice()).toEqual({ acceptsInput: true, kind: "generic", message: "Request rejected" });
     const epoch = details.chat.window$("server", "thread").peek().historyEpoch;
     await details.prependTurns(
       "server",
@@ -800,12 +809,12 @@ describe("relational thread history", () => {
       null,
     );
     await details.loadWindow({ ...request, anchorTurnId: "old-0" });
-    expect(notice()).toEqual({ message: "Request rejected", acceptsInput: true, kind: "generic" });
+    expect(notice()).toEqual({ acceptsInput: true, kind: "generic", message: "Request rejected" });
     await details.close();
     details = createThreadDetailDatabase();
     await details.prepare();
     await details.loadWindow({ ...request, anchorTurnId: "old-0" });
-    expect(notice()).toEqual({ message: "Request rejected", acceptsInput: true, kind: "generic" });
+    expect(notice()).toEqual({ acceptsInput: true, kind: "generic", message: "Request rejected" });
     await details.replaceActiveThread("server", {
       ...thread(),
       turns: [{ ...turn("next"), startedAt: 200, status: "inProgress" }],
@@ -819,13 +828,13 @@ describe("relational thread history", () => {
   it("shows an honest fallback for a server error without turn details", () => {
     const unavailable: Thread = {
       ...thread(),
-      status: { type: "systemError" },
       canAcceptDirectInput: null,
+      status: { type: "systemError" },
     };
     expect(threadFailureNotice(null, unavailable)).toEqual({
-      message: "The server reported an error. Details are unavailable.",
       acceptsInput: false,
       kind: "generic",
+      message: "The server reported an error. Details are unavailable.",
     });
     expect(
       threadFailureNotice(null, { ...unavailable, canAcceptDirectInput: true })?.acceptsInput,
@@ -836,9 +845,9 @@ describe("relational thread history", () => {
   it("clears a recovered error from ordered live events even before thread status catches up", async () => {
     const failed: Turn = {
       ...turn("failed"),
+      error: { additionalDetails: null, codexErrorInfo: null, message: "Request rejected" },
       startedAt: null,
       status: "failed",
-      error: { message: "Request rejected", codexErrorInfo: null, additionalDetails: null },
     };
     const details = createThreadDetailDatabase();
     await details.prepare();
@@ -848,20 +857,20 @@ describe("relational thread history", () => {
       "initial",
       null,
     );
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     const nextTurn: Turn = {
       ...turn("next"),
-      startedAt: null,
-      status: "inProgress",
       completedAt: null,
       itemsView: "full",
+      startedAt: null,
+      status: "inProgress",
     };
     const event = (cursor: number, kind: string, value: Turn) => ({
       cursor,
       payload: {
+        codewideThreadPatch: { operation: { kind, turn: value }, threadId: "thread", version: 1 },
         method: kind === "turnStarted" ? "turn/started" : "turn/completed",
         params: { threadId: "thread", turn: value },
-        codewideThreadPatch: { version: 1, threadId: "thread", operation: { kind, turn: value } },
       },
     });
     await (
@@ -871,14 +880,14 @@ describe("relational thread history", () => {
       details.chat
         .readRows(details.chat.window$("server", "thread").peek().liveRowIds)
         .find((value) => value.kind === "thread");
-    expect(metadata()?.currentOutcome).toMatchObject({ turnId: "next", status: "inProgress" });
+    expect(metadata()?.currentOutcome).toMatchObject({ status: "inProgress", turnId: "next" });
     expect(threadFailureNotice(metadata()?.currentOutcome ?? null, metadata()?.thread)).toBeNull();
     await (
       await details.applyEvents("server", [
         event(2, "turnCompleted", { ...nextTurn, status: "completed" }),
       ])
     ).checkpoint;
-    expect(metadata()?.currentOutcome).toMatchObject({ turnId: "next", status: "completed" });
+    expect(metadata()?.currentOutcome).toMatchObject({ status: "completed", turnId: "next" });
     await details.close();
   });
 
@@ -895,13 +904,13 @@ describe("relational thread history", () => {
           turn: value,
         };
       };
-      const head = { ...turn("t101"), status: "inProgress" as const, completedAt: null };
+      const head = { ...turn("t101"), completedAt: null, status: "inProgress" as const };
       await write(storage, [
         {
           ...meta(),
-          id: "server\u0000thread\u0000thread",
-          historyCoverageMinOrdinal: 0,
           historyCoverageMaxOrdinal: 100,
+          historyCoverageMinOrdinal: 0,
+          id: "server\u0000thread\u0000thread",
         },
         ...Array.from({ length: 8 }, (_, index) => storedTurn(index)),
         storedTurn(9),
@@ -910,7 +919,7 @@ describe("relational thread history", () => {
       ]);
       const details = createThreadDetailDatabase();
       await details.prepare();
-      await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: "t0" });
+      await details.loadWindow({ anchorTurnId: "t0", connectionId: "server", threadId: "thread" });
       const loadNewer = vi.fn(
         async ({ afterTurnId, historyEpoch }: Parameters<ThreadRemoteLoader["loadNewer"]>[0]) => {
           const start = Number(afterTurnId.slice(1)) + 1;
@@ -932,12 +941,12 @@ describe("relational thread history", () => {
       );
       details.setRemoteLoader({
         ensureInterest: () => undefined,
-        releaseInterest: () => undefined,
         hydrateWindow: async () => undefined,
-        reconcilePending: async () => undefined,
-        repairProjection: async () => undefined,
-        loadOlder: async () => undefined,
         loadNewer,
+        loadOlder: async () => undefined,
+        reconcilePending: async () => undefined,
+        releaseInterest: () => undefined,
+        repairProjection: async () => undefined,
       });
       const visible = (): string[] =>
         details.chat
@@ -951,11 +960,11 @@ describe("relational thread history", () => {
       expect(visible()).toEqual(Array.from({ length: 13 }, (_, index) => `t${12 - index}`));
       expect(visible()).not.toContain("t100");
       const persisted = await storage.loadResolvedWindow({
-        connectionId: "server",
-        threadId: "thread",
         anchorTurnId: null,
-        turnLimit: 100,
+        connectionId: "server",
         newerBuffer: 5,
+        threadId: "thread",
+        turnLimit: 100,
       });
       expect(persisted.liveRows.find((value) => value.remoteTurnId === "t101")).toMatchObject({
         ordinal: 101,
@@ -966,11 +975,11 @@ describe("relational thread history", () => {
       });
       await details.replaceActiveThread("server", { ...thread(), turns: [turn("t101")] });
       const completed = await storage.loadResolvedWindow({
-        connectionId: "server",
-        threadId: "thread",
         anchorTurnId: null,
-        turnLimit: 15,
+        connectionId: "server",
         newerBuffer: 5,
+        threadId: "thread",
+        turnLimit: 15,
       });
       expect(completed.liveRows.find((value) => value.remoteTurnId === "t101")).toMatchObject({
         ordinal: 101,
@@ -991,17 +1000,31 @@ describe("relational thread history", () => {
       try {
         await details.prepare();
         await details.importThreadSnapshot(
-          "server", { ...thread(), turns: [turn("anchor")] }, "initial", "older",
+          "server",
+          { ...thread(), turns: [turn("anchor")] },
+          "initial",
+          "older",
         );
-        await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+        await details.loadWindow({
+          anchorTurnId: null,
+          connectionId: "server",
+          threadId: "thread",
+        });
         const installed = () => {
           const snapshot = details.chat.window$("server", "thread").peek();
           return { ...details.readWindowRows(snapshot), snapshot };
         };
         expect(threadWindowHistoryBounds(installed()).containsBeginning).toBe(false);
         const page = await details.prependTurnsBefore(
-          "server", "thread", 0, "anchor", ids.map((id) => turn(id)),
-          false, "checkpoint", () => true, undefined,
+          "server",
+          "thread",
+          0,
+          "anchor",
+          ids.map((id) => turn(id)),
+          false,
+          "checkpoint",
+          () => true,
+          undefined,
         );
         expect(page.accepted).toBe(true);
         if (ids.length > 0) {
@@ -1024,9 +1047,9 @@ describe("relational thread history", () => {
     await write(storage, [
       {
         ...meta(),
-        id: "server\u0000thread\u0000thread",
-        historyCoverageMinOrdinal: 0,
         historyCoverageMaxOrdinal: 40,
+        historyCoverageMinOrdinal: 0,
+        id: "server\u0000thread\u0000thread",
       },
       ...values.map((ordinal) => {
         const value = turn(`t${ordinal}`);
@@ -1039,7 +1062,7 @@ describe("relational thread history", () => {
     ]);
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     const loadOlder = vi.fn(async () => undefined);
     const loadBefore = vi.fn(
       async ({
@@ -1059,19 +1082,19 @@ describe("relational thread history", () => {
           undefined,
         );
         return result.accepted
-          ? { status: "persisted" as const, oldestTurnId: "t16", hasMore: true }
+          ? { hasMore: true, oldestTurnId: "t16", status: "persisted" as const }
           : { status: "superseded" as const };
       },
     );
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
       hydrateWindow: async () => undefined,
-      reconcilePending: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder,
       loadBefore,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await expect(details.pullRange("server", "thread", "older")).resolves.toBe(true);
     await expect(details.pullRange("server", "thread", "older")).resolves.toBe(true);
@@ -1122,12 +1145,12 @@ describe("relational thread history", () => {
     await details.prepare();
     await details.synchronizeThread({
       connectionId: "server",
-      thread: { ...thread(), turns: [turn("a")] },
-      mode: "merge",
-      historyCursor: null,
-      throughCursor: 0,
       expectedLiveRevision: 0,
+      historyCursor: null,
+      mode: "merge",
       sourceWitness: "initial-checkpoint",
+      thread: { ...thread(), turns: [turn("a")] },
+      throughCursor: 0,
     });
     const append = () =>
       details.appendTurnsAfter(
@@ -1162,9 +1185,9 @@ describe("relational thread history", () => {
     seedV5([
       {
         ...meta(),
-        id: "server\u0000thread\u0000thread",
-        historyCoverageMinOrdinal: 0,
         historyCoverageMaxOrdinal: 0,
+        historyCoverageMinOrdinal: 0,
+        id: "server\u0000thread\u0000thread",
       },
       {
         ...row(anchor.id),
@@ -1174,7 +1197,7 @@ describe("relational thread history", () => {
     ]);
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     // Both requests start against the migrated cache before either source witness is known.
     const forwardRequestWitness = details.historySourceWitness("server", "thread");
     const olderRequestWitness = details.historySourceWitness("server", "thread");
@@ -1236,12 +1259,12 @@ describe("relational thread history", () => {
     );
     await details.synchronizeThread({
       connectionId: "server",
-      thread: { ...thread(), turns: [turn("a")] },
-      mode: "reset",
-      historyCursor: null,
-      throughCursor: 4,
       expectedLiveRevision: 0,
+      historyCursor: null,
+      mode: "reset",
       sourceWitness: "replacement",
+      thread: { ...thread(), turns: [turn("a")] },
+      throughCursor: 4,
     });
     await expect(
       details.appendTurnsAfter(
@@ -1274,7 +1297,7 @@ describe("relational thread history", () => {
       "initial",
       null,
     );
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     const visible = (): string[] =>
       details.chat
         .readRows(details.chat.window$("server", "thread").peek().turnRowIds)
@@ -1283,11 +1306,7 @@ describe("relational thread history", () => {
     const storage = createThreadDetailSqlite(() => undefined);
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
       hydrateWindow: async () => undefined,
-      reconcilePending: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async ({ afterTurnId, historyEpoch }) => {
         const result = await details.appendTurnsAfter(
           "server",
@@ -1304,8 +1323,12 @@ describe("relational thread history", () => {
           turn: turn("t19"),
         });
         expect(visible()).toEqual(before);
-        return { status: "persisted", lastTurnId: "t19", hasMore: false };
+        return { hasMore: false, lastTurnId: "t19", status: "persisted" };
       },
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await expect(details.pullRange("server", "thread", "newer")).resolves.toBe(true);
     expect(visible()).toEqual(Array.from({ length: 20 }, (_, index) => `t${19 - index}`));
@@ -1332,9 +1355,9 @@ describe("relational thread history", () => {
       await storage.prepare();
       const loaded = await storage.loadWindow({
         connectionId: "server",
-        threadId: "thread",
         historyEpoch: 1,
         maxOrdinal: null,
+        threadId: "thread",
         turnLimit: 36,
       });
       expect(loaded.turnRows).toEqual([{ ...row("a", 7), historyEpoch: 1 }]);
@@ -1345,7 +1368,7 @@ describe("relational thread history", () => {
     } finally {
       database().close();
       platform.database = new DatabaseSync(":memory:");
-      rmSync(directory, { recursive: true, force: true });
+      rmSync(directory, { force: true, recursive: true });
     }
   });
 
@@ -1353,10 +1376,10 @@ describe("relational thread history", () => {
     const value = row("a", 7);
     const activity: ThreadDetailRow = {
       ...row("activity", 99),
-      remoteTurnId: "a",
-      kind: "activity",
-      turn: null,
       activityItems: [...turn("first").items, ...turn("second").items],
+      kind: "activity",
+      remoteTurnId: "a",
+      turn: null,
     };
     seedV5([meta(), value, activity, pending()]);
     let storage = createThreadDetailSqlite(() => undefined);
@@ -1364,9 +1387,9 @@ describe("relational thread history", () => {
     storage = await reopen(storage);
     const loaded = await storage.loadWindow({
       connectionId: "server",
-      threadId: "thread",
       historyEpoch: 0,
       maxOrdinal: null,
+      threadId: "thread",
       turnLimit: 36,
     });
     expect(loaded.turnRows).toEqual([value]);
@@ -1422,10 +1445,12 @@ describe("relational thread history", () => {
     const storage = createThreadDetailSqlite(() => undefined);
     await storage.prepare();
     await write(storage, [meta(), row("a")]);
-    const revision = database()
-      .prepare("SELECT content_id FROM codewide_history_content")
-      .get()?.content_id;
-    if (typeof revision !== "number") throw new Error("Missing fixture revision");
+    const revision = database().prepare("SELECT content_id FROM codewide_history_content").get()?.[
+      "content_id"
+    ];
+    if (typeof revision !== "number") {
+      throw new Error("Missing fixture revision");
+    }
     for (const [connection, threadId, turnId, key] of [
       ["server", "other", "a", "string:a"],
       ["other", "thread", "a", "string:a"],
@@ -1455,19 +1480,19 @@ describe("relational thread history", () => {
     await storage.prepare();
     const activity: ThreadDetailRow = {
       ...row("activity", 4),
-      remoteTurnId: "a",
-      kind: "activity",
-      turn: null,
       activityItems: turn("a").items,
+      kind: "activity",
+      remoteTurnId: "a",
+      turn: null,
     };
     await write(storage, [meta(), row("a", 4), activity]);
     await write(storage, [row("a", 8), activity]);
     const loaded = await storage.loadAdjacentWindow({
-      connectionId: "server",
-      threadId: "thread",
-      historyEpoch: 0,
       boundaryOrdinal: 7,
+      connectionId: "server",
       direction: "newer",
+      historyEpoch: 0,
+      threadId: "thread",
       turnLimit: 1,
     });
     expect(loaded.turnRows.map(({ ordinal }) => ordinal)).toEqual([8]);
@@ -1479,8 +1504,9 @@ describe("relational thread history", () => {
     const storage = createThreadDetailSqlite(() => undefined);
     await storage.prepare();
     await write(storage, [pending()]);
-    for (let epoch = 0; epoch < 8; epoch += 1)
+    for (let epoch = 0; epoch < 8; epoch += 1) {
       await write(storage, [meta(epoch), { ...row("a"), historyEpoch: epoch }]);
+    }
     await rotateHistoryCache({ execute });
     expect(
       database()
@@ -1502,7 +1528,7 @@ describe("relational thread history", () => {
     await storage.prepare();
     await write(storage, [meta(), row("a"), pending()]);
     storage.begin();
-    storage.write({ type: "delete", key: "meta" });
+    storage.write({ key: "meta", type: "delete" });
     await storage.commit({ durable: true });
     await rotateHistoryCache({ execute });
     expect(await storage.loadThreadMeta("server", "thread")).toBeNull();
@@ -1536,11 +1562,11 @@ describe("relational thread history", () => {
       1,
     );
     const loaded = await storage.loadResolvedWindow({
-      connectionId: "server",
-      threadId: "thread",
       anchorTurnId: "turn-20",
-      turnLimit: 10,
+      connectionId: "server",
       newerBuffer: 3,
+      threadId: "thread",
+      turnLimit: 10,
     });
     expect(loaded.turnRows.map(({ ordinal }) => ordinal)).toEqual([
       23, 22, 21, 20, 19, 18, 17, 16, 15, 14,
@@ -1560,7 +1586,7 @@ describe("relational thread history", () => {
       { ...meta(), id: "other-meta", remoteThreadId: "other" },
       { ...row("other-a", 999), remoteThreadId: "other", remoteTurnId: "a" },
     ]);
-    const scope = { connectionId: "server", threadId: "thread", historyEpoch: 0 };
+    const scope = { connectionId: "server", historyEpoch: 0, threadId: "thread" };
     expect(
       (await storage.loadWindow({ ...scope, maxOrdinal: 12, turnLimit: 2 })).turnRows.map(
         ({ id }) => id,
@@ -1624,9 +1650,9 @@ describe("relational thread history", () => {
     await write(storage, [meta(), row("a")]);
     const loaded = await storage.loadWindow({
       connectionId: "server",
-      threadId: "thread",
       historyEpoch: 0,
       maxOrdinal: null,
+      threadId: "thread",
       turnLimit: 36,
     });
     expect(loaded.liveRows.some((value) => value.kind === "pending")).toBe(false);
@@ -1639,10 +1665,10 @@ describe("relational thread history", () => {
     await storage.prepare();
     const activity: ThreadDetailRow = {
       ...row("activity", 4),
-      remoteTurnId: "turn-4",
-      kind: "activity",
-      turn: null,
       activityItems: turn("turn-4").items,
+      kind: "activity",
+      remoteTurnId: "turn-4",
+      turn: null,
     };
     await write(storage, [
       meta(),
@@ -1652,11 +1678,11 @@ describe("relational thread history", () => {
     ]);
     const queries = vi.spyOn(database(), "prepare");
     const loaded = await storage.loadResolvedWindow({
-      connectionId: "server",
-      threadId: "thread",
       anchorTurnId: "turn-4",
-      turnLimit: 12,
+      connectionId: "server",
       newerBuffer: 6,
+      threadId: "thread",
+      turnLimit: 12,
     });
     // One native read per resolved window is the adapter's declared bridge-latency contract.
     expect(queries).toHaveBeenCalledTimes(1);
@@ -1678,12 +1704,12 @@ describe("relational thread history", () => {
         items: [
           {
             delivery: null,
-            questions: null,
-            type: "agentMessage",
             id: "answer",
-            text: "ёж",
-            phase: "final_answer",
             memoryCitation: null,
+            phase: "final_answer",
+            questions: null,
+            text: "ёж",
+            type: "agentMessage",
           },
         ],
       },
@@ -1707,7 +1733,7 @@ describe("relational thread history", () => {
     database().exec("ROLLBACK");
     expect(accounted()).toEqual(before);
     storage.begin();
-    storage.write({ type: "delete", key: "a" });
+    storage.write({ key: "a", type: "delete" });
     await storage.commit({ durable: true });
     expect(accounted()).toMatchObject({ history_bytes: 0 });
     await storage.close();
@@ -1716,28 +1742,28 @@ describe("relational thread history", () => {
   it("migrates v4 history, full activity, coverage and pending delivery without clearing the cache", async () => {
     const activity: ThreadDetailRow = {
       ...row("activity", 0),
+      activityItems: turn("a").items,
       kind: "activity",
       remoteTurnId: "a",
       turn: null,
-      activityItems: turn("a").items,
     };
     seedV4([meta(), row("a"), row("b", 2), activity, pending()]);
     let storage = createThreadDetailSqlite(() => undefined);
     await storage.prepare();
     expect((await readThread(storage))?.thread.turns.map(({ id }) => id)).toEqual(["a", "b"]);
     expect(await storage.loadThreadMeta("server", "thread")).toMatchObject({
-      historyEpoch: 0,
-      historyCursor: "older",
-      historyHadTurns: true,
-      historyCoverageMinOrdinal: 0,
       historyCoverageMaxOrdinal: 2,
+      historyCoverageMinOrdinal: 0,
+      historyCursor: "older",
+      historyEpoch: 0,
+      historyHadTurns: true,
     });
     storage = await reopen(storage);
     const loaded = await storage.loadWindow({
       connectionId: "server",
-      threadId: "thread",
       historyEpoch: 0,
       maxOrdinal: null,
+      threadId: "thread",
       turnLimit: 36,
     });
     expect(loaded.detailRows).toContainEqual(activity);
@@ -1812,7 +1838,7 @@ describe("relational thread history", () => {
         },
         throughCursor: 0,
         thread: thread(),
-        history: { kind: "current", headTurnId: "b", turns: [], hasMore: false, olderCursor: null },
+        history: { hasMore: false, headTurnId: "b", kind: "current", olderCursor: null, turns: [] },
         activeTurn: null,
       },
       "older",
@@ -1844,7 +1870,7 @@ describe("relational thread history", () => {
     await storage.prepare();
     await write(storage, [meta(), row("cached-full")]);
     await write(storage, [
-      { ...meta(1), historyCoverageMinOrdinal: 0, historyCoverageMaxOrdinal: 0 },
+      { ...meta(1), historyCoverageMaxOrdinal: 0, historyCoverageMinOrdinal: 0 },
       { ...row("active-tail"), historyEpoch: 1 },
     ]);
 
@@ -1852,10 +1878,10 @@ describe("relational thread history", () => {
 
     expect(facts).toContainEqual(
       expect.objectContaining({
+        historyEpoch: 0,
         kind: "turn",
         remoteTurnId: "cached-full",
-        historyEpoch: 0,
-        turn: expect.objectContaining({ itemsView: "full", items: turn("cached-full").items }),
+        turn: expect.objectContaining({ items: turn("cached-full").items, itemsView: "full" }),
       }),
     );
     await storage.close();
@@ -1885,16 +1911,16 @@ describe("relational thread history", () => {
     const storage = createThreadDetailSqlite(() => undefined);
     await storage.prepare();
     expect(await storage.loadThreadMeta("server", "thread")).toMatchObject({
-      historyHadTurns: true,
       historyEpoch: 9,
+      historyHadTurns: true,
     });
     expect((await readThread(storage))?.thread.turns).toEqual([]);
     const window = await storage.loadResolvedWindow({
-      connectionId: "server",
-      threadId: "thread",
       anchorTurnId: null,
-      turnLimit: 36,
+      connectionId: "server",
       newerBuffer: 12,
+      threadId: "thread",
+      turnLimit: 36,
     });
     expect(threadWindowCoverage({ anchorTurnId: null }, window).complete).toBe(false);
     expect(
@@ -1916,7 +1942,9 @@ describe("relational thread history", () => {
       releaseHydration = resolve;
     });
     const hydration = vi.fn(async (input: Parameters<ThreadRemoteLoader["hydrateWindow"]>[0]) => {
-      if (input.request.threadId !== "thread") return;
+      if (input.request.threadId !== "thread") {
+        return;
+      }
       await hydrationGate;
       await details.replaceThreadSnapshot(
         "server",
@@ -1927,19 +1955,21 @@ describe("relational thread history", () => {
     });
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
       hydrateWindow: hydration,
-      reconcilePending: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     const opening = details.loadWindow({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(hydration).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(hydration).toHaveBeenCalledTimes(1);
+    });
     expect(details.chat.window$("server", "thread").peek().status).toBe("initial-loading");
     releaseHydration();
     await opening;
@@ -1952,9 +1982,9 @@ describe("relational thread history", () => {
         "initial",
         null,
       );
-      await details.loadWindow({ connectionId: "server", threadId: id, anchorTurnId: null });
+      await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: id });
     }
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(details.getThread("server", "thread")?.turns.map(({ id }) => id)).toEqual(["a", "b"]);
     await details.close();
   });
@@ -2004,14 +2034,14 @@ describe("relational thread history", () => {
     ]);
     const rotated = await rotateHistoryCache(
       { execute },
-      { softLimitBytes: 900, hardLimitBytes: 1200 },
+      { hardLimitBytes: 1200, softLimitBytes: 900 },
     );
     expect(rotated.historyFamiliesEvicted).toBeGreaterThan(0);
     const loaded = await storage.loadWindow({
       connectionId: "server",
-      threadId: "thread",
       historyEpoch: 0,
       maxOrdinal: null,
+      threadId: "thread",
       turnLimit: 36,
     });
     expect(loaded.turnRows.some(({ remoteTurnId }) => remoteTurnId === "turn-0")).toBe(false);
@@ -2040,13 +2070,13 @@ describe("resident navigation isolation", () => {
       "initial",
       null,
     );
-    const request = { connectionId: "server", threadId: "b", anchorTurnId: null };
+    const request = { anchorTurnId: null, connectionId: "server", threadId: "b" };
     await details.loadWindow(request);
     const entered = Promise.withResolvers<void>();
     const released = Promise.withResolvers<void>();
     platform.sqlGate = {
-      match: "INSERT INTO codewide_history_content",
       entered: entered.resolve,
+      match: "INSERT INTO codewide_history_content",
       released: released.promise,
     };
     const writing = details.importThreadSnapshot(
@@ -2062,7 +2092,9 @@ describe("resident navigation isolation", () => {
       opening = details.loadWindow(request).then(() => {
         opened = true;
       });
-      await vi.waitFor(() => expect(opened).toBe(true));
+      await vi.waitFor(() => {
+        expect(opened).toBe(true);
+      });
       expect(details.getThread("server", "b")?.turns.map((value) => value.id)).toEqual(["b-turn"]);
     } finally {
       released.resolve();

@@ -20,7 +20,7 @@ type AudioRouteBridge = {
 };
 
 function bridge(): AudioRouteBridge {
-  const candidate: unknown = NativeModules.CodeWideGlobalVoiceAudioRoute;
+  const candidate: unknown = NativeModules["CodeWideGlobalVoiceAudioRoute"];
   if (candidate === null || typeof candidate !== "object") {
     throw new Error("Microphone routing requires an updated Android app");
   }

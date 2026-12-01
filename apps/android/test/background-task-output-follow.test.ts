@@ -25,7 +25,7 @@ function taskFile(
   });
 }
 
-const options = { pollMs: 1, residentBytes: 1_000 };
+const options = { pollMs: 1, residentBytes: 1000 };
 
 describe("following a background task's output", () => {
   it("reads every page without being asked and publishes each step", async () => {
@@ -111,7 +111,7 @@ describe("following a background task's output", () => {
 
     const following = followBackgroundTaskOutput({
       first,
-      options: { pollMs: 50, residentBytes: 1_000 },
+      options: { pollMs: 50, residentBytes: 1000 },
       publish: () => undefined,
       read,
       signal: controller.signal,

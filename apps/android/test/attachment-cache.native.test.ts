@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
-const environment = vi.hoisted(() => ({ directory: "", interrupt: false, downloads: 0 }));
+const environment = vi.hoisted(() => ({ directory: "", downloads: 0, interrupt: false }));
 environment.directory =
   pathToFileURL(await mkdtemp(join(tmpdir(), "attachment-cache-"))).href + "/";
 
@@ -15,34 +15,8 @@ vi.mock("expo-file-system/legacy", () => ({
   get cacheDirectory() {
     return environment.directory;
   },
-  async makeDirectoryAsync(uri: string) {
-    await mkdir(fileURLToPath(uri), { recursive: true });
-  },
-  async readDirectoryAsync(uri: string) {
-    return readdir(fileURLToPath(uri));
-  },
-  async getInfoAsync(uri: string) {
-    try {
-      const info = await stat(fileURLToPath(uri));
-      return { exists: true, isDirectory: info.isDirectory(), size: info.size };
-    } catch {
-      return { exists: false };
-    }
-  },
   async deleteAsync(uri: string) {
     await rm(fileURLToPath(uri), { force: true, recursive: true });
-  },
-  async moveAsync(input: { from: string; to: string }) {
-    await rename(fileURLToPath(input.from), fileURLToPath(input.to));
-  },
-  async readAsStringAsync(uri: string) {
-    return readFile(fileURLToPath(uri), "utf8");
-  },
-  async writeAsStringAsync(uri: string, body: string, options?: { encoding: string }) {
-    await writeFile(
-      fileURLToPath(uri),
-      options?.encoding === "base64" ? Buffer.from(body, "base64") : body,
-    );
   },
   async downloadAsync(uri: string, target: string, options: { headers: Record<string, string> }) {
     environment.downloads += 1;
@@ -53,6 +27,32 @@ vi.mock("expo-file-system/legacy", () => ({
       throw new Error("connection reset");
     }
     return { status: response.status, headers: Object.fromEntries(response.headers), uri: target };
+  },
+  async getInfoAsync(uri: string) {
+    try {
+      const info = await stat(fileURLToPath(uri));
+      return { exists: true, isDirectory: info.isDirectory(), size: info.size };
+    } catch {
+      return { exists: false };
+    }
+  },
+  async makeDirectoryAsync(uri: string) {
+    await mkdir(fileURLToPath(uri), { recursive: true });
+  },
+  async moveAsync(input: { from: string; to: string }) {
+    await rename(fileURLToPath(input.from), fileURLToPath(input.to));
+  },
+  async readAsStringAsync(uri: string) {
+    return readFile(fileURLToPath(uri), "utf8");
+  },
+  async readDirectoryAsync(uri: string) {
+    return readdir(fileURLToPath(uri));
+  },
+  async writeAsStringAsync(uri: string, body: string, options?: { encoding: string }) {
+    await writeFile(
+      fileURLToPath(uri),
+      options?.encoding === "base64" ? Buffer.from(body, "base64") : body,
+    );
   },
 }));
 
@@ -99,12 +99,14 @@ function server(initial: string) {
   let heads = 0;
   let denied = false;
   const request = vi.fn(async (_uri: string, init?: RequestInit) => {
-    if (denied) return new Response(null, { status: 403 });
+    if (denied) {
+      return new Response(null, { status: 403 });
+    }
     const bytes = Buffer.from(body);
     const digest = createHash("sha256").update(bytes).digest("hex");
     const headers = new Headers({
-      "content-type": "text/plain",
       "content-length": String(bytes.length),
+      "content-type": "text/plain",
       "x-content-sha256": digest,
     });
     if (init?.method === "HEAD") {
@@ -115,25 +117,27 @@ function server(initial: string) {
     const range = new Headers(init?.headers).get("range");
     if (range !== null) {
       const match = /^bytes=(\d+)-(\d+)$/u.exec(range);
-      if (match === null) throw new Error("Invalid test range");
+      if (match === null) {
+        throw new Error("Invalid test range");
+      }
       const start = Number(match[1]);
       const end = Math.min(Number(match[2]) + 1, bytes.length);
       headers.set("content-range", `bytes ${start}-${end - 1}/${bytes.length}`);
       headers.set("content-length", String(end - start));
-      return new Response(bytes.subarray(start, end), { status: 206, headers });
+      return new Response(bytes.subarray(start, end), { headers, status: 206 });
     }
     return new Response(bytes, { headers });
   });
   vi.stubGlobal("fetch", request);
   return {
-    update: (value: string) => {
-      body = value;
-    },
     deny: () => {
       denied = true;
     },
     gets: () => gets,
     heads: () => heads,
+    update: (value: string) => {
+      body = value;
+    },
   };
 }
 
@@ -141,7 +145,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 afterAll(async () => {
-  await rm(fileURLToPath(environment.directory), { recursive: true, force: true });
+  await rm(fileURLToPath(environment.directory), { force: true, recursive: true });
 });
 
 describe("native attachment cache", () => {
@@ -167,8 +171,8 @@ describe("native attachment cache", () => {
     const controller = new AbortController();
     const body = "# Отчёт за 11 сентября\n\nТекст документа.";
     const remote = server(body);
-    const options = { scope: "server", identity: "native-abort-report.md" };
-    const init = { signal: controller.signal, headers: { range: "bytes=0-2097151" } };
+    const options = { identity: "native-abort-report.md", scope: "server" };
+    const init = { headers: { range: "bytes=0-2097151" }, signal: controller.signal };
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await fetchCached("https://example.test/report.md", init, options);
       expect(response.status).toBe(206);
@@ -187,7 +191,7 @@ describe("native attachment cache", () => {
     vi.stubGlobal("AbortController", nativeRequire("abort-controller").AbortController);
     const controller = new AbortController();
     const remote = server("image bytes");
-    const options = { scope: "server", identity: "native-abort-image" };
+    const options = { identity: "native-abort-image", scope: "server" };
     const source = await cachedAttachmentSource({
       headers: {},
       options,
@@ -223,9 +227,11 @@ describe("native attachment cache", () => {
       ["index.html", "<p>Hello</p>"],
       ["data.bin", "\u0000\u0001bytes"],
     ]) {
-      if (name === undefined || body === undefined) throw new Error("Incomplete fixture");
+      if (name === undefined || body === undefined) {
+        throw new Error("Incomplete fixture");
+      }
       const remote = server(body);
-      const options = { scope: "server", identity: name };
+      const options = { identity: name, scope: "server" };
       const uri = `https://example.test/${name}`;
       expect(await (await fetchCached(uri, {}, options)).text()).toBe(body);
       expect(await (await fetchCached(uri, {}, options)).text()).toBe(body);
@@ -238,7 +244,7 @@ describe("native attachment cache", () => {
 
   it("preserves cached byte ranges and never substitutes them for a full download", async () => {
     const remote = server("0123456789");
-    const options = { scope: "server", identity: "range" };
+    const options = { identity: "range", scope: "server" };
     const init = { headers: { range: "bytes=2-5" } };
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await fetchCached("https://example.test/range", init, options);
@@ -255,21 +261,21 @@ describe("native attachment cache", () => {
 
   it("isolates saved servers and reuses files across rotating local transport URLs", async () => {
     const remote = server("same");
-    await fetchCached("https://example.test/old", {}, { scope: "one", identity: "file" });
-    await fetchCached("https://example.test/new", {}, { scope: "one", identity: "file" });
+    await fetchCached("https://example.test/old", {}, { identity: "file", scope: "one" });
+    await fetchCached("https://example.test/new", {}, { identity: "file", scope: "one" });
     expect(remote.gets()).toBe(1);
-    await fetchCached("https://example.test/new", {}, { scope: "two", identity: "file" });
+    await fetchCached("https://example.test/new", {}, { identity: "file", scope: "two" });
     expect(remote.gets()).toBe(2);
     remote.deny();
     expect(
-      (await fetchCached("https://example.test/new", {}, { scope: "one", identity: "file" }))
+      (await fetchCached("https://example.test/new", {}, { identity: "file", scope: "one" }))
         .status,
     ).toBe(403);
   });
 
   it("does not publish an interrupted download and successfully retries", async () => {
     const remote = server("image bytes");
-    const options = { scope: "server", identity: "interrupted" };
+    const options = { identity: "interrupted", scope: "server" };
     environment.interrupt = true;
     await expect(
       cachedAttachmentSource({
@@ -300,13 +306,14 @@ describe("native attachment cache", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_uri: string, init?: RequestInit) => {
-        if (init?.method === "HEAD")
+        if (init?.method === "HEAD") {
           return new Response(null, { headers: { "content-length": "6" } });
+        }
         gets += 1;
         return new Response(bytes, { headers: { "content-type": "application/octet-stream" } });
       }),
     );
-    const options = { scope: "server", identity: "no-revision" };
+    const options = { identity: "no-revision", scope: "server" };
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await fetchCached("https://example.test/blob", {}, options);

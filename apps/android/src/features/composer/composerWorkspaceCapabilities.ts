@@ -1,9 +1,11 @@
 import type { SendMode, TurnSendOptions } from "../../data/thread-delivery-state";
-import type { StoredComposerPreferences } from "../../data/thread-ui-state-types";
-import type { StoredDraftAttachment } from "../../data/thread-ui-state-types";
-import type { LoadTurnControls, ThreadSettings } from "../../data/turn-controls-types";
-import type { VoiceInputController } from "../../data/voice-input-controller";
 import type {
+  StoredComposerPreferences,
+  StoredDraftAttachment,
+} from "../../data/thread-ui-state-types";
+import type { LoadTurnControls, ThreadSettings } from "../../data/turn-controls-types";
+import type {
+  VoiceInputController,
   VoiceTranscriptionEvent,
   VoiceTranscriptionOptions,
   VoiceTranscriptionSession,

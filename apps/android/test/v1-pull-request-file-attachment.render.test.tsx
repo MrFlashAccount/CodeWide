@@ -11,8 +11,8 @@ const mockUpsert = jest.fn();
 const mockRead = jest.fn();
 const mockUpload = jest.fn();
 const mockCreate = jest.fn((name: string, mimeType: string, source: string) => ({
-  name,
   mimeType,
+  name,
   source,
 }));
 jest.mock("../src/data/forgeRuntime", () => ({
@@ -33,15 +33,17 @@ jest.mock("../src/native/file-transfer", () => ({
 }));
 
 const pullRequest = parsePullRequestKeyParam(overview91.pullRequest);
-if (pullRequest === null) throw Error("Invalid fixture PR");
+if (pullRequest === null) {
+  throw new Error("Invalid fixture PR");
+}
 const target = { connectionId: "local", pullRequest };
 const file: PullRequestFile = {
+  additions: 1,
+  deletions: 1,
+  patch: { hunks: [], state: "present", text: "@@ -1 +1 @@\n-old\n+new" },
   path: "src/notify.rs",
   previousPath: null,
   status: "modified",
-  additions: 1,
-  deletions: 1,
-  patch: { state: "present", hunks: [], text: "@@ -1 +1 @@\n-old\n+new" },
   viewed: { source: "forge", viewed: false },
 };
 const head = headRevision("fixed-head", "head");
@@ -49,7 +51,7 @@ const head = headRevision("fixed-head", "head");
 beforeEach(() => {
   jest.clearAllMocks();
   mockAttachments.mockResolvedValue([]);
-  mockRead.mockResolvedValue({ state: "text", content: "fn notify() {}" });
+  mockRead.mockResolvedValue({ content: "fn notify() {}", state: "text" });
   mockUpload.mockResolvedValue(undefined);
   mockUpsert.mockResolvedValue(undefined);
 });
@@ -58,7 +60,7 @@ it.each([
   ["ready", "the-linked-thread"],
   ["needsWorkspace", reviewChatDraftId(pullRequest)],
 ])("stages on the exact %s PR composer at the reviewed head", async (kind, scope) => {
-  const opening = kind === "ready" ? { kind, threadId: scope } : { kind, candidates: [] };
+  const opening = kind === "ready" ? { kind, threadId: scope } : { candidates: [], kind };
   mockAsk.mockResolvedValue(opening);
   expect(await attachReviewFile(target, file, head)).toEqual(opening);
   expect(mockAsk).toHaveBeenCalledWith(target, { kind: "ask" });
@@ -83,7 +85,7 @@ it("attaches a deleted file as its recorded patch", async () => {
 });
 it("leaves the composer intact when staging fails or the attachment limit was reached", async () => {
   mockAsk.mockResolvedValue({ kind: "ready", threadId: "the-linked-thread" });
-  mockUpload.mockRejectedValueOnce(Error("upload interrupted"));
+  mockUpload.mockRejectedValueOnce(new Error("upload interrupted"));
   await expect(attachReviewFile(target, file, head)).rejects.toThrow("upload interrupted");
   mockAttachments.mockResolvedValue(
     Array.from({ length: MAX_TURN_ATTACHMENTS }, () => ({ name: "existing" })),

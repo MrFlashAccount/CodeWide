@@ -115,7 +115,9 @@ describe("durable Forge mutation queue", () => {
       firstPersistence.stop();
       if (buster !== null) {
         const snapshot = await memory.persister.restoreClient();
-        if (snapshot === undefined) throw new Error("Missing persisted mutation");
+        if (snapshot === undefined) {
+          throw new Error("Missing persisted mutation");
+        }
         memory.overwrite(JSON.stringify({ ...snapshot, buster }));
       }
 

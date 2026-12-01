@@ -250,10 +250,12 @@ function author(value: unknown, path: string): ConversationAuthor {
   const entry = record(value, path);
   return {
     avatarDirect:
-      entry.avatarDirect === undefined ? false : flag(entry.avatarDirect, `${path}.avatarDirect`),
-    avatarUrl: optionalText(entry.avatarUrl, `${path}.avatarUrl`),
-    kind: oneOf(entry.kind, AUTHOR_KINDS, `${path}.kind`),
-    login: nonEmptyText(entry.login, `${path}.login`),
+      entry["avatarDirect"] === undefined
+        ? false
+        : flag(entry["avatarDirect"], `${path}.avatarDirect`),
+    avatarUrl: optionalText(entry["avatarUrl"], `${path}.avatarUrl`),
+    kind: oneOf(entry["kind"], AUTHOR_KINDS, `${path}.kind`),
+    login: nonEmptyText(entry["login"], `${path}.login`),
   };
 }
 
@@ -268,17 +270,17 @@ function positive(value: unknown, path: string): number {
 
 function anchor(value: unknown, path: string): ThreadAnchor {
   const entry = record(value, path);
-  const kind = oneOf(entry.kind, ["pullRequest", "file", "line"], `${path}.kind`);
+  const kind = oneOf(entry["kind"], ["pullRequest", "file", "line"], `${path}.kind`);
   if (kind === "pullRequest") {
     return { kind };
   }
-  const file = nonEmptyText(entry.path, `${path}.path`);
+  const file = nonEmptyText(entry["path"], `${path}.path`);
   if (kind === "file") {
     return { kind, path: file };
   }
-  const line = positive(entry.line, `${path}.line`);
+  const line = positive(entry["line"], `${path}.line`);
   const startLine =
-    entry.startLine === null ? null : positive(entry.startLine, `${path}.startLine`);
+    entry["startLine"] === null ? null : positive(entry["startLine"], `${path}.startLine`);
   if (startLine !== null && startLine >= line) {
     throw new ForgeWireError(`${path}.startLine`);
   }
@@ -286,32 +288,32 @@ function anchor(value: unknown, path: string): ThreadAnchor {
     kind,
     line,
     path: file,
-    side: oneOf(entry.side, ["new", "old"], `${path}.side`),
+    side: oneOf(entry["side"], ["new", "old"], `${path}.side`),
     startLine,
   };
 }
 
 function resolution(value: unknown, path: string): ThreadResolution {
   const entry = record(value, path);
-  const kind = oneOf(entry.kind, ["none", "conversation", "issue"], `${path}.kind`);
+  const kind = oneOf(entry["kind"], ["none", "conversation", "issue"], `${path}.kind`);
   if (kind === "none") {
     return { kind };
   }
   if (kind === "conversation") {
     return {
       kind,
-      resolved: flag(entry.resolved, `${path}.resolved`),
+      resolved: flag(entry["resolved"], `${path}.resolved`),
       viewerCanToggle:
-        entry.viewerCanToggle === undefined
+        entry["viewerCanToggle"] === undefined
           ? false
-          : flag(entry.viewerCanToggle, `${path}.viewerCanToggle`),
+          : flag(entry["viewerCanToggle"], `${path}.viewerCanToggle`),
     };
   }
   return {
-    changedAt: optionalText(entry.changedAt, `${path}.changedAt`),
-    changedBy: entry.changedBy === null ? null : author(entry.changedBy, `${path}.changedBy`),
+    changedAt: optionalText(entry["changedAt"], `${path}.changedAt`),
+    changedBy: entry["changedBy"] === null ? null : author(entry["changedBy"], `${path}.changedBy`),
     kind,
-    state: oneOf(entry.state, ISSUE_STATES, `${path}.state`),
+    state: oneOf(entry["state"], ISSUE_STATES, `${path}.state`),
   };
 }
 
@@ -321,8 +323,8 @@ function iteration(value: unknown, path: string): ConversationIteration | null {
   }
   const entry = record(value, path);
   return {
-    id: nonEmptyText(entry.id, `${path}.id`),
-    number: positive(entry.number, `${path}.number`),
+    id: nonEmptyText(entry["id"], `${path}.id`),
+    number: positive(entry["number"], `${path}.number`),
   };
 }
 
@@ -331,9 +333,9 @@ function reactions(value: unknown, path: string): ConversationReaction[] {
   return list(value, path, (item, itemPath): ConversationReaction => {
     const entry = record(item, itemPath);
     return {
-      content: oneOf(entry.content, REACTION_CONTENTS, `${itemPath}.content`),
-      count: count(entry.count, `${itemPath}.count`),
-      viewerReacted: flag(entry.viewerReacted, `${itemPath}.viewerReacted`),
+      content: oneOf(entry["content"], REACTION_CONTENTS, `${itemPath}.content`),
+      count: count(entry["count"], `${itemPath}.count`),
+      viewerReacted: flag(entry["viewerReacted"], `${itemPath}.viewerReacted`),
     };
   }).filter((reaction) => reaction.count > 0);
 }
@@ -349,9 +351,9 @@ function media(value: unknown, path: string): ConversationMedia[] {
   }
   return list(value, path, (item, itemPath): ConversationMedia | null => {
     const entry = record(item, itemPath);
-    const source = nonEmptyText(entry.source, `${itemPath}.source`);
-    const url = nonEmptyText(entry.url, `${itemPath}.url`);
-    const expiresAt = optionalText(entry.expiresAt, `${itemPath}.expiresAt`);
+    const source = nonEmptyText(entry["source"], `${itemPath}.source`);
+    const url = nonEmptyText(entry["url"], `${itemPath}.url`);
+    const expiresAt = optionalText(entry["expiresAt"], `${itemPath}.expiresAt`);
     const expiresAtMs = expiresAt === null ? null : Date.parse(expiresAt);
     if (!url.startsWith("https://") || Number.isNaN(expiresAtMs)) {
       return null;
@@ -363,14 +365,14 @@ function media(value: unknown, path: string): ConversationMedia[] {
 function comment(value: unknown, path: string): ConversationComment {
   const entry = record(value, path);
   return {
-    author: author(entry.author, `${path}.author`),
-    body: text(entry.body, `${path}.body`),
-    createdAt: nonEmptyText(entry.createdAt, `${path}.createdAt`),
-    id: forgeCommentId(entry.id, `${path}.id`),
-    media: media(entry.media, `${path}.media`),
-    reactions: reactions(entry.reactions, `${path}.reactions`),
-    updatedAt: optionalText(entry.updatedAt, `${path}.updatedAt`),
-    url: optionalText(entry.url, `${path}.url`),
+    author: author(entry["author"], `${path}.author`),
+    body: text(entry["body"], `${path}.body`),
+    createdAt: nonEmptyText(entry["createdAt"], `${path}.createdAt`),
+    id: forgeCommentId(entry["id"], `${path}.id`),
+    media: media(entry["media"], `${path}.media`),
+    reactions: reactions(entry["reactions"], `${path}.reactions`),
+    updatedAt: optionalText(entry["updatedAt"], `${path}.updatedAt`),
+    url: optionalText(entry["url"], `${path}.url`),
   };
 }
 
@@ -390,21 +392,21 @@ const MAX_EXCERPT_LINES = 8;
 
 function excerptLine(value: unknown, path: string): ExcerptLine {
   const entry = record(value, path);
-  const kind = oneOf(entry.kind, ["context", "added", "removed"], `${path}.kind`);
-  const lineText = text(entry.text, `${path}.text`);
+  const kind = oneOf(entry["kind"], ["context", "added", "removed"], `${path}.kind`);
+  const lineText = text(entry["text"], `${path}.text`);
   if (lineText.includes("\n") || lineText.includes("\r")) {
     throw new ForgeWireError(`${path}.text`);
   }
   if (kind === "added") {
-    return { kind, newLine: positive(entry.newLine, `${path}.newLine`), text: lineText };
+    return { kind, newLine: positive(entry["newLine"], `${path}.newLine`), text: lineText };
   }
   if (kind === "removed") {
-    return { kind, oldLine: positive(entry.oldLine, `${path}.oldLine`), text: lineText };
+    return { kind, oldLine: positive(entry["oldLine"], `${path}.oldLine`), text: lineText };
   }
   return {
     kind,
-    newLine: positive(entry.newLine, `${path}.newLine`),
-    oldLine: positive(entry.oldLine, `${path}.oldLine`),
+    newLine: positive(entry["newLine"], `${path}.newLine`),
+    oldLine: positive(entry["oldLine"], `${path}.oldLine`),
     text: lineText,
   };
 }
@@ -415,7 +417,7 @@ function excerpt(value: unknown, path: string): CodeExcerpt | null {
     return null;
   }
   const entry = record(value, path);
-  const [first, ...rest] = list(entry.lines, `${path}.lines`, excerptLine);
+  const [first, ...rest] = list(entry["lines"], `${path}.lines`, excerptLine);
   if (first === undefined || rest.length + 1 > MAX_EXCERPT_LINES) {
     throw new ForgeWireError(`${path}.lines`);
   }
@@ -425,27 +427,29 @@ function excerpt(value: unknown, path: string): CodeExcerpt | null {
 function reviewThread(value: unknown, path: string): ConversationReviewThread {
   const entry = record(value, path);
   return {
-    anchor: anchor(entry.anchor, `${path}.anchor`),
-    comments: threadComments(entry.comments, `${path}.comments`),
-    excerpt: excerpt(entry.excerpt, `${path}.excerpt`),
-    id: reviewThreadId(entry.id, `${path}.id`),
-    iteration: iteration(entry.iteration, `${path}.iteration`),
-    outdated: flag(entry.outdated, `${path}.outdated`),
-    resolution: resolution(entry.resolution, `${path}.resolution`),
+    anchor: anchor(entry["anchor"], `${path}.anchor`),
+    comments: threadComments(entry["comments"], `${path}.comments`),
+    excerpt: excerpt(entry["excerpt"], `${path}.excerpt`),
+    id: reviewThreadId(entry["id"], `${path}.id`),
+    iteration: iteration(entry["iteration"], `${path}.iteration`),
+    outdated: flag(entry["outdated"], `${path}.outdated`),
+    resolution: resolution(entry["resolution"], `${path}.resolution`),
     reviewId:
-      entry.reviewId === null ? null : conversationReviewId(entry.reviewId, `${path}.reviewId`),
-    viewerCanReply: flag(entry.viewerCanReply, `${path}.viewerCanReply`),
+      entry["reviewId"] === null
+        ? null
+        : conversationReviewId(entry["reviewId"], `${path}.reviewId`),
+    viewerCanReply: flag(entry["viewerCanReply"], `${path}.viewerCanReply`),
   };
 }
 
 function review(entry: Record<string, unknown>, path: string): ConversationEntry {
   return {
-    author: author(entry.author, `${path}.author`),
-    body: entry.body === null ? null : comment(entry.body, `${path}.body`),
-    createdAt: nonEmptyText(entry.createdAt, `${path}.createdAt`),
-    id: conversationReviewId(entry.id, `${path}.id`),
+    author: author(entry["author"], `${path}.author`),
+    body: entry["body"] === null ? null : comment(entry["body"], `${path}.body`),
+    createdAt: nonEmptyText(entry["createdAt"], `${path}.createdAt`),
+    id: conversationReviewId(entry["id"], `${path}.id`),
     kind: "review",
-    verdict: oneOf(entry.verdict, REVIEW_VERDICTS, `${path}.verdict`),
+    verdict: oneOf(entry["verdict"], REVIEW_VERDICTS, `${path}.verdict`),
   };
 }
 
@@ -459,10 +463,10 @@ function optionalField(value: unknown, path: string): string | null {
 function eventCommit(value: unknown, path: string): EventCommit {
   const entry = record(value, path);
   return {
-    authorLogin: optionalField(entry.authorLogin, `${path}.authorLogin`),
-    sha: nonEmptyText(entry.sha, `${path}.sha`),
-    shortSha: optionalField(entry.shortSha, `${path}.shortSha`),
-    title: text(entry.title, `${path}.title`),
+    authorLogin: optionalField(entry["authorLogin"], `${path}.authorLogin`),
+    sha: nonEmptyText(entry["sha"], `${path}.sha`),
+    shortSha: optionalField(entry["shortSha"], `${path}.shortSha`),
+    title: text(entry["title"], `${path}.title`),
   };
 }
 
@@ -472,8 +476,8 @@ function eventCommits(value: unknown, path: string): EventCommits | null {
     return null;
   }
   const entry = record(value, path);
-  const [first, ...rest] = list(entry.items, `${path}.items`, eventCommit);
-  const total = count(entry.total, `${path}.total`);
+  const [first, ...rest] = list(entry["items"], `${path}.items`, eventCommit);
+  const total = count(entry["total"], `${path}.total`);
   if (first === undefined || rest.length + 1 > MAX_EVENT_COMMITS || total < rest.length + 1) {
     throw new ForgeWireError(`${path}.items`);
   }
@@ -482,27 +486,27 @@ function eventCommits(value: unknown, path: string): EventCommits | null {
 
 function timelineEvent(entry: Record<string, unknown>, path: string): ConversationEntry {
   return {
-    author: entry.author === null ? null : author(entry.author, `${path}.author`),
-    category: oneOf(entry.category, EVENT_CATEGORIES, `${path}.category`),
-    commits: eventCommits(entry.commits, `${path}.commits`),
-    createdAt: nonEmptyText(entry.createdAt, `${path}.createdAt`),
-    id: nonEmptyText(entry.id, `${path}.id`),
+    author: entry["author"] === null ? null : author(entry["author"], `${path}.author`),
+    category: oneOf(entry["category"], EVENT_CATEGORIES, `${path}.category`),
+    commits: eventCommits(entry["commits"], `${path}.commits`),
+    createdAt: nonEmptyText(entry["createdAt"], `${path}.createdAt`),
+    id: nonEmptyText(entry["id"], `${path}.id`),
     kind: "event",
-    text: text(entry.text, `${path}.text`),
+    text: text(entry["text"], `${path}.text`),
   };
 }
 
 function conversationEntry(value: unknown, path: string): ConversationEntry {
   const entry = record(value, path);
-  const kind = oneOf(entry.kind, ["comment", "review", "reviewThread", "event"], `${path}.kind`);
+  const kind = oneOf(entry["kind"], ["comment", "review", "reviewThread", "event"], `${path}.kind`);
   if (kind === "comment") {
-    return { comment: comment(entry.comment, `${path}.comment`), kind };
+    return { comment: comment(entry["comment"], `${path}.comment`), kind };
   }
   if (kind === "review") {
     return review(entry, path);
   }
   if (kind === "reviewThread") {
-    return { kind, thread: reviewThread(entry.thread, `${path}.thread`) };
+    return { kind, thread: reviewThread(entry["thread"], `${path}.thread`) };
   }
   return timelineEvent(entry, path);
 }
@@ -512,19 +516,19 @@ export function parseConversationPage(value: unknown): ConversationPage | null {
   return decodeOrNull(() => {
     const page = record(value, "result");
     return {
-      entries: list(page.entries, "entries", conversationEntry),
-      nextCursor: optionalText(page.nextCursor, "nextCursor"),
+      entries: list(page["entries"], "entries", conversationEntry),
+      nextCursor: optionalText(page["nextCursor"], "nextCursor"),
       openIssuesBlockMerge:
-        page.openIssuesBlockMerge === null
+        page["openIssuesBlockMerge"] === null
           ? null
-          : flag(page.openIssuesBlockMerge, "openIssuesBlockMerge"),
+          : flag(page["openIssuesBlockMerge"], "openIssuesBlockMerge"),
     };
   });
 }
 
 /** Parses the acknowledged `{ comment }` of `comment/create` and `reviewThread/reply`. */
 export function parseConversationWrite(value: unknown): ConversationComment | null {
-  return decodeOrNull(() => comment(record(value, "result").comment, "comment"));
+  return decodeOrNull(() => comment(record(value, "result")["comment"], "comment"));
 }
 
 /** A thread's conversation resolution after `reviewThread/resolve`. */
@@ -538,8 +542,8 @@ export function parseThreadResolveWrite(value: unknown): ThreadResolveResult | n
   return decodeOrNull(() => {
     const result = record(value, "result");
     return {
-      resolved: flag(result.resolved, "resolved"),
-      viewerCanToggle: flag(result.viewerCanToggle, "viewerCanToggle"),
+      resolved: flag(result["resolved"], "resolved"),
+      viewerCanToggle: flag(result["viewerCanToggle"], "viewerCanToggle"),
     };
   });
 }

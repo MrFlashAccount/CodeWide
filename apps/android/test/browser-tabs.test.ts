@@ -16,7 +16,9 @@ import {
 
 function thread(connectionId: string, threadId: string) {
   const parsed = v1ThreadRouteParams({ connectionId, threadId });
-  if (parsed.status !== "valid") throw new Error("Invalid test identity");
+  if (parsed.status !== "valid") {
+    throw new Error("Invalid test identity");
+  }
   return parsed.value;
 }
 function selectedPage(tabs: BrowserTabsModel) {
@@ -61,7 +63,9 @@ describe("chat browser tabs", () => {
     const tabs = new BrowserTabsModel();
     tabs.ensureHome();
     const home = selectedPage(tabs);
-    if (home === null) throw new Error("Expected Home");
+    if (home === null) {
+      throw new Error("Expected Home");
+    }
     expect(tabs.canClose(home.id)).toBe(false);
     tabs.close(home.id);
     expect(selectedPage(tabs)).toBe(home);

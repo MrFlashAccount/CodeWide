@@ -60,7 +60,7 @@ export const remoteProjectCatalogCache = {
       `SELECT payload FROM ${TABLE} WHERE connection_id = ? LIMIT 1`,
       [connectionId],
     );
-    return decodeCachedProjects(sqliteRows(result)[0]?.payload);
+    return decodeCachedProjects(sqliteRows(result)[0]?.["payload"]);
   },
   async write(connectionId: string, projects: readonly RemoteProject[]): Promise<void> {
     const operation = writeQueue.then(async () => {

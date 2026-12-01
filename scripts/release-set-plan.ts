@@ -18,11 +18,11 @@ import { nextDatedReleaseTag, releaseDate } from "./release-set-identity.ts";
 type Bump = "major" | "minor" | "patch";
 
 type ReleaseMetadata = {
+  readonly baselineVersion: string;
   readonly id: string;
+  readonly order: number;
   readonly runner: string;
   readonly tagPrefix: string;
-  readonly baselineVersion: string;
-  readonly order: number;
 };
 
 type ReleaseProject = ReleaseMetadata & {
@@ -37,22 +37,22 @@ type ReleaseSetTarget = ReleaseProject &
   };
 
 type ReleaseSetPlan = {
+  readonly affected: readonly string[];
+  readonly base: string;
   readonly bump: Bump;
   readonly sourceRevision: string;
-  readonly base: string;
   readonly tag: string;
-  readonly affected: readonly string[];
   readonly targets: readonly ReleaseSetTarget[];
 };
 
 type CliOptions = {
-  readonly bump: Bump;
   readonly base: string | undefined;
-  readonly head: string;
+  readonly bump: Bump;
+  readonly date: string;
   readonly files: readonly string[] | undefined;
+  readonly head: string;
   readonly json: boolean;
   readonly previousManifest: string | undefined;
-  readonly date: string;
   readonly reservedTags: string | undefined;
 };
 
@@ -71,31 +71,47 @@ function parseArguments(args: readonly string[]): CliOptions {
   let reservedTags: string | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--") continue;
-    if (argument === "--bump") bump = parseBump(requireArgument(args, ++index, argument));
-    else if (argument === "--base") base = requireArgument(args, ++index, argument);
-    else if (argument === "--head") head = requireArgument(args, ++index, argument);
-    else if (argument === "--files") files = requireArgument(args, ++index, argument).split(",");
-    else if (argument === "--json") json = true;
-    else if (argument === "--previous-manifest")
+    if (argument === "--") {
+      continue;
+    }
+    if (argument === "--bump") {
+      bump = parseBump(requireArgument(args, ++index, argument));
+    } else if (argument === "--base") {
+      base = requireArgument(args, ++index, argument);
+    } else if (argument === "--head") {
+      head = requireArgument(args, ++index, argument);
+    } else if (argument === "--files") {
+      files = requireArgument(args, ++index, argument).split(",");
+    } else if (argument === "--json") {
+      json = true;
+    } else if (argument === "--previous-manifest") {
       previousManifest = requireArgument(args, ++index, argument);
-    else if (argument === "--date") date = releaseDate(requireArgument(args, ++index, argument));
-    else if (argument === "--reserved-tags")
+    } else if (argument === "--date") {
+      date = releaseDate(requireArgument(args, ++index, argument));
+    } else if (argument === "--reserved-tags") {
       reservedTags = requireArgument(args, ++index, argument);
-    else throw new Error(`Unknown argument: ${argument}`);
+    } else {
+      throw new Error(`Unknown argument: ${argument}`);
+    }
   }
-  if (bump === undefined) throw new Error("--bump must be patch, minor, or major");
-  return { bump, base, head, files, json, previousManifest, date, reservedTags };
+  if (bump === undefined) {
+    throw new Error("--bump must be patch, minor, or major");
+  }
+  return { base, bump, date, files, head, json, previousManifest, reservedTags };
 }
 
 function parseBump(value: string): Bump {
-  if (value === "patch" || value === "minor" || value === "major") return value;
+  if (value === "patch" || value === "minor" || value === "major") {
+    return value;
+  }
   throw new Error(`Unsupported version bump: ${value}`);
 }
 
 function requireArgument(args: readonly string[], index: number, flag: string): string {
   const value = args[index];
-  if (value === undefined || value.startsWith("--")) throw new Error(`${flag} requires a value`);
+  if (value === undefined || value.startsWith("--")) {
+    throw new Error(`${flag} requires a value`);
+  }
   return value;
 }
 
@@ -111,17 +127,21 @@ function readReleaseProjects(): readonly ReleaseProject[] {
 
 function readReleaseProject(project: string): ReleaseProject {
   const value: unknown = JSON.parse(runCommand(nxCli, ["show", "project", project, "--json"]));
-  if (!isRecord(value) || !isRecord(value.metadata) || !isRecord(value.metadata.codewideRelease)) {
+  if (
+    !isRecord(value) ||
+    !isRecord(value["metadata"]) ||
+    !isRecord(value["metadata"]["codewideRelease"])
+  ) {
     throw new Error(`Nx project ${project} has no codewideRelease metadata`);
   }
-  const metadata = value.metadata.codewideRelease;
+  const metadata = value["metadata"]["codewideRelease"];
   return {
     project,
-    id: nonEmptyString(metadata.id, `${project}.id`),
-    runner: nonEmptyString(metadata.runner, `${project}.runner`),
-    tagPrefix: nonEmptyString(metadata.tagPrefix, `${project}.tagPrefix`),
-    baselineVersion: version(metadata.baselineVersion, `${project}.baselineVersion`),
-    order: nonNegativeInteger(metadata.order, `${project}.order`),
+    id: nonEmptyString(metadata["id"], `${project}.id`),
+    runner: nonEmptyString(metadata["runner"], `${project}.runner`),
+    tagPrefix: nonEmptyString(metadata["tagPrefix"], `${project}.tagPrefix`),
+    baselineVersion: version(metadata["baselineVersion"], `${project}.baselineVersion`),
+    order: nonNegativeInteger(metadata["order"], `${project}.order`),
   };
 }
 
@@ -139,11 +159,16 @@ function planReleaseSet(options: CliOptions): ReleaseSetPlan {
     previousManifest === undefined ? [] : readReleaseProducts(previousManifest);
   const latestTag = latestStableTag("v", sourceRevision);
   const firstCommit = runGit(["rev-list", "--max-parents=0", sourceRevision]).split("\n")[0];
-  if (firstCommit === undefined || firstCommit.length === 0)
+  if (firstCommit === undefined || firstCommit.length === 0) {
     throw new Error("Could not resolve the first repository commit");
+  }
   const inventoryBase =
-    previousManifest === undefined ? undefined : releaseRevision(previousManifest.sourceRevision);
-  if (previousManifest !== undefined) releaseTag(previousManifest.tag);
+    previousManifest === undefined
+      ? undefined
+      : releaseRevision(previousManifest["sourceRevision"]);
+  if (previousManifest !== undefined) {
+    releaseTag(previousManifest["tag"]);
+  }
   const base = options.base ?? inventoryBase ?? latestTag ?? firstCommit;
   const tag = nextDatedReleaseTag(options.date, reservedReleaseTags(options.reservedTags));
   const affected = readAffectedTargetIds(
@@ -160,19 +185,13 @@ function planReleaseSet(options: CliOptions): ReleaseSetPlan {
     affected.size === 0 && !infrastructureChanged
       ? []
       : projects.map((project) =>
-          planProduct(
-            project,
-            affected,
-            previousProducts,
-            base,
-            sourceRevision,
-            tag,
-            options.bump,
-          ),
+          planProduct(project, affected, previousProducts, base, sourceRevision, tag, options.bump),
         );
   for (const target of targets) {
     const publishedTag = latestStableTag(target.tagPrefix, sourceRevision);
-    if (publishedTag === undefined) continue;
+    if (publishedTag === undefined) {
+      continue;
+    }
     const publishedVersion = version(
       publishedTag.slice(target.tagPrefix.length),
       `tag ${publishedTag}`,
@@ -206,7 +225,7 @@ function planProduct(
   const id = releaseProductId(project.id);
   const previous = previousProducts.find((product) => product.id === id);
   if (!affected.has(id) && previous !== undefined) {
-    return { ...project, ...previous, delivery: "reuse", base, previousVersion: previous.version };
+    return { ...project, ...previous, base, delivery: "reuse", previousVersion: previous.version };
   }
   // Each product owns its version line. A product absent from the previous
   // inventory continues from its own legacy tag or baseline, never a sibling's.
@@ -230,11 +249,16 @@ function planProduct(
 
 function reservedReleaseTags(path: string | undefined): ReadonlySet<string> {
   const tags = new Set(runGit(["tag", "--list", "release-*"]).split("\n"));
-  if (path === undefined) return tags;
+  if (path === undefined) {
+    return tags;
+  }
   const value: unknown = JSON.parse(readFileSync(path, "utf8"));
-  if (!Array.isArray(value) || value.some((tag) => typeof tag !== "string"))
+  if (!Array.isArray(value) || value.some((tag) => typeof tag !== "string")) {
     throw new Error("Reserved release tags must be a string array");
-  for (const tag of value) tags.add(tag);
+  }
+  for (const tag of value) {
+    tags.add(tag);
+  }
   return tags;
 }
 
@@ -259,13 +283,15 @@ function readAffectedTargetIds(args: readonly string[]): Set<string> {
   const value: unknown = JSON.parse(
     runCommand(process.execPath, [releasePlanner, ...args, "--json"]),
   );
-  if (!isRecord(value) || !Array.isArray(value.targets))
+  if (!isRecord(value) || !Array.isArray(value["targets"])) {
     throw new Error("Release planner returned invalid JSON");
+  }
   const ids = new Set<string>();
-  for (const target of value.targets) {
-    if (!isRecord(target) || typeof target.id !== "string")
+  for (const target of value["targets"]) {
+    if (!isRecord(target) || typeof target["id"] !== "string") {
       throw new Error("Release planner returned an invalid target");
-    ids.add(target.id);
+    }
+    ids.add(target["id"]);
   }
   return ids;
 }
@@ -280,19 +306,27 @@ function latestStableTag(prefix: string, head: string): string | undefined {
     "--sort=-version:refname",
   ]);
   return tags.split("\n").find((tag) => {
-    if (!tag.startsWith(prefix)) return false;
+    if (!tag.startsWith(prefix)) {
+      return false;
+    }
     return /^\d+\.\d+\.\d+$/u.test(tag.slice(prefix.length));
   });
 }
 
 export function bumpVersion(current: string, bump: Bump): string {
   const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(current);
-  if (match === null) throw new Error(`Version must be MAJOR.MINOR.PATCH: ${current}`);
+  if (match === null) {
+    throw new Error(`Version must be MAJOR.MINOR.PATCH: ${current}`);
+  }
   const major = Number(match[1]);
   const minor = Number(match[2]);
   const patch = Number(match[3]);
-  if (bump === "major") return `${major + 1}.0.0`;
-  if (bump === "minor") return `${major}.${minor + 1}.0`;
+  if (bump === "major") {
+    return `${major + 1}.0.0`;
+  }
+  if (bump === "minor") {
+    return `${major}.${minor + 1}.0`;
+  }
   return `${major}.${minor}.${patch + 1}`;
 }
 
@@ -301,20 +335,25 @@ function compareVersions(left: string, right: string): number {
   const rightParts = right.split(".").map(Number);
   for (let index = 0; index < 3; index += 1) {
     const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
   return 0;
 }
 
 function version(value: unknown, field: string): string {
   const parsed = nonEmptyString(value, field);
-  if (!/^\d+\.\d+\.\d+$/u.test(parsed)) throw new Error(`${field} must be MAJOR.MINOR.PATCH`);
+  if (!/^\d+\.\d+\.\d+$/u.test(parsed)) {
+    throw new Error(`${field} must be MAJOR.MINOR.PATCH`);
+  }
   return parsed;
 }
 
 function nonEmptyString(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.length === 0)
+  if (typeof value !== "string" || value.length === 0) {
     throw new Error(`${field} must be a non-empty string`);
+  }
   return value;
 }
 
@@ -335,9 +374,12 @@ function runGit(args: readonly string[]): string {
 
 function runCommand(command: string, args: readonly string[]): string {
   const result = spawnSync(command, args, { cwd: repoRoot, encoding: "utf8", shell: false });
-  if (result.error !== undefined) throw result.error;
-  if (result.status !== 0)
+  if (result.error !== undefined) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
     throw new Error(`${command} ${args.join(" ")} failed: ${result.stderr.trim()}`);
+  }
   return result.stdout.trim();
 }
 

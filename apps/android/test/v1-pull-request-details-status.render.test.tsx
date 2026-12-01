@@ -26,7 +26,7 @@ jest.mock("react-native-enriched-markdown", () => {
     ) {
       React.useImperativeHandle(ref, () => ({
         focus: jest.fn(),
-        getMarkdown: async () => Promise.resolve(""),
+        getMarkdown: async () => "",
         setSelection: jest.fn(),
         setValue: jest.fn(),
       }));
@@ -76,7 +76,7 @@ it("orders Details as description, file and guide links, Status and Conversation
     .getAllByTestId(
       /^pull-request-(description|status-band|conversation|open-changes|open-guide)$/u,
     )
-    .map((node) => String(node.props.testID));
+    .map((node) => String(node.props["testID"]));
   expect(order).toEqual([
     "pull-request-description",
     "pull-request-open-changes",
@@ -204,7 +204,7 @@ it("re-reads the overview and conversation once per pull and ends the indicator 
   const conversationReads = readsOf("companion/pullRequest/conversation/read");
   // The host scroll view carries the platform RefreshControl element; the Node renderer does not mount it.
   const control = (): { readonly onRefresh: () => void; readonly refreshing: boolean } => {
-    const element: unknown = view.getByTestId("pull-request-overview").props.refreshControl;
+    const element: unknown = view.getByTestId("pull-request-overview").props["refreshControl"];
     if (
       !isValidElement<{ readonly onRefresh: () => void; readonly refreshing: boolean }>(element)
     ) {
@@ -240,16 +240,16 @@ it("formats a selection, previews it and sends the same Markdown from Edit", asy
   const sheet = within(view.getByTestId("pull-request-comment-sheet"));
   const input = sheet.getByLabelText("Comment text");
   fireEvent.changeText(input, "A screenshot");
-  fireEvent(input, "selectionChange", { nativeEvent: { selection: { start: 2, end: 12 } } });
+  fireEvent(input, "selectionChange", { nativeEvent: { selection: { end: 12, start: 2 } } });
   fireEvent.press(sheet.getByLabelText("Bold"));
-  expect(input.props.value).toBe("A **screenshot**");
+  expect(input.props["value"]).toBe("A **screenshot**");
   fireEvent.press(sheet.getByRole("tab", { name: "Preview" }));
   expect(sheet.queryByLabelText("Comment text")).toBeNull();
   fireEvent.press(sheet.getByRole("tab", { name: "Edit" }));
-  expect(sheet.getByLabelText("Comment text").props.value).toBe("A **screenshot**");
+  expect(sheet.getByLabelText("Comment text").props["value"]).toBe("A **screenshot**");
   await act(async () => {
     fireEvent.press(sheet.getByLabelText("Send comment"));
   });
   expect(createComment.mock.calls[0]?.[1].body).toBe("A **screenshot**");
-  expect(sheet.getByLabelText("Comment text").props.value).toBe("A **screenshot**");
+  expect(sheet.getByLabelText("Comment text").props["value"]).toBe("A **screenshot**");
 });

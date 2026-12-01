@@ -20,11 +20,14 @@ export function decodeVoiceHandoffPreference(
   }
   try {
     const parsed = unknownRecord(JSON.parse(value));
-    if (parsed === null || (parsed.schemaVersion !== undefined && parsed.schemaVersion !== 1)) {
+    if (
+      parsed === null ||
+      (parsed["schemaVersion"] !== undefined && parsed["schemaVersion"] !== 1)
+    ) {
       return DEFAULT_VOICE_HANDOFF_BEHAVIOR;
     }
-    return isVoiceHandoffBehavior(parsed.behavior)
-      ? parsed.behavior
+    return isVoiceHandoffBehavior(parsed["behavior"])
+      ? parsed["behavior"]
       : DEFAULT_VOICE_HANDOFF_BEHAVIOR;
   } catch {
     return DEFAULT_VOICE_HANDOFF_BEHAVIOR;

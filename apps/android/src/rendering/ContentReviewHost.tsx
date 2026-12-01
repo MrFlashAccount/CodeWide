@@ -20,9 +20,9 @@ import type {
   VoiceTranscriptionEvent,
   VoiceTranscriptionOptions,
   VoiceTranscriptionSession,
+  VoiceInputController,
 } from "../data/voice-input-controller";
 import type { WorkspaceResourceDatabase } from "../data/workspace-resource-database";
-import type { VoiceInputController } from "../data/voice-input-controller";
 import { colors, radii, spacing, typeScale, iconSize, controlSize } from "../theme";
 import { useAppDialog } from "../ui/AppDialog";
 import { useMicrophoneAccess } from "../ui/use-microphone-access";

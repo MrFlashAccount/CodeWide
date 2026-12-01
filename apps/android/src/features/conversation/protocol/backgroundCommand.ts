@@ -25,7 +25,7 @@ export function commandBackgroundTask(
   if (marker !== null) {
     return marker;
   }
-  const legacyId = raw.codewideBackgroundTaskId;
+  const legacyId = raw["codewideBackgroundTaskId"];
   return typeof legacyId === "string" && legacyId !== ""
     ? { description: null, startedAt: null, status: "unknown", taskId: legacyId }
     : null;

@@ -1,5 +1,4 @@
-import type { Turn } from "@codewide/codex-protocol/v0.155.1/v2";
-import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
+import type { Turn, Thread } from "@codewide/codex-protocol/v0.155.1/v2";
 import {
   projectedTurnMetadata,
   reconcileActiveTurnItems,
@@ -103,27 +102,28 @@ type MetadataOnlyTurnEnvelope = Omit<Turn, "items" | "itemsView"> & {
 
 export function parseThreadSyncResponse(value: unknown): ThreadSyncResponse {
   const response = isRecord(value) ? value : null;
-  const thread = isRecord(response?.thread) ? response.thread : null;
-  const history = isRecord(response?.history) ? response.history : null;
+  const thread = isRecord(response?.["thread"]) ? response["thread"] : null;
+  const history = isRecord(response?.["history"]) ? response["history"] : null;
   if (response === null || history === null) {
     throw new Error("Companion thread sync returned an invalid response");
   }
-  const kind = history.kind;
-  const turns = parseHistoryTurns(history.turns);
-  const activeTurn = parseActiveTurn(response.activeTurn);
+  const kind = history["kind"];
+  const turns = parseHistoryTurns(history["turns"]);
+  const activeTurn = parseActiveTurn(response["activeTurn"]);
   if (
-    (response.readModelVersion !== HISTORY_READ_MODEL_VERSION &&
-      response.readModelVersion !== EXECUTION_SETTINGS_READ_MODEL_VERSION) ||
-    typeof response.throughCursor !== "number" ||
-    !Number.isSafeInteger(response.throughCursor) ||
-    response.throughCursor < 0 ||
+    (response["readModelVersion"] !== HISTORY_READ_MODEL_VERSION &&
+      response["readModelVersion"] !== EXECUTION_SETTINGS_READ_MODEL_VERSION) ||
+    typeof response["throughCursor"] !== "number" ||
+    !Number.isSafeInteger(response["throughCursor"]) ||
+    response["throughCursor"] < 0 ||
     !isThread(thread) ||
     (kind !== "current" && kind !== "delta" && kind !== "reset") ||
     turns === null ||
-    typeof history.hasMore !== "boolean" ||
-    (history.headTurnId !== null && typeof history.headTurnId !== "string") ||
-    (history.olderCursor !== null && typeof history.olderCursor !== "string") ||
-    (history.sourceWitness !== undefined && !isThreadHistorySourceWitness(history.sourceWitness)) ||
+    typeof history["hasMore"] !== "boolean" ||
+    (history["headTurnId"] !== null && typeof history["headTurnId"] !== "string") ||
+    (history["olderCursor"] !== null && typeof history["olderCursor"] !== "string") ||
+    (history["sourceWitness"] !== undefined &&
+      !isThreadHistorySourceWitness(history["sourceWitness"])) ||
     activeTurn === undefined
   ) {
     throw new Error("Companion thread sync returned an invalid response");
@@ -131,23 +131,25 @@ export function parseThreadSyncResponse(value: unknown): ThreadSyncResponse {
   const content: ThreadSyncContent = {
     activeTurn,
     history: {
-      hasMore: history.hasMore,
-      headTurnId: history.headTurnId,
+      hasMore: history["hasMore"],
+      headTurnId: history["headTurnId"],
       kind,
-      olderCursor: history.olderCursor,
+      olderCursor: history["olderCursor"],
       turns,
-      ...(history.sourceWitness === undefined ? {} : { sourceWitness: history.sourceWitness }),
+      ...(history["sourceWitness"] === undefined
+        ? {}
+        : { sourceWitness: history["sourceWitness"] }),
     },
     thread,
-    throughCursor: response.throughCursor,
+    throughCursor: response["throughCursor"],
   };
   // v4 adds execution settings; APK and Companion upgrades are independent.
   // v3 has the same cursor/history semantics, but cannot establish Fast state.
-  return response.readModelVersion === HISTORY_READ_MODEL_VERSION
+  return response["readModelVersion"] === HISTORY_READ_MODEL_VERSION
     ? { ...content, executionSettings: null, readModelVersion: HISTORY_READ_MODEL_VERSION }
     : {
         ...content,
-        executionSettings: parseThreadExecutionSettings(response.executionSettings),
+        executionSettings: parseThreadExecutionSettings(response["executionSettings"]),
         readModelVersion: EXECUTION_SETTINGS_READ_MODEL_VERSION,
       };
 }
@@ -266,7 +268,7 @@ function requireThreadExecutionSettingsString(
 
 /** An older Companion omits the label; it reads as unknown. */
 function readThreadExecutionSettingsLabel(settings: Record<string, unknown>): string | null {
-  const value = settings.modelLabel;
+  const value = settings["modelLabel"];
   if (value === undefined || value === null) {
     return null;
   }
@@ -408,19 +410,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function projectedContentField(value: unknown, pointer: string): ThreadContentReference | null {
   const object = isRecord(value) ? value : null;
-  const content = isRecord(object?.codewideContent) ? object.codewideContent : null;
-  const fields = isRecord(content?.fields) ? content.fields : null;
+  const content = isRecord(object?.["codewideContent"]) ? object["codewideContent"] : null;
+  const fields = isRecord(content?.["fields"]) ? content["fields"] : null;
   const reference = isRecord(fields?.[pointer]) ? fields[pointer] : null;
-  return typeof reference?.id === "string" &&
-    /^[a-f0-9]{64}$/u.test(reference.id) &&
-    typeof reference.byteLength === "number" &&
-    Number.isSafeInteger(reference.byteLength) &&
-    reference.byteLength >= 0 &&
-    typeof reference.contentType === "string"
+  return typeof reference?.["id"] === "string" &&
+    /^[a-f0-9]{64}$/u.test(reference["id"]) &&
+    typeof reference["byteLength"] === "number" &&
+    Number.isSafeInteger(reference["byteLength"]) &&
+    reference["byteLength"] >= 0 &&
+    typeof reference["contentType"] === "string"
     ? {
-        byteLength: reference.byteLength,
-        contentType: reference.contentType,
-        id: reference.id,
+        byteLength: reference["byteLength"],
+        contentType: reference["contentType"],
+        id: reference["id"],
       }
     : null;
 }
@@ -429,11 +431,11 @@ export function isThread(value: unknown): value is Thread {
   const thread = isRecord(value) ? value : null;
   return (
     thread !== null &&
-    typeof thread.id === "string" &&
-    typeof thread.cwd === "string" &&
-    Array.isArray(thread.turns) &&
-    thread.turns.every(isTurn) &&
-    isRecord(thread.status)
+    typeof thread["id"] === "string" &&
+    typeof thread["cwd"] === "string" &&
+    Array.isArray(thread["turns"]) &&
+    thread["turns"].every(isTurn) &&
+    isRecord(thread["status"])
   );
 }
 
@@ -441,9 +443,9 @@ function isTurn(value: unknown): value is Turn {
   const turn = isRecord(value) ? value : null;
   return (
     turn !== null &&
-    typeof turn.id === "string" &&
-    typeof turn.status === "string" &&
-    Array.isArray(turn.items)
+    typeof turn["id"] === "string" &&
+    typeof turn["status"] === "string" &&
+    Array.isArray(turn["items"])
   );
 }
 
@@ -451,9 +453,9 @@ function isMetadataOnlyTurnEnvelope(value: unknown): value is MetadataOnlyTurnEn
   const turn = isRecord(value) ? value : null;
   return (
     turn !== null &&
-    typeof turn.id === "string" &&
-    typeof turn.status === "string" &&
-    turn.items === undefined
+    typeof turn["id"] === "string" &&
+    typeof turn["status"] === "string" &&
+    turn["items"] === undefined
   );
 }
 
@@ -474,16 +476,16 @@ function isContentBackedMetadataOnlyTurnEnvelope(
     return false;
   }
   const content = isRecord(value.codewideContent) ? value.codewideContent : null;
-  const whole = isRecord(content?.whole) ? content.whole : null;
+  const whole = isRecord(content?.["whole"]) ? content["whole"] : null;
   return (
-    content?.version === 1 &&
-    isRecord(content.fields) &&
+    content?.["version"] === 1 &&
+    isRecord(content["fields"]) &&
     whole !== null &&
-    typeof whole.id === "string" &&
-    typeof whole.byteLength === "number" &&
-    Number.isSafeInteger(whole.byteLength) &&
-    whole.byteLength >= 0 &&
-    typeof whole.contentType === "string"
+    typeof whole["id"] === "string" &&
+    typeof whole["byteLength"] === "number" &&
+    Number.isSafeInteger(whole["byteLength"]) &&
+    whole["byteLength"] >= 0 &&
+    typeof whole["contentType"] === "string"
   );
 }
 

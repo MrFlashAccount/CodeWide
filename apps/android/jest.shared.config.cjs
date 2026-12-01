@@ -4,7 +4,10 @@ module.exports = {
   resolver: "react-native-worklets/jest/resolver.js",
   rootDir: ".",
   setupFiles: ["react-native-gesture-handler/jestSetup.js"],
-  setupFilesAfterEnv: ["<rootDir>/test/setup-render-console.cjs", "<rootDir>/test/setup-legend-list.cjs"],
+  setupFilesAfterEnv: [
+    "<rootDir>/test/setup-render-console.cjs",
+    "<rootDir>/test/setup-legend-list.cjs",
+  ],
   // WHY: Shared UI keeps its original platform environment; V1 owns every suite matched by its config.
   testMatch: [
     "<rootDir>/test/**/*.render.test.tsx",
@@ -24,13 +27,13 @@ module.exports = {
     "<rootDir>/test/skill-picker-row.native.test.tsx",
   ],
   testPathIgnorePatterns: [
-    "<rootDir>/test/v1-.*\\.render\\.test\\.tsx$",
-    "<rootDir>/test/workspace-navigation\\.render\\.test\\.tsx$",
-    "<rootDir>/test/root-keyboard-geometry\\.render\\.test\\.tsx$",
-    "<rootDir>/test/global-search\\.render\\.test\\.tsx$",
-    "<rootDir>/test/image-preview\\.native\\.test\\.tsx$",
-    "<rootDir>/test/settings-sheet\\.native\\.test\\.tsx$",
-    "<rootDir>/test/app-popover\\.native\\.test\\.tsx$",
+    String.raw`<rootDir>/test/v1-.*\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/workspace-navigation\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/root-keyboard-geometry\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/global-search\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/image-preview\.native\.test\.tsx$`,
+    String.raw`<rootDir>/test/settings-sheet\.native\.test\.tsx$`,
+    String.raw`<rootDir>/test/app-popover\.native\.test\.tsx$`,
   ],
   moduleNameMapper: {
     "^@expo/vector-icons$": "<rootDir>/test/mocks/ExpoVectorIcons.tsx",
@@ -67,10 +70,14 @@ module.exports = {
         babelrc: false,
         configFile: false,
         presets: ["module:@react-native/babel-preset"],
-        plugins: [[
-          require.resolve("babel-plugin-react-compiler", { paths: [require.resolve("babel-preset-expo")] }),
-          require("./react-compiler.config.cjs"),
-        ]],
+        plugins: [
+          [
+            require.resolve("babel-plugin-react-compiler", {
+              paths: [require.resolve("babel-preset-expo")],
+            }),
+            require("./react-compiler.config.cjs"),
+          ],
+        ],
       },
     ],
   },

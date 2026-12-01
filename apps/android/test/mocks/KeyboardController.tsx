@@ -14,13 +14,13 @@ const DEFAULT_KEYBOARD_STATE = {
 let keyboardState = DEFAULT_KEYBOARD_STATE;
 function keyboardSharedValue() {
   return {
-    value: 0,
     get() {
       return this.value;
     },
     set(value: number) {
       this.value = value;
     },
+    value: 0,
   };
 }
 const keyboardGeometry = { height: keyboardSharedValue(), progress: keyboardSharedValue() };

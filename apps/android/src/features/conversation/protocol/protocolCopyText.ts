@@ -15,24 +15,24 @@ export function protocolCopyText(block: RenderBlock): string {
     return block.body ?? "";
   }
   if (block.kind === "userMessage") {
-    const content = Array.isArray(block.raw.content) ? block.raw.content : [];
+    const content = Array.isArray(block.raw["content"]) ? block.raw["content"] : [];
     return content
       .map((part) => {
         if (!isProtocolRecord(part)) {
           return "";
         }
         const value = part;
-        if (typeof value.text === "string") {
-          return value.text;
+        if (typeof value["text"] === "string") {
+          return value["text"];
         }
-        if (typeof value.path === "string") {
-          return value.path;
+        if (typeof value["path"] === "string") {
+          return value["path"];
         }
-        if (typeof value.url === "string") {
-          return value.url;
+        if (typeof value["url"] === "string") {
+          return value["url"];
         }
-        if (typeof value.name === "string") {
-          return value.name;
+        if (typeof value["name"] === "string") {
+          return value["name"];
         }
         return JSON.stringify(value);
       })

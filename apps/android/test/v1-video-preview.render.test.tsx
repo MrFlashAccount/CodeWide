@@ -15,12 +15,11 @@ import { ThreadCodeDocumentContext } from "../src/rendering/ThreadCodeDocumentCo
 import { DownloadManagerProvider } from "../src/data/DownloadManagerProvider";
 import type { DownloadManager } from "../src/data/downloadManager";
 import { createTestDownloadManager } from "./downloads.fixture";
-import { spacing, touchTarget } from "../src/theme";
+import { spacing, touchTarget, radii } from "../src/theme";
 import { ActionMenu } from "../src/ui/ActionMenu";
 import { AppDialogProvider } from "../src/ui/AppDialog.tsx";
 import { AppFullscreenOverlayProvider } from "../src/ui/AppFullscreenOverlay";
 import { AppNoticeProvider } from "../src/ui/AppNotice";
-import { radii } from "../src/theme";
 import { urlTransport } from "../src/native/urlTransport";
 
 jest.mock("../src/rendering/nativeVideoPosterHost", () => ({
@@ -40,8 +39,6 @@ jest.mock("expo-video", () => {
   const React = jest.requireActual("react");
   const { View } = jest.requireActual("react-native");
   return {
-    VideoView: (props: Record<string, unknown>) =>
-      React.createElement(View, { ...props, testID: "mock-video-view" }),
     useVideoPlayer: (_source: unknown, setup?: (player: Record<string, unknown>) => void) => {
       const player = {
         bufferedPosition: 0,
@@ -60,6 +57,8 @@ jest.mock("expo-video", () => {
       setup?.(player);
       return player;
     },
+    VideoView: (props: Record<string, unknown>) =>
+      React.createElement(View, { ...props, testID: "mock-video-view" }),
   };
 });
 
@@ -139,7 +138,7 @@ it("renders MP4 as an image-sized paused preview in the message", async () => {
   expect(view.getByTestId("message-video-preview")).toHaveStyle({ height: 180, width: 320 });
   expect(view.getByTestId("message-video-gallery")).toBeTruthy();
   const frame = await view.findByTestId("native-video-frame");
-  expect(frame.props.sourceUri).toBe("file:///comparison.mp4");
+  expect(frame.props["sourceUri"]).toBe("file:///comparison.mp4");
   expect(view.queryByTestId("mock-video-view")).toBeNull();
   fireEvent.press(preview);
   await waitFor(() => {
@@ -161,7 +160,7 @@ it("uses the player for streams and falls back when a cached frame cannot be dec
   fireEvent(view.getByTestId("native-video-frame"), "posterError");
   expect(view.getByText("Playable preview")).toBeVisible();
   view.rerender(inline("file:///another-video"));
-  expect(view.getByTestId("native-video-frame").props.sourceUri).toBe("file:///another-video");
+  expect(view.getByTestId("native-video-frame").props["sourceUri"]).toBe("file:///another-video");
   expect(view.queryByText("Playable preview")).toBeNull();
 });
 
@@ -262,14 +261,14 @@ it("hides the video chrome on a tap without taking the touch from the player", a
 
   fireEvent(viewport, "touchStart", touch(0, 100));
   fireEvent(viewport, "touchEnd", touch(120, 102));
-  expect(controls().props.pointerEvents).toBe("none");
+  expect(controls().props["pointerEvents"]).toBe("none");
   // A drag (scrubbing the native seek bar) is not a tap.
   fireEvent(viewport, "touchStart", touch(200, 100));
   fireEvent(viewport, "touchEnd", touch(320, 220));
-  expect(controls().props.pointerEvents).toBe("none");
+  expect(controls().props["pointerEvents"]).toBe("none");
   fireEvent(viewport, "touchStart", touch(400, 100));
   fireEvent(viewport, "touchEnd", touch(450, 100));
-  expect(controls().props.pointerEvents).toBe("box-none");
+  expect(controls().props["pointerEvents"]).toBe("box-none");
 });
 
 it("downloads a host video once and offers to open the verified file on a second tap", async () => {
@@ -303,13 +302,13 @@ it("downloads a host video once and offers to open the verified file on a second
   const menus = view.UNSAFE_getAllByType(ActionMenu);
   expect(menus).toHaveLength(1);
   const menu = menus[0];
-  expect(menu?.props.accessibilityLabel).toBe("Video actions");
-  expect(menu?.props.actions.map((action: { label: string }) => action.label)).toEqual([
+  expect(menu?.props["accessibilityLabel"]).toBe("Video actions");
+  expect(menu?.props["actions"].map((action: { label: string }) => action.label)).toEqual([
     "Download",
   ]);
 
   await act(async () => {
-    menu?.props.onSelect("download");
+    menu?.props["onSelect"]("download");
   });
 
   await waitFor(() => {
@@ -323,7 +322,7 @@ it("downloads a host video once and offers to open the verified file on a second
   expect(pickDirectory).toHaveBeenCalledTimes(1);
   expect(view.getByText("File saved")).toBeTruthy();
   await act(async () => {
-    menu?.props.onSelect("download");
+    menu?.props["onSelect"]("download");
   });
   expect(await view.findByText("Already downloaded")).toBeTruthy();
   const notice = view.getByRole("alert", { name: "Already downloaded" });

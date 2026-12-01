@@ -8,7 +8,7 @@ import { ChecksSheet } from "../src/features/pullRequestDetail/overview/ChecksSh
 
 // The platform sheet window cannot mount in Node. LegendList's native viewport double keeps the real lifecycle hooks.
 jest.mock("../src/ui/AppSheet", () => {
-  const { View, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { ScrollView, View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     AppSheet: ({ children }: { readonly children: ReactNode }) => <View>{children}</View>,
     AppSheetScrollView: ScrollView,
@@ -48,7 +48,7 @@ function action(
 ): ActionDescriptor {
   return {
     actionId: `${kind}-${checkId ?? "all"}`,
-    anchor: checkId === null ? { kind: "checksSection" } : { kind: "checks", checkId },
+    anchor: checkId === null ? { kind: "checksSection" } : { checkId, kind: "checks" },
     availability: { state: "enabled" },
     confirm: "none",
     group: "checks",
@@ -66,17 +66,17 @@ const address = action("fixCi", "Address all checks", null);
 const restart = action("restartCheck", "Restart job", "lint");
 const remove: ActionDescriptor = {
   ...action("setCheckRequired", "Remove merge requirement", "lint"),
-  input: { type: "text", label: "Reason", placeholder: null },
+  input: { label: "Reason", placeholder: null, type: "text" },
   toggle: { on: true },
 };
 const forbidden: ActionDescriptor = {
   ...action("setCheckRequired", "Remove merge requirement", "pack"),
-  availability: { state: "disabled", reason: "Project policy" },
+  availability: { reason: "Project policy", state: "disabled" },
   toggle: { on: true },
 };
 const disabledRestart: ActionDescriptor = {
   ...action("restartCheck", "Restart job", "build"),
-  availability: { state: "disabled", reason: "Already running" },
+  availability: { reason: "Already running", state: "disabled" },
 };
 const actions = [
   restart,
@@ -105,7 +105,7 @@ function props(
 it("keeps required jobs ordered and immediately visible, and can search the collapsed jobs without changing the saved disclosure", () => {
   render(<ChecksSheet {...props()} />);
   const rows = () =>
-    screen.getAllByTestId(/^pull-request-checks-job-/u).map((row) => row.props.testID);
+    screen.getAllByTestId(/^pull-request-checks-job-/u).map((row) => row.props["testID"]);
   expect(rows()).toEqual(
     ["build", "lint", "pack", "legacy"].map((id) => `pull-request-checks-job-${id}`),
   );
@@ -151,8 +151,8 @@ it("uses the permission, reason input and refreshed state from the catalog; an a
   view.rerender(
     <ChecksSheet
       {...state}
-      checks={checks.map((item) => (item.checkId === "lint" ? { ...item, required: false } : item))}
       actionsFor={() => []}
+      checks={checks.map((item) => (item.checkId === "lint" ? { ...item, required: false } : item))}
     />,
   );
   expect(screen.queryByTestId("pull-request-checks-job-lint")).toBeNull();

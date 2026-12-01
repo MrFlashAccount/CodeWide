@@ -43,7 +43,11 @@ describe("pending host update requests", () => {
     const read = startStaleRead(harness);
 
     const applying = harness.resource.apply("server", TARGET_FINGERPRINT);
-    expect(harness.view("server")).toMatchObject({ canApply: false, pending: "apply", phase: null });
+    expect(harness.view("server")).toMatchObject({
+      canApply: false,
+      pending: "apply",
+      phase: null,
+    });
 
     read.resolve(status("macos-universal"));
     await applying;
@@ -86,11 +90,15 @@ describe("pending host update requests", () => {
   });
 
   it("keeps a pending apply when status still shows the previous outcome", () => {
-    const pending = { idempotencyKey: "key", operationId: null, targetFingerprint: TARGET_FINGERPRINT };
+    const pending = {
+      idempotencyKey: "key",
+      operationId: null,
+      targetFingerprint: TARGET_FINGERPRINT,
+    };
     const previous = operation(operationId("previous"), "failed", "download_failed", "Interrupted");
-    expect(intentAfterStatus(pending, { ...status("macos-universal"), activeOperation: previous })).toBe(
-      pending,
-    );
+    expect(
+      intentAfterStatus(pending, { ...status("macos-universal"), activeOperation: previous }),
+    ).toBe(pending);
   });
 });
 
@@ -100,11 +108,17 @@ describe("transient failures while the server restarts", () => {
     const harness = await observedHarness();
     const id = operationId("restart");
     harness.transport.apply.mockResolvedValue({ operationId: id, phase: "accepted" });
-    const restarting = { ...operation(id, "installing"), progress: { stage: "restarting" } as const };
+    const restarting = {
+      ...operation(id, "installing"),
+      progress: { stage: "restarting" } as const,
+    };
     harness.operations.set("server", restarting);
     await harness.resource.apply("server", TARGET_FINGERPRINT);
     await vi.advanceTimersByTimeAsync(1);
-    expect(harness.view("server")).toMatchObject({ phase: "installing", progress: restarting.progress });
+    expect(harness.view("server")).toMatchObject({
+      phase: "installing",
+      progress: restarting.progress,
+    });
 
     const failures = [
       new HostUpdateHttpError(503, "starting", "Companion is starting"),
@@ -166,7 +180,9 @@ describe("transient failures while the server restarts", () => {
   it("shows the failure once the server stays unreachable past the grace period", async () => {
     vi.useFakeTimers();
     const harness = await observedHarness();
-    harness.transport.readStatus.mockRejectedValue(new HostUpdateUnreachableError("Secure tunnel failed"));
+    harness.transport.readStatus.mockRejectedValue(
+      new HostUpdateUnreachableError("Secure tunnel failed"),
+    );
     harness.advance(30_000);
     harness.resource.observe("server", true);
     await settle();

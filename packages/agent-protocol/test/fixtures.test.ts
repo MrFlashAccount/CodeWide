@@ -13,8 +13,8 @@ import {
 } from "../src/v1/index";
 
 interface FixtureEntry {
-  readonly respondsTo: OperationName | ProviderRequestName | null;
   readonly message: unknown;
+  readonly respondsTo: OperationName | ProviderRequestName | null;
 }
 
 interface FixtureFile {
@@ -62,7 +62,9 @@ describe("codewide-agent v1 fixtures", () => {
     const methods = new Set<string>();
     const events = new Set<string>();
     for (const message of messages) {
-      if (typeof message !== "object" || message === null) continue;
+      if (typeof message !== "object" || message === null) {
+        continue;
+      }
       const method = (message as { readonly method?: unknown }).method;
       if (method === "event") {
         const type = (message as { readonly params: { readonly type: string } }).params.type;
@@ -71,8 +73,12 @@ describe("codewide-agent v1 fixtures", () => {
         methods.add(method);
       }
     }
-    for (const operation of OPERATION_NAMES) expect(methods).toContain(operation);
-    for (const request of PROVIDER_REQUEST_NAMES) expect(methods).toContain(request);
+    for (const operation of OPERATION_NAMES) {
+      expect(methods).toContain(operation);
+    }
+    for (const request of PROVIDER_REQUEST_NAMES) {
+      expect(methods).toContain(request);
+    }
     expect([...events].sort()).toEqual(
       [
         "capability.event",
@@ -96,7 +102,7 @@ describe("shape checks reject drift", () => {
   it("reports an undeclared field, a missing field and an unknown variant", () => {
     const base = {
       method: "event",
-      params: { type: "diff.updated", appThreadId: "t", turnId: "u", diff: "" },
+      params: { appThreadId: "t", diff: "", turnId: "u", type: "diff.updated" },
     };
     expect(checkMessage(base)).toEqual([]);
     expect(checkMessage({ ...base, params: { ...base.params, extra: 1 } })).toEqual([
@@ -105,7 +111,7 @@ describe("shape checks reject drift", () => {
     expect(
       checkMessage({
         method: "event",
-        params: { type: "diff.updated", appThreadId: "t", turnId: "u" },
+        params: { appThreadId: "t", turnId: "u", type: "diff.updated" },
       }),
     ).toEqual(["$.params.diff: missing"]);
     expect(checkMessage({ method: "event", params: { type: "turn.paused" } })).toEqual([
@@ -117,22 +123,22 @@ describe("shape checks reject drift", () => {
     const report = (kind: string, agentThreadId: string | null): unknown => ({
       method: "event",
       params: {
-        type: "item.completed",
         appThreadId: "t",
-        turnId: "u",
         item: {
-          type: "taskNotification",
-          itemId: "u:notification:0",
-          delivery: "wake",
-          kind,
-          taskId: "b1",
-          name: "npm test",
           agentThreadId,
-          status: "completed",
+          delivery: "wake",
           durationMs: null,
-          toolUses: null,
+          itemId: "u:notification:0",
+          kind,
+          name: "npm test",
           result: null,
+          status: "completed",
+          taskId: "b1",
+          toolUses: null,
+          type: "taskNotification",
         },
+        turnId: "u",
+        type: "item.completed",
       },
     });
     expect(checkMessage(report("agent", "t:agent:a1"))).toEqual([]);
@@ -159,7 +165,7 @@ describe("client tools", () => {
     method: "turn.start",
     params: { appThreadId: "t", clientMessageId: null, input: [] },
   };
-  const spec = { name: "codewide_list_agents", description: "Lists agents", inputSchema: {} };
+  const spec = { description: "Lists agents", inputSchema: {}, name: "codewide_list_agents" };
 
   it("keeps clientTools optional on turn.start and checks each spec", () => {
     expect(checkMessage(turnStart)).toEqual([]);
@@ -169,7 +175,7 @@ describe("client tools", () => {
     expect(
       checkMessage({
         ...turnStart,
-        params: { ...turnStart.params, clientTools: [{ name: "x", inputSchema: {} }] },
+        params: { ...turnStart.params, clientTools: [{ inputSchema: {}, name: "x" }] },
       }),
     ).toEqual(["$.params.clientTools[0].description: missing"]);
   });
@@ -178,15 +184,15 @@ describe("client tools", () => {
     const call = {
       id: "claude-host:1",
       method: "tool.call",
-      params: { appThreadId: "t", turnId: "u", callId: "c", tool: "codewide_list_agents" },
+      params: { appThreadId: "t", callId: "c", tool: "codewide_list_agents", turnId: "u" },
     };
     expect(checkMessage(call)).toEqual(["$.params.arguments: missing"]);
     expect(
-      checkMessage({ id: "claude-host:1", result: { success: true, content: [] } }, "tool.call"),
+      checkMessage({ id: "claude-host:1", result: { content: [], success: true } }, "tool.call"),
     ).toEqual([]);
     expect(
       checkMessage(
-        { id: "claude-host:1", result: { success: true, content: [{ type: "image", url: "u" }] } },
+        { id: "claude-host:1", result: { content: [{ type: "image", url: "u" }], success: true } },
         "tool.call",
       ),
     ).toEqual(["$.result.content[0].type: unknown variant image"]);
@@ -224,10 +230,10 @@ describe("additive capability names", () => {
       checkMessage(initializeResult({ ...original, "orchestration.tools": "yes" }), "initialize"),
     ).toEqual(["$.result.capabilities.orchestration.tools: expected boolean"]);
     const extension = {
+      capabilities: original as CapabilitySet, // WHY: built from the exhaustive name list above.
+      primary: false,
       provider: "claude",
       providerName: "Claude",
-      primary: false,
-      capabilities: original as CapabilitySet, // WHY: built from the exhaustive name list above.
     };
     expect(supportsCapability(extension, "threads.crossProviderFork")).toBe(false);
   });
@@ -237,25 +243,25 @@ describe("background task output", () => {
   const command = (extra: Record<string, unknown>): unknown => ({
     method: "event",
     params: {
-      type: "item.completed",
       appThreadId: "t",
-      turnId: "u",
       item: {
-        type: "command",
-        itemId: "c",
         command: "npm test",
         cwd: "/w",
-        status: "completed",
-        output: null,
-        exitCode: 0,
         durationMs: null,
+        exitCode: 0,
+        itemId: "c",
+        output: null,
+        status: "completed",
+        type: "command",
         ...extra,
       },
+      turnId: "u",
+      type: "item.completed",
     },
   });
   const page = (status: string): unknown => ({
     id: 1,
-    result: { taskId: "b1", command: null, status, text: "", nextOffset: null, sizeBytes: 0 },
+    result: { command: null, nextOffset: null, sizeBytes: 0, status, taskId: "b1", text: "" },
   });
 
   it("keeps the background marker optional on a command item", () => {
@@ -309,7 +315,7 @@ describe("background task output", () => {
     ]);
     expect(
       checkMessage(
-        { id: 1, result: { taskId: "b1", status: "running", text: "" } },
+        { id: 1, result: { status: "running", taskId: "b1", text: "" } },
         "thread.backgroundTask.read",
       ),
     ).toEqual([
@@ -322,12 +328,12 @@ describe("background task output", () => {
         {
           id: 1,
           result: {
-            taskId: "b1",
             command: 7,
-            status: "running",
-            text: "",
             nextOffset: null,
             sizeBytes: 0,
+            status: "running",
+            taskId: "b1",
+            text: "",
           },
         },
         "thread.backgroundTask.read",
@@ -337,13 +343,13 @@ describe("background task output", () => {
 
   it("is an additive capability that older declarations omit", () => {
     const extension = {
-      provider: "claude",
-      providerName: "Claude",
-      primary: false,
       capabilities: {
         ...Object.fromEntries(BOOLEAN_CAPABILITIES.map((name) => [name, false])),
         "turns.startWhileActive": "busy",
       } as CapabilitySet, // WHY: built from the exhaustive name list above.
+      primary: false,
+      provider: "claude",
+      providerName: "Claude",
     };
     expect(supportsCapability(extension, "threads.backgroundTaskOutput")).toBe(false);
     expect(supportsCapability(extension, "accounts.rateLimitResets")).toBe(false);
@@ -371,8 +377,8 @@ describe("background task output", () => {
 describe("capability reader", () => {
   const capabilities = {
     ...Object.fromEntries(BOOLEAN_CAPABILITIES.map((name) => [name, false])),
-    "turns.steer": true,
     "turns.startWhileActive": "busy",
+    "turns.steer": true,
   } as CapabilitySet; // WHY: built from the exhaustive name list above.
 
   it("treats a missing extension as a legacy companion with every capability", () => {
@@ -381,7 +387,7 @@ describe("capability reader", () => {
   });
 
   it("reads declared values", () => {
-    const extension = { provider: "claude", providerName: "Claude", primary: false, capabilities };
+    const extension = { capabilities, primary: false, provider: "claude", providerName: "Claude" };
     expect(supportsCapability(extension, "turns.steer")).toBe(true);
     expect(supportsCapability(extension, "review")).toBe(false);
     expect(supportsCapability(extension, "turns.startWhileActive")).toBe(true);

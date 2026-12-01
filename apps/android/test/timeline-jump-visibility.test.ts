@@ -8,7 +8,7 @@ describe("jump-to-latest visibility", () => {
   it.each([0, 8, 11.9, 12])("stays hidden within the 12 dp edge zone (%s)", (distance) => {
     const visibility = new TimelineJumpVisibility();
     visibility.update(distance, true);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(1000);
     expect(visibility.visible$.get()).toBe(false);
   });
 
@@ -42,7 +42,7 @@ describe("jump-to-latest visibility", () => {
     expect(visibility.visible$.get()).toBe(true);
     visibility.update(12, true);
     expect(visibility.visible$.get()).toBe(false);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(1000);
     expect(visibility.visible$.get()).toBe(false);
   });
 
@@ -60,7 +60,7 @@ describe("jump-to-latest visibility", () => {
     visibility.update(100, true);
     vi.advanceTimersByTime(100);
     visibility.reset();
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(1000);
     expect(visibility.visible$.get()).toBe(false);
   });
 });

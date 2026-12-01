@@ -15,11 +15,11 @@ export function blockActivitySummary(
 ): ActivitySummary | null {
   const first = blocks[0]?.raw;
   const last = blocks.at(-1)?.raw;
-  const projected = activityRange(metrics, first?.id, last?.id);
+  const projected = activityRange(metrics, first?.["id"], last?.["id"]);
   if (projected !== null || first === undefined) {
     return projected;
   }
-  return projectedItemActivityRange(first, last?.id);
+  return projectedItemActivityRange(first, last?.["id"]);
 }
 
 /** Uses endpoints only; indexes never become locally computed display counters. */

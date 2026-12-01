@@ -22,7 +22,7 @@ jest.mock("react-native-enriched-markdown", () => {
     ) {
       React.useImperativeHandle(ref, () => ({
         focus: jest.fn(),
-        getMarkdown: async () => Promise.resolve(""),
+        getMarkdown: async () => "",
         setSelection: jest.fn(),
         setValue: jest.fn(),
       }));
@@ -33,7 +33,7 @@ jest.mock("react-native-enriched-markdown", () => {
 
 // Compose owns the modal window on Android. Keep its children interactive in the native renderer.
 jest.mock("../src/ui/AppSheet", () => {
-  const { View, ScrollView } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { ScrollView, View } = jest.requireActual<typeof import("react-native")>("react-native");
   return { AppSheet: View, AppSheetScrollView: ScrollView };
 });
 
@@ -103,10 +103,12 @@ async function renderWorkspace(
           },
         ]}
         cwd="/repo"
-        getTransferAccess={async () => Promise.reject(new Error("not part of this test"))}
+        getTransferAccess={async () => {
+          throw new Error("not part of this test");
+        }}
         onAttach={async (comments) => {
           attached.push(comments);
-          return Promise.resolve(false);
+          return false;
         }}
         onClose={() => undefined}
         sourceOverrides={{ [PATH]: "const a = 1;\nconst b = 2;\n" }}
@@ -154,17 +156,19 @@ it("the native file controls stay usable across a delayed file and a compact pic
   });
   const view = await renderWorkspace([], {
     changes: [PATH, second].map((path) => ({
-      path,
       additions: 1,
       availability: "available",
       deletions: 0,
       itemId: path,
       kind: "update",
+      path,
       turnId: "turn",
     })),
     onLoadDiff: async (path) => {
-      if (path === second) await pending;
-      return { path, patches: [], source: "const value = 1;", truncated: false, totalBytes: 0 };
+      if (path === second) {
+        await pending;
+      }
+      return { patches: [], path, source: "const value = 1;", totalBytes: 0, truncated: false };
     },
   });
   function layout(width: number) {
@@ -196,8 +200,8 @@ it("the native file controls stay usable across a delayed file and a compact pic
 
 it("reveals a source link once and opens the composer only when a line is tapped", async () => {
   webViewPostedMessages.length = 0;
-  const view = await renderWorkspace([], { initialPath: PATH, initialLine: 2, initialColumn: 4 });
-  const location = { path: PATH, line: 2, column: 4, side: "new", coordinate: "file" };
+  const view = await renderWorkspace([], { initialColumn: 4, initialLine: 2, initialPath: PATH });
+  const location = { column: 4, coordinate: "file", line: 2, path: PATH, side: "new" };
   expect(revealedLocations()).toEqual([location]);
   expect(view.queryByTestId("review-line-composer")).toBeNull();
 
@@ -223,8 +227,8 @@ it("adds a current-thread line comment for the agent from the docked composer wi
   expect(within(composer).getByTestId("review-comment-send")).toBeDisabled();
   const editor = within(composer).getByTestId("native-editor");
   act(() => {
-    editor.props.onChangeText("Split this constant");
-    editor.props.onChangeMarkdown("Split this constant");
+    editor.props["onChangeText"]("Split this constant");
+    editor.props["onChangeMarkdown"]("Split this constant");
   });
   const send = within(composer).getByTestId("review-comment-send");
   expect(send).toHaveAccessibleName("Add comment");
@@ -282,8 +286,8 @@ it("expands into a document: quoted line, top editor and a labelled submit bar",
   expect(submit).toBeDisabled();
 
   act(() => {
-    editor.props.onChangeText("Split this constant");
-    editor.props.onChangeMarkdown("Split this constant");
+    editor.props["onChangeText"]("Split this constant");
+    editor.props["onChangeMarkdown"]("Split this constant");
   });
   expect(within(actions).getByTestId("review-comment-send")).toBeEnabled();
 
@@ -316,17 +320,17 @@ it("edits a saved note from Review and attaches exactly the edited note", async 
   const type = (body: string) => {
     const editor = within(view.getByTestId("review-line-composer")).getByTestId("native-editor");
     act(() => {
-      editor.props.onChangeText(body);
-      editor.props.onChangeMarkdown(body);
+      editor.props["onChangeText"](body);
+      editor.props["onChangeMarkdown"](body);
     });
   };
-  await tapLine({ coordinate: "file", path: PATH, line: 1, side: "old" });
+  await tapLine({ coordinate: "file", line: 1, path: PATH, side: "old" });
   type("Original");
   fireEvent.press(view.getByLabelText("Add comment"));
   fireEvent.press(view.getByLabelText("Review comments"));
   fireEvent.press(view.getByLabelText("Edit comment on " + PATH + " line 1"));
   expect(revealedLocations()).toEqual([
-    expect.objectContaining({ path: PATH, line: 1, side: "old" }),
+    expect.objectContaining({ line: 1, path: PATH, side: "old" }),
   ]);
   type("Edited");
   fireEvent.press(view.getByLabelText("Save comment"));
@@ -348,8 +352,8 @@ it("cancels an edit without changing the saved note and deletes it from Review",
   const type = (body: string) => {
     const editor = view.getByTestId("native-editor");
     act(() => {
-      editor.props.onChangeText(body);
-      editor.props.onChangeMarkdown(body);
+      editor.props["onChangeText"](body);
+      editor.props["onChangeMarkdown"](body);
     });
   };
   type("Keep the original");

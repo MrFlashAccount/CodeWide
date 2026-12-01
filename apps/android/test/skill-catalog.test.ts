@@ -5,12 +5,12 @@ import { turnControlsCacheNeedsRepair } from "../src/data/turn-controls-loader";
 import { skillPickerRows } from "../src/ui/skill-picker-model";
 
 const rawSkill = (name: string, path: string, enabled = true, scope = "user") => ({
+  description: "Long instructions",
+  enabled,
+  interface: { displayName: name, shortDescription: "Brief purpose" },
   name,
   path,
-  enabled,
   scope,
-  description: "Long instructions",
-  interface: { displayName: name, shortDescription: "Brief purpose" },
 });
 const skillResponse = {
   data: [
@@ -24,6 +24,7 @@ const skillResponse = {
   ],
 };
 const installed = {
+  marketplaceLoadErrors: [],
   marketplaces: [
     {
       name: "market",
@@ -31,20 +32,19 @@ const installed = {
       plugins: [
         {
           id: "one",
-          name: "one",
           installed: true,
           interface: { displayName: "First plugin", logoDark: "/icons/one.svg" },
+          name: "one",
         },
         {
           id: "two",
-          name: "two",
           installed: true,
           interface: { displayName: "Second plugin", logoUrl: "https://example.com/two.png" },
+          name: "two",
         },
       ],
     },
   ],
-  marketplaceLoadErrors: [],
 };
 
 afterEach(() => vi.useRealTimers());
@@ -52,24 +52,24 @@ afterEach(() => vi.useRealTimers());
 describe("skill catalog plugin attribution", () => {
   it("uses exact plugin skill paths, not equal names, and preserves canonical invocation", async () => {
     const skills = await loadSkillCatalog({
-      skills: async () => skillResponse,
       installedPlugins: async () => installed,
       plugin: async ({ pluginName }) => ({
         plugin: { skills: [{ path: `/${pluginName}/SKILL.md` }] },
       }),
+      skills: async () => skillResponse,
     });
     expect(skills[0]?.catalog).toMatchObject({
       description: "Brief purpose",
-      source: "user",
       pluginLink: {
+        plugin: { icon: { kind: "path", path: "/icons/one.svg" }, label: "First plugin" },
         status: "resolved",
-        plugin: { label: "First plugin", icon: { kind: "path", path: "/icons/one.svg" } },
       },
+      source: "user",
     });
     expect(skills[1]?.catalog?.pluginLink).toMatchObject({
       plugin: {
-        label: "Second plugin",
         icon: { kind: "remote", url: "https://example.com/two.png" },
+        label: "Second plugin",
       },
     });
     expect(skills[0]?.name).toBe("same");
@@ -83,11 +83,11 @@ describe("skill catalog plugin attribution", () => {
 
   it("retains usable skills when optional plugin methods are unavailable", async () => {
     const skills = await loadSkillCatalog({
-      skills: async () => skillResponse,
       installedPlugins: async () => {
         throw new Error("Method not found");
       },
       plugin: async () => null,
+      skills: async () => skillResponse,
     });
     expect(skills).toHaveLength(3);
     expect(skills[0]?.catalog?.pluginLink).toEqual({ status: "unavailable" });
@@ -102,12 +102,12 @@ describe("skill catalog plugin attribution", () => {
     const plugin = vi.fn(async () => ({ plugin: { skills: [] } }));
     const result = loadSkillCatalog(
       {
-        skills: async () => skillResponse,
         installedPlugins: () =>
           new Promise((resolve) => {
             finishInstalled = resolve;
           }),
         plugin,
+        skills: async () => skillResponse,
       },
       100,
     );
@@ -120,21 +120,23 @@ describe("skill catalog plugin attribution", () => {
 
   it("keeps ambiguous membership unresolved rather than depending on request completion order", async () => {
     const skills = await loadSkillCatalog({
-      skills: async () => skillResponse,
       installedPlugins: async () => installed,
       plugin: async () => ({ plugin: { skills: [{ path: "/one/SKILL.md" }] } }),
+      skills: async () => skillResponse,
     });
     expect(skills[0]?.catalog?.pluginLink).toEqual({ status: "unavailable" });
   });
 
   it("does not pretend unmatched skills are standalone after partial plugin failures", async () => {
     const skills = await loadSkillCatalog({
-      skills: async () => skillResponse,
       installedPlugins: async () => installed,
       plugin: async ({ pluginName }) => {
-        if (pluginName === "two") throw new Error("Unavailable");
+        if (pluginName === "two") {
+          throw new Error("Unavailable");
+        }
         return { plugin: { skills: [{ path: "/one/SKILL.md" }] } };
       },
+      skills: async () => skillResponse,
     });
     expect(skills[0]?.catalog?.pluginLink.status).toBe("resolved");
     expect(skills[1]?.catalog?.pluginLink.status).toBe("unavailable");
@@ -149,21 +151,21 @@ describe("skill catalog plugin attribution", () => {
         {
           skills: [
             {
-              name: "raw-name",
-              path: "/raw",
               description: "Fallback",
               enabled: true,
-              scope: "future",
               interface: { displayName: " ", shortDescription: "" },
+              name: "raw-name",
+              path: "/raw",
+              scope: "future",
             },
           ],
         },
       ],
     });
     expect(skills[0]?.catalog).toMatchObject({
-      title: "raw-name",
       description: "Fallback",
       source: null,
+      title: "raw-name",
     });
     expect(
       parseInstalledSkillPlugins({
@@ -172,7 +174,7 @@ describe("skill catalog plugin attribution", () => {
             name: "m",
             path: null,
             plugins: [
-              { installed: true, name: "p", id: "p", interface: { logoUrl: "javascript:bad" } },
+              { id: "p", installed: true, interface: { logoUrl: "javascript:bad" }, name: "p" },
             ],
           },
         ],
@@ -182,12 +184,12 @@ describe("skill catalog plugin attribution", () => {
 
   it("refreshes legacy metadata caches without deleting the stored skills", () => {
     const value = {
+      defaults: { effort: null, model: null, permissions: null },
       models: [],
-      skills: [{ name: "old", path: "/old", description: "Old", enabled: true }],
       permissions: [],
-      defaults: { model: null, effort: null, permissions: null },
+      skills: [{ description: "Old", enabled: true, name: "old", path: "/old" }],
     };
-    expect(turnControlsCacheNeedsRepair({ status: "ready", value, error: null })).toBe(true);
+    expect(turnControlsCacheNeedsRepair({ error: null, status: "ready", value })).toBe(true);
     expect(skillPickerRows(value.skills, "old", "all")).toHaveLength(2);
   });
 });
@@ -221,12 +223,12 @@ describe("skills picker grouping and filters", () => {
     });
     const rows = skillPickerRows(skills, "canonical preview", "repo");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ kind: "header", title: "Other skills", count: 1 });
+    expect(rows[0]).toMatchObject({ count: 1, kind: "header", title: "Other skills" });
     expect(rows[1]).toMatchObject({
-      kind: "skill",
-      title: "Friendly title",
       first: true,
+      kind: "skill",
       last: true,
+      title: "Friendly title",
     });
     expect(skillPickerRows(skills, "canonical", "user")).toEqual([]);
   });
@@ -252,7 +254,6 @@ it("limits concurrent plugin detail requests without dropping any installed plug
   let peak = 0;
   let reads = 0;
   const result = await loadSkillCatalog({
-    skills: async () => skillResponse,
     installedPlugins: async () => ({
       marketplaces: [
         {
@@ -260,8 +261,8 @@ it("limits concurrent plugin detail requests without dropping any installed plug
           path: null,
           plugins: Array.from({ length: 20 }, (_, index) => ({
             id: String(index),
-            name: `Plugin ${index}`,
             installed: true,
+            name: `Plugin ${index}`,
           })),
         },
       ],
@@ -274,8 +275,9 @@ it("limits concurrent plugin detail requests without dropping any installed plug
       inFlight -= 1;
       return { plugin: { skills: [] } };
     },
+    skills: async () => skillResponse,
   });
   expect(peak).toBeLessThanOrEqual(4);
   expect(reads).toBe(20);
-  expect(result[0]?.catalog?.pluginLink).toEqual({ status: "resolved", plugin: null });
+  expect(result[0]?.catalog?.pluginLink).toEqual({ plugin: null, status: "resolved" });
 });

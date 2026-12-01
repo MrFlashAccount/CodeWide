@@ -23,9 +23,9 @@ const TARGET = globalSupervisorQualifiedChatRef("target-server", "target-thread"
 function connection(id: string): StoredConnection {
   return {
     displayName: id,
-    iconId: "desktop",
     enabled: true,
     endpoint: `https://${id}.example`,
+    iconId: "desktop",
     id,
     lastError: null,
     lastErrorAt: null,
@@ -85,9 +85,9 @@ function capabilities({
       readAttachmentText,
       readWorkCatalog,
       respond: vi.fn(),
+      respondToPendingRequest,
       rpcAfterAttach,
       sendSystemText,
-      respondToPendingRequest,
       targetPolicy,
     }),
   };
@@ -1084,7 +1084,9 @@ describe("GlobalSupervisorToolCapabilities", () => {
         target: TARGET,
       }),
     ).rejects.toThrow("not a valid tool target");
-    expect(() => hidden.value.assertLiveTarget(TARGET)).toThrow("not a valid tool target");
+    expect(() => {
+      hidden.value.assertLiveTarget(TARGET);
+    }).toThrow("not a valid tool target");
     await expect(
       hidden.value.sendText({
         commandId: "opaque-command",
@@ -1150,8 +1152,8 @@ describe("GlobalSupervisorToolCapabilities", () => {
       },
     });
     await Promise.all([
-      lower.attention.ingestEvents(TARGET.connectionId, [completed(3, "turn-2", 3_000)]),
-      lower.attention.ingestEvents(TARGET.connectionId, [completed(2, "turn-1", 2_000)]),
+      lower.attention.ingestEvents(TARGET.connectionId, [completed(3, "turn-2", 3000)]),
+      lower.attention.ingestEvents(TARGET.connectionId, [completed(2, "turn-1", 2000)]),
     ]);
     const appendText = vi.fn(async () => undefined);
     const admission = createGlobalSupervisorUnsolicitedAdmission();
@@ -1166,11 +1168,15 @@ describe("GlobalSupervisorToolCapabilities", () => {
 
     admission.setLifecycleIdle(false);
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(appendText).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(appendText).toHaveBeenCalledOnce();
+    });
     admission.setLifecycleIdle(false);
     admission.completeExchange();
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(appendText).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => {
+      expect(appendText).toHaveBeenCalledTimes(2);
+    });
     admission.setLifecycleIdle(false);
     admission.completeExchange();
     admission.setLifecycleIdle(true);

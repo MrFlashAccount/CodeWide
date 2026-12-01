@@ -49,32 +49,38 @@ type FileChangeItem = {
 
 function fileChangeItems(operation: ThreadProjectionPatchV1["operation"]): FileChangeItem[] {
   if (operation.kind === "fileChanges") {
-    return typeof operation.turnId === "string" &&
-      typeof operation.itemId === "string" &&
-      Array.isArray(operation.changes)
-      ? [{ changes: operation.changes, itemId: operation.itemId, turnId: operation.turnId }]
+    return typeof operation["turnId"] === "string" &&
+      typeof operation["itemId"] === "string" &&
+      Array.isArray(operation["changes"])
+      ? [
+          {
+            changes: operation["changes"],
+            itemId: operation["itemId"],
+            turnId: operation["turnId"],
+          },
+        ]
       : [];
   }
   if (operation.kind === "itemUpsert") {
-    return fileChangeItem(operation.turnId, operation.item);
+    return fileChangeItem(operation["turnId"], operation["item"]);
   }
   if (operation.kind !== "turnStarted" && operation.kind !== "turnCompleted") {
     return [];
   }
-  const turn = asRecord(operation.turn);
-  if (turn === null || typeof turn.id !== "string" || !Array.isArray(turn.items)) {
+  const turn = asRecord(operation["turn"]);
+  if (turn === null || typeof turn["id"] !== "string" || !Array.isArray(turn["items"])) {
     return [];
   }
-  return turn.items.flatMap((item) => fileChangeItem(turn.id, item));
+  return turn["items"].flatMap((item) => fileChangeItem(turn["id"], item));
 }
 
 function fileChangeItem(turnId: unknown, rawItem: unknown): FileChangeItem[] {
   const item = asRecord(rawItem);
   return typeof turnId === "string" &&
-    item?.type === "fileChange" &&
-    typeof item.id === "string" &&
-    Array.isArray(item.changes)
-    ? [{ changes: item.changes, itemId: item.id, turnId }]
+    item?.["type"] === "fileChange" &&
+    typeof item["id"] === "string" &&
+    Array.isArray(item["changes"])
+    ? [{ changes: item["changes"], itemId: item["id"], turnId }]
     : [];
 }
 
@@ -87,20 +93,20 @@ function projectFileChangeItem(
 ): ThreadChangeResource[] {
   const projected = rawChanges.flatMap((raw): ThreadChangeResource[] => {
     const change = asRecord(raw);
-    if (change === null || typeof change.path !== "string") {
+    if (change === null || typeof change["path"] !== "string") {
       return [];
     }
-    const rawKind = change.kind;
+    const rawKind = change["kind"];
     const kind = normalizeFileChangeKind(rawKind);
-    const movedPath = asRecord(rawKind)?.move_path;
+    const movedPath = asRecord(rawKind)?.["move_path"];
     const path = resolveRemotePath(
-      typeof movedPath === "string" && movedPath !== "" ? movedPath : change.path,
+      typeof movedPath === "string" && movedPath !== "" ? movedPath : change["path"],
       cwd,
     );
     if (path === null) {
       return [];
     }
-    const diff = typeof change.diff === "string" ? change.diff : "";
+    const diff = typeof change["diff"] === "string" ? change["diff"] : "";
     const stats = projectFileChange(diff, rawKind);
     return [
       {

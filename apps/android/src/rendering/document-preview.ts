@@ -1,4 +1,5 @@
 import {
+  fileExtension,
   fileMediaKind,
   isHtmlFile,
   isKnownCodeOrTextFile,
@@ -7,7 +8,14 @@ import {
 
 import type { GetTransferAccess, PrivateAssetSource } from "../data/private-transfer";
 
-export type DocumentPreviewKind = "markdown" | "text" | "html" | "image" | "perfetto" | "download";
+export type DocumentPreviewKind =
+  | "csv"
+  | "markdown"
+  | "text"
+  | "html"
+  | "image"
+  | "perfetto"
+  | "download";
 
 type DocumentPreviewRequestBase = {
   column?: number;
@@ -30,10 +38,7 @@ export function documentPreviewSurface(kind: DocumentPreviewKind): DocumentPrevi
   if (kind === "image") {
     return "image-viewer";
   }
-  if (kind === "perfetto" || kind === "html" || kind === "markdown" || kind === "text") {
-    return "fullscreen";
-  }
-  return "download";
+  return kind === "download" ? "download" : "fullscreen";
 }
 
 export type PreviewableDocumentTarget = {
@@ -109,6 +114,9 @@ export function previewableDocumentKind(name: string, path: string): DocumentPre
   ) {
     return "perfetto";
   }
+  if (candidates.some((candidate) => fileExtension(candidate) === "csv")) {
+    return "csv";
+  }
   if (candidates.some(isMarkdownFile)) {
     return "markdown";
   }
@@ -118,11 +126,12 @@ export function previewableDocumentKind(name: string, path: string): DocumentPre
   return null;
 }
 
-export function remoteFileKind(name: string, path: string): DocumentPreviewKind {
+export function remoteFileKind(name: string, path: string, line?: number): DocumentPreviewKind {
   const candidates = [name, path].map((candidate) => parseTextDocumentLocation(candidate).path);
   const document = previewableDocumentKind(candidates[0] ?? name, candidates[1] ?? path);
   if (document !== null) {
-    return document;
+    // Line references in CSV point into the source, including quoted multiline fields.
+    return document === "csv" && line !== undefined ? "text" : document;
   }
   if (candidates.some((candidate) => fileMediaKind(candidate) === "image")) {
     return "image";
@@ -213,7 +222,7 @@ export function resolvePreviewableDocumentLink(
     return null;
   }
   const name = remoteDocumentBasename(location.path);
-  const kind = remoteFileKind(name, location.path);
+  const kind = remoteFileKind(name, location.path, location.line);
   return {
     kind,
     name,

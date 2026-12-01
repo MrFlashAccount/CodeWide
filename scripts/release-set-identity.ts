@@ -11,7 +11,9 @@ export function releaseDate(value: string): string {
 
 export function isDatedReleaseTag(value: string): boolean {
   const match = /^release-(\d{4}-\d{2}-\d{2})\.([1-9][0-9]*)$/u.exec(value);
-  if (match === null) return false;
+  if (match === null) {
+    return false;
+  }
   releaseDate(match[1] ?? "");
   return Number.isSafeInteger(Number(match[2]));
 }
@@ -20,9 +22,12 @@ export function nextDatedReleaseTag(date: string, reservedTags: Iterable<string>
   const prefix = `release-${releaseDate(date)}.`;
   let sequence = 0;
   for (const tag of reservedTags) {
-    if (tag.startsWith(prefix) && isDatedReleaseTag(tag))
+    if (tag.startsWith(prefix) && isDatedReleaseTag(tag)) {
       sequence = Math.max(sequence, Number(tag.slice(prefix.length)));
+    }
   }
-  if (!Number.isSafeInteger(sequence + 1)) throw new Error("Release sequence exhausted");
+  if (!Number.isSafeInteger(sequence + 1)) {
+    throw new Error("Release sequence exhausted");
+  }
   return `${prefix}${sequence + 1}`;
 }

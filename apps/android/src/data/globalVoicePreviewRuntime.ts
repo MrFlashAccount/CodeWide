@@ -90,8 +90,8 @@ function validVoice(value: unknown): value is string {
 
 function assertVoiceAvailable(value: unknown, voice: GlobalVoiceName): void {
   const response = unknownRecord(value);
-  const voices = unknownRecord(response?.voices);
-  const supported = voices?.v1;
+  const voices = unknownRecord(response?.["voices"]);
+  const supported = voices?.["v1"];
   if (
     !Array.isArray(supported) ||
     supported.length === 0 ||
@@ -217,8 +217,8 @@ function acceptPreviewStarted(
 ): void {
   const valid =
     !options.state.realtimeStarted &&
-    params?.threadId === options.threadId &&
-    params.version === "v3";
+    params?.["threadId"] === options.threadId &&
+    params["version"] === "v3";
   if (!valid) {
     options.startup.reject(new Error("Global Voice preview startup is ambiguous"));
     return;
@@ -234,7 +234,11 @@ function acceptPreviewTranscript(
   options: PreviewEventOptions,
   params: Readonly<Record<string, unknown>>,
 ): void {
-  if (params.role !== "assistant" || typeof params.text !== "string" || params.text.length === 0) {
+  if (
+    params["role"] !== "assistant" ||
+    typeof params["text"] !== "string" ||
+    params["text"].length === 0
+  ) {
     return;
   }
   options.state.speechCompleted = true;
@@ -251,7 +255,7 @@ function acceptPreviewSdp(
   params: Readonly<Record<string, unknown>>,
   webRtc: GlobalSupervisorWebRtcSession,
 ): void {
-  const sdp = params.sdp;
+  const sdp = params["sdp"];
   if (
     !options.state.realtimeStarted ||
     options.state.realtimeSdpReceived ||
@@ -287,8 +291,8 @@ function acceptActivePreviewPayload(
       rejectPreview(
         options,
         new Error(
-          typeof params.message === "string"
-            ? params.message
+          typeof params["message"] === "string"
+            ? params["message"]
             : "Global Voice preview realtime session failed",
         ),
       );
@@ -308,8 +312,8 @@ function acceptPreviewPayload(
     return;
   }
   options.state.nextSequence += 1;
-  const method = event.payload.method;
-  const params = unknownRecord(event.payload.params);
+  const method = event.payload["method"];
+  const params = unknownRecord(event.payload["params"]);
   if (method === "thread/realtime/started") {
     acceptPreviewStarted(options, params);
     return;
@@ -322,7 +326,7 @@ function acceptPreviewStartedSessionPayload(
   method: unknown,
   params: Readonly<Record<string, unknown>> | null,
 ): void {
-  if (params?.threadId !== options.threadId) {
+  if (params?.["threadId"] !== options.threadId) {
     options.complete.reject(new Error("Global Voice preview payload is invalid"));
     return;
   }

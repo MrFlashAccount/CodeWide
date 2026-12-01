@@ -17,11 +17,11 @@ export function isShortUserMessage(text: string): boolean {
 
 /** Only verbatim Markdown text with no document or attachment action can own a native text surface. */
 export function plainBubbleText(block: RenderBlock): string | null {
-  const text = singleLineText(block.raw.content);
+  const text = singleLineText(block.raw["content"]);
   if (text === null || hasContentReferences(block)) {
     return null;
   }
-  if (hasProjectedAttachments(block.raw.codewideAttachments)) {
+  if (hasProjectedAttachments(block.raw["codewideAttachments"])) {
     return null;
   }
   return isVerbatimParagraph(text) ? text : null;
@@ -46,9 +46,9 @@ function singleLineText(content: unknown): string | null {
     return null;
   }
   const part: unknown = content[0];
-  if (!isProtocolRecord(part) || part.type !== "text" || typeof part.text !== "string") {
+  if (!isProtocolRecord(part) || part["type"] !== "text" || typeof part["text"] !== "string") {
     return null;
   }
-  const text = part.text;
+  const text = part["text"];
   return text.length <= USER_MESSAGE_COLLAPSED_CHARS && !text.includes("\n") ? text : null;
 }

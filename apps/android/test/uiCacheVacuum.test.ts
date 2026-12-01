@@ -115,7 +115,9 @@ describe("UI cache vacuum", () => {
     const connection = createRecoverableUiCacheConnection(harness.ports);
     const vacuum = createUiCacheVacuum(connection);
     const native = harness.connections[0];
-    if (native === undefined) throw new Error("missing connection");
+    if (native === undefined) {
+      throw new Error("missing connection");
+    }
     const releaseRead = native.holdNext("SELECT COUNT(*) AS n FROM drafts");
     const read = connection.execute("SELECT COUNT(*) AS n FROM drafts");
 
@@ -143,7 +145,9 @@ describe("UI cache vacuum", () => {
     const connection = createRecoverableUiCacheConnection(harness.ports);
     const vacuum = createUiCacheVacuum(connection);
     const native = harness.connections[0];
-    if (native === undefined) throw new Error("missing connection");
+    if (native === undefined) {
+      throw new Error("missing connection");
+    }
     const releaseRead = native.holdNext("SELECT COUNT(*) AS n FROM drafts");
     const read = connection.execute("SELECT COUNT(*) AS n FROM drafts");
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

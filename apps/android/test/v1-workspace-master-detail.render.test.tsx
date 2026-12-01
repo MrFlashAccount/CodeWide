@@ -87,7 +87,7 @@ it("bounds the bar to the wide master and restores that master after expansion",
 it("paints the shared catalog surface beneath the rounded detail boundary", () => {
   const view = render(frame({ kind: "wide" }, { catalogFocused: false, desktop: true }));
 
-  expect(StyleSheet.flatten(view.getByTestId("v1-workspace-pane-frame").props.style)).toEqual(
+  expect(StyleSheet.flatten(view.getByTestId("v1-workspace-pane-frame").props["style"])).toEqual(
     expect.objectContaining({ backgroundColor: colors.threadListSurface }),
   );
 });

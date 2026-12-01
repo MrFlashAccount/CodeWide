@@ -5,7 +5,6 @@ import { Pressable, Text } from "react-native";
 import type { AgentProvidersState } from "../src/data/agentProviders";
 import { parseAgentProvidersResult } from "../src/data/agentProviders";
 import { ProviderAccounts } from "../src/features/accounts/ProviderAccounts";
-import { UsageMenu } from "../src/features/accounts/UsageMenu";
 import { WorkspaceAccountUsageMenu } from "../src/features/accounts/WorkspaceAccountUsageMenu";
 import { AgentProviderMarks } from "../src/features/connections/AgentProviderMarks";
 import { ConversationHeader } from "../src/features/conversation/header/ConversationHeader";
@@ -29,7 +28,7 @@ const claudeThread = {
 
 function openMenuBody(view: ReturnType<typeof render>) {
   fireEvent(view.UNSAFE_getByType(ContentMenu), "openChange", true);
-  return render(view.UNSAFE_getByType(ContentMenu).props.children);
+  return render(view.UNSAFE_getByType(ContentMenu).props["children"]);
 }
 
 it("keeps the context ring of a Claude thread without Codex account rows", () => {
@@ -132,7 +131,9 @@ it("marks the server's agents with their sign-in status, not as accounts", () =>
       },
     ],
   });
-  if (value === null) throw new Error("fixture must parse");
+  if (value === null) {
+    throw new Error("fixture must parse");
+  }
   const state$ = observable<Record<string, AgentProvidersState>>({
     server: { status: "ready", value },
   });
@@ -220,7 +221,9 @@ function providerState(claude: Record<string, unknown>) {
       },
     ],
   });
-  if (value === null) throw new Error("fixture must parse");
+  if (value === null) {
+    throw new Error("fixture must parse");
+  }
   return observable<Record<string, AgentProvidersState>>({ server: { status: "ready", value } });
 }
 
@@ -283,13 +286,13 @@ it("tells how to sign in when Claude is signed out on the server", () => {
 it("shows a Claude thread's subscription limits in its header usage menu", () => {
   const known = render(
     <WorkspaceAccountUsageMenu
+      currentUsage={null}
       database={null}
       providerLimits={{
         agentProviders: { state$: providerState({ rateLimits: claudeLimits }) },
         connectionId: "server",
         provider: "claude",
       }}
-      currentUsage={null}
       servers={[{ id: "server", name: "Server" }]}
       // WHY: the menu reads only the agent descriptor; usage comes from `currentUsage`.
       thread={claudeThread as never}
@@ -308,13 +311,13 @@ it("shows a Claude thread's subscription limits in its header usage menu", () =>
 
   const pending = render(
     <WorkspaceAccountUsageMenu
+      currentUsage={null}
       database={null}
       providerLimits={{
         agentProviders: { state$: providerState({ rateLimits: null }) },
         connectionId: "server",
         provider: "claude",
       }}
-      currentUsage={null}
       servers={[{ id: "server", name: "Server" }]}
       // WHY: the menu reads only the agent descriptor; usage comes from `currentUsage`.
       thread={claudeThread as never}

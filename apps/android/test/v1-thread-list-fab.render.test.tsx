@@ -45,7 +45,7 @@ function FabStack({
 }
 
 function flatStyle(node: ReturnType<ReturnType<typeof render>["getByTestId"]>) {
-  return StyleSheet.flatten(node.props.style);
+  return StyleSheet.flatten(node.props["style"]);
 }
 
 it("renders New thread as a circle", () => {
@@ -76,10 +76,10 @@ it("keeps the voice action's labels and native handoff semantics", () => {
   const model = fabModel(true);
   const view = render(<FabStack globalVoice={voice("idle", onToggle)} model={model} />);
   const idle = view.getByLabelText("Start Global Voice Mode");
-  expect(idle.props.accessibilityState).toMatchObject({ disabled: false, selected: false });
-  expect(view.getByTestId("global-voice-orb", { includeHiddenElements: true }).props.orbState).toBe(
-    "disabled",
-  );
+  expect(idle.props["accessibilityState"]).toMatchObject({ disabled: false, selected: false });
+  expect(
+    view.getByTestId("global-voice-orb", { includeHiddenElements: true }).props["orbState"],
+  ).toBe("disabled");
 
   view.rerender(<FabStack globalVoice={voice("starting", onToggle)} model={model} />);
   // Android hands the orb to the floating overlay; its measured anchor stays mounted.
@@ -121,9 +121,9 @@ it("removes scroll-hidden actions from touch and accessibility until they show a
   );
   for (const testID of ["new-thread-fab-slot", "global-voice-fab-slot"]) {
     const slot = view.getByTestId(testID, { includeHiddenElements: true });
-    expect(slot.props.pointerEvents).toBe("none");
-    expect(slot.props.accessibilityElementsHidden).toBe(true);
-    expect(slot.props.importantForAccessibility).toBe("no-hide-descendants");
+    expect(slot.props["pointerEvents"]).toBe("none");
+    expect(slot.props["accessibilityElementsHidden"]).toBe(true);
+    expect(slot.props["importantForAccessibility"]).toBe("no-hide-descendants");
     expect(flatStyle(slot).opacity).toBe(0);
   }
   expect(view.queryByLabelText("New thread")).toBeNull();
@@ -137,8 +137,8 @@ it("removes scroll-hidden actions from touch and accessibility until they show a
   });
   for (const testID of ["new-thread-fab-slot", "global-voice-fab-slot"]) {
     const slot = view.getByTestId(testID);
-    expect(slot.props.pointerEvents).toBe("box-none");
-    expect(slot.props.accessibilityElementsHidden).toBe(false);
+    expect(slot.props["pointerEvents"]).toBe("box-none");
+    expect(slot.props["accessibilityElementsHidden"]).toBe(false);
     expect(flatStyle(slot).opacity).toBe(1);
   }
   expect(view.getByLabelText("Start Global Voice Mode")).toBeTruthy();
@@ -148,9 +148,9 @@ it("removes scroll-hidden actions from touch and accessibility until they show a
 
 it("keeps the voice anchor shown during a session while New thread follows scroll", () => {
   const view = render(<FabStack globalVoice={voice("active")} model={fabModel(false)} />);
-  expect(view.getByTestId("global-voice-fab-slot").props.pointerEvents).toBe("box-none");
+  expect(view.getByTestId("global-voice-fab-slot").props["pointerEvents"]).toBe("box-none");
   expect(
-    view.getByTestId("new-thread-fab-slot", { includeHiddenElements: true }).props.pointerEvents,
+    view.getByTestId("new-thread-fab-slot", { includeHiddenElements: true }).props["pointerEvents"],
   ).toBe("none");
 });
 

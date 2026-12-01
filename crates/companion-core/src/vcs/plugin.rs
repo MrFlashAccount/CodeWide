@@ -16,7 +16,7 @@ use workspace_io::WorkspaceIo;
 use super::{
     CHANGES_CAPABILITY, DIFF_CAPABILITY, DIFF_PAGE_CAPABILITY, INSPECT_CAPABILITY, VcsDiff,
     VcsDiffPage, VcsFile, VcsScope, VcsSnapshot, WORKSPACE_CREATE_CAPABILITY,
-    WorkspaceCreateResult, WorkspaceSupport, registry::VcsPluginConfig,
+    WorkspaceCreateResult, WorkspaceSource, WorkspaceSupport, registry::VcsPluginConfig,
 };
 
 pub(super) const PROTOCOL_VERSION: u32 = 1;
@@ -296,11 +296,23 @@ pub async fn diff_page(
     Ok(page)
 }
 
-pub async fn workspace_support(
+const STORED_SOURCE_CAPABILITY: &str = "workspace.storedSource@1";
+
+async fn workspace_creation_session(
     plugin: &VcsPluginConfig,
-    workspace: &Path,
-) -> Result<WorkspaceSupport, PluginCallError> {
-    let mut session = PluginSession::spawn(plugin, workspace).await?;
+    source: WorkspaceSource<'_>,
+) -> Result<PluginSession, PluginCallError> {
+    let (cwd, capabilities): (_, &[&str]) = match source {
+        WorkspaceSource::Directory(path) => (path, &[WORKSPACE_CREATE_CAPABILITY]),
+        WorkspaceSource::Missing(_) => (
+            plugin
+                .executable
+                .parent()
+                .ok_or_else(|| PluginCallError::Protocol("invalid plugin executable".into()))?,
+            &[WORKSPACE_CREATE_CAPABILITY, STORED_SOURCE_CAPABILITY],
+        ),
+    };
+    let mut session = PluginSession::spawn(plugin, cwd).await?;
     let initialized = session
         .request(
             1,
@@ -308,16 +320,30 @@ pub async fn workspace_support(
             json!({
                 "protocolVersion": PROTOCOL_VERSION,
                 "client": { "name": "codewide-companion" },
-                "capabilities": [WORKSPACE_CREATE_CAPABILITY]
+                "capabilities": capabilities
             }),
         )
         .await?;
-    if !validate_initialize_metadata(plugin, &initialized, WORKSPACE_CREATE_CAPABILITY)? {
-        session.shutdown().await;
-        return Err(PluginCallError::CapabilityUnsupported);
+    for required in capabilities {
+        if !validate_initialize_metadata(plugin, &initialized, required)? {
+            session.shutdown().await;
+            return Err(PluginCallError::CapabilityUnsupported);
+        }
     }
+    Ok(session)
+}
+
+pub(super) async fn workspace_support(
+    plugin: &VcsPluginConfig,
+    source: WorkspaceSource<'_>,
+) -> Result<WorkspaceSupport, PluginCallError> {
+    let mut session = workspace_creation_session(plugin, source).await?;
     let result = session
-        .request(2, "workspace.inspect", json!({ "workspace": workspace }))
+        .request(
+            2,
+            "workspace.inspect",
+            json!({ "workspace": source.path() }),
+        )
         .await;
     session.shutdown().await;
     let support = serde_json::from_value::<WorkspaceSupport>(result?).map_err(|error| {
@@ -327,35 +353,20 @@ pub async fn workspace_support(
     Ok(support)
 }
 
-pub async fn workspace_create(
+pub(super) async fn workspace_create(
     plugin: &VcsPluginConfig,
-    workspace: &Path,
+    source: WorkspaceSource<'_>,
     request_id: &str,
     storage_root: &Path,
     progress: tokio::sync::mpsc::UnboundedSender<WorkspaceCreateResult>,
 ) -> Result<WorkspaceCreateResult, PluginCallError> {
-    let mut session = PluginSession::spawn(plugin, workspace).await?;
-    let initialized = session
-        .request(
-            1,
-            "initialize",
-            json!({
-                "protocolVersion": PROTOCOL_VERSION,
-                "client": { "name": "codewide-companion" },
-                "capabilities": [WORKSPACE_CREATE_CAPABILITY]
-            }),
-        )
-        .await?;
-    if !validate_initialize_metadata(plugin, &initialized, WORKSPACE_CREATE_CAPABILITY)? {
-        session.shutdown().await;
-        return Err(PluginCallError::CapabilityUnsupported);
-    }
+    let mut session = workspace_creation_session(plugin, source).await?;
     let result = session
         .request_with_workspace_progress(
             2,
             "workspace.create",
             json!({
-                "workspace": workspace,
+                "workspace": source.path(),
                 "requestId": request_id,
                 "storageRoot": storage_root,
             }),

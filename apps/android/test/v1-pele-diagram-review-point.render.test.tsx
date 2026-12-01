@@ -19,7 +19,7 @@ const VIEWPORT = { height: 800, width: 400 };
 /** The element that measures the fullscreen viewport. */
 function viewportOf(root: ReactTestInstance): ReactTestInstance {
   const measured = root.findAll(
-    (node) => typeof node.type === "string" && typeof node.props.onLayout === "function",
+    (node) => typeof node.type === "string" && typeof node.props["onLayout"] === "function",
   );
   const viewport = measured[0];
   if (viewport === undefined) {
@@ -42,7 +42,7 @@ it("places a review point where the viewport tap lands on the fitted diagram", a
   );
   const viewport = await waitFor(() => viewportOf(screen.root));
   act(() => {
-    viewport.props.onLayout({ nativeEvent: { layout: { ...VIEWPORT, x: 0, y: 0 } } });
+    viewport.props["onLayout"]({ nativeEvent: { layout: { ...VIEWPORT, x: 0, y: 0 } } });
   });
   expect(screen.getByTestId("zoom-resumable")).toBeTruthy();
 

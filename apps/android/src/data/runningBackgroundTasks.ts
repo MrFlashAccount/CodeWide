@@ -60,7 +60,7 @@ export async function listRunningBackgroundTasks(
     }
     throw error;
   }
-  const tasks = unknownRecord(response)?.tasks;
+  const tasks = unknownRecord(response)?.["tasks"];
   if (!Array.isArray(tasks)) {
     throw new Error("The Companion sent an unreadable background task list");
   }
@@ -71,12 +71,12 @@ export async function listRunningBackgroundTasks(
 }
 
 function parseRunningTask(raw: Record<string, unknown> | null): RunningBackgroundTask | null {
-  if (raw === null || typeof raw.command !== "string" || typeof raw.itemId !== "string") {
+  if (raw === null || typeof raw["command"] !== "string" || typeof raw["itemId"] !== "string") {
     return null;
   }
-  return raw.kind === "terminal"
-    ? parseTerminal(raw, raw.command, raw.itemId)
-    : parseTask(raw, raw.command, raw.itemId);
+  return raw["kind"] === "terminal"
+    ? parseTerminal(raw, raw["command"], raw["itemId"])
+    : parseTask(raw, raw["command"], raw["itemId"]);
 }
 
 function parseTerminal(
@@ -84,8 +84,8 @@ function parseTerminal(
   command: string,
   itemId: string,
 ): RunningBackgroundTask | null {
-  return typeof raw.processId === "string"
-    ? { command, itemId, kind: "terminal", processId: raw.processId }
+  return typeof raw["processId"] === "string"
+    ? { command, itemId, kind: "terminal", processId: raw["processId"] }
     : null;
 }
 
@@ -94,9 +94,9 @@ function parseTask(
   command: string,
   itemId: string,
 ): RunningBackgroundTask | null {
-  const task = parseBackgroundCommand(raw.background);
-  if (raw.kind !== "task" || task === null || typeof raw.turnId !== "string") {
+  const task = parseBackgroundCommand(raw["background"]);
+  if (raw["kind"] !== "task" || task === null || typeof raw["turnId"] !== "string") {
     return null;
   }
-  return { command, itemId, kind: "task", task, turnId: raw.turnId };
+  return { command, itemId, kind: "task", task, turnId: raw["turnId"] };
 }

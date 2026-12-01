@@ -25,83 +25,83 @@ export function parseThreadResourcesPatch(
   const source = asRecord(value);
   if (
     source === null ||
-    source.threadId !== expectedThreadId ||
-    typeof source.revision !== "string"
+    source["threadId"] !== expectedThreadId ||
+    typeof source["revision"] !== "string"
   ) {
     throw new Error("Companion returned invalid thread resources");
   }
   const changes: ThreadResourcesValue["changes"] = [];
-  if (Array.isArray(source.changes)) {
-    const limit = Math.min(source.changes.length, 5000);
+  if (Array.isArray(source["changes"])) {
+    const limit = Math.min(source["changes"].length, 5000);
     for (let index = 0; index < limit; index += 1) {
-      const entry: unknown = source.changes[index];
+      const entry: unknown = source["changes"][index];
 
       const item = asRecord(entry);
       if (
         item === null ||
-        typeof item.path !== "string" ||
-        (item.kind !== "add" && item.kind !== "delete" && item.kind !== "update") ||
-        typeof item.additions !== "number" ||
-        typeof item.deletions !== "number" ||
-        typeof item.turnId !== "string" ||
-        typeof item.itemId !== "string"
+        typeof item["path"] !== "string" ||
+        (item["kind"] !== "add" && item["kind"] !== "delete" && item["kind"] !== "update") ||
+        typeof item["additions"] !== "number" ||
+        typeof item["deletions"] !== "number" ||
+        typeof item["turnId"] !== "string" ||
+        typeof item["itemId"] !== "string"
       ) {
         continue;
       }
       changes.push({
-        additions: Math.max(0, Math.trunc(item.additions)),
-        availability: parseChangeAvailability(item.availability, item.kind),
-        binary: item.binary === true,
-        ...(typeof item.createdInScope === "boolean"
-          ? { createdInScope: item.createdInScope }
+        additions: Math.max(0, Math.trunc(item["additions"])),
+        availability: parseChangeAvailability(item["availability"], item["kind"]),
+        binary: item["binary"] === true,
+        ...(typeof item["createdInScope"] === "boolean"
+          ? { createdInScope: item["createdInScope"] }
           : {}),
-        deletions: Math.max(0, Math.trunc(item.deletions)),
-        itemId: item.itemId,
-        kind: item.kind,
-        path: item.path,
-        turnId: item.turnId,
+        deletions: Math.max(0, Math.trunc(item["deletions"])),
+        itemId: item["itemId"],
+        kind: item["kind"],
+        path: item["path"],
+        turnId: item["turnId"],
       });
     }
   }
   const attachments: ThreadResourcesValue["attachments"] = [];
-  if (Array.isArray(source.attachments)) {
-    const limit = Math.min(source.attachments.length, 5000);
+  if (Array.isArray(source["attachments"])) {
+    const limit = Math.min(source["attachments"].length, 5000);
     for (let index = 0; index < limit; index += 1) {
-      const entry: unknown = source.attachments[index];
+      const entry: unknown = source["attachments"][index];
 
       const item = asRecord(entry);
       if (
         item === null ||
-        typeof item.key !== "string" ||
-        typeof item.name !== "string" ||
-        (item.kind !== "image" && item.kind !== "audio" && item.kind !== "file") ||
-        (item.path !== null && typeof item.path !== "string") ||
-        (item.url !== null && typeof item.url !== "string") ||
-        (item.origin !== "user" && item.origin !== "agent") ||
-        typeof item.turnId !== "string" ||
-        typeof item.itemId !== "string"
+        typeof item["key"] !== "string" ||
+        typeof item["name"] !== "string" ||
+        (item["kind"] !== "image" && item["kind"] !== "audio" && item["kind"] !== "file") ||
+        (item["path"] !== null && typeof item["path"] !== "string") ||
+        (item["url"] !== null && typeof item["url"] !== "string") ||
+        (item["origin"] !== "user" && item["origin"] !== "agent") ||
+        typeof item["turnId"] !== "string" ||
+        typeof item["itemId"] !== "string"
       ) {
         continue;
       }
       attachments.push({
-        itemId: item.itemId,
-        key: item.key,
-        kind: item.kind,
-        name: item.name,
-        origin: item.origin,
-        path: item.path,
-        turnId: item.turnId,
-        url: item.url,
+        itemId: item["itemId"],
+        key: item["key"],
+        kind: item["kind"],
+        name: item["name"],
+        origin: item["origin"],
+        path: item["path"],
+        turnId: item["turnId"],
+        url: item["url"],
       });
     }
   }
   const changeScope =
-    parseThreadChangeScope(source.changeScope) ?? (kind === "attachments" ? null : "session");
+    parseThreadChangeScope(source["changeScope"]) ?? (kind === "attachments" ? null : "session");
   let changeScopes: ThreadChangeScope[] | null = null;
   if (changeScope !== null) {
     changeScopes = [];
-    if (Array.isArray(source.changeScopes)) {
-      for (const scope of source.changeScopes) {
+    if (Array.isArray(source["changeScopes"])) {
+      for (const scope of source["changeScopes"]) {
         const parsed = parseThreadChangeScope(scope);
         if (parsed !== null && !changeScopes.includes(parsed)) {
           changeScopes.push(parsed);
@@ -119,9 +119,9 @@ export function parseThreadResourcesPatch(
     changes: kind === "attachments" ? undefined : changes,
     changeScope: changeScope ?? undefined,
     changeScopes: changeScopes ?? undefined,
-    revision: source.revision,
+    revision: source["revision"],
     threadId: expectedThreadId,
-    vcs: kind === "attachments" ? undefined : parseChangesVcsContext(source.vcs),
+    vcs: kind === "attachments" ? undefined : parseChangesVcsContext(source["vcs"]),
   };
 }
 
@@ -144,16 +144,20 @@ export function mergeThreadResources(
 
 function parseChangesVcsContext(value: unknown): ThreadChangesVcsContext | undefined {
   const source = asRecord(value);
-  if (source === null || typeof source.provider !== "string" || source.provider.trim() === "") {
-    return undefined;
-  }
   if (
-    source.branch !== null &&
-    (typeof source.branch !== "string" || source.branch.trim() === "")
+    source === null ||
+    typeof source["provider"] !== "string" ||
+    source["provider"].trim() === ""
   ) {
     return undefined;
   }
-  return { branch: source.branch, provider: source.provider };
+  if (
+    source["branch"] !== null &&
+    (typeof source["branch"] !== "string" || source["branch"].trim() === "")
+  ) {
+    return undefined;
+  }
+  return { branch: source["branch"], provider: source["provider"] };
 }
 
 export function parseThreadChangeDiff(
@@ -165,57 +169,57 @@ export function parseThreadChangeDiff(
   const source = asRecord(value);
   if (
     source === null ||
-    source.threadId !== expectedThreadId ||
-    typeof source.path !== "string" ||
-    typeof source.truncated !== "boolean" ||
-    !Array.isArray(source.patches)
+    source["threadId"] !== expectedThreadId ||
+    typeof source["path"] !== "string" ||
+    typeof source["truncated"] !== "boolean" ||
+    !Array.isArray(source["patches"])
   ) {
     throw new Error("Companion returned an invalid thread change diff");
   }
   const patches: ThreadChangeDiffValue["patches"] = [];
   {
-    const limit = Math.min(source.patches.length, 10_000);
+    const limit = Math.min(source["patches"].length, 10_000);
     for (let index = 0; index < limit; index += 1) {
-      const entry: unknown = source.patches[index];
+      const entry: unknown = source["patches"][index];
 
       const patch = asRecord(entry);
       if (
         patch === null ||
-        typeof patch.turnId !== "string" ||
-        typeof patch.itemId !== "string" ||
-        (patch.kind !== "add" && patch.kind !== "delete" && patch.kind !== "update") ||
-        typeof patch.diff !== "string"
+        typeof patch["turnId"] !== "string" ||
+        typeof patch["itemId"] !== "string" ||
+        (patch["kind"] !== "add" && patch["kind"] !== "delete" && patch["kind"] !== "update") ||
+        typeof patch["diff"] !== "string"
       ) {
         continue;
       }
       patches.push({
-        diff: patch.diff,
-        itemId: patch.itemId,
-        kind: patch.kind,
-        turnId: patch.turnId,
+        diff: patch["diff"],
+        itemId: patch["itemId"],
+        kind: patch["kind"],
+        turnId: patch["turnId"],
       });
     }
   }
   const normalizedRequested = requestedPath.replaceAll("\\", "/").replace(/^\/+/, "");
-  const normalizedReturned = source.path.replaceAll("\\", "/");
+  const normalizedReturned = source["path"].replaceAll("\\", "/");
   if (
     normalizedReturned !== requestedPath.replaceAll("\\", "/") &&
     !normalizedReturned.endsWith(`/${normalizedRequested}`)
   ) {
     throw new Error("Companion returned a diff for a different path");
   }
-  const changeScope = parseThreadChangeScope(source.changeScope) ?? requestedScope ?? "session";
+  const changeScope = parseThreadChangeScope(source["changeScope"]) ?? requestedScope ?? "session";
   if (requestedScope !== undefined && changeScope !== requestedScope) {
     throw new Error("Companion returned a diff for a different change scope");
   }
-  const scopedSource = typeof source.source === "string" ? source.source : null;
+  const scopedSource = typeof source["source"] === "string" ? source["source"] : null;
   return {
     changeScope,
     patches,
-    path: source.path,
+    path: source["path"],
     source: scopedSource,
     threadId: expectedThreadId,
-    truncated: source.truncated,
+    truncated: source["truncated"],
   };
 }
 

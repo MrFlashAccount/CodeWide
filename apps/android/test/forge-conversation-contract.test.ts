@@ -410,7 +410,6 @@ function sessionFixture(): WorkspaceSyncSession {
   const value = { connectionId: "server", rpc: vi.fn(), stop: vi.fn() };
   // WHY: RpcClient is an external concrete class; this adapter test injects RPC and consumes
   // only the session identity required to select the connected Companion.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return value as WorkspaceSyncSession;
 }
 
@@ -442,7 +441,9 @@ function adapterFixture(respond: (method: string, params: unknown) => unknown) {
       queryClient: forge.queryClient,
       rpcAfterAttach,
     }),
-    transferAccess: async () => Promise.reject(new Error("unused")),
+    transferAccess: async () => {
+      throw new Error("unused");
+    },
   });
   const pullRequest = parsePullRequestKeyParam("fpr1.github-91");
   if (pullRequest === null) {
@@ -576,6 +577,6 @@ describe("pull request conversation writes", () => {
 
     const params = calls.map((call) => paramsOf(call.params));
     expect(params.map((entry) => "reviewThreadId" in entry)).toEqual([false, true]);
-    expect(params[1]?.reviewThreadId).toBe("rt-1");
+    expect(params[1]?.["reviewThreadId"]).toBe("rt-1");
   });
 });

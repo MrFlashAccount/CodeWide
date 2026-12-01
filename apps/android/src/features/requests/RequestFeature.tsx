@@ -56,29 +56,29 @@ function ApprovalForm({
   const params = request.params;
   const waiting = submitting || request.state === "resolving";
   const questions =
-    method === "item/tool/requestUserInput" && Array.isArray(params.questions)
-      ? params.questions.filter(
+    method === "item/tool/requestUserInput" && Array.isArray(params["questions"])
+      ? params["questions"].filter(
           (value): value is Record<string, unknown> =>
             value !== null && typeof value === "object" && !Array.isArray(value),
         )
       : [];
-  const command = typeof params.command === "string" ? params.command : null;
-  const cwd = typeof params.cwd === "string" ? params.cwd : null;
-  const reason = typeof params.reason === "string" ? params.reason : null;
+  const command = typeof params["command"] === "string" ? params["command"] : null;
+  const cwd = typeof params["cwd"] === "string" ? params["cwd"] : null;
+  const reason = typeof params["reason"] === "string" ? params["reason"] : null;
   const title = approvalTitle(method, params);
   const elicitationMessage =
-    method === "mcpServer/elicitation/request" && typeof params.message === "string"
-      ? params.message
+    method === "mcpServer/elicitation/request" && typeof params["message"] === "string"
+      ? params["message"]
       : null;
   const elicitationFields =
     method === "mcpServer/elicitation/request" ? mcpElicitationFields(params) : [];
   const elicitationMode =
-    method === "mcpServer/elicitation/request" && typeof params.mode === "string"
-      ? params.mode
+    method === "mcpServer/elicitation/request" && typeof params["mode"] === "string"
+      ? params["mode"]
       : null;
   const elicitationUrl =
-    elicitationMode === "url" && typeof params.url === "string" && isSafeHttpUrl(params.url)
-      ? params.url
+    elicitationMode === "url" && typeof params["url"] === "string" && isSafeHttpUrl(params["url"])
+      ? params["url"]
       : null;
   const submitElicitation = () => {
     try {
@@ -180,7 +180,7 @@ function ApprovalForm({
  * method decides the title.
  */
 function approvalTitle(method: string, params: PendingServerRequest["params"]): string {
-  const serverTitle = params.codewideApprovalTitle;
+  const serverTitle = params["codewideApprovalTitle"];
   if (typeof serverTitle === "string" && serverTitle.trim() !== "") {
     return serverTitle.trim();
   }

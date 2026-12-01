@@ -12,7 +12,7 @@ const session: RpcClient = {
 function transport(respond: (method: string, params: unknown) => Promise<unknown>) {
   return createVoiceTransport({
     getEnabledSession: (id) => (id === "enabled" ? session : undefined),
-    rpcAfterAttach: async (_session, method, params) => await respond(method, params),
+    rpcAfterAttach: async (_session, method, params) => respond(method, params),
   });
 }
 
@@ -38,37 +38,47 @@ describe("V1 voice transport", () => {
     const events: VoiceTranscriptionEvent[] = [];
     const start = transport(async (method) => {
       methods.push(method);
-      if (method.endsWith("/start")) return { sessionId: "dictation" };
-      if (method.endsWith("/appendBatch")) return await batch.promise;
-      return await finish.promise;
+      if (method.endsWith("/start")) {
+        return { sessionId: "dictation" };
+      }
+      if (method.endsWith("/appendBatch")) {
+        return batch.promise;
+      }
+      return finish.promise;
     });
     const active = await start("enabled", "thread", (event) => events.push(event));
-    active.appendAudio({ data: "pcm", sampleRate: 24_000, numChannels: 1, samplesPerChannel: 240 });
+    active.appendAudio({ data: "pcm", numChannels: 1, sampleRate: 24_000, samplesPerChannel: 240 });
     const first = active.finish();
     const second = active.finish();
     expect(methods).toEqual(["companion/dictation/start", "companion/dictation/appendBatch"]);
     batch.resolve({ accepted: true });
-    await vi.waitFor(() => expect(methods).toContain("companion/dictation/finish"));
+    await vi.waitFor(() => {
+      expect(methods).toContain("companion/dictation/finish");
+    });
     finish.resolve({ text: "final transcript" });
     await Promise.all([first, second]);
     expect(methods.filter((method) => method.endsWith("/finish"))).toHaveLength(1);
-    expect(events).toEqual([{ type: "done", text: "final transcript" }]);
+    expect(events).toEqual([{ text: "final transcript", type: "done" }]);
   });
 
   it("retries a transport failure with the same audio batch before finishing", async () => {
     vi.useFakeTimers();
     const batches: unknown[] = [];
     const start = transport(async (method, params) => {
-      if (method.endsWith("/start")) return { sessionId: "dictation" };
+      if (method.endsWith("/start")) {
+        return { sessionId: "dictation" };
+      }
       if (method.endsWith("/appendBatch")) {
         batches.push(params);
-        if (batches.length === 1) throw new Error("connection interrupted");
+        if (batches.length === 1) {
+          throw new Error("connection interrupted");
+        }
         return { accepted: true };
       }
       return { text: "retried transcript" };
     });
     const active = await start("enabled", "thread", () => undefined);
-    active.appendAudio({ data: "pcm", sampleRate: 24_000, numChannels: 1, samplesPerChannel: 240 });
+    active.appendAudio({ data: "pcm", numChannels: 1, sampleRate: 24_000, samplesPerChannel: 240 });
     const finishing = active.finish();
     await vi.runAllTimersAsync();
     await finishing;
@@ -82,14 +92,20 @@ describe("V1 voice transport", () => {
     const events: VoiceTranscriptionEvent[] = [];
     const start = transport(async (method) => {
       methods.push(method);
-      if (method.endsWith("/start")) return { sessionId: "dictation" };
-      if (method.endsWith("/finish")) return await finish.promise;
+      if (method.endsWith("/start")) {
+        return { sessionId: "dictation" };
+      }
+      if (method.endsWith("/finish")) {
+        return finish.promise;
+      }
       return {};
     });
     const active = await start("enabled", "thread", (event) => events.push(event));
     const finishing = active.finish();
     const rejected = expect(finishing).rejects.toMatchObject({ name: "AbortError" });
-    await vi.waitFor(() => expect(methods).toContain("companion/dictation/finish"));
+    await vi.waitFor(() => {
+      expect(methods).toContain("companion/dictation/finish");
+    });
     await active.cancel();
     await rejected;
     finish.resolve({ text: "stale transcript" });

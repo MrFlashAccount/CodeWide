@@ -60,7 +60,7 @@ export function createVoiceTransport({
       incrementMetric("voice_failures");
       throw error;
     }
-    const sessionId = asRecord(start)?.sessionId;
+    const sessionId = asRecord(start)?.["sessionId"];
     if (typeof sessionId !== "string" || sessionId.length === 0) {
       incrementMetric("voice_failures");
       throw new Error("Companion returned an invalid dictation session");
@@ -138,19 +138,20 @@ export function createVoiceTransport({
         );
         throwIfAudioUploadAborted(cancellation.signal);
         recordTiming("voice_finish_ms", performance.now() - voiceFinishAt);
-        if (response?.retryable === true) {
+        if (response?.["retryable"] === true) {
           const retryAfterMs =
-            typeof response.retryAfterMs === "number" && Number.isFinite(response.retryAfterMs)
-              ? Math.max(0, response.retryAfterMs)
+            typeof response["retryAfterMs"] === "number" &&
+            Number.isFinite(response["retryAfterMs"])
+              ? Math.max(0, response["retryAfterMs"])
               : 1000;
           throw new RetryableVoiceTranscriptionError(
-            typeof response.message === "string"
-              ? response.message
+            typeof response["message"] === "string"
+              ? response["message"]
               : "OpenAI transcription can be retried",
             retryAfterMs,
           );
         }
-        const text = response?.text;
+        const text = response?.["text"];
         if (typeof text !== "string") {
           throw new Error("Companion returned an invalid transcript");
         }

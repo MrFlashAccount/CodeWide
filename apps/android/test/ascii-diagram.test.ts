@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { isExplicitAsciiDiagram, repairSvgbobUnicodeText, themedAsciiDiagramSvg } from "../src/rendering/ascii-diagram";
+import {
+  isExplicitAsciiDiagram,
+  repairSvgbobUnicodeText,
+  themedAsciiDiagramSvg,
+} from "../src/rendering/ascii-diagram";
 import { renderSvgbob } from "@codewide/rendering-core/ascii";
 
 const generatedArchitecture = `                 TypeScript source
@@ -34,10 +38,12 @@ describe("ASCII diagram selection", () => {
   });
 
   it("adds a dark transparent theme to Svgbob output", () => {
-    expect(themedAsciiDiagramSvg("<svg class=\"svgbob\"><style>.base{}</style></svg>"))
-      .toContain("rect.backdrop { fill: transparent");
-    expect(themedAsciiDiagramSvg("<svg><style>.base{}</style></svg>"))
-      .toContain('<svg class="svgbob"');
+    expect(themedAsciiDiagramSvg('<svg class="svgbob"><style>.base{}</style></svg>')).toContain(
+      "rect.backdrop { fill: transparent",
+    );
+    expect(themedAsciiDiagramSvg("<svg><style>.base{}</style></svg>")).toContain(
+      '<svg class="svgbob"',
+    );
   });
 
   it("renders the generated architecture through the bundled web WASM runtime", async () => {
@@ -65,7 +71,9 @@ describe("ASCII diagram selection", () => {
     expect(repaired).toContain(">касается</text>");
     expect(repaired).toContain(">Прочитать сохранённый</text>");
     expect(repaired).not.toContain(">Плзвтл</text>");
-    expect(repaired).toMatch(/<text x="2 10 18 26 34 42 50 58 66 74 82 90" y="12">Пользователь<\/text>/u);
+    expect(repaired).toMatch(
+      /<text x="2 10 18 26 34 42 50 58 66 74 82 90" y="12">Пользователь<\/text>/u,
+    );
   });
 
   it("escapes markup-like labels before the SVG reaches the web image surface", async () => {

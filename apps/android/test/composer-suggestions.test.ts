@@ -3,16 +3,16 @@ import { ComposerSuggestions } from "../src/features/composer/input/composer-sug
 import type { ComposerMention } from "../src/features/composer/input/composer-mentions";
 
 const item: ComposerMention = {
-  kind: "skill",
-  id: "skill",
-  label: "Skill",
-  insertText: "$skill",
-  name: "skill",
-  path: "/skills/skill",
-  url: "codewide-skill://%2Fskills%2Fskill",
   description: "",
   group: "",
+  id: "skill",
+  insertText: "$skill",
+  kind: "skill",
+  label: "Skill",
+  name: "skill",
+  path: "/skills/skill",
   plugin: null,
+  url: "codewide-skill://%2Fskills%2Fskill",
 };
 
 describe("composer suggestion search lifetime", () => {
@@ -40,23 +40,23 @@ describe("composer suggestion search lifetime", () => {
     const pending = Promise.withResolvers<readonly ComposerMention[]>();
     model.search({ indicator: "/", text: "sk" }, () => pending.promise);
     expect(model.state$.get().value).toEqual({
-      status: "loading",
-      query: { indicator: "/", text: "sk" },
       items: [item],
+      query: { indicator: "/", text: "sk" },
+      status: "loading",
     });
     await vi.runAllTimersAsync();
     model.search({ indicator: "@", text: "" }, async () => []);
     expect(model.state$.get().value).toEqual({
-      status: "loading",
-      query: { indicator: "@", text: "" },
       items: [],
+      query: { indicator: "@", text: "" },
+      status: "loading",
     });
     pending.resolve([item]);
     await vi.runAllTimersAsync();
     expect(model.state$.get().value).toEqual({
-      status: "ready",
-      query: { indicator: "@", text: "" },
       items: [],
+      query: { indicator: "@", text: "" },
+      status: "ready",
     });
   });
 
@@ -71,9 +71,9 @@ describe("composer suggestion search lifetime", () => {
     older.resolve([]);
     await older.promise;
     expect(model.state$.get().value).toEqual({
-      status: "ready",
-      query: { indicator: "/", text: "new" },
       items: [item],
+      query: { indicator: "/", text: "new" },
+      status: "ready",
     });
   });
 

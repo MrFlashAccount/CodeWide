@@ -161,7 +161,9 @@ function pathOf(params: unknown): string {
 }
 
 function capabilities(): PullRequestDetailWorkspaceCapabilities {
-  const unused = async (): Promise<never> => Promise.reject(new Error("not part of this test"));
+  const unused = async (): Promise<never> => {
+    throw new Error("not part of this test");
+  };
   return {
     createComment: unused,
     ensureReviewChat: unused,
@@ -215,7 +217,7 @@ function renderChanges(server: ReturnType<typeof companion>) {
             navigation={{
               back: () => undefined,
               closeChanges: () => undefined,
-              deferReviewChatScenario: async () => Promise.resolve(null),
+              deferReviewChatScenario: async () => null,
               openChanges: () => undefined,
               openReviewChat: () => undefined,
               openThread: () => undefined,
@@ -233,7 +235,12 @@ function renderChanges(server: ReturnType<typeof companion>) {
       </AppNoticeProvider>
     </SafeAreaProvider>,
   );
-  mounted.push({ clear: () => server.forge.queryClient.clear(), unmount: view.unmount });
+  mounted.push({
+    clear: () => {
+      server.forge.queryClient.clear();
+    },
+    unmount: view.unmount,
+  });
   return view;
 }
 
@@ -324,25 +331,33 @@ it("shows the recorded patch immediately; Expand and Collapse keep the diff on t
   const view = renderChanges(server);
   await view.findByTestId("pull-request-diff");
   await editorReady();
-  await waitFor(() => expect(lastDocument()).toMatchObject({ path: PATH, source: "" }));
+  await waitFor(() => {
+    expect(lastDocument()).toMatchObject({ path: PATH, source: "" });
+  });
   const patch = lastDocument();
   expect(contentReads(server)).toEqual([]);
 
   fireEvent.press(await view.findByRole("button", { name: "Expand file" }));
-  await waitFor(() => expect(contentReads(server)).toEqual([PATH]));
+  await waitFor(() => {
+    expect(contentReads(server)).toEqual([PATH]);
+  });
   expect(server.reads.find((read) => read.method === FILE_CONTENT)?.params).toEqual({
     headRevision: overview91.headRevision,
     path: PATH,
     pullRequest: overview91.pullRequest,
   });
   expect(lastDocument()).toEqual(patch);
-  await act(async () => server.release(PATH, { content: HEAD_FILE, state: "text" }));
-  await waitFor(() =>
-    expect(lastDocument()).toMatchObject({ fullFileDiff: true, path: PATH, source: HEAD_FILE }),
-  );
+  await act(async () => {
+    server.release(PATH, { content: HEAD_FILE, state: "text" });
+  });
+  await waitFor(() => {
+    expect(lastDocument()).toMatchObject({ fullFileDiff: true, path: PATH, source: HEAD_FILE });
+  });
   expect(lastDocument()?.patches).toEqual([{ diff: PATCH, kind: "update" }]);
   fireEvent.press(view.getByRole("button", { name: "Collapse file" }));
-  await waitFor(() => expect(lastDocument()).toEqual(patch));
+  await waitFor(() => {
+    expect(lastDocument()).toEqual(patch);
+  });
 });
 
 it.each([
@@ -354,7 +369,9 @@ it.each([
   await view.findByTestId("pull-request-diff");
   await editorReady();
   fireEvent.press(await view.findByRole("button", { name: "Expand file" }));
-  await act(async () => server.release(PATH, answer));
+  await act(async () => {
+    server.release(PATH, answer);
+  });
   expect(await view.findByText(reason)).toBeTruthy();
   expect(
     view.getByRole("button", { disabled: true, expanded: false, name: "Full file unavailable" }),
@@ -365,7 +382,7 @@ it.each([
 it("keeps the patch on a transport failure and retries the same file on request", async () => {
   const readContent = jest
     .fn()
-    .mockRejectedValueOnce(new RpcResponseError(-32087, "Rate limited"))
+    .mockRejectedValueOnce(new RpcResponseError(-32_087, "Rate limited"))
     .mockResolvedValueOnce({ content: HEAD_FILE, state: "text" });
   const server = companion({ declared: true, readContent });
   const view = renderChanges(server);
@@ -375,9 +392,9 @@ it("keeps the patch on a transport failure and retries the same file on request"
   const retry = await view.findByRole("button", { expanded: false, name: "Retry expanding file" });
   expect(lastDocument()).toMatchObject({ path: PATH, source: "" });
   fireEvent.press(retry);
-  await waitFor(() =>
-    expect(lastDocument()).toMatchObject({ fullFileDiff: true, source: HEAD_FILE }),
-  );
+  await waitFor(() => {
+    expect(lastDocument()).toMatchObject({ fullFileDiff: true, source: HEAD_FILE });
+  });
   expect(contentReads(server)).toEqual([PATH, PATH]);
 });
 
@@ -389,14 +406,18 @@ it("remembers expansion per file and never reads neighbours or applies a late an
   await editorReady();
   fireEvent.press(await view.findByRole("button", { name: "Expand file" }));
   await selectInTree(other);
-  await waitFor(() => expect(lastDocument()).toMatchObject({ path: other, source: "" }));
+  await waitFor(() => {
+    expect(lastDocument()).toMatchObject({ path: other, source: "" });
+  });
   expect(view.getByRole("button", { name: "Expand file" })).toBeTruthy();
-  await act(async () => server.release(PATH, { content: HEAD_FILE, state: "text" }));
+  await act(async () => {
+    server.release(PATH, { content: HEAD_FILE, state: "text" });
+  });
   expect(lastDocument()).toMatchObject({ path: other, source: "" });
   await selectInTree(PATH);
-  await waitFor(() =>
-    expect(lastDocument()).toMatchObject({ fullFileDiff: true, path: PATH, source: HEAD_FILE }),
-  );
+  await waitFor(() => {
+    expect(lastDocument()).toMatchObject({ fullFileDiff: true, path: PATH, source: HEAD_FILE });
+  });
   expect(contentReads(server)).toEqual([PATH]);
 });
 
@@ -407,7 +428,9 @@ it("keeps a collapsed patch when a pending expansion finishes", async () => {
   await editorReady();
   fireEvent.press(await view.findByRole("button", { name: "Expand file" }));
   fireEvent.press(await view.findByRole("button", { name: "Cancel expanding file" }));
-  await act(async () => server.release(PATH, { content: HEAD_FILE, state: "text" }));
+  await act(async () => {
+    server.release(PATH, { content: HEAD_FILE, state: "text" });
+  });
   expect(lastDocument()).toMatchObject({ path: PATH, source: "" });
   expect(revisionsOf(PATH)).toHaveLength(1);
 });
@@ -433,28 +456,44 @@ it("opens the first diff immediately and indexes subsequent pages as the file pi
   const later = Promise.withResolvers<unknown>();
   const last = Promise.withResolvers<unknown>();
   const readFiles = jest.fn(async (cursor: unknown) => {
-    if (cursor === "next") return later.promise;
-    if (cursor === "last") return last.promise;
+    if (cursor === "next") {
+      return later.promise;
+    }
+    if (cursor === "last") {
+      return last.promise;
+    }
     return { ...filesPage([PATH]), nextCursor: "next" };
   });
   const server = companion({ declared: false, readFiles });
   const view = renderChanges(server);
   await view.findByTestId("pull-request-diff");
   await editorReady();
-  await waitFor(() => expect(lastDocument()?.path).toBe(PATH));
+  await waitFor(() => {
+    expect(lastDocument()?.path).toBe(PATH);
+  });
   expect(readFiles.mock.calls).toEqual([[null]]);
   fireEvent.press(view.getByTestId("changes-view-files"));
-  await waitFor(() => expect(readFiles.mock.calls).toEqual([[null], ["next"]]));
+  await waitFor(() => {
+    expect(readFiles.mock.calls).toEqual([[null], ["next"]]);
+  });
   expect(view.queryByText("Show more files")).toBeNull();
-  await act(async () => later.resolve({ ...filesPage(["src/middle.rs"]), nextCursor: "last" }));
-  await waitFor(() => expect(treePaths()).toEqual([PATH, "src/middle.rs"]));
-  await act(async () =>
-    last.resolve({ ...filesPage(["src/final.rs"]), truncated: { shown: 3, total: 7 } }),
-  );
-  await waitFor(() => expect(treePaths()).toEqual([PATH, "src/middle.rs", "src/final.rs"]));
+  await act(async () => {
+    later.resolve({ ...filesPage(["src/middle.rs"]), nextCursor: "last" });
+  });
+  await waitFor(() => {
+    expect(treePaths()).toEqual([PATH, "src/middle.rs"]);
+  });
+  await act(async () => {
+    last.resolve({ ...filesPage(["src/final.rs"]), truncated: { shown: 3, total: 7 } });
+  });
+  await waitFor(() => {
+    expect(treePaths()).toEqual([PATH, "src/middle.rs", "src/final.rs"]);
+  });
   expect(view.getByText("Forge shows 3 of 7 files")).toBeTruthy();
   await selectInTree("src/final.rs");
-  await waitFor(() => expect(lastDocument()?.path).toBe("src/final.rs"));
+  await waitFor(() => {
+    expect(lastDocument()?.path).toBe("src/final.rs");
+  });
   fireEvent.press(view.getByTestId("changes-view-files"));
   expect(readFiles.mock.calls).toEqual([[null], ["next"], ["last"]]);
 });
@@ -462,11 +501,15 @@ it("opens the first diff immediately and indexes subsequent pages as the file pi
 it("retries only the missing page after a failure without losing the loaded tree", async () => {
   let failed = false;
   const readFiles = jest.fn(async (cursor: unknown) => {
-    if (cursor === null) return { ...filesPage([PATH]), nextCursor: "middle" };
-    if (cursor === "middle") return { ...filesPage(["src/b.rs"]), nextCursor: "last" };
+    if (cursor === null) {
+      return { ...filesPage([PATH]), nextCursor: "middle" };
+    }
+    if (cursor === "middle") {
+      return { ...filesPage(["src/b.rs"]), nextCursor: "last" };
+    }
     if (!failed) {
       failed = true;
-      throw new RpcResponseError(-32087, "Rate limited");
+      throw new RpcResponseError(-32_087, "Rate limited");
     }
     return filesPage(["src/c.rs"]);
   });
@@ -478,7 +521,9 @@ it("retries only the missing page after a failure without losing the loaded tree
   const retry = await view.findByText("Try again");
   expect(treePaths()).toEqual([PATH, "src/b.rs"]);
   fireEvent.press(retry);
-  await waitFor(() => expect(treePaths()).toEqual([PATH, "src/b.rs", "src/c.rs"]));
+  await waitFor(() => {
+    expect(treePaths()).toEqual([PATH, "src/b.rs", "src/c.rs"]);
+  });
   expect(readFiles.mock.calls).toEqual([[null], ["middle"], ["last"], ["last"]]);
 });
 

@@ -25,9 +25,12 @@ function projection(plainText: string, attachments: StoredDraftAttachment[] = []
 }
 
 it("keeps local text until persistence acknowledges it, then accepts later projections", () => {
-  const hook = renderHook((value: ReturnType<typeof projection>) => useComposerSession("thread", value), {
-    initialProps: projection("persisted"),
-  });
+  const hook = renderHook(
+    (value: ReturnType<typeof projection>) => useComposerSession("thread", value),
+    {
+      initialProps: projection("persisted"),
+    },
+  );
 
   act(() => {
     hook.result.current.updateText({ markdown: "**local**", plainText: "local" });
@@ -75,9 +78,12 @@ it("applies paired native text and markdown changes without leaving Send disable
 });
 
 it("keeps a local attachment set through a stale durable projection", () => {
-  const hook = renderHook((value: ReturnType<typeof projection>) => useComposerSession("thread", value), {
-    initialProps: projection(""),
-  });
+  const hook = renderHook(
+    (value: ReturnType<typeof projection>) => useComposerSession("thread", value),
+    {
+      initialProps: projection(""),
+    },
+  );
 
   act(() => {
     hook.result.current.updateAttachments([attachment]);

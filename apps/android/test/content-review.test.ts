@@ -14,9 +14,6 @@ describe("content review", () => {
   it("attaches a video point with its timestamp and stable source reference", () => {
     const attachment = serializeContentReviewAttachment([
       {
-        id: "video-pin",
-        createdAt: 1,
-        body: "The result becomes blurry here",
         anchor: {
           kind: "video",
           target: {
@@ -28,6 +25,9 @@ describe("content review", () => {
           x: 0.25,
           y: 0.75,
         },
+        body: "The result becomes blurry here",
+        createdAt: 1,
+        id: "video-pin",
       },
     ]);
 
@@ -42,16 +42,16 @@ describe("content review", () => {
     const image = { id: "image-1", label: "Screenshot", reference: "scoped:attachments:shot.png" };
     const attachment = serializeContentReviewAttachment([
       {
-        id: "pin-1",
-        createdAt: 1,
-        body: "Move this button",
         anchor: { kind: "image", target: image, x: 0.25, y: 0.75 },
+        body: "Move this button",
+        createdAt: 1,
+        id: "pin-1",
       },
       {
-        id: "pin-2",
-        createdAt: 2,
-        body: "Keep the heading",
         anchor: { kind: "image", target: image, x: 0.5, y: 0.1 },
+        body: "Keep the heading",
+        createdAt: 2,
+        id: "pin-2",
       },
     ]);
     expect(attachment).toContain("scoped:attachments:shot.png");
@@ -69,48 +69,48 @@ describe("content review", () => {
   });
 
   it("accepts a complete native review module", () => {
-    const nativeModule = { install() {}, uninstall() {}, setHighlights() {} };
+    const nativeModule = { install() {}, setHighlights() {}, uninstall() {} };
     expect(contentReviewNativeModule(nativeModule)).toBe(nativeModule);
   });
 
   it("keeps reviewed text ranges highlighted through the native TextView", () => {
     const anchors: ContentReviewComment["anchor"][] = [
       {
-        kind: "text",
-        target,
         blockPath: "segment-0/paragraph-2",
+        end: 9,
+        kind: "text",
         quote: "first",
         start: 4,
-        end: 9,
+        target,
       },
       {
-        kind: "text",
-        target: { ...target, id: "other" },
         blockPath: "segment-0/paragraph-2",
+        end: 5,
+        kind: "text",
         quote: "other",
         start: 0,
-        end: 5,
+        target: { ...target, id: "other" },
       },
     ];
     expect(contentReviewTextHighlights(anchors, target.id, "segment-0/paragraph-2", 2)).toEqual([
-      { start: 2, end: 7 },
+      { end: 7, start: 2 },
     ]);
   });
 
   it("serializes selected text as an inline Markdown quote", () => {
     const comments: ContentReviewComment[] = [
       {
-        id: "one",
-        createdAt: 1,
-        body: "Make this claim concrete.",
         anchor: {
-          kind: "text",
-          target,
           blockPath: "segment-0/paragraph-2",
+          end: 26,
+          kind: "text",
           quote: "First line\nSecond line",
           start: 4,
-          end: 26,
+          target,
         },
+        body: "Make this claim concrete.",
+        createdAt: 1,
+        id: "one",
       },
     ];
 
@@ -128,15 +128,15 @@ describe("content review", () => {
       createdAt: index,
       body: `Comment ${index + 1}`,
       anchor: {
+        diagramId: "segment-0/code-1",
         kind: "mermaid" as const,
+        source,
         target: {
           ...target,
           id: "document-1",
           label: "architecture.md",
           reference: "/repo/architecture.md",
         },
-        diagramId: "segment-0/code-1",
-        source,
         x,
         y: index === 0 ? -1 : 2,
       },
@@ -152,10 +152,10 @@ describe("content review", () => {
   it("serializes whole-response reviews without duplicating response text", () => {
     const comments: ContentReviewComment[] = [
       {
-        id: "response",
-        createdAt: 1,
-        body: "Tighten the conclusion.",
         anchor: { kind: "response", target },
+        body: "Tighten the conclusion.",
+        createdAt: 1,
+        id: "response",
       },
     ];
 

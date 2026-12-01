@@ -51,7 +51,9 @@ it("attaches only the chosen PR in the thread menu and keeps the picker availabl
   });
   const older = page?.sections[0]?.rows[0];
   const first = page?.sections[1]?.rows[0];
-  if (!page || !older || !first) throw new Error("Invalid PR catalog fixture");
+  if (!page || !older || !first) {
+    throw new Error("Invalid PR catalog fixture");
+  }
   const defaults = defaultPullRequestFilter();
   forge.lists.publish(
     {
@@ -61,7 +63,7 @@ it("attaches only the chosen PR in the thread menu and keeps the picker availabl
         query: {
           ...defaults.query,
           category: "authored",
-          sort: { field: "updated", direction: "descending" },
+          sort: { direction: "descending", field: "updated" },
         },
       },
     },
@@ -91,20 +93,28 @@ it("attaches only the chosen PR in the thread menu and keeps the picker availabl
   expect(
     view
       .getAllByLabelText(/, MrFlashAccount\/CodeWide #/u)
-      .map((item) => item.props.accessibilityLabel),
+      .map((item) => item.props["accessibilityLabel"]),
   ).toEqual([first, older].map((item) => `${item.title}, ${item.repository} #${item.number}`));
   const row = () => view.getByLabelText(`${first.title}, ${first.repository} #${first.number}`);
   fireEvent.press(row());
-  await waitFor(() => expect(onAttach).toHaveBeenCalledWith(first.pullRequest));
-  await waitFor(() => expect(row()).toBeEnabled());
+  await waitFor(() => {
+    expect(onAttach).toHaveBeenCalledWith(first.pullRequest);
+  });
+  await waitFor(() => {
+    expect(row()).toBeEnabled();
+  });
   fireEvent.press(row());
-  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
+  await waitFor(() => {
+    expect(onAttach).toHaveBeenCalledTimes(2);
+  });
   expect(row()).toBeDisabled();
   await act(async () => {
     complete.resolve();
     await complete.promise;
   });
-  await waitFor(() => expect(view.queryByLabelText("Search pull requests")).toBeNull());
+  await waitFor(() => {
+    expect(view.queryByLabelText("Search pull requests")).toBeNull();
+  });
   view.unmount();
   forge.queryClient.clear();
 });

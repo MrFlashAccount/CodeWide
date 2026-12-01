@@ -20,8 +20,8 @@ function delivery(
     goalSubmissionActive: false,
     onEditQueued: undefined,
     onInterrupt: undefined,
-    pauseGoalBeforeInterrupt: undefined,
     pastedAttachmentPending: false,
+    pauseGoalBeforeInterrupt: undefined,
     queuedComposerEdit: null,
     queuedComposerEditBusy: false,
     saveQueuedComposerEdit: jest.fn(),
@@ -44,17 +44,25 @@ it("allows identical text in another chat while the old action remains pending",
   const hook = renderHook(useComposerDeliveryActions, {
     initialProps: delivery("server:first", sendFirst),
   });
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(hook.result.current.sendDisabled).toBe(true);
   hook.rerender(delivery("server:second", sendSecond));
   expect(hook.result.current.sendDisabled).toBe(false);
 
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(sendSecond).toHaveBeenCalledTimes(1);
   expect(hook.result.current.sendDisabled).toBe(true);
-  await act(async () => first.resolve());
+  await act(async () => {
+    first.resolve();
+  });
   expect(hook.result.current.sendDisabled).toBe(true);
-  await act(async () => second.resolve());
+  await act(async () => {
+    second.resolve();
+  });
   expect(hook.result.current.sendDisabled).toBe(false);
   expect(sendFirst).toHaveBeenCalledTimes(1);
 });
@@ -70,19 +78,25 @@ it("does not interrupt the same turn again after the first request succeeds", as
   });
   const hook = renderHook(useComposerDeliveryActions, { initialProps: firstTurn });
 
-  act(() => hook.result.current.activatePrimaryAction());
-  await act(async () => Promise.resolve());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
+  await act(async () => {});
   expect(interrupt).toHaveBeenCalledTimes(1);
   expect(interrupt).toHaveBeenLastCalledWith("turn:first");
   expect(hook.result.current.sendDisabled).toBe(true);
 
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(interrupt).toHaveBeenCalledTimes(1);
 
   hook.rerender({ ...firstTurn, currentTurnId: "turn:second" });
   expect(hook.result.current.sendDisabled).toBe(false);
-  act(() => hook.result.current.activatePrimaryAction());
-  await act(async () => Promise.resolve());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
+  await act(async () => {});
   expect(interrupt).toHaveBeenCalledTimes(2);
   expect(interrupt).toHaveBeenLastCalledWith("turn:second");
 });
@@ -103,11 +117,15 @@ it("pauses an active goal before interrupting its current turn", async () => {
   });
 
   expect(hook.result.current.stopAction).toBe("goalAndResponse");
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(pauseGoalBeforeInterrupt).toHaveBeenCalledTimes(1);
   expect(interrupt).not.toHaveBeenCalled();
 
-  await act(async () => paused.resolve());
+  await act(async () => {
+    paused.resolve();
+  });
   expect(interrupt).toHaveBeenCalledTimes(1);
   expect(interrupt).toHaveBeenCalledWith("turn:goal");
 });
@@ -131,8 +149,10 @@ it("does not interrupt when pausing the active goal fails", async () => {
     ),
   });
 
-  act(() => hook.result.current.activatePrimaryAction());
-  await act(async () => Promise.resolve());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
+  await act(async () => {});
 
   expect(pauseGoalBeforeInterrupt).toHaveBeenCalledTimes(1);
   expect(interrupt).not.toHaveBeenCalled();
@@ -147,28 +167,36 @@ it("can discard pending voice finalization and send again without waiting for re
   const discardVoice = jest.fn(() => cancelling.promise);
   const send = jest.fn(() => sending.promise);
   const props = delivery("server:voice", send, {
-    voicePhase: "recording",
-    finishVoice,
     discardVoice,
+    finishVoice,
+    voicePhase: "recording",
   });
   const hook = renderHook(useComposerDeliveryActions, { initialProps: props });
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(finishVoice).toHaveBeenCalledWith(true);
   hook.rerender({ ...props, voicePhase: "finishing" });
   expect(hook.result.current.sendDisabled).toBe(true);
-  act(() => hook.result.current.discardComposer());
+  act(() => {
+    hook.result.current.discardComposer();
+  });
   expect(discardVoice).toHaveBeenCalledTimes(1);
   // The recording owner publishes idle immediately; server cancellation may still be offline.
   hook.rerender({ ...props, voicePhase: "idle" });
   expect(hook.result.current.sendDisabled).toBe(false);
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(send).toHaveBeenCalledTimes(1);
   await act(async () => {
     finishing.resolve();
     cancelling.resolve();
   });
   expect(hook.result.current.sendDisabled).toBe(true);
-  await act(async () => sending.resolve());
+  await act(async () => {
+    sending.resolve();
+  });
   expect(hook.result.current.sendDisabled).toBe(false);
 });
 
@@ -179,7 +207,9 @@ it("keeps Send disabled while the scope cannot send, and enables it once it can"
   });
 
   expect(hook.result.current.sendDisabled).toBe(true);
-  act(() => hook.result.current.activatePrimaryAction());
+  act(() => {
+    hook.result.current.activatePrimaryAction();
+  });
   expect(send).not.toHaveBeenCalled();
 
   hook.rerender(delivery("server:review-chat-draft", send, { sendAvailable: true }));

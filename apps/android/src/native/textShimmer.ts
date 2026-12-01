@@ -9,7 +9,9 @@ type TextShimmerBridge = {
 function isTextShimmerBridge(value: unknown): value is TextShimmerBridge {
   const record = unknownRecord(value);
   return (
-    record !== null && typeof record.attach === "function" && typeof record.detach === "function"
+    record !== null &&
+    typeof record["attach"] === "function" &&
+    typeof record["detach"] === "function"
   );
 }
 
@@ -18,7 +20,7 @@ export function attachTextShimmer(reactTag: number, token: string): () => void {
   if (Platform.OS !== "android") {
     return () => {};
   }
-  const bridge: unknown = NativeModules.CodeWideTextShimmer;
+  const bridge: unknown = NativeModules["CodeWideTextShimmer"];
   if (!isTextShimmerBridge(bridge)) {
     return () => {};
   }

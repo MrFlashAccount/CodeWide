@@ -4,11 +4,7 @@ import { parseForgeAccounts } from "../src/data/forgeContract";
 import { createForgeResources } from "../src/data/forgeResources";
 import type { WorkspaceSyncSession } from "../src/data/workspace-session";
 import { createPullRequestsWorkspaceAdapter } from "../src/features/pullRequests/workspaceAdapter";
-import {
-  connectedAccount,
-  hostLoginFlow,
-  onboardingAccounts,
-} from "./fixtures/forgeWireFixtures";
+import { connectedAccount, hostLoginFlow, onboardingAccounts } from "./fixtures/forgeWireFixtures";
 import { createMemoryQueryPersister } from "./fixtures/queryPersister";
 
 vi.mock("expo-crypto", () => ({ randomUUID: () => "auth-start-id" }));
@@ -17,7 +13,6 @@ function sessionFixture(rpc = vi.fn()): WorkspaceSyncSession {
   const value = { connectionId: "server", rpc, stop: vi.fn() };
   // WHY: RpcClient is an external concrete class; this adapter test injects RPC and consumes
   // only the session identity required to select the connected Companion.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return value as WorkspaceSyncSession;
 }
 
@@ -101,10 +96,7 @@ describe("pull requests workspace adapter", () => {
         mode: "unlink",
       }),
     ).resolves.toBeUndefined();
-    expect(methods).toEqual([
-      "companion/forge/auth/cancel",
-      "companion/forge/account/disconnect",
-    ]);
+    expect(methods).toEqual(["companion/forge/auth/cancel", "companion/forge/account/disconnect"]);
   });
 
   it("patches the excluded account into the accounts query without another read", async () => {
@@ -124,7 +116,9 @@ describe("pull requests workspace adapter", () => {
     }
     forge.accounts.publish({ connectionId: "server" }, snapshot);
 
-    await expect(adapter.setAccountEnabled("server", account.account, false)).resolves.toMatchObject({ account: connectedAccount.account, catalogEnabled: false });
+    await expect(
+      adapter.setAccountEnabled("server", account.account, false),
+    ).resolves.toMatchObject({ account: connectedAccount.account, catalogEnabled: false });
     expect(forge.accounts.data({ connectionId: "server" })?.accounts).toMatchObject([
       { account: connectedAccount.account, catalogEnabled: false },
     ]);

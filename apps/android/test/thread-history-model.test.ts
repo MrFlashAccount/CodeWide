@@ -2,15 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { createThreadHistoryModel } from "../src/data/thread-history-model";
 
-function row(overrides: Partial<Parameters<ReturnType<typeof createThreadHistoryModel>["put"]>[0]> = {}) {
+function row(
+  overrides: Partial<Parameters<ReturnType<typeof createThreadHistoryModel>["put"]>[0]> = {},
+) {
   return {
-    id: "server\u0000thread",
     connectionId: "server",
-    threadId: "thread",
-    historyEpoch: 2,
-    status: "ready" as const,
-    nextCursor: "older",
     error: null,
+    historyEpoch: 2,
+    id: "server\u0000thread",
+    nextCursor: "older",
+    status: "ready" as const,
+    threadId: "thread",
     ...overrides,
   };
 }
@@ -25,8 +27,8 @@ describe("Legend thread history model", () => {
 
     expect(model.cursor$("server\u0000thread").peek()).toBe(range);
     expect(model.activity$("server\u0000thread").peek()).toEqual({
-      status: "background-updating",
       error: null,
+      status: "background-updating",
     });
   });
 

@@ -38,10 +38,10 @@ export function decodeDocumentViewerPreferences(
     }
     return {
       layoutMode:
-        candidate.layoutMode === "reading" || candidate.layoutMode === "wide"
-          ? candidate.layoutMode
+        candidate["layoutMode"] === "reading" || candidate["layoutMode"] === "wide"
+          ? candidate["layoutMode"]
           : DEFAULT_DOCUMENT_VIEWER_PREFERENCES.layoutMode,
-      textScale: normalizeDocumentTextScale(candidate.textScale),
+      textScale: normalizeDocumentTextScale(candidate["textScale"]),
     };
   } catch {
     return DEFAULT_DOCUMENT_VIEWER_PREFERENCES;

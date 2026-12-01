@@ -5,7 +5,7 @@ import { NativePaneSnapshot } from "./nativePaneSnapshot";
 
 /** The layout used for a pane's reading surface during rearrangement. */
 export type PaneBodyMode = "fixed" | "live" | "snapshot";
-const requested = process.env.EXPO_PUBLIC_PANE_BODY_MODE;
+const requested = process.env["EXPO_PUBLIC_PANE_BODY_MODE"];
 const supportedDefault = NativePaneSnapshot === null ? "fixed" : "snapshot";
 export const PaneBodyModeContext = createContext<PaneBodyMode>(
   requested === "live" || requested === "fixed" ? requested : supportedDefault,

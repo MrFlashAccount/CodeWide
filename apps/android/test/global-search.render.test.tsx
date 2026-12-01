@@ -39,7 +39,7 @@ function QueryProbe(props: QueryProbeProps) {
 it("highlights only the selected message identity even when neighboring text is identical", () => {
   const view = render(
     <SearchMessageFocus.Provider
-      value={{ itemId: "second", query: "repeated", onLayout: jest.fn() }}
+      value={{ itemId: "second", onLayout: jest.fn(), query: "repeated" }}
     >
       <SearchMessage itemId="first">
         <QueryProbe label="first" />
@@ -194,32 +194,32 @@ function setup(
     .mockResolvedValue({
       data: [
         {
-          messageId: 24,
-          threadId: "chat-one",
-          turnId: "turn-old",
-          title: "Matching chat",
-          project: "/project",
-          timestamp: "2026-09-06T10:00:00Z",
-          sourceOffset: 200,
-          kind: "agent_message",
           excerpt: "A hello message",
+          kind: "agent_message",
+          messageId: 24,
+          project: "/project",
+          sourceOffset: 200,
+          threadId: "chat-one",
+          timestamp: "2026-09-06T10:00:00Z",
+          title: "Matching chat",
+          turnId: "turn-old",
         },
       ],
-      nextOffset: null,
-      indexing: false,
       failedSources: 0,
+      indexing: false,
+      nextOffset: null,
     });
   const onClose = jest.fn();
   const onOpenThread = jest.fn();
   const screen = (
     <GlobalSearchScreen
-      remote={{ searchMessages }}
-      session={session}
-      servers={servers}
-      threads={[{ id: "chat-one", serverId: "one", title: "First chat" }]}
-      projects={[]}
       onClose={onClose}
       onOpenThread={onOpenThread}
+      projects={[]}
+      remote={{ searchMessages }}
+      servers={servers}
+      session={session}
+      threads={[{ id: "chat-one", serverId: "one", title: "First chat" }]}
       voiceRuntime={voiceRuntime}
     />
   );
@@ -254,7 +254,7 @@ it("places the search filter beside the expanded field", () => {
     ...filterIconButtonLayout,
   });
   expect(
-    StyleSheet.flatten(test.view.getByLabelText("Search filters").props.style).backgroundColor,
+    StyleSheet.flatten(test.view.getByLabelText("Search filters").props["style"]).backgroundColor,
   ).toBeUndefined();
   expect(test.view.getByTestId("search-top-input")).toHaveStyle({ flex: 1, minWidth: 0 });
 });
@@ -308,7 +308,9 @@ it("opens an actual chat result directly and keeps Back separate from navigation
   expect(test.view.queryByTestId("search-bottom-dock")).toBeNull();
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), "hello");
   fireEvent(test.view.getByLabelText("Search all messages"), "submitEditing");
-  await waitFor(() => expect(test.view.getByText("Matching chat")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Matching chat")).toBeTruthy();
+  });
   fireEvent.press(test.view.getByText("Matching chat"));
   expect(test.onOpenThread).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -348,7 +350,9 @@ it("appends search results on list reach without replacing earlier matches", asy
     });
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), "hello");
   fireEvent(test.view.getByLabelText("Search all messages"), "submitEditing");
-  await waitFor(() => expect(test.view.getByText("Matching chat")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Matching chat")).toBeTruthy();
+  });
   expect(test.view.queryByText("Threads & messages")).toBeNull();
   expect(test.view.queryByText("Next")).toBeNull();
   expect(test.view.queryByText("Previous")).toBeNull();
@@ -368,7 +372,9 @@ it("appends search results on list reach without replacing earlier matches", asy
   const list = test.view.getByTestId("global-search-results");
   test.session.rememberScroll(420);
   fireEvent(list, "onEndReached");
-  await waitFor(() => expect(test.view.getByText("Another hello excerpt")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Another hello excerpt")).toBeTruthy();
+  });
   expect(test.view.getByText("A hello message")).toBeTruthy();
   expect(test.session.scrollOffset).toBe(420);
   expect(test.view.getByTestId("global-search-results")).toBe(list);
@@ -414,9 +420,13 @@ it("continues only servers with another search page", async () => {
     });
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), "hello");
   fireEvent(test.view.getByLabelText("Search all messages"), "submitEditing");
-  await waitFor(() => expect(test.view.getByText("Second chat")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Second chat")).toBeTruthy();
+  });
   fireEvent(test.view.getByTestId("global-search-results"), "onEndReached");
-  await waitFor(() => expect(test.view.getByText("Later match")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Later match")).toBeTruthy();
+  });
   expect(test.searchMessages).toHaveBeenCalledTimes(3);
   expect(test.searchMessages).toHaveBeenNthCalledWith(
     3,
@@ -430,12 +440,12 @@ it("continues only servers with another search page", async () => {
 it("uses the ordinary transparent filter button states", () => {
   const test = setup();
   const filter = test.view.getByLabelText("Search filters");
-  expect(filter.props.accessibilityState).toEqual({ expanded: false, selected: false });
+  expect(filter.props["accessibilityState"]).toEqual({ expanded: false, selected: false });
   expect(test.view.getByText("filter-outline")).toBeTruthy();
   act(() => {
     test.session.filters$.serverId.set("one");
   });
-  expect(test.view.getByLabelText("Search filters").props.accessibilityState).toEqual({
+  expect(test.view.getByLabelText("Search filters").props["accessibilityState"]).toEqual({
     expanded: false,
     selected: true,
   });
@@ -448,11 +458,13 @@ it("dictates into the query without sending or closing search", async () => {
   const test = setup(voice.runtime);
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), "typed query");
   fireEvent.press(test.view.getByLabelText("Voice input"));
-  await waitFor(() => expect(test.view.getByLabelText("Stop voice input")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByLabelText("Stop voice input")).toBeTruthy();
+  });
   fireEvent.press(test.view.getByLabelText("Stop voice input"));
-  await waitFor(() =>
-    expect(test.view.getByLabelText("Search all messages")).toHaveProp("value", "dictated query"),
-  );
+  await waitFor(() => {
+    expect(test.view.getByLabelText("Search all messages")).toHaveProp("value", "dictated query");
+  });
   expect(voice.controller.sent).toEqual([]);
   expect(test.onOpenThread).not.toHaveBeenCalled();
   expect(test.onClose).not.toHaveBeenCalled();
@@ -480,11 +492,13 @@ it.each([
   const test = setup(voice.runtime);
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), query);
   fireEvent.press(test.view.getByLabelText("Voice input"));
-  await waitFor(() => expect(test.view.getByLabelText("Stop voice input")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByLabelText("Stop voice input")).toBeTruthy();
+  });
   fireEvent.press(test.view.getByLabelText("Stop voice input"));
-  await waitFor(() =>
-    expect(test.view.getByLabelText("Search all messages")).toHaveProp("value", query),
-  );
+  await waitFor(() => {
+    expect(test.view.getByLabelText("Search all messages")).toHaveProp("value", query);
+  });
   expect(test.onClose).not.toHaveBeenCalled();
   expect(test.view.getByTestId("sidebar-search")).toBeTruthy();
 });
@@ -493,7 +507,9 @@ it("restores query, results and scroll when the mobile sidebar remounts", async 
   const test = setup();
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), "hello");
   fireEvent(test.view.getByLabelText("Search all messages"), "submitEditing");
-  await waitFor(() => expect(test.view.getByText("Matching chat")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Matching chat")).toBeTruthy();
+  });
   test.session.rememberScroll(420);
   test.view.unmount();
   const reopened = render(test.screen);
@@ -510,7 +526,9 @@ it("does not submit empty input or disguise connection failure as no matches", a
   test.searchMessages.mockRejectedValue(new Error("Server disconnected"));
   fireEvent.changeText(test.view.getByLabelText("Search all messages"), "hello");
   fireEvent(test.view.getByLabelText("Search all messages"), "submitEditing");
-  await waitFor(() => expect(test.view.getByText("Buddy: Server disconnected")).toBeTruthy());
+  await waitFor(() => {
+    expect(test.view.getByText("Buddy: Server disconnected")).toBeTruthy();
+  });
   expect(test.view.queryByText("No matches")).toBeNull();
 });
 
@@ -522,8 +540,8 @@ it("shows incomplete indexing as a compact neutral note without hiding results",
   fireEvent(test.view.getByLabelText("Search all messages"), "submitEditing");
   const note = await test.view.findByText("Buddy · 11 chats not indexed");
   expect(note).toHaveStyle({ color: colors.textMuted });
-  expect(note.props.numberOfLines).toBe(1);
-  expect(note.props.accessibilityLabel).toContain("Results are incomplete");
+  expect(note.props["numberOfLines"]).toBe(1);
+  expect(note.props["accessibilityLabel"]).toContain("Results are incomplete");
   expect(test.view.queryByRole("alert")).toBeNull();
   fireEvent.press(test.view.getByText("Matching chat"));
   expect(test.onOpenThread).toHaveBeenCalledTimes(1);

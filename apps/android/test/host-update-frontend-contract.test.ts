@@ -32,11 +32,11 @@ describe("Android host update ownership", () => {
     };
     const transport = createHostUpdateTransport(
       {
-        currentConnections: () => [connection],
         connectionTransport: () => ({
           baseUrl: "https://pinned.example/cap",
           transport: urlTransport,
         }),
+        currentConnections: () => [connection],
         scopedHttpAuthorization: async () => authorization.promise,
       },
       { requestTimeoutMilliseconds: 10 },
@@ -56,7 +56,7 @@ describe("Android host update ownership", () => {
     vi.useFakeTimers();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, status: 200, json: () => new Promise(() => undefined) })),
+      vi.fn(async () => ({ json: () => new Promise(() => undefined), ok: true, status: 200 })),
     );
     const connection: StoredConnection = {
       displayName: "Host",
@@ -72,11 +72,11 @@ describe("Android host update ownership", () => {
     };
     const transport = createHostUpdateTransport(
       {
-        currentConnections: () => [connection],
         connectionTransport: () => ({
           baseUrl: "https://pinned.example/cap",
           transport: urlTransport,
         }),
+        currentConnections: () => [connection],
         scopedHttpAuthorization: async () => "Bearer scoped",
       },
       { requestTimeoutMilliseconds: 10 },
@@ -96,9 +96,9 @@ describe("Android host update ownership", () => {
     // updater reuses the same transport through its own V1 base path.
     for (const basePath of [undefined, "/v1/relay-update"] as const) {
       const requests: {
+        readonly auth: string | null;
         readonly method: string;
         readonly url: string;
-        readonly auth: string | null;
       }[] = [];
       vi.stubGlobal(
         "fetch",
@@ -125,11 +125,11 @@ describe("Android host update ownership", () => {
       };
       const transport = createHostUpdateTransport(
         {
-          currentConnections: () => [connection],
           connectionTransport: () => ({
             baseUrl: "https://pinned.example/cap",
             transport: urlTransport,
           }),
+          currentConnections: () => [connection],
           scopedHttpAuthorization: async () => "Bearer scoped",
         },
         basePath === undefined ? {} : { basePath },

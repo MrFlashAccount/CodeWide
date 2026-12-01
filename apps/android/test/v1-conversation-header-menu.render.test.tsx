@@ -68,7 +68,7 @@ function renderHeader(overrides: Partial<HeaderProps> = {}) {
 function menuActions(view: ReturnType<typeof render>) {
   const menus = view.UNSAFE_getAllByType(ActionMenu);
   expect(menus).toHaveLength(1);
-  return (menus[0]?.props.actions ?? []) as readonly {
+  return (menus[0]?.props["actions"] ?? []) as readonly {
     readonly description?: string;
     readonly disabled?: boolean;
     readonly label: string;

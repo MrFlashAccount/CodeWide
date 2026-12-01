@@ -138,7 +138,7 @@ const HISTORY_CAPACITY = 60;
 // WHY: React Native's untyped module registry is the runtime capability boundary for this
 // optional native performance module; no generated declaration is available.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const bridge = NativeModules.CodexPerformanceNative as PerformanceBridge | undefined;
+const bridge = NativeModules["CodexPerformanceNative"] as PerformanceBridge | undefined;
 const emitter = bridge === undefined ? null : new NativeEventEmitter(bridge);
 const listeners = new Set<() => void>();
 let subscription: { remove: () => void } | null = null;

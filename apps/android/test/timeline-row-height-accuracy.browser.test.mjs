@@ -41,9 +41,9 @@ before(async () => {
     },
     bundle: true,
     define: {
-      "process.env.NODE_ENV": '"production"',
       __DEV__: "false",
       global: "globalThis",
+      "process.env.NODE_ENV": '"production"',
     },
     entryPoints: ["experiments/timeline-row-height-accuracy/experiment.tsx"],
     format: "iife",
@@ -137,7 +137,7 @@ async function scan(mode, options = {}) {
     await page.waitForFunction(
       () => window.timelineHeightAccuracyExperiment?.ready() === true,
       undefined,
-      { timeout: 5_000 },
+      { timeout: 5000 },
     );
   } catch (error) {
     throw new Error(
@@ -254,10 +254,10 @@ test(
         const natural = naturalByKey.get(row.key);
         assert.ok(natural, `Natural Pretext render did not mount ${row.key}`);
         return {
-          naturalHeight: natural.allocatedHeight,
           contentHeight: row.contentHeight,
           error: row.calculated.size - natural.allocatedHeight,
           index: row.index,
+          naturalHeight: natural.allocatedHeight,
           nodeType: row.nodeType,
           placement: row.placement,
           predictedHeight: row.calculated.size,
@@ -319,10 +319,8 @@ test("collapsed completed activity is part of the initial physical row estimate"
 test("premeasured list remeasures nested activity on expand and collapse without replacing rows", async () => {
   await scan("premeasured", {
     includeActivity: true,
-    sources: ["Final answer", "Following answer"],
     interact: async (page) => {
-      const readRows = () =>
-        page.evaluate(() => window.timelineHeightAccuracyExperiment.scan());
+      const readRows = () => page.evaluate(() => window.timelineHeightAccuracyExperiment.scan());
       const assertNoOverlap = async () => {
         const clearance = await page.evaluate(() => {
           const first = document.querySelector('[data-height-row="0"]');
@@ -340,7 +338,10 @@ test("premeasured list remeasures nested activity on expand and collapse without
       assert.equal(initial.calculated.status, "dynamic");
       assert.equal(initial.calculated.reason, "expandable-history");
 
-      await page.getByRole("button", { name: /^Expand activity/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Expand activity/ })
+        .first()
+        .click();
       await page.waitForFunction(async (initialHeight) => {
         const result = await window.timelineHeightAccuracyExperiment.scan();
         const row = result.rows[0];
@@ -361,7 +362,10 @@ test("premeasured list remeasures nested activity on expand and collapse without
         collapsed.rows.map((row) => row.key),
       );
 
-      await page.getByRole("button", { name: /^Collapse activity/ }).first().click();
+      await page
+        .getByRole("button", { name: /^Collapse activity/ })
+        .first()
+        .click();
       await page.waitForFunction(async (initialHeight) => {
         const result = await window.timelineHeightAccuracyExperiment.scan();
         const row = result.rows[0];
@@ -382,6 +386,7 @@ test("premeasured list remeasures nested activity on expand and collapse without
         collapsed.rows.map((row) => row.key),
       );
     },
+    sources: ["Final answer", "Following answer"],
   });
 });
 

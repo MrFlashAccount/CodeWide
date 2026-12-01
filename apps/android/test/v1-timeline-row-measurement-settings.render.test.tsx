@@ -27,12 +27,12 @@ it("shows the fail-disabled row measurement experiment and persists an explicit 
   const view = render(<TimelineRowMeasurementSettings />);
   const toggle = view
     .getAllByLabelText("Premeasure message heights")
-    .find((candidate) => candidate.props.accessibilityRole === "switch");
+    .find((candidate) => candidate.props["accessibilityRole"] === "switch");
   if (toggle === undefined) {
     throw new Error("Timeline row premeasurement switch is missing");
   }
 
-  expect(toggle.props.on).toBe(false);
+  expect(toggle.props["on"]).toBe(false);
   expect(view.getByText(/Estimate every row at 115 dp/u)).toBeTruthy();
 
   fireEvent(toggle, "change", { nativeEvent: { value: true } });
@@ -41,8 +41,8 @@ it("shows the fail-disabled row measurement experiment and persists an explicit 
     expect(writeTimelineRowPremeasurementPreference).toHaveBeenCalledWith(true);
     const updatedToggle = view
       .getAllByLabelText("Premeasure message heights")
-      .find((candidate) => candidate.props.accessibilityRole === "switch");
-    expect(updatedToggle?.props.on).toBe(true);
+      .find((candidate) => candidate.props["accessibilityRole"] === "switch");
+    expect(updatedToggle?.props["on"]).toBe(true);
   });
   act(() => {
     timelineRowPremeasurementEnabled$.set(false);

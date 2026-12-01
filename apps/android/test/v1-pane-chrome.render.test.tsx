@@ -128,7 +128,9 @@ describe("pane chrome follows the visible pane width", () => {
   it("gives up the hidden trailing width in the center and right panes mid-rearrangement", () => {
     const spring = stallSpringHalfway();
     const view = render(<Workspace />);
-    fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {nativeEvent:{actionName:"hide-leading"}});
+    fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+      nativeEvent: { actionName: "hide-leading" },
+    });
     expect(spring).toHaveBeenCalled();
     // Re-read the pane context after the UI thread took the new arrangement.
     view.rerender(<Workspace />);
@@ -148,7 +150,9 @@ describe("pane chrome follows the visible pane width", () => {
     mockReducedMotion = true;
     const spring = stallSpringHalfway();
     const view = render(<Workspace />);
-    fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {nativeEvent:{actionName:"hide-leading"}});
+    fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+      nativeEvent: { actionName: "hide-leading" },
+    });
     view.rerender(<Workspace />);
     expect(spring).not.toHaveBeenCalled();
     for (const chrome of chromeInsets(view, "center")) {
@@ -169,7 +173,9 @@ describe("pane motion frame probe", () => {
       setActive,
     });
     const view = render(<Workspace />);
-    fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {nativeEvent:{actionName:"hide-leading"}});
+    fireEvent(view.getByLabelText("Resize panels"), "accessibilityAction", {
+      nativeEvent: { actionName: "hide-leading" },
+    });
     return setActive;
   }
 

@@ -8,7 +8,7 @@ it("keeps version copyable without a selectable Android focus anchor", () => {
   const copy = jest.spyOn(Clipboard, "setStringAsync");
   const result = render(<SettingsVersion update={null} version="0.2.122" />);
   const version = result.getByTestId("settings-version");
-  expect(version.props.selectable).toBe(false);
+  expect(version.props["selectable"]).toBe(false);
   fireEvent(version, "longPress");
   expect(copy).toHaveBeenLastCalledWith("Version 0.2.122");
   expect(result.queryByTestId("settings-version-update")).toBeNull();

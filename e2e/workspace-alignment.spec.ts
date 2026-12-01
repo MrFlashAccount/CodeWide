@@ -4,15 +4,22 @@ import { installWorkspaceFixture } from "./workspace-fixture";
 async function bounds(locator: Locator) {
   await expect(locator).toBeVisible();
   const box = await locator.boundingBox();
-  if (box === null) throw new Error("Visible element has no layout bounds");
+  if (box === null) {
+    throw new Error("Visible element has no layout bounds");
+  }
   return box;
 }
 
-test("conversation grid keeps titles, controls and activity within their available width", async ({ page }, testInfo) => {
+test("conversation grid keeps titles, controls and activity within their available width", async ({
+  page,
+}, testInfo) => {
   await installWorkspaceFixture(page);
   await page.goto("/");
   if (testInfo.project.name === "phone") {
-    await page.getByRole("button", { name: /Release v1\.4/ }).first().click();
+    await page
+      .getByRole("button", { name: /Release v1\.4/ })
+      .first()
+      .click();
   }
   const header = await bounds(page.getByTestId("conversation-header"));
   const composerMenu = await bounds(page.getByLabel("Composer menu", { exact: true }));
@@ -20,7 +27,10 @@ test("conversation grid keeps titles, controls and activity within their availab
   expect(title.x).toBeGreaterThanOrEqual(header.x);
   expect(title.x + title.width).toBeLessThanOrEqual(header.x + header.width);
 
-  const turn = page.getByTestId("turn-group").filter({ hasText: "Update the changelog for v1.4" }).first();
+  const turn = page
+    .getByTestId("turn-group")
+    .filter({ hasText: "Update the changelog for v1.4" })
+    .first();
   const agent = await bounds(turn.getByTestId("codex-bubble"));
   expect(Math.abs(agent.x - composerMenu.x)).toBeLessThanOrEqual(1);
   const user = await bounds(turn.getByTestId("user-bubble"));
@@ -40,5 +50,8 @@ test("conversation grid keeps titles, controls and activity within their availab
     expect(server.y).toBeGreaterThanOrEqual(header.y);
     expect(server.y + server.height).toBeLessThanOrEqual(header.y + header.height);
   }
-  await page.screenshot({ path: `test-results/${testInfo.project.name}-alignment.png`, fullPage: true });
+  await page.screenshot({
+    fullPage: true,
+    path: `test-results/${testInfo.project.name}-alignment.png`,
+  });
 });

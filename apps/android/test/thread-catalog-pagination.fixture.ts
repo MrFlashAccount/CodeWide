@@ -7,7 +7,9 @@ export function sqliteFixture() {
   const executor = {
     async execute(sql: string, params: readonly SqliteValue[] = []) {
       const values = params.map((value) => {
-        if (value === null || typeof value === "string" || typeof value === "number") return value;
+        if (value === null || typeof value === "string" || typeof value === "number") {
+          return value;
+        }
         throw new Error("Unexpected SQLite parameter");
       });
       const statement = native.prepare(sql);
@@ -38,42 +40,42 @@ export function sqliteFixture() {
       return result;
     },
   };
-  return { native, database, settled: () => tail };
+  return { database, native, settled: () => tail };
 }
 
 export function catalogThread(index: number): Thread {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id: `thread-${index}`,
-    parentThreadId: null,
-    name: `Chat ${index}`,
-    preview: "",
-    cwd: "/repo",
-    updatedAt: 1000 - index,
-    status: { type: "idle" },
-    ephemeral: false,
-    turns: [],
-    extra: null,
-    sessionId: `session-${index}`,
-    forkedFromId: null,
-    section: null,
-    sectionEnteredAt: null,
-    historyMode: "default",
-    modelProvider: "openai",
-    createdAt: 1,
-    recencyAt: 1000 - index,
-    path: null,
-    cliVersion: "test",
-    source: "cli",
-    canAcceptDirectInput: null,
-    threadSource: null,
     agentNickname: null,
     agentRole: null,
+    canAcceptDirectInput: null,
+    cliVersion: "test",
+    createdAt: 1,
+    cwd: "/repo",
+    daybreakEnabled: null,
+    environments: null,
+    ephemeral: false,
+    extra: null,
+    forkedFromId: null,
     gitInfo: null,
+    historyMode: "default",
+    id: `thread-${index}`,
+    model: null,
+    modelProvider: "openai",
+    name: `Chat ${index}`,
+    originator: null,
+    parentThreadId: null,
+    path: null,
+    preview: "",
+    projectId: null,
+    reasoningEffort: null,
+    recencyAt: 1000 - index,
+    section: null,
+    sectionEnteredAt: null,
+    sessionId: `session-${index}`,
+    source: "cli",
+    status: { type: "idle" },
+    threadSource: null,
+    turns: [],
+    updatedAt: 1000 - index,
   };
 }

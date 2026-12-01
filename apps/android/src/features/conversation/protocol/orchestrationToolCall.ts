@@ -66,9 +66,9 @@ function providerName(value: unknown): string | null {
 
 /** Text of the result's content items, joined. */
 function resultText(raw: Fields): string | null {
-  const items: readonly unknown[] = Array.isArray(raw.contentItems) ? raw.contentItems : [];
+  const items: readonly unknown[] = Array.isArray(raw["contentItems"]) ? raw["contentItems"] : [];
   const parts = items.flatMap((item) => {
-    const value = text(unknownRecord(item)?.text);
+    const value = text(unknownRecord(item)?.["text"]);
     return value === null ? [] : [value];
   });
   return parts.length === 0 ? null : parts.join("\n");
@@ -107,26 +107,26 @@ function phaseTitle(
 
 /** "Codex agent “reviewer”": the spawned agent's provider and given name, when known. */
 function spawnedAgent(call: CallInput): string {
-  const provider = providerName(call.result?.provider ?? call.args.provider);
-  const name = text(call.args.name);
+  const provider = providerName(call.result?.["provider"] ?? call.args["provider"]);
+  const name = text(call.args["name"]);
   const named = name === null ? "agent" : `agent “${name}”`;
   return provider === null ? named : `${provider} ${named}`;
 }
 
 /** The spawned agent's model as the Companion names it, else its id. */
 function spawnedModel(call: CallInput): string | null {
-  return text(call.result?.modelLabel ?? call.result?.model ?? call.args.model);
+  return text(call.result?.["modelLabel"] ?? call.result?.["model"] ?? call.args["model"]);
 }
 
 function spawnCall(call: CallInput): OrchestrationToolCall {
   const agent = spawnedAgent(call);
   return {
-    detail: clipped(call.error ?? text(call.args.prompt)),
+    detail: clipped(call.error ?? text(call.args["prompt"])),
     failed: call.error !== null,
     meta: spawnedModel(call),
-    provider: text(call.result?.provider ?? call.args.provider),
+    provider: text(call.result?.["provider"] ?? call.args["provider"]),
     running: call.running,
-    targetThreadId: text(call.result?.agentThreadId),
+    targetThreadId: text(call.result?.["agentThreadId"]),
     title: phaseTitle(call, {
       done: `Spawned ${agent}`,
       failed: "Could not start an agent",
@@ -150,9 +150,9 @@ function waitOutcome(status: string | null): string {
 
 function waitCall(call: CallInput, threadId: string | null): OrchestrationToolCall {
   const label = agentLabel(null, threadId);
-  const status = text(call.result?.status);
+  const status = text(call.result?.["status"]);
   return {
-    detail: clipped(call.error ?? text(call.result?.finalMessage)),
+    detail: clipped(call.error ?? text(call.result?.["finalMessage"])),
     failed: call.error !== null || status === "failed",
     meta: null,
     provider: null,
@@ -169,14 +169,14 @@ function waitCall(call: CallInput, threadId: string | null): OrchestrationToolCa
 function messageCall(call: CallInput, threadId: string | null): OrchestrationToolCall {
   const label = agentLabel(null, threadId);
   return {
-    detail: clipped(call.error ?? text(call.args.message)),
+    detail: clipped(call.error ?? text(call.args["message"])),
     failed: call.error !== null,
     meta: null,
     provider: null,
     running: call.running,
     targetThreadId: threadId,
     title: phaseTitle(call, {
-      done: call.args.mode === "steer" ? `Steered ${label}` : `Sent a message to ${label}`,
+      done: call.args["mode"] === "steer" ? `Steered ${label}` : `Sent a message to ${label}`,
       failed: `Could not message ${label}`,
       running: `Messaging ${label}`,
     }),
@@ -206,8 +206,8 @@ function listSummary(agents: readonly unknown[]): string | null {
     if (agent === null) {
       return [];
     }
-    const label = agentLabel(agent.name, text(agent.agentThreadId));
-    const parts = [label, providerName(agent.provider), text(agent.status)].filter(
+    const label = agentLabel(agent["name"], text(agent["agentThreadId"]));
+    const parts = [label, providerName(agent["provider"]), text(agent["status"])].filter(
       (part) => part !== null,
     );
     return [parts.join(" · ")];
@@ -216,7 +216,7 @@ function listSummary(agents: readonly unknown[]): string | null {
 }
 
 function listCall(call: CallInput): OrchestrationToolCall {
-  const listed = call.result?.agents;
+  const listed = call.result?.["agents"];
   const agents: readonly unknown[] = Array.isArray(listed) ? listed : [];
   const count = agents.length;
   return {
@@ -245,21 +245,21 @@ const PROJECTIONS: Readonly<Record<OrchestrationTool, Projection>> = {
 };
 
 function toolOf(raw: Fields): OrchestrationTool | null {
-  const name = text(raw.tool);
+  const name = text(raw["tool"]);
   const tool = name !== null && Object.hasOwn(TOOLS, name) ? TOOLS[name] : undefined;
   return tool ?? null;
 }
 
 const isRunning = (raw: Fields, status: string | null): boolean =>
-  status === "inProgress" || status === "running" || raw.status === "inProgress";
+  status === "inProgress" || status === "running" || raw["status"] === "inProgress";
 
 /** Arguments, result or error and phase of one call. */
 function callInput(raw: Fields, status: string | null): CallInput {
   const output = resultText(raw);
-  const failed = raw.success === false || status === "failed";
+  const failed = raw["success"] === false || status === "failed";
   const running = isRunning(raw, status);
   return {
-    args: unknownRecord(raw.arguments) ?? {},
+    args: unknownRecord(raw["arguments"]) ?? {},
     error: failed ? (output ?? "The tool call failed.") : null,
     result: failed ? null : parsedObject(output),
     running: running && !failed,
@@ -276,5 +276,5 @@ export function orchestrationToolCall(
     return null;
   }
   const call = callInput(raw, status);
-  return PROJECTIONS[tool](call, text(call.args.agentThreadId));
+  return PROJECTIONS[tool](call, text(call.args["agentThreadId"]));
 }

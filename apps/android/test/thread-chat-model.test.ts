@@ -10,9 +10,9 @@ import {
 import type { ThreadDetailRow } from "../src/data/thread-detail-projection";
 
 const request: ThreadChatWindowRequest = {
+  anchorTurnId: null,
   connectionId: "connection",
   threadId: "thread",
-  anchorTurnId: null,
 };
 
 function row(
@@ -21,21 +21,21 @@ function row(
   overrides: Partial<ThreadDetailRow> = {},
 ): ThreadDetailRow {
   return {
+    activityItems: null,
+    connectionId: "connection",
+    historyEpoch: 0,
     id,
     kind: "turn",
-    connectionId: "connection",
+    lastOpenedAt: 0,
+    ordinal,
+    pending: null,
     remoteThreadId: "thread",
     remoteTurnId: id,
-    historyEpoch: 0,
-    ordinal,
-    sessionId: null,
-    lastOpenedAt: 0,
     sealed: true,
+    sessionId: null,
     thread: null,
     turn: null,
     turnMetadata: null,
-    activityItems: null,
-    pending: null,
     ...overrides,
   };
 }
@@ -129,7 +129,7 @@ describe("Legend thread chat model", () => {
       row(`new-${index}`, index, { historyEpoch: 1 }),
     );
     model.refreshThread("connection", "thread", [
-      row("meta", 0, { kind: "thread", sealed: false, historyEpoch: 1 }),
+      row("meta", 0, { historyEpoch: 1, kind: "thread", sealed: false }),
       ...nextRows,
     ]);
     const next = model.window$("connection", "thread").peek();
@@ -172,7 +172,9 @@ describe("Legend thread chat model", () => {
     await Promise.resolve();
     expect(result.window$.peek().status).toBe("loading-history");
     refresh.resolve();
-    await vi.waitFor(() => expect(result.window$.peek().turnRowIds).toEqual(["live"]));
+    await vi.waitFor(() => {
+      expect(result.window$.peek().turnRowIds).toEqual(["live"]);
+    });
     model.close();
   });
 
@@ -233,7 +235,9 @@ describe("Legend thread chat model", () => {
       model.failWindow(reopened, generation, error);
       throw error;
     });
-    await vi.waitFor(() => expect(result.window$.peek().status).toBe("background-retrying"));
+    await vi.waitFor(() => {
+      expect(result.window$.peek().status).toBe("background-retrying");
+    });
     expect(result.window$.peek().error).toBe("offline");
     expect(model.readRows(result.window$.peek().turnRowIds).map((item) => item.id)).toEqual([
       "cached",
@@ -347,8 +351,6 @@ describe("Legend thread chat model", () => {
 
     const optimistic = row("client-1", 2, {
       kind: "pending",
-      remoteTurnId: null,
-      sealed: false,
       pending: {
         attachments: [],
         attempts: 0,
@@ -361,6 +363,8 @@ describe("Legend thread chat model", () => {
         text: "voice message",
         updatedAt: 2,
       },
+      remoteTurnId: null,
+      sealed: false,
     });
     model.publishChanges([{ type: "insert", value: optimistic }]);
     model.refreshThread(request.connectionId, request.threadId, [row("turn-1", 1), optimistic]);
@@ -519,7 +523,7 @@ describe("Legend thread chat model", () => {
     const model = createThreadChatModel();
     const rows = [
       row("turn-1", 1, {
-        turnMetadata: { tokenUsage: { inputTokens: 1, cachedInputTokens: 0, outputTokens: 2 } },
+        turnMetadata: { tokenUsage: { cachedInputTokens: 0, inputTokens: 1, outputTokens: 2 } },
       }),
     ];
     const generation = model.startWindow(request);
@@ -706,16 +710,16 @@ describe("Legend thread chat model", () => {
   it("separates streamed content revisions from structural window revisions", () => {
     const model = createThreadChatModel();
     const turn = (text: string): NonNullable<ThreadDetailRow["turn"]> => ({
-      id: "turn-1",
-      itemsView: "full",
-      status: "inProgress",
-      error: null,
-      startedAt: 1,
       completedAt: null,
       durationMs: null,
+      error: null,
+      id: "turn-1",
       items: [
-        { type: "agentMessage", id: "message-1", text, phase: "commentary", memoryCitation: null },
+        { id: "message-1", memoryCitation: null, phase: "commentary", text, type: "agentMessage" },
       ],
+      itemsView: "full",
+      startedAt: 1,
+      status: "inProgress",
     });
     const initial = row("turn-1", 1, { sealed: false, turn: turn("Hello") });
     const generation = model.startWindow(request);
@@ -760,7 +764,8 @@ describe("Legend thread chat model", () => {
 
     model.refreshThread(request.connectionId, request.threadId, rows);
     expect(model.window$(request.connectionId, request.threadId).peek()).toMatchObject({
-      error: "transient read failure", status: "background-retrying",
+      error: "transient read failure",
+      status: "background-retrying",
     });
     model.confirmBackendRefresh(request.connectionId, request.threadId);
     expect(model.window$(request.connectionId, request.threadId).peek()).toEqual(
@@ -793,7 +798,9 @@ describe("Legend thread chat model", () => {
     });
     const reopened = model.resource(request, loader);
     const releaseReopened = reopened.retain(() => undefined);
-    await vi.waitFor(() => expect(loads).toBe(2));
+    await vi.waitFor(() => {
+      expect(loads).toBe(2);
+    });
     expect(model.readRows(reopened.window$.peek().turnRowIds)[0]?.id).toBe("turn-2");
     releaseReopened();
     model.close();
@@ -949,12 +956,14 @@ describe("Legend thread chat model", () => {
       model.commitWindow(request, generation, loaded([row("fresh", 2)]));
     });
     expect(reopened.window$.peek().turnRowIds).toEqual([]);
-    await vi.waitFor(() => expect(loads).toBe(2));
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
+      expect(loads).toBe(2);
+    });
+    await vi.waitFor(() => {
       expect(model.readRows(reopened.window$.peek().turnRowIds).map((item) => item.id)).toEqual([
         "fresh",
-      ]),
-    );
+      ]);
+    });
     model.close();
   });
 
@@ -992,14 +1001,15 @@ describe("Legend thread chat model", () => {
     model.publishChanges([{ type: "update", value: { ...first, lastOpenedAt: 10 } }]);
     expect(reports).toEqual([]);
     model.publishChanges([
-      { type: "delete", key: first.id },
-      { type: "delete", key: first.id },
+      { key: first.id, type: "delete" },
+      { key: first.id, type: "delete" },
     ]);
     expect(model.residentRowCount()).toBe(1);
     model.publishChanges([{ type: "insert", value: first }]);
     expect(model.residentRowCount()).toBe(2);
-    for (let index = 0; index < 4; index += 1)
+    for (let index = 0; index < 4; index += 1) {
       model.startWindow({ ...request, threadId: `other-${index}` });
+    }
     expect(model.residentRowCount()).toBe(0);
     model.publishChanges([{ type: "insert", value: second }]);
     model.close();

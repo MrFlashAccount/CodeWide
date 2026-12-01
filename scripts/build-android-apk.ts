@@ -25,34 +25,34 @@ type BuildArguments =
       readonly requestedVersionCode: number | undefined;
     };
 type UpdatesConfiguration =
-  | { readonly status: "enabled"; readonly endpoint: string }
+  | { readonly endpoint: string; readonly status: "enabled" }
   | { readonly status: "disabled" };
 type ApkSigning = {
-  readonly storeFile: string;
-  readonly storePassword: string;
   readonly keyAlias: string;
   readonly keyPassword: string;
+  readonly storeFile: string;
+  readonly storePassword: string;
 };
 type BuildVariant = {
-  readonly channel: "release" | "preview";
-  readonly applicationId: string;
-  readonly gradleTask: string;
   readonly apkPath: string;
+  readonly applicationId: string;
+  readonly channel: "release" | "preview";
+  readonly gradleTask: string;
 };
 type BuildResult = {
-  readonly ok: true;
-  readonly kind: "apk";
-  readonly channel: "release" | "preview";
-  readonly applicationId: string;
-  readonly previous: AndroidReleaseVersion;
-  readonly next: AndroidReleaseVersion;
-  readonly updatesEnabled: boolean;
-  readonly updateUrl: string | null;
   readonly apkPath: string;
-  readonly sha256: string;
-  readonly size: number;
+  readonly applicationId: string;
   readonly architectures: string;
   readonly artifact: "built-signed-scanned";
+  readonly channel: "release" | "preview";
+  readonly kind: "apk";
+  readonly next: AndroidReleaseVersion;
+  readonly ok: true;
+  readonly previous: AndroidReleaseVersion;
+  readonly sha256: string;
+  readonly size: number;
+  readonly updatesEnabled: boolean;
+  readonly updateUrl: string | null;
 };
 
 const repoRoot = resolve(import.meta.dirname, "..");
@@ -60,16 +60,16 @@ const appConfigPath = join(repoRoot, "apps/android/app.json");
 const gradlePath = join(repoRoot, "apps/android/android/app/build.gradle");
 const manifestPath = join(repoRoot, "apps/android/android/app/src/main/AndroidManifest.xml");
 const releaseVariant: BuildVariant = {
-  channel: "release",
-  applicationId: "dev.codexremote.app",
-  gradleTask: ":app:assembleRelease",
   apkPath: join(repoRoot, "apps/android/android/app/build/outputs/apk/release/app-release.apk"),
+  applicationId: "dev.codexremote.app",
+  channel: "release",
+  gradleTask: ":app:assembleRelease",
 };
 const previewVariant: BuildVariant = {
-  channel: "preview",
-  applicationId: "dev.codexremote.app.preview",
-  gradleTask: ":app:assemblePreview",
   apkPath: join(repoRoot, "apps/android/android/app/build/outputs/apk/preview/app-preview.apk"),
+  applicationId: "dev.codexremote.app.preview",
+  channel: "preview",
+  gradleTask: ":app:assemblePreview",
 };
 
 printResult(await buildRequestedApk(parseArguments(process.argv.slice(2))));
@@ -98,10 +98,10 @@ async function buildReleaseApk(
   await validateApkSigning(signing);
   await runReleaseChecks();
   return executeBuild(source, updated, releaseVariant, updates, {
-    CODEWIDE_RELEASE_STORE_FILE: signing.storeFile,
-    CODEWIDE_RELEASE_STORE_PASSWORD: signing.storePassword,
     CODEWIDE_RELEASE_KEY_ALIAS: signing.keyAlias,
     CODEWIDE_RELEASE_KEY_PASSWORD: signing.keyPassword,
+    CODEWIDE_RELEASE_STORE_FILE: signing.storeFile,
+    CODEWIDE_RELEASE_STORE_PASSWORD: signing.storePassword,
   });
 }
 
@@ -115,29 +115,23 @@ async function buildPreviewApk(
   const signing = await resolvePreviewSigning();
   await validateApkSigning(signing);
   await runReleaseChecks();
-  return executeBuild(
-    source,
-    updated,
-    previewVariant,
-    updates,
-    {
-      CODEWIDE_RELEASE_STORE_FILE: "",
-      CODEWIDE_RELEASE_STORE_PASSWORD: "",
-      CODEWIDE_RELEASE_KEY_ALIAS: "",
-      CODEWIDE_RELEASE_KEY_PASSWORD: "",
-      CODEWIDE_PREVIEW_STORE_FILE: signing.storeFile,
-      CODEWIDE_PREVIEW_STORE_PASSWORD: signing.storePassword,
-      CODEWIDE_PREVIEW_KEY_ALIAS: signing.keyAlias,
-      CODEWIDE_PREVIEW_KEY_PASSWORD: signing.keyPassword,
-    },
-  );
+  return executeBuild(source, updated, previewVariant, updates, {
+    CODEWIDE_PREVIEW_KEY_ALIAS: signing.keyAlias,
+    CODEWIDE_PREVIEW_KEY_PASSWORD: signing.keyPassword,
+    CODEWIDE_PREVIEW_STORE_FILE: signing.storeFile,
+    CODEWIDE_PREVIEW_STORE_PASSWORD: signing.storePassword,
+    CODEWIDE_RELEASE_KEY_ALIAS: "",
+    CODEWIDE_RELEASE_KEY_PASSWORD: "",
+    CODEWIDE_RELEASE_STORE_FILE: "",
+    CODEWIDE_RELEASE_STORE_PASSWORD: "",
+  });
 }
 
 async function executeBuild(
   source: ReleaseSourceFiles,
   updated: ReleaseSourceFiles & {
-    readonly previous: AndroidReleaseVersion;
     readonly next: AndroidReleaseVersion;
+    readonly previous: AndroidReleaseVersion;
   },
   variant: BuildVariant,
   updates: UpdatesConfiguration,
@@ -164,7 +158,7 @@ async function executeBuild(
     apkPath: relative(repoRoot, variant.apkPath),
     sha256: createHash("sha256").update(apkBytes).digest("hex"),
     size: apkBytes.byteLength,
-    architectures: process.env.CODEWIDE_RELEASE_ARCHITECTURES ?? "arm64-v8a",
+    architectures: process.env["CODEWIDE_RELEASE_ARCHITECTURES"] ?? "arm64-v8a",
     artifact: "built-signed-scanned",
   };
 }
@@ -197,7 +191,7 @@ async function verifyApkBuild(
   const metadataPath = join(dirname(variant.apkPath), "output-metadata.json");
   const metadata = JSON.parse(await readFile(metadataPath, "utf8")) as {
     applicationId?: string;
-    elements?: Array<{ outputFile?: string; versionName?: string; versionCode?: number }>;
+    elements?: Array<{ outputFile?: string; versionCode?: number; versionName?: string }>;
   };
   const artifact = metadata.elements?.find(
     (element) => element.outputFile === basename(variant.apkPath),
@@ -216,7 +210,8 @@ async function verifyApkBuild(
   const javaBin = join(javaHome, "bin");
   await run(apksigner, ["verify", "--verbose", "--print-certs", variant.apkPath], {
     JAVA_HOME: javaHome,
-    PATH: process.env.PATH === undefined ? javaBin : `${javaBin}${delimiter}${process.env.PATH}`,
+    PATH:
+      process.env["PATH"] === undefined ? javaBin : `${javaBin}${delimiter}${process.env["PATH"]}`,
   });
 }
 
@@ -225,58 +220,63 @@ async function verifyApkBuild(
  * APK built without `CODEWIDE_UPDATE_URL` has no update endpoint.
  */
 function resolveUpdatesConfiguration(): UpdatesConfiguration {
-  const explicit = process.env.CODEWIDE_UPDATE_URL?.trim();
-  if (explicit === undefined || explicit === "") return { status: "disabled" };
-  return { status: "enabled", endpoint: validateUpdateEndpoint(explicit) };
+  const explicit = process.env["CODEWIDE_UPDATE_URL"]?.trim();
+  if (explicit === undefined || explicit === "") {
+    return { status: "disabled" };
+  }
+  return { endpoint: validateUpdateEndpoint(explicit), status: "enabled" };
 }
 
 function validateUpdateEndpoint(value: string): string {
   const url = new URL(value);
-  if (url.protocol !== "https:" || !url.pathname.endsWith("/api/updates"))
+  if (url.protocol !== "https:" || !url.pathname.endsWith("/api/updates")) {
     throw new Error(`Unsafe Expo Updates endpoint ${value}`);
+  }
   return url.toString().replace(/\/$/u, "");
 }
 
 async function resolveApkSigning(): Promise<ApkSigning> {
-  const dataRoot = process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share");
+  const dataRoot = process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local/share");
   const storeFile = await firstPrivateFile(
     [
-      process.env.CODEWIDE_RELEASE_STORE_FILE,
+      process.env["CODEWIDE_RELEASE_STORE_FILE"],
       join(dataRoot, "codewide/signing/release.keystore"),
       join(dataRoot, "codex-remote-signing/release.keystore"),
     ],
     "Android release keystore",
   );
   const passwordFile = await firstPrivateFile(
-    [process.env.CODEWIDE_RELEASE_PASSWORD_FILE, join(dirname(storeFile), "release.password")],
+    [process.env["CODEWIDE_RELEASE_PASSWORD_FILE"], join(dirname(storeFile), "release.password")],
     "Android release password file",
   );
   const filePassword = (await readFile(passwordFile, "utf8")).trim();
-  const storePassword = process.env.CODEWIDE_RELEASE_STORE_PASSWORD ?? filePassword;
-  const keyPassword = process.env.CODEWIDE_RELEASE_KEY_PASSWORD ?? filePassword;
-  const keyAlias = process.env.CODEWIDE_RELEASE_KEY_ALIAS ?? "codex-remote-v1";
-  if (storePassword === "" || keyPassword === "" || keyAlias === "")
+  const storePassword = process.env["CODEWIDE_RELEASE_STORE_PASSWORD"] ?? filePassword;
+  const keyPassword = process.env["CODEWIDE_RELEASE_KEY_PASSWORD"] ?? filePassword;
+  const keyAlias = process.env["CODEWIDE_RELEASE_KEY_ALIAS"] ?? "codex-remote-v1";
+  if (storePassword === "" || keyPassword === "" || keyAlias === "") {
     throw new Error("Android release signing credentials are empty");
-  return { storeFile, storePassword, keyAlias, keyPassword };
+  }
+  return { keyAlias, keyPassword, storeFile, storePassword };
 }
 
 async function resolvePreviewSigning(): Promise<ApkSigning> {
-  const dataRoot = process.env.XDG_DATA_HOME ?? join(homedir(), ".local/share");
+  const dataRoot = process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local/share");
   const storeFile = resolve(
-    process.env.CODEWIDE_PREVIEW_STORE_FILE ?? join(dataRoot, "codewide/signing/preview.keystore"),
+    process.env["CODEWIDE_PREVIEW_STORE_FILE"] ??
+      join(dataRoot, "codewide/signing/preview.keystore"),
   );
   const existing = await stat(storeFile).catch(() => null);
   if (existing !== null && !existing.isFile()) {
     throw new Error(`Android preview keystore path is not a file: ${storeFile}`);
   }
   const signing = {
-    storeFile,
-    storePassword: "android",
     keyAlias: "codewide-preview",
     keyPassword: "android",
+    storeFile,
+    storePassword: "android",
   };
   if (existing === null) {
-    await mkdir(dirname(storeFile), { recursive: true, mode: 0o700 });
+    await mkdir(dirname(storeFile), { mode: 0o700, recursive: true });
     const keytool = join(await resolveJavaHome(), "bin/keytool");
     await run(
       keytool,
@@ -327,18 +327,21 @@ async function validateApkSigning(signing: ApkSigning): Promise<void> {
 
 async function resolveJavaHome(): Promise<string> {
   const javaHomes = [
-    process.env.JAVA_HOME,
+    process.env["JAVA_HOME"],
     join(homedir(), ".gradle/jdks/eclipse_adoptium-17-amd64-linux.2"),
     join(homedir(), "android-studio/jbr"),
     "/opt/android-studio/jbr",
   ];
   for (const javaHome of javaHomes) {
-    if (javaHome === undefined || javaHome.trim() === "") continue;
+    if (javaHome === undefined || javaHome.trim() === "") {
+      continue;
+    }
     if (
       (await isExecutable(join(javaHome, "bin/java"))) &&
       (await isExecutable(join(javaHome, "bin/keytool")))
-    )
+    ) {
       return javaHome;
+    }
   }
   throw new Error(
     "Android release JDK was not found in JAVA_HOME or the standard CodeWide JDK directories",
@@ -347,18 +350,22 @@ async function resolveJavaHome(): Promise<string> {
 
 async function resolveApkSigner(): Promise<string> {
   const sdkCandidates = [
-    process.env.ANDROID_HOME,
-    process.env.ANDROID_SDK_ROOT,
+    process.env["ANDROID_HOME"],
+    process.env["ANDROID_SDK_ROOT"],
     join(homedir(), ".local/share/codewide-toolchains/android-sdk"),
     join(homedir(), "Android/Sdk"),
   ];
   for (const sdk of sdkCandidates) {
-    if (sdk === undefined) continue;
+    if (sdk === undefined) {
+      continue;
+    }
     const buildTools = join(sdk, "build-tools");
     const versions = await readdir(buildTools).catch(() => []);
     for (const version of versions.sort().reverse()) {
       const candidate = join(buildTools, version, "apksigner");
-      if (await isExecutable(candidate)) return candidate;
+      if (await isExecutable(candidate)) {
+        return candidate;
+      }
     }
   }
   throw new Error("Android apksigner was not found");
@@ -369,12 +376,17 @@ async function firstPrivateFile(
   label: string,
 ): Promise<string> {
   for (const candidate of candidates) {
-    if (candidate === undefined || candidate.trim() === "") continue;
+    if (candidate === undefined || candidate.trim() === "") {
+      continue;
+    }
     const path = resolve(candidate);
     const metadata = await stat(path).catch(() => null);
-    if (metadata?.isFile() !== true) continue;
-    if ((metadata.mode & 0o077) !== 0)
+    if (metadata?.isFile() !== true) {
+      continue;
+    }
+    if ((metadata.mode & 0o077) !== 0) {
       throw new Error(`${label} must not be group/world accessible: ${path}`);
+    }
     return path;
   }
   throw new Error(
@@ -426,19 +438,22 @@ async function run(
       stdio: showOutput ? "inherit" : ["ignore", "ignore", "pipe"],
     });
     let stderr = "";
-    if (!showOutput && child.stderr !== null)
+    if (!showOutput && child.stderr !== null) {
       child.stderr.on("data", (chunk: Buffer) => {
         stderr += chunk.toString("utf8");
       });
+    }
     child.once("error", rejectPromise);
     child.once("exit", (code, signal) => {
-      if (code === 0) resolvePromise();
-      else
+      if (code === 0) {
+        resolvePromise();
+      } else {
         rejectPromise(
           new Error(
             `${command} failed (${signal ?? `exit ${code ?? "unknown"}`})${stderr === "" ? "" : `: ${stderr.trim()}`}`,
           ),
         );
+      }
     });
   });
 }
@@ -455,17 +470,22 @@ function parseArguments(args: readonly string[]): BuildArguments {
   let requestedVersionCode: number | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--") continue;
+    if (argument === "--") {
+      continue;
+    }
     if (argument === "--preview") {
       preview = true;
     } else if (argument === "--version") {
       requestedVersion = args[index + 1];
-      if (requestedVersion === undefined) throw new Error("--version requires X.Y.Z");
+      if (requestedVersion === undefined) {
+        throw new Error("--version requires X.Y.Z");
+      }
       index += 1;
     } else if (argument === "--version-code") {
       const raw = args[index + 1];
-      if (raw === undefined || !/^\d+$/u.test(raw))
+      if (raw === undefined || !/^\d+$/u.test(raw)) {
         throw new Error("--version-code requires a positive integer");
+      }
       requestedVersionCode = Number(raw);
       if (!Number.isSafeInteger(requestedVersionCode) || requestedVersionCode <= 0) {
         throw new Error("--version-code requires a positive safe integer");

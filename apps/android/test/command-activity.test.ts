@@ -17,16 +17,16 @@ describe("command activity presentation", () => {
 
   it("shows only server figures and never estimates from command output", () => {
     const projected = {
-      version: 1,
       basis: "approxBytesPerToken",
       bytes: 400,
-      estimatedTokens: 137,
       estimatedInputCostUsd: 0.125,
+      estimatedTokens: 137,
+      version: 1,
     };
     expect(
       commandOutputFootprint({
-        codewideOutputFootprint: projected,
         aggregatedOutput: "short preview",
+        codewideOutputFootprint: projected,
       }),
     ).toEqual(projected);
     expect(commandOutputFootprint({ aggregatedOutput: "λa" })).toBeNull();

@@ -44,7 +44,7 @@ it("keeps the real version shimmering while the Companion is disconnected", () =
       }}
     />,
   );
-  expect(view.getByTestId("host-update-version-shimmer").props.children).toBe("Companion 1.0.0");
+  expect(view.getByTestId("host-update-version-shimmer").props["children"]).toBe("Companion 1.0.0");
   expect(view.getByText(/device remains paired/u)).toBeTruthy();
   expect(view.queryByText("Updating…")).toBeNull();
 });
@@ -68,17 +68,28 @@ it("confirms a committed update next to the new version", () => {
 });
 
 it("shows received download progress and identifies a stale observation during reconnect", () => {
-  const update: HostUpdateView = { ...available(), phase: "installing", canApply: false, canCheck: false,
-    progress: { stage: "downloading", downloadedBytes: 5_000_000, totalBytes: 10_000_000 } };
+  const update: HostUpdateView = {
+    ...available(),
+    canApply: false,
+    canCheck: false,
+    phase: "installing",
+    progress: { downloadedBytes: 5_000_000, stage: "downloading", totalBytes: 10_000_000 },
+  };
   const view = render(<Fixture update={update} />);
-  expect(view.getByText(/Downloading · 50% · 5.0 \/ 10.0 MB. Companion is reachable/u)).toBeTruthy();
+  expect(
+    view.getByText(/Downloading · 50% · 5.0 \/ 10.0 MB. Companion is reachable/u),
+  ).toBeTruthy();
   view.rerender(<Fixture update={{ ...update, disconnected: true }} />);
   expect(view.getByText(/Last confirmed: Downloading · 50%/u)).toBeTruthy();
   expect(view.queryByText(/Companion is reachable/u)).toBeNull();
 });
 
 it.each([
-  ["rolledBack", "New Companion did not reconnect", "Update rolled back: New Companion did not reconnect"],
+  [
+    "rolledBack",
+    "New Companion did not reconnect",
+    "Update rolled back: New Companion did not reconnect",
+  ],
   ["failed", "Artifact verification failed", "Update failed: Artifact verification failed"],
   ["failed", null, "The update failed. The current Companion version keeps running."],
 ] as const)("renders the durable %s outcome with a retry", (phase, errorMessage, expected) => {
@@ -207,10 +218,10 @@ it("keeps Update in place, busy, while the server has not acknowledged it", () =
   const view = render(
     <Fixture update={{ ...available(), canApply: false, canCheck: false, pending: "apply" }} />,
   );
-  expect(view.getByTestId("host-update-version-shimmer").props.children).toBe("Companion 1.0.0");
+  expect(view.getByTestId("host-update-version-shimmer").props["children"]).toBe("Companion 1.0.0");
   expect(view.getByText("macOS · 1.1.0 available")).toBeTruthy();
   const update = view.getByLabelText("Update Companion");
-  expect(update.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  expect(update.props["accessibilityState"]).toMatchObject({ busy: true, disabled: true });
   expect(view.queryByText(/Updating|accepted/u)).toBeNull();
 });
 
@@ -218,8 +229,10 @@ it("shimmers the version while a requested check is pending", () => {
   const view = render(
     <Fixture update={{ ...available(), canApply: false, canCheck: false, pending: "check" }} />,
   );
-  expect(view.getByTestId("host-update-version-shimmer").props.children).toBe("Companion 1.0.0");
-  expect(view.getByLabelText("Check for Companion updates").props.accessibilityState).toMatchObject({
+  expect(view.getByTestId("host-update-version-shimmer").props["children"]).toBe("Companion 1.0.0");
+  expect(
+    view.getByLabelText("Check for Companion updates").props["accessibilityState"],
+  ).toMatchObject({
     busy: true,
   });
 });
@@ -229,7 +242,9 @@ it("labels an unreachable restarting server as the last confirmed state, not a f
     <Fixture subject="Relay" update={{ ...available(), canApply: false, disconnected: true }} />,
   );
   expect(view.getByText("macOS · 1.1.0 available · reconnecting")).toBeTruthy();
-  expect(view.getByText(/Last confirmed: 1.1.0 available. Waiting for fresh Relay status/u)).toBeTruthy();
+  expect(
+    view.getByText(/Last confirmed: 1.1.0 available. Waiting for fresh Relay status/u),
+  ).toBeTruthy();
   expect(view.queryByText(/failed/iu)).toBeNull();
 });
 
@@ -237,7 +252,11 @@ it.each([
   ["macos-universal", "macOS"],
   ["linux-x86-64", "Linux"],
 ] as const)("renders %s install progress the same way", (platform, label) => {
-  const progress = { stage: "downloading", downloadedBytes: 34_000_000, totalBytes: 59_000_000 } as const;
+  const progress = {
+    downloadedBytes: 34_000_000,
+    stage: "downloading",
+    totalBytes: 59_000_000,
+  } as const;
   const installing: HostUpdateView = {
     ...available(),
     canApply: false,

@@ -6,7 +6,9 @@ import type { CodeReviewPatch } from "../src/features/review/editor/editorBridge
 
 function parse(patch: CodeReviewPatch) {
   const metadata = processFile(canonicalPatch("file.ts", patch), { throwOnError: true });
-  if (metadata === undefined) throw new Error("Expected a parsed file");
+  if (metadata === undefined) {
+    throw new Error("Expected a parsed file");
+  }
   return metadata;
 }
 
@@ -29,7 +31,7 @@ describe("recorded patch compatibility", () => {
         "",
         "",
       ].join(ending);
-      const parsed = parse({ kind: "update", diff });
+      const parsed = parse({ diff, kind: "update" });
       expect(parsed.deletionLines.join("")).toBe(
         ["", "oldFirst", "", "context", "oldSecond", "", ""].join(ending),
       );
@@ -51,21 +53,21 @@ describe("recorded patch compatibility", () => {
   );
 
   it("preserves prefixed blank context and trailing whitespace in changed content", () => {
-    const parsed = parse({ kind: "update", diff: "@@ -1,3 +1,3 @@\n-old  \n+new \t\n \n \n" });
+    const parsed = parse({ diff: "@@ -1,3 +1,3 @@\n-old  \n+new \t\n \n \n", kind: "update" });
     expect(parsed.deletionLines.join("")).toBe("old  \n\n\n");
     expect(parsed.additionLines.join("")).toBe("new \t\n\n\n");
   });
 
   it.each(["add", "delete"] as const)("preserves whitespace in headerless %s content", (kind) => {
-    const parsed = parse({ kind, diff: "value \t\n\n\n" });
+    const parsed = parse({ diff: "value \t\n\n\n", kind });
     const lines = kind === "add" ? parsed.additionLines : parsed.deletionLines;
     expect(lines.map((line) => line.replace(/\n$/, ""))).toEqual(["value \t", "", ""]);
   });
 
   it("preserves explicit no-newline metadata", () => {
     const parsed = parse({
-      kind: "update",
       diff: "@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new  \n\\ No newline at end of file\n",
+      kind: "update",
     });
     expect(parsed.deletionLines).toEqual(["old"]);
     expect(parsed.additionLines).toEqual(["new  "]);
@@ -77,6 +79,6 @@ describe("recorded patch compatibility", () => {
     "@@ -1 +1 @@\n-old\n+new\n+extra\n",
     "@@ -1,0 +1,2 @@\n\n+new\n",
   ])("does not conceal invalid or truncated hunks (%j)", (diff) => {
-    expect(() => parse({ kind: "update", diff })).toThrow();
+    expect(() => parse({ diff, kind: "update" })).toThrow();
   });
 });

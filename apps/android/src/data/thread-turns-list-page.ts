@@ -17,8 +17,8 @@ export function parseThreadTurnsListPage(
   requestedCursor: string | null,
 ): ThreadTurnsListPage {
   const response = isRecord(value) ? value : null;
-  const turns = parseHistoryTurns(response?.data);
-  const nextCursor = response?.nextCursor;
+  const turns = parseHistoryTurns(response?.["data"]);
+  const nextCursor = response?.["nextCursor"];
   if (
     response === null ||
     turns === null ||

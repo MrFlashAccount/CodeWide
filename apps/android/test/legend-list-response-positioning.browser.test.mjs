@@ -283,9 +283,9 @@ createRoot(document.getElementById("root")).render(<Probe />);
     },
     bundle: true,
     define: {
-      "process.env.NODE_ENV": '"production"',
       __DEV__: "false",
       global: "globalThis",
+      "process.env.NODE_ENV": '"production"',
     },
     format: "iife",
     logLevel: "silent",
@@ -302,9 +302,9 @@ after(async () => {
 
 async function openProbe({
   initialUnread = false,
+  shortHistoryCount = 2,
   singleLongRow = false,
   singleShortRow = false,
-  shortHistoryCount = 2,
 } = {}) {
   const page = await browser.newPage({ viewport: { height: 720, width: 720 } });
   const errors = [];
@@ -317,7 +317,7 @@ async function openProbe({
       window.singleShortRow = options.singleShortRow;
       window.shortHistoryCount = options.shortHistoryCount;
     },
-    { initialUnread, singleLongRow, singleShortRow, shortHistoryCount },
+    { initialUnread, shortHistoryCount, singleLongRow, singleShortRow },
   );
   await page.addScriptTag({ content: probeScript });
   await page.waitForFunction(() => window.probe !== undefined);
@@ -372,8 +372,8 @@ for (const shortHistoryCount of [0, 2]) {
   test(`a short unread response stays at the natural tail with ${shortHistoryCount} history rows`, async () => {
     const { errors, page } = await openProbe({
       initialUnread: true,
-      singleShortRow: true,
       shortHistoryCount,
+      singleShortRow: true,
     });
     try {
       await page.waitForFunction(() => window.visibleFrames.length >= 20);
@@ -389,7 +389,7 @@ for (const shortHistoryCount of [0, 2]) {
   });
 
   test(`completing a visible short response does not move it with ${shortHistoryCount} history rows`, async () => {
-    const { errors, page } = await openProbe({ singleShortRow: true, shortHistoryCount });
+    const { errors, page } = await openProbe({ shortHistoryCount, singleShortRow: true });
     try {
       await expect
         .poll(() => page.evaluate(() => window.probe.snapshot().physicalAtEnd))

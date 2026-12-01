@@ -14,8 +14,8 @@ interface NativeHostProps {
 jest.mock("@expo/ui/jetpack-compose", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    Host: (props: NativeHostProps) => <View>{props.children}</View>,
     Column: (props: NativeHostProps) => <View>{props.children}</View>,
+    Host: (props: NativeHostProps) => <View>{props.children}</View>,
     RNHostView: (props: NativeHostProps) => <View>{props.children}</View>,
   };
 });
@@ -30,16 +30,16 @@ it("uses the dialog's IME padding outside the React Native size-reporting host",
   );
   expect(view.queryByTestId("keyboard-sticky-view")).toBeNull();
   const host = view.UNSAFE_getByType(Host);
-  expect(host.props.ignoreSafeAreaKeyboardInsets).toBe(true);
+  expect(host.props["ignoreSafeAreaKeyboardInsets"]).toBe(true);
   const paddingOwner = view.UNSAFE_getByType(Column);
   // The Expo modifier name is the public native bridge contract. Insets must
   // shrink the RNHost's constraints, not just pad its already reported size.
-  expect(paddingOwner.props.modifiers).toEqual(
+  expect(paddingOwner.props["modifiers"]).toEqual(
     expect.arrayContaining([expect.objectContaining({ $type: "imePadding" })]),
   );
   const nativeHost = paddingOwner.findByType(RNHostView);
-  expect(nativeHost.props.matchContents).toBe(false);
-  expect(nativeHost.props.modifiers).toBeUndefined();
+  expect(nativeHost.props["matchContents"]).toBe(false);
+  expect(nativeHost.props["modifiers"]).toBeUndefined();
   expect(view.getByText("Pin comment")).toBeTruthy();
 });
 

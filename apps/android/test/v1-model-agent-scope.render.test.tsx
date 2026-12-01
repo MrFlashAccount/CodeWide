@@ -17,7 +17,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     React.createElement(NativeView, { ...props, testID: "compose-model-menu" }, props.children);
   Menu.Trigger = NativeView;
   Menu.Items = NativeView;
-  return { Host: NativeView, RNHostView: NativeView, DropdownMenu: Menu };
+  return { DropdownMenu: Menu, Host: NativeView, RNHostView: NativeView };
 });
 
 // WHY: The modifier entrypoint imports native Expo internals unavailable in Jest.
@@ -28,7 +28,9 @@ jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
 
 const codex = parseAgentProviderId("codex");
 const claude = parseAgentProviderId("claude");
-if (codex === null || claude === null) throw new Error("invalid provider fixture");
+if (codex === null || claude === null) {
+  throw new Error("invalid provider fixture");
+}
 
 const row = (
   id: string,

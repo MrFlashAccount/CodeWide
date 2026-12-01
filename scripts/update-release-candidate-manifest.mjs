@@ -29,7 +29,9 @@ try {
 }
 
 function readPreviewArtifact(value) {
-  if (!Array.isArray(value)) throw new Error("Candidate manifest artifacts are invalid");
+  if (!Array.isArray(value)) {
+    throw new Error("Candidate manifest artifacts are invalid");
+  }
   const artifact = value.find((candidate) => candidate?.kind === "android-preview-apk");
   if (
     !isRecord(artifact) ||
@@ -61,7 +63,9 @@ function readOtaPointer(value) {
 }
 
 function requiredRecord(value) {
-  if (!isRecord(value)) throw new Error("Candidate manifest is invalid");
+  if (!isRecord(value)) {
+    throw new Error("Candidate manifest is invalid");
+  }
   return value;
 }
 
@@ -74,13 +78,22 @@ function parseArguments(values) {
   for (let index = 0; index < values.length; index += 1) {
     const argument = values[index];
     const value = values[index + 1];
-    if (value === undefined) throw new Error(`${argument ?? "argument"} requires a value`);
-    if (argument === "--manifest") parsed.manifestPath = resolve(value);
-    else if (argument === "--ota-pointer") parsed.otaPointerPath = resolve(value);
-    else if (argument === "--branch") parsed.branch = value;
-    else if (argument === "--revision") parsed.revision = value;
-    else if (argument === "--source-dirty") parsed.sourceDirty = readBoolean(value);
-    else throw new Error(`Unknown candidate manifest argument: ${argument ?? ""}`);
+    if (value === undefined) {
+      throw new Error(`${argument ?? "argument"} requires a value`);
+    }
+    if (argument === "--manifest") {
+      parsed.manifestPath = resolve(value);
+    } else if (argument === "--ota-pointer") {
+      parsed.otaPointerPath = resolve(value);
+    } else if (argument === "--branch") {
+      parsed.branch = value;
+    } else if (argument === "--revision") {
+      parsed.revision = value;
+    } else if (argument === "--source-dirty") {
+      parsed.sourceDirty = readBoolean(value);
+    } else {
+      throw new Error(`Unknown candidate manifest argument: ${argument ?? ""}`);
+    }
     index += 1;
   }
   if (
@@ -98,7 +111,11 @@ function parseArguments(values) {
 }
 
 function readBoolean(value) {
-  if (value === "true") return true;
-  if (value === "false") return false;
+  if (value === "true") {
+    return true;
+  }
+  if (value === "false") {
+    return false;
+  }
   throw new Error(`Invalid boolean: ${value}`);
 }

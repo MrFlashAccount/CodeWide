@@ -25,12 +25,12 @@ function isWriter(value: unknown): value is (enabled: boolean) => unknown {
 
 /** Validate optional bridge capabilities and results before exposing the project contract. */
 export function windowDiagnosticsPort(): WindowDiagnosticsPort {
-  const candidate: unknown = NativeModules.CodeWideWindowDiagnostics;
+  const candidate: unknown = NativeModules["CodeWideWindowDiagnostics"];
   if (
     !isModule(candidate) ||
-    !isReader(candidate.getRecording) ||
-    !isWriter(candidate.setRecording) ||
-    !isReader(candidate.captureReport)
+    !isReader(candidate["getRecording"]) ||
+    !isWriter(candidate["setRecording"]) ||
+    !isReader(candidate["captureReport"])
   ) {
     return { status: "unavailable" };
   }

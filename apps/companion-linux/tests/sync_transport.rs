@@ -167,6 +167,15 @@ async fn idle_sync_session_emits_transport_keepalive() -> Result<(), Box<dyn std
 #[tokio::test]
 async fn arbitrary_rpcs_and_upstream_errors_pass_through_the_v1_transport()
 -> Result<(), Box<dyn std::error::Error>> {
+    let timing_log = tempfile::NamedTempFile::new()?;
+    let subscriber = tracing_subscriber::fmt()
+        .with_env_filter("off,companion_core::sync::rpc_timing=info")
+        .with_ansi(false)
+        .with_writer(timing_log.reopen()?)
+        .finish();
+    // Transport tasks may use a different dispatcher from the test thread.
+    // Scope the assertions to this client's native request IDs.
+    tracing::subscriber::set_global_default(subscriber)?;
     let directory = tempfile::tempdir()?;
     let socket_path = directory.path().join("app-server.sock");
     let (observed, mut observed_rx) = mpsc::channel(4);
@@ -182,7 +191,7 @@ async fn arbitrary_rpcs_and_upstream_errors_pass_through_the_v1_transport()
     let (address, server_task) = start_server(store, sync).await?;
     let (mut client, _) = connect_client(&format!("ws://{address}/v1/sync"), None).await?;
 
-    for method in [
+    let methods = [
         "future/feature/read",
         "future/feature/write",
         "companion/project/unknown",
@@ -193,13 +202,15 @@ async fn arbitrary_rpcs_and_upstream_errors_pass_through_the_v1_transport()
         "companion/threadWindow/read",
         "thread/resume",
         "future/missing",
-    ] {
+    ];
+    for (index, method) in methods.iter().copied().enumerate() {
+        let id = format!("native:4100{index}");
         send_json(
             &mut client,
             &json!({
                 "type": "rpc",
                 "request": {
-                    "id": method,
+                    "id": id,
                     "method": method,
                     "params": {"threadId": EXTERNAL_THREAD_ID}
                 }
@@ -207,7 +218,7 @@ async fn arbitrary_rpcs_and_upstream_errors_pass_through_the_v1_transport()
         )
         .await?;
         let response = receive_type(&mut client, "rpc").await?;
-        assert_eq!(response["response"]["id"], method);
+        assert_eq!(response["response"]["id"], id);
         let request = timeout(Duration::from_secs(1), observed_rx.recv())
             .await?
             .ok_or("App Server observation channel closed")?;
@@ -231,6 +242,27 @@ async fn arbitrary_rpcs_and_upstream_errors_pass_through_the_v1_transport()
                 })
             );
         }
+    }
+
+    let records = std::fs::read_to_string(timing_log.path())?;
+    let records = records
+        .lines()
+        .filter(|line| line.contains(" native_request_id=4100"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_eq!(records.lines().count(), methods.len());
+    assert_eq!(records.matches("outcome=\"rpc_error\"").count(), 1);
+    assert_eq!(records.matches("outcome=\"ok\"").count(), methods.len() - 1);
+    assert!(records.contains("method=thread/resume"));
+    assert!(records.contains("error_code=-32601"));
+    assert!(!records.contains("future/"));
+    assert!(!records.contains(EXTERNAL_THREAD_ID));
+    assert!(!records.contains("Unknown method at App Server"));
+    for line in records.lines() {
+        let field = |key| line.split_whitespace().find_map(|s| s.strip_prefix(key));
+        let duration: f64 = field("duration_ms=").ok_or("missing duration")?.parse()?;
+        let ready: f64 = field("ready_ms=").ok_or("missing ready time")?.parse()?;
+        assert!(duration >= ready && ready > 0.0);
     }
 
     client.close(None).await?;

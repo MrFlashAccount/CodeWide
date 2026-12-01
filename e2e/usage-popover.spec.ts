@@ -7,51 +7,98 @@ test.describe("usage popover", () => {
     await installWorkspaceFixture(page);
   });
 
-  test("keeps context and account usage compact and inside the viewport", async ({ page }, testInfo) => {
+  test("keeps context and account usage compact and inside the viewport", async ({
+    page,
+  }, testInfo) => {
     test.skip(testInfo.project.name === "tablet");
     const thread = createFixtureThread();
     const lastTurn = thread.turns.at(-1);
-    if (lastTurn === undefined) throw new Error("Missing deterministic thread fixture");
+    if (lastTurn === undefined) {
+      throw new Error("Missing deterministic thread fixture");
+    }
     (lastTurn as typeof lastTurn & { codewide?: unknown }).codewide = {
       execution: {
-        model: "gpt-5.6-sol",
         effort: "high",
-        permissions: "danger-full-access",
+        model: "gpt-5.6-sol",
         modelSource: "turn",
+        permissions: "danger-full-access",
       },
       usage: {
-        version: 1,
-        status: "final",
-        latestRequest: { inputTokens: 4_120, cachedInputTokens: 3_072, cacheWriteInputTokens: 0, outputTokens: 980, reasoningOutputTokens: 320, totalTokens: 5_100 },
-        turn: { tokens: { inputTokens: 4_120, cachedInputTokens: 3_072, cacheWriteInputTokens: 0, outputTokens: 980, reasoningOutputTokens: 320, totalTokens: 5_100 }, cost: null },
-        thread: {
-          tokens: { inputTokens: 220_000_000, cachedInputTokens: 210_000_000, cacheWriteInputTokens: 0, outputTokens: 10_500_000, reasoningOutputTokens: 1_120, totalTokens: 230_500_000 },
-          cost: {
-            model: "gpt-5.6-sol", pricingVersion: "test", currency: "USD", basis: "apiEquivalent",
-            price: { input: 5, cachedInput: 0.5, output: 30 },
-            uncachedInputTokens: 10_000_000, cachedInputTokens: 210_000_000, cacheWriteInputTokens: 0, outputTokens: 10_500_000,
-            cacheHitPercent: 95.45, uncachedInputCostUsd: 50, cachedInputCostUsd: 105, cacheWriteInputCostUsd: 0, outputCostUsd: 315, totalCostUsd: 470,
-          },
+        latestRequest: {
+          cachedInputTokens: 3072,
+          cacheWriteInputTokens: 0,
+          inputTokens: 4120,
+          outputTokens: 980,
+          reasoningOutputTokens: 320,
+          totalTokens: 5100,
         },
         modelContextWindow: 200_000,
+        status: "final",
+        thread: {
+          cost: {
+            basis: "apiEquivalent",
+            cachedInputCostUsd: 105,
+            cachedInputTokens: 210_000_000,
+            cacheHitPercent: 95.45,
+            cacheWriteInputCostUsd: 0,
+            cacheWriteInputTokens: 0,
+            currency: "USD",
+            model: "gpt-5.6-sol",
+            outputCostUsd: 315,
+            outputTokens: 10_500_000,
+            price: { cachedInput: 0.5, input: 5, output: 30 },
+            pricingVersion: "test",
+            totalCostUsd: 470,
+            uncachedInputCostUsd: 50,
+            uncachedInputTokens: 10_000_000,
+          },
+          tokens: {
+            cachedInputTokens: 210_000_000,
+            cacheWriteInputTokens: 0,
+            inputTokens: 220_000_000,
+            outputTokens: 10_500_000,
+            reasoningOutputTokens: 1120,
+            totalTokens: 230_500_000,
+          },
+        },
+        turn: {
+          tokens: {
+            cachedInputTokens: 3072,
+            cacheWriteInputTokens: 0,
+            inputTokens: 4120,
+            outputTokens: 980,
+            reasoningOutputTokens: 320,
+            totalTokens: 5100,
+          },
+          cost: null,
+        },
+        version: 1,
       },
     };
     await page.addInitScript((value) => {
-      (globalThis as typeof globalThis & { __CODEWIDE_TEST_THREAD__?: unknown }).__CODEWIDE_TEST_THREAD__ = value;
+      (
+        globalThis as typeof globalThis & { __CODEWIDE_TEST_THREAD__?: unknown }
+      ).__CODEWIDE_TEST_THREAD__ = value;
     }, thread);
 
     await page.goto("/");
     if (testInfo.project.name === "phone") {
-      await page.getByRole("button", { name: /Release v1\.4/ }).first().click();
+      await page
+        .getByRole("button", { name: /Release v1\.4/ })
+        .first()
+        .click();
     }
 
     const search = page.getByLabel("Search in thread");
     const contextTrigger = page.getByLabel("Context usage and account limits");
-    const [searchBounds, contextBounds] = await Promise.all([search.boundingBox(), contextTrigger.boundingBox()]);
+    const [searchBounds, contextBounds] = await Promise.all([
+      search.boundingBox(),
+      contextTrigger.boundingBox(),
+    ]);
     expect(searchBounds).not.toBeNull();
     expect(contextBounds).not.toBeNull();
     expect(contextBounds!.x).toBeGreaterThan(searchBounds!.x);
-    if (await page.getByLabel("Thread menu").count() > 0) {
+    if ((await page.getByLabel("Thread menu").count()) > 0) {
       const menuBounds = await page.getByLabel("Thread menu").boundingBox();
       expect(menuBounds).not.toBeNull();
       expect(menuBounds!.x).toBeGreaterThan(contextBounds!.x);
@@ -89,8 +136,13 @@ test.describe("usage popover", () => {
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport!.width);
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport!.height);
 
-    await page.screenshot({ path: `test-results/${testInfo.project.name}-usage-popover.png`, fullPage: true });
-    await popover.screenshot({ path: `test-results/${testInfo.project.name}-usage-popover-surface.png` });
+    await page.screenshot({
+      fullPage: true,
+      path: `test-results/${testInfo.project.name}-usage-popover.png`,
+    });
+    await popover.screenshot({
+      path: `test-results/${testInfo.project.name}-usage-popover-surface.png`,
+    });
 
     await popover.getByTestId("usage-session-summary").click();
     await expect(popover.getByTestId("usage-session-details")).toBeVisible();
@@ -101,10 +153,12 @@ test.describe("usage popover", () => {
     await expect(popover.getByTestId("usage-session-total")).toContainText("230,500,000");
     await expect(popover.getByTestId("usage-session-total")).toContainText("$470.00");
     await expect(popover.getByText("Compactions", { exact: true })).toBeVisible();
-    await popover.screenshot({ path: `test-results/${testInfo.project.name}-usage-popover-session.png` });
+    await popover.screenshot({
+      path: `test-results/${testInfo.project.name}-usage-popover-session.png`,
+    });
 
     if (testInfo.project.name === "phone") {
-      await page.setViewportSize({ width: viewport!.width, height: 320 });
+      await page.setViewportSize({ height: 320, width: viewport!.width });
       const resizedPopover = page.locator('[data-testid="usage-popover"]:visible').last();
       await expect(resizedPopover).toBeVisible();
       const windowedBounds = await resizedPopover.boundingBox();

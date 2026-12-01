@@ -19,12 +19,12 @@ import type {
 // WHY: the toolkit's gestures run on Reanimated's UI runtime, which cannot initialize in the
 // Node render-test process. The mock renders the content and lets a test deliver what the
 // gestures would: a tap in the active child's own frame, and that child's measured size.
-type Size = { width: number; height: number };
+type Size = { height: number; width: number };
 
 const state = {
   /** Whether the mounted `ResumableZoom` takes gestures over its whole root (`extendGestures`). */
   areaExtended: false,
-  childSize: { height: 0, width: 0 } as Size,
+  childSize: { height: 0, width: 0 },
   index: 0,
   onTap: undefined as ((event: TapGestureEvent, index: number) => void) | undefined,
 };
@@ -97,7 +97,12 @@ export const ResumableZoom = forwardRef(function ResumableZoom(
   const extended = props.extendGestures === true;
   useLayoutEffect(() => {
     state.areaExtended = extended;
-    state.onTap = onTap === undefined ? undefined : (event) => onTap(event);
+    state.onTap =
+      onTap === undefined
+        ? undefined
+        : (event) => {
+            onTap(event);
+          };
   });
   useImperativeHandle(ref, () => ({
     getState: zoomState,

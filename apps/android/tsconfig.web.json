@@ -22,7 +22,7 @@
       "expo-pretext": ["./src/types/expoPretext.d.ts"]
     }
   },
-  "files": [],
+  "files": ["./src/types/papaParse.d.ts"],
   "exclude": [
     "node_modules",
     "android",

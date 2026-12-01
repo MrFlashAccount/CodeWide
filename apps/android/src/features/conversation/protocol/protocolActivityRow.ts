@@ -59,12 +59,12 @@ function activityOutputFootprint(
   if (block.kind === "commandExecution") {
     return commandOutputFootprint(block.raw, metrics);
   }
-  return parseActivityFootprint(block.raw.codewideOutputFootprint);
+  return parseActivityFootprint(block.raw["codewideOutputFootprint"]);
 }
 
 /** Keeps the provider's concrete tool name when the neutral item carries it. */
 function activityToolCallName(block: RenderBlock): string {
-  const tool = block.raw.tool;
+  const tool = block.raw["tool"];
   if (typeof tool === "string" && tool.trim() !== "") {
     return tool;
   }

@@ -21,7 +21,7 @@ type Binding = Parameters<NonNullable<AppVoiceInputRuntime["controller"]>["bind"
 
 /** A retained voice controller that records the binding each recording starts with. */
 function voiceRuntime(bindings: Binding[]): AppVoiceInputRuntime {
-  const resolved = async () => Promise.resolve();
+  const resolved = async () => {};
   return {
     controller: {
       activeCaptureScope: () => null,
@@ -44,8 +44,8 @@ function voiceRuntime(bindings: Binding[]): AppVoiceInputRuntime {
 }
 
 it("keeps a delayed transcript on the line its recording started on", async () => {
-  const first: CodeReviewLineReference = { path: "/repo/a.ts", side: "new", line: 10 };
-  const second: CodeReviewLineReference = { path: "/repo/b.ts", side: "new", line: 20 };
+  const first: CodeReviewLineReference = { line: 10, path: "/repo/a.ts", side: "new" };
+  const second: CodeReviewLineReference = { line: 20, path: "/repo/b.ts", side: "new" };
   const drafts = createLineCommentDrafts("window");
   const bindings: Binding[] = [];
   const runtime = voiceRuntime(bindings);
@@ -69,11 +69,15 @@ it("keeps a delayed transcript on the line its recording started on", async () =
 });
 
 it("commits a comment to its captured line without closing another selected line", () => {
-  const first: CodeReviewLineReference = { path: "/repo/a.ts", side: "new", line: 10 };
-  const second: CodeReviewLineReference = { path: "/repo/b.ts", side: "new", line: 20 };
+  const first: CodeReviewLineReference = { line: 10, path: "/repo/a.ts", side: "new" };
+  const second: CodeReviewLineReference = { line: 20, path: "/repo/b.ts", side: "new" };
   const hook = renderHook(() => useReviewComments());
-  act(() => hook.result.current.selectLine(second));
-  act(() => hook.result.current.commitComment(first, "  First transcript  "));
+  act(() => {
+    hook.result.current.selectLine(second);
+  });
+  act(() => {
+    hook.result.current.commitComment(first, "  First transcript  ");
+  });
   expect(hook.result.current.comments).toEqual([
     expect.objectContaining({
       body: "First transcript",
@@ -83,7 +87,9 @@ it("commits a comment to its captured line without closing another selected line
     }),
   ]);
   expect(hook.result.current.selectedReference).toBe(second);
-  act(() => hook.result.current.commitComment(second, "Second"));
+  act(() => {
+    hook.result.current.commitComment(second, "Second");
+  });
   expect(hook.result.current.selectedReference).toBeNull();
 });
 

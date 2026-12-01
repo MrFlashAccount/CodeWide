@@ -108,16 +108,20 @@ export function normalizeThreadStatus(value: unknown): Thread["status"] {
   if (status === null) {
     return { type: "notLoaded" };
   }
-  if (status.type === "active") {
+  if (status["type"] === "active") {
     return {
-      activeFlags: Array.isArray(status.activeFlags)
-        ? status.activeFlags.filter(isActiveThreadStatus)
+      activeFlags: Array.isArray(status["activeFlags"])
+        ? status["activeFlags"].filter(isActiveThreadStatus)
         : [],
       type: "active",
     };
   }
-  if (status.type === "idle" || status.type === "notLoaded" || status.type === "systemError") {
-    return { type: status.type };
+  if (
+    status["type"] === "idle" ||
+    status["type"] === "notLoaded" ||
+    status["type"] === "systemError"
+  ) {
+    return { type: status["type"] };
   }
   return { type: "notLoaded" };
 }

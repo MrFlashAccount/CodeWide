@@ -5,9 +5,9 @@ import type { NewThreadDraft } from "../src/services/threads/newThreadService";
 import { parseThreadSelectionKey } from "../src/services/threads/threadRouteParams";
 
 const draft: NewThreadDraft = {
-  id: "activation",
   connectionId: "server",
   cwd: "/project",
+  id: "activation",
   workspaceMode: "isolated",
 };
 describe("new-chat admission binding", () => {
@@ -35,15 +35,15 @@ describe("new-chat admission binding", () => {
     });
     expect(select).not.toHaveBeenCalled();
     created.resolve("thread");
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(commands.sendText).toHaveBeenCalledWith(
         "server",
         "thread",
         "message",
         { type: "start" },
         { workspaceRequestId: "activation" },
-      ),
-    );
+      );
+    });
     expect(select).not.toHaveBeenCalled();
     admitted.resolve("command");
     expect(await sent).toBe("command");

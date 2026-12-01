@@ -20,14 +20,20 @@ describe("visualization file markers", () => {
       "/home/sergeigarin/Documents/Codex/2026-08-09-open-source-chatgpt-like-remote-connection/work/project-sidebar-study.html";
     const paragraph = parseRichMarkdown(marker(path)).root.children[0];
     expect(paragraph?.type).toBe("paragraph");
-    if (paragraph?.type !== "paragraph") throw new Error("Expected paragraph");
+    if (paragraph?.type !== "paragraph") {
+      throw new Error("Expected paragraph");
+    }
     const link = paragraph.children[0];
     expect(link?.type).toBe("link");
-    if (link?.type !== "link") throw new Error("Expected visualization link");
+    if (link?.type !== "link") {
+      throw new Error("Expected visualization link");
+    }
     const target = resolvePreviewableDocumentLink(link.url, "/ignored");
-    expect(target).toEqual({ kind: "html", path, name: "project-sidebar-study.html" });
+    expect(target).toEqual({ kind: "html", name: "project-sidebar-study.html", path });
     expect(target).toEqual(resolvePreviewableDocumentLink(path, "/ignored"));
-    if (target === null) throw new Error("Expected local HTML target");
+    if (target === null) {
+      throw new Error("Expected local HTML target");
+    }
     expect(documentPreviewSurface(target.kind)).toBe("fullscreen");
     expect(plainRichMarkdownText(marker(path))).toBe(
       "Open visualization · project-sidebar-study.html",
@@ -38,12 +44,18 @@ describe("visualization file markers", () => {
     "uses the ordinary HTML target for a relative visualization: %s",
     (path) => {
       const paragraph = parseRichMarkdown(marker(path)).root.children[0];
-      if (paragraph?.type !== "paragraph") throw new Error("Expected paragraph");
+      if (paragraph?.type !== "paragraph") {
+        throw new Error("Expected paragraph");
+      }
       const link = paragraph.children[0];
-      if (link?.type !== "link") throw new Error("Expected visualization link");
+      if (link?.type !== "link") {
+        throw new Error("Expected visualization link");
+      }
       const target = resolvePreviewableDocumentLink(link.url, "/repo/work");
       expect(target).toEqual(resolvePreviewableDocumentLink(path, "/repo/work"));
-      if (target === null) throw new Error("Expected HTML target");
+      if (target === null) {
+        throw new Error("Expected HTML target");
+      }
       expect(documentPreviewSurface(target.kind)).toBe("fullscreen");
     },
   );
@@ -53,7 +65,9 @@ describe("visualization file markers", () => {
     const paragraph = parseRichMarkdown(
       `Before ${marker(path)} between ${marker("work/second.htm")} after`,
     ).root.children[0];
-    if (paragraph?.type !== "paragraph") throw new Error("Expected paragraph");
+    if (paragraph?.type !== "paragraph") {
+      throw new Error("Expected paragraph");
+    }
     const links = paragraph.children.filter((node) => node.type === "link");
     expect(links).toHaveLength(2);
     expect(resolvePreviewableDocumentLink(links[0]!.url, "/repo")?.path).toBe(path);
@@ -80,8 +94,8 @@ describe("visualization file markers", () => {
     const value = marker("/tmp/demo.html");
     const root = parseRichMarkdown(`\`${value}\`\n\n\`\`\`text\n${value}\n\`\`\``).root;
     expect(root.children).toEqual([
-      { type: "paragraph", children: [{ type: "inlineCode", value }] },
-      { type: "code", value, lang: "text" },
+      { children: [{ type: "inlineCode", value }], type: "paragraph" },
+      { lang: "text", type: "code", value },
     ]);
   });
 
@@ -93,8 +107,8 @@ describe("visualization file markers", () => {
     '{"path":"https://host/demo.html"}',
     '{"path":"//host/demo.html"}',
     '{"path":"/tmp/demo.png"}',
-    '{"path":"/tmp/\\u0000.html"}',
-    '{"path":"/tmp/\\ud800.html"}',
+    String.raw`{"path":"/tmp/\u0000.html"}`,
+    String.raw`{"path":"/tmp/\ud800.html"}`,
   ])("keeps invalid payload literal: %s", (payload) => {
     const source = `\uE200visualize\uE202${payload}\uE201`;
     expect(plainRichMarkdownText(source)).toBe(source);

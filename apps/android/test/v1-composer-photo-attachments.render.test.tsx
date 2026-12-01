@@ -64,8 +64,9 @@ function renderAdmission() {
   // WHY: Same as above: admission only checks that a controller exists before staging.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const fileTransferController = {} as FileTransferController;
-  const getTransferAccess = async (): Promise<TransferAccess> =>
-    Promise.reject(new Error("not reached"));
+  const getTransferAccess = async (): Promise<TransferAccess> => {
+    throw new Error("not reached");
+  };
   const composerSession = composerSessionFixture("");
   const dismissComposerKeyboardForOverlay = jest.fn();
   const setComposerTrayVisible = jest.fn();

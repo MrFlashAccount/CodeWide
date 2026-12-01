@@ -89,7 +89,7 @@ export function createMockNavigationSnapshot(
       key: "catalog",
       name: "(lists)",
       params: {},
-      state: { key: "catalog-stack", index: catalogRoutes.length - 1, routes: catalogRoutes },
+      state: { index: catalogRoutes.length - 1, key: "catalog-stack", routes: catalogRoutes },
     },
     ...threadDestinations.map((entry) => ({
       key: keyFor(entry),
@@ -114,8 +114,8 @@ export function createMockNavigationSnapshot(
       name: "(threads)",
       params: {},
       state: {
-        key: "threads-stack",
         index: isCatalogEntry(current) ? 0 : threadRoutes.length - 1,
+        key: "threads-stack",
         routes: threadRoutes,
       },
     },
@@ -124,8 +124,8 @@ export function createMockNavigationSnapshot(
       name: "(pull-requests)",
       params: {},
       state: {
-        key: "pull-requests-stack",
         index: isPullRequestsEntry(current) ? pullRequestRoutes.length - 1 : 0,
+        key: "pull-requests-stack",
         routes: pullRequestRoutes,
       },
     },
@@ -136,8 +136,8 @@ export function createMockNavigationSnapshot(
       name: "(tabs)",
       params: {},
       state: {
-        key: "workspace-tabs",
         index: isPullRequestsEntry(current) ? 1 : 0,
+        key: "workspace-tabs",
         routes: tabRoutes,
       },
     },
@@ -150,16 +150,18 @@ export function createMockNavigationSnapshot(
       })),
   ];
   return {
-    key: "app",
     index: 0,
+    key: "app",
     routes: [
       {
         key: "workspace",
         name: "(workspace)",
         state: {
-          key: "workspace-stack",
           index:
-            isThreadsEntry(current) || isPullRequestsEntry(current) ? 0 : workspaceRoutes.length - 1,
+            isThreadsEntry(current) || isPullRequestsEntry(current)
+              ? 0
+              : workspaceRoutes.length - 1,
+          key: "workspace-stack",
           routes: workspaceRoutes,
         },
       },

@@ -39,6 +39,9 @@ it("exposes the recovery screen to Android before fonts or a workspace are ready
   const view = render(<ErrorBoundary error={new Error("Startup failed")} retry={jest.fn()} />);
   expect(view.getByText("Interface crashed")).toBeTruthy();
   // The Android pre-draw observer recognizes this native ID on the mounted recovery screen.
-  expect(view.getByTestId("root-error-boundary")).toHaveProp("nativeID", "codewide-startup-surface");
+  expect(view.getByTestId("root-error-boundary")).toHaveProp(
+    "nativeID",
+    "codewide-startup-surface",
+  );
   expect(SplashScreen.hide).not.toHaveBeenCalled();
 });

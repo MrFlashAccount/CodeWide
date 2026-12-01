@@ -120,7 +120,7 @@ type CurrentTurnRecord = Readonly<Record<string, unknown>> & {
 };
 
 function isCurrentTurnRecord(value: Readonly<Record<string, unknown>>): value is CurrentTurnRecord {
-  return Array.isArray(value.items);
+  return Array.isArray(value["items"]);
 }
 
 function numericOutcome(label: string, value: unknown): string | null {
@@ -155,57 +155,57 @@ function subagentStatus(value: unknown): GlobalSupervisorStepStatus {
 const STEP_PROJECTORS: Readonly<Record<string, StepProjector>> = {
   collabAgentToolCall: (item) => ({
     kind: "collaboration",
-    name: safeTechnicalName(item.tool, "collaboration"),
-    outcome: collectionOutcome("agents", item.receiverThreadIds),
-    status: stepStatus(item.status),
+    name: safeTechnicalName(item["tool"], "collaboration"),
+    outcome: collectionOutcome("agents", item["receiverThreadIds"]),
+    status: stepStatus(item["status"]),
   }),
   commandExecution: (item) => ({
     kind: "command",
     name: "shell",
-    outcome: numericOutcome("exitCode", item.exitCode),
-    status: stepStatus(item.status),
+    outcome: numericOutcome("exitCode", item["exitCode"]),
+    status: stepStatus(item["status"]),
   }),
   dynamicToolCall: (item) => ({
     kind: "tool",
-    name: safeTechnicalName(item.tool, "dynamic tool"),
-    outcome: booleanOutcome("success", item.success),
-    status: stepStatus(item.status),
+    name: safeTechnicalName(item["tool"], "dynamic tool"),
+    outcome: booleanOutcome("success", item["success"]),
+    status: stepStatus(item["status"]),
   }),
   fileChange: (item) => ({
     kind: "fileChange",
     name: "file changes",
-    outcome: collectionOutcome("changes", item.changes),
-    status: stepStatus(item.status),
+    outcome: collectionOutcome("changes", item["changes"]),
+    status: stepStatus(item["status"]),
   }),
   functionCallOutput: (item) => ({
     kind: "function",
-    name: safeTechnicalName(item.name, "function"),
+    name: safeTechnicalName(item["name"], "function"),
     outcome: "output received",
     status: "completed",
   }),
   imageGeneration: (item) => ({
     kind: "imageGeneration",
     name: "image generation",
-    outcome: item.failure === null || item.failure === undefined ? null : "failed",
-    status: stepStatus(item.status),
+    outcome: item["failure"] === null || item["failure"] === undefined ? null : "failed",
+    status: stepStatus(item["status"]),
   }),
   mcpToolCall: (item) => ({
     kind: "mcp",
-    name: safeTechnicalName(item.tool, "MCP tool"),
+    name: safeTechnicalName(item["tool"], "MCP tool"),
     outcome: null,
-    status: stepStatus(item.status),
+    status: stepStatus(item["status"]),
   }),
   sleep: (item) => ({
     kind: "wait",
     name: "wait",
-    outcome: numericOutcome("durationMs", item.durationMs),
+    outcome: numericOutcome("durationMs", item["durationMs"]),
     status: "completed",
   }),
   subAgentActivity: (item) => ({
     kind: "subagent",
     name: "subagent",
     outcome: null,
-    status: subagentStatus(item.kind),
+    status: subagentStatus(item["kind"]),
   }),
   webSearch: () => ({
     kind: "webSearch",
@@ -216,24 +216,24 @@ const STEP_PROJECTORS: Readonly<Record<string, StepProjector>> = {
 };
 
 function projectStep(item: Readonly<Record<string, unknown>>): ProjectedStep | null {
-  const projector = typeof item.type === "string" ? STEP_PROJECTORS[item.type] : undefined;
+  const projector = typeof item["type"] === "string" ? STEP_PROJECTORS[item["type"]] : undefined;
   return projector?.(item) ?? null;
 }
 
 function projectUpdate(item: Readonly<Record<string, unknown>>): ProjectedUpdate | null {
-  if (item.type !== "agentMessage") {
+  if (item["type"] !== "agentMessage") {
     return null;
   }
-  const text = safeUpdateText(item.text);
-  return text === null ? null : { phase: updatePhase(item.phase), text };
+  const text = safeUpdateText(item["text"]);
+  return text === null ? null : { phase: updatePhase(item["phase"]), text };
 }
 
 function parseCurrentTurn(value: unknown): CurrentTurnRecord | null {
   const response = unknownRecord(value);
-  if (response === null || !Array.isArray(response.data) || response.data.length > 1) {
+  if (response === null || !Array.isArray(response["data"]) || response["data"].length > 1) {
     throw new Error("The current chat response is invalid");
   }
-  const candidate: unknown = response.data[0];
+  const candidate: unknown = response["data"][0];
   if (candidate === undefined) {
     return null;
   }
@@ -246,7 +246,7 @@ function parseCurrentTurn(value: unknown): CurrentTurnRecord | null {
 
 function parseCurrentItem(value: unknown): Readonly<Record<string, unknown>> {
   const item = unknownRecord(value);
-  if (item === null || typeof item.type !== "string") {
+  if (item === null || typeof item["type"] !== "string") {
     throw new Error("The current chat item is invalid");
   }
   return item;
@@ -300,8 +300,8 @@ export function projectGlobalSupervisorChatInspection(
   return {
     target,
     turn: {
-      id: boundedIdentifier(turn.id, "The current chat turn has an invalid identity"),
-      status: turnStatus(turn.status),
+      id: boundedIdentifier(turn["id"], "The current chat turn has an invalid identity"),
+      status: turnStatus(turn["status"]),
       steps: projectedSteps.steps,
       truncated: projectedSteps.truncated,
       updates: collectUpdates(turn.items),

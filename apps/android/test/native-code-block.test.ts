@@ -50,7 +50,7 @@ describe("native code block projection", () => {
   it("removes terminal control sequences from the plain fallback without losing text", () => {
     expect(
       stripTerminalControlSequences(
-        "\u001b[31mfailed\u001b[0m\r\nnext\rstep\u001b]8;;https://example.com\u0007link\u001b]8;;\u0007",
+        "\u001B[31mfailed\u001B[0m\r\nnext\rstep\u001B]8;;https://example.com\u0007link\u001B]8;;\u0007",
       ),
     ).toBe("failed\nnext\nsteplink");
   });

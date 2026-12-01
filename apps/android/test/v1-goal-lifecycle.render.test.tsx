@@ -24,9 +24,13 @@ it("pauses an active goal through the status-only lifecycle command", async () =
   fireEvent.press(pauseButton);
   fireEvent.press(pauseButton);
 
-  await waitFor(() => expect(setGoal).toHaveBeenCalledWith("paused"));
+  await waitFor(() => {
+    expect(setGoal).toHaveBeenCalledWith("paused");
+  });
   expect(setGoal).toHaveBeenCalledTimes(1);
-  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  await waitFor(() => {
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
 
 it("resumes a blocked goal without rewriting its objective", async () => {
@@ -47,9 +51,13 @@ it("resumes a blocked goal without rewriting its objective", async () => {
 
   fireEvent.press(screen.getByRole("button", { name: "Resume goal" }));
 
-  await waitFor(() => expect(setGoal).toHaveBeenCalledWith("active"));
+  await waitFor(() => {
+    expect(setGoal).toHaveBeenCalledWith("active");
+  });
   expect(saveGoal).not.toHaveBeenCalled();
-  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  await waitFor(() => {
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
 
 it("keeps terminal and limit statuses read-only", () => {
@@ -90,7 +98,7 @@ function goal(status: ThreadGoalStatus): ThreadGoal {
     threadId: "thread",
     timeUsedSeconds: 90,
     tokenBudget: null,
-    tokensUsed: 1_000,
+    tokensUsed: 1000,
     updatedAt: 2,
   };
 }

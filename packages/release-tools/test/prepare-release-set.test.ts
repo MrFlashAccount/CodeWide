@@ -11,10 +11,10 @@ import { readReleaseProducts } from "../../../scripts/release-product-contract";
 
 const releaseKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const signing = {
-  privateKeyPem: releaseKey.privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
-  publicKeySpki: releaseKey.publicKey.export({ format: "der", type: "spki" }).toString("base64"),
   keyId: "test-release-v1",
   nowMs: 1_800_000_000_000,
+  privateKeyPem: releaseKey.privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
+  publicKeySpki: releaseKey.publicKey.export({ format: "der", type: "spki" }).toString("base64"),
 } as const;
 
 const version = "0.4.1";
@@ -22,9 +22,9 @@ const version = "0.4.1";
 type HostUpdateTarget = {
   readonly artifactUrl: string;
   readonly platform: string;
+  readonly rollbackCompatibleFrom: readonly string[];
   readonly sha256: string;
   readonly sourceRevision: string;
-  readonly rollbackCompatibleFrom: readonly string[];
 };
 
 type HostUpdateDescriptor = {
@@ -37,10 +37,14 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 function stringArray(value: unknown): readonly string[] | null {
-  if (!Array.isArray(value)) return null;
+  if (!Array.isArray(value)) {
+    return null;
+  }
   const strings: string[] = [];
   for (const entry of value) {
-    if (typeof entry !== "string") return null;
+    if (typeof entry !== "string") {
+      return null;
+    }
     strings.push(entry);
   }
   return strings;
@@ -50,12 +54,12 @@ function signedPayload(path: string): { readonly payload: string; readonly signa
   const envelope: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (
     !isRecord(envelope) ||
-    typeof envelope.payload !== "string" ||
-    typeof envelope.signature !== "string"
+    typeof envelope["payload"] !== "string" ||
+    typeof envelope["signature"] !== "string"
   ) {
     throw new Error("Release manifest envelope is invalid");
   }
-  return { payload: envelope.payload, signature: envelope.signature };
+  return { payload: envelope["payload"], signature: envelope["signature"] };
 }
 
 function hostUpdateDescriptor(path: string): HostUpdateDescriptor {
@@ -65,34 +69,34 @@ function hostUpdateDescriptor(path: string): HostUpdateDescriptor {
   );
   if (
     !isRecord(descriptor) ||
-    typeof descriptor.sequence !== "number" ||
-    !Array.isArray(descriptor.targets)
+    typeof descriptor["sequence"] !== "number" ||
+    !Array.isArray(descriptor["targets"])
   ) {
     throw new Error("Release manifest descriptor is invalid");
   }
-  const targets = descriptor.targets.map((value): HostUpdateTarget => {
+  const targets = descriptor["targets"].map((value): HostUpdateTarget => {
     const rollbackCompatibleFrom = isRecord(value)
-      ? stringArray(value.rollbackCompatibleFrom)
+      ? stringArray(value["rollbackCompatibleFrom"])
       : null;
     if (
       !isRecord(value) ||
-      typeof value.artifactUrl !== "string" ||
-      typeof value.platform !== "string" ||
-      typeof value.sha256 !== "string" ||
-      typeof value.sourceRevision !== "string" ||
+      typeof value["artifactUrl"] !== "string" ||
+      typeof value["platform"] !== "string" ||
+      typeof value["sha256"] !== "string" ||
+      typeof value["sourceRevision"] !== "string" ||
       rollbackCompatibleFrom === null
     ) {
       throw new Error("Release manifest target is invalid");
     }
     return {
-      artifactUrl: value.artifactUrl,
-      platform: value.platform,
-      sha256: value.sha256,
-      sourceRevision: value.sourceRevision,
+      artifactUrl: value["artifactUrl"],
+      platform: value["platform"],
       rollbackCompatibleFrom,
+      sha256: value["sha256"],
+      sourceRevision: value["sourceRevision"],
     };
   });
-  return { sequence: descriptor.sequence, targets };
+  return { sequence: descriptor["sequence"], targets };
 }
 
 function hostUpdateTargets(path: string): readonly HostUpdateTarget[] {
@@ -105,13 +109,15 @@ function hostUpdateTargets(path: string): readonly HostUpdateTarget[] {
  */
 function resignWithSequence(path: string, sequence: number): void {
   const envelope: unknown = JSON.parse(readFileSync(path, "utf8"));
-  if (!isRecord(envelope) || typeof envelope.payload !== "string") {
+  if (!isRecord(envelope) || typeof envelope["payload"] !== "string") {
     throw new Error("Release manifest envelope is invalid");
   }
   const descriptor: unknown = JSON.parse(
-    Buffer.from(envelope.payload, "base64url").toString("utf8"),
+    Buffer.from(envelope["payload"], "base64url").toString("utf8"),
   );
-  if (!isRecord(descriptor)) throw new Error("Release manifest descriptor is invalid");
+  if (!isRecord(descriptor)) {
+    throw new Error("Release manifest descriptor is invalid");
+  }
   const payload = Buffer.from(JSON.stringify({ ...descriptor, sequence }), "utf8");
   writeFileSync(
     path,
@@ -126,7 +132,10 @@ function resignWithSequence(path: string, sequence: number): void {
 function artifactFiles(releaseVersion: string) {
   return [
     [`codewide-relay-${releaseVersion}-linux-x86_64`, "codewide-relay-x86_64-unknown-linux-musl"],
-    [`codewide-relay-${releaseVersion}-linux-x86_64`, "codewide-relay-x86_64-unknown-linux-musl.tar.gz"],
+    [
+      `codewide-relay-${releaseVersion}-linux-x86_64`,
+      "codewide-relay-x86_64-unknown-linux-musl.tar.gz",
+    ],
     [
       `codewide-companion-${releaseVersion}-linux-x86_64`,
       `codewide-companion-${releaseVersion}-x86_64-unknown-linux-musl.tar.gz`,
@@ -138,15 +147,15 @@ function artifactFiles(releaseVersion: string) {
 }
 
 type FixtureOptions = {
-  readonly releaseVersion?: string;
-  readonly previousVersion?: string;
   readonly linuxSourceRevision?: string;
+  readonly previousVersion?: string;
+  readonly releaseVersion?: string;
 };
 
 function fixture(
   root: string,
   options: FixtureOptions = {},
-): { readonly planPath: string; readonly artifacts: string; readonly output: string } {
+): { readonly artifacts: string; readonly output: string; readonly planPath: string } {
   const releaseVersion = options.releaseVersion ?? version;
   const linuxSourceRevision = options.linuxSourceRevision;
   mkdirSync(root, { recursive: true });
@@ -157,20 +166,23 @@ function fixture(
   const output = join(root, "output");
   const previousVersion =
     options.previousVersion ?? (releaseVersion === version ? "0.4.0" : version);
-  writeFileSync(planPath, JSON.stringify({
-    base,
-    sourceRevision,
-    tag: `v${releaseVersion}`,
-    affected: ["android-apk"],
-    targets: ["relay", "companion-linux", "macos", "android-apk"].map((id) => ({
-      id,
-      version: releaseVersion,
-      previousVersion,
+  writeFileSync(
+    planPath,
+    JSON.stringify({
+      base,
       sourceRevision,
-      sourceTag: `v${releaseVersion}`,
-      delivery: "build",
-    })),
-  }));
+      tag: `v${releaseVersion}`,
+      affected: ["android-apk"],
+      targets: ["relay", "companion-linux", "macos", "android-apk"].map((id) => ({
+        delivery: "build",
+        id,
+        previousVersion,
+        sourceRevision,
+        sourceTag: `v${releaseVersion}`,
+        version: releaseVersion,
+      })),
+    }),
+  );
   for (const [artifact, name] of artifactFiles(releaseVersion)) {
     const directory = join(artifacts, artifact);
     mkdirSync(directory, { recursive: true });
@@ -191,17 +203,22 @@ function fixture(
       );
       execFileSync("tar", ["-czf", path, "-C", join(root, "linux-bundle"), bundleName]);
     } else {
-      const content = name === "appcast.xml"
-        ? `<enclosure url="https://github.com/MrFlashAccount/CodeWide/releases/download/v${releaseVersion}/CodeWide-${releaseVersion}.dmg" sparkle:edSignature="signature"/>`
-        : `validated ${name}`;
+      const content =
+        name === "appcast.xml"
+          ? `<enclosure url="https://github.com/MrFlashAccount/CodeWide/releases/download/v${releaseVersion}/CodeWide-${releaseVersion}.dmg" sparkle:edSignature="signature"/>`
+          : `validated ${name}`;
       writeFileSync(path, content);
     }
-    if (name === "app-release.apk" || name.endsWith("-unknown-linux-musl") || name.endsWith(".tar.gz")) {
+    if (
+      name === "app-release.apk" ||
+      name.endsWith("-unknown-linux-musl") ||
+      name.endsWith(".tar.gz")
+    ) {
       const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
       writeFileSync(`${path}.sha256`, `${digest}  ${name}\n`);
     }
   }
-  return { planPath, artifacts, output };
+  return { artifacts, output, planPath };
 }
 
 function prepareReusedRelease(
@@ -232,8 +249,8 @@ function prepareReusedRelease(
       affected: [],
       targets: inventory.map((product) => ({
         ...product,
-        previousVersion: product.version,
         delivery: "reuse",
+        previousVersion: product.version,
       })),
     }),
   );
@@ -275,17 +292,27 @@ describe("atomic release package", () => {
       ).toBe(true);
       const descriptor = hostUpdateDescriptor(manifestPath);
       expect(descriptor.sequence).toBe(1);
-      const relayTarget = descriptor.targets.find(({ platform }) => platform === "relay-linux-x86-64");
-      expect(relayTarget?.artifactUrl.endsWith("/codewide-relay-x86_64-unknown-linux-musl.tar.gz")).toBe(true);
+      const relayTarget = descriptor.targets.find(
+        ({ platform }) => platform === "relay-linux-x86-64",
+      );
+      expect(
+        relayTarget?.artifactUrl.endsWith("/codewide-relay-x86_64-unknown-linux-musl.tar.gz"),
+      ).toBe(true);
       expect(descriptor.targets).toHaveLength(3);
-      expect(descriptor.targets.every(({ sourceRevision }) => sourceRevision.length === 40)).toBe(true);
+      expect(descriptor.targets.every(({ sourceRevision }) => sourceRevision.length === 40)).toBe(
+        true,
+      );
       expect(descriptor.targets.every(({ sha256 }) => sha256.length === 64)).toBe(true);
-      expect(descriptor.targets.every(({ rollbackCompatibleFrom }) => rollbackCompatibleFrom.length === 0)).toBe(true);
+      expect(
+        descriptor.targets.every(
+          ({ rollbackCompatibleFrom }) => rollbackCompatibleFrom.length === 0,
+        ),
+      ).toBe(true);
       const notes = readFileSync(join(paths.output, "release-notes.md"), "utf8");
       expect(notes).toContain("## Changes");
       expect(notes).toContain("## Downloads");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -297,11 +324,11 @@ describe("atomic release package", () => {
         join(paths.artifacts, `CodeWide-Android-${version}`, "app-release.apk"),
         "altered APK",
       );
-      expect(() =>
-        prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, signing),
-      ).toThrow("Invalid source checksum");
+      expect(() => {
+        prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, signing);
+      }).toThrow("Invalid source checksum");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -316,10 +343,11 @@ describe("atomic release package", () => {
       const nextArtifacts = join(root, "next-artifacts");
       const reused = join(nextArtifacts, "reused-products");
       mkdirSync(reused, { recursive: true });
-      for (const product of inventory)
+      for (const product of inventory) {
         for (const asset of product.assets) {
           copyFileSync(join(paths.output, "assets", asset.name), join(reused, asset.name));
         }
+      }
       const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], {
         encoding: "utf8",
       }).trim();
@@ -333,8 +361,8 @@ describe("atomic release package", () => {
           affected: [],
           targets: inventory.map((product) => ({
             ...product,
-            previousVersion: product.version,
             delivery: "reuse",
+            previousVersion: product.version,
           })),
         }),
       );
@@ -360,8 +388,8 @@ describe("atomic release package", () => {
           affected: [],
           targets: products.map((product) => ({
             ...product,
-            previousVersion: product.version,
             delivery: "reuse",
+            previousVersion: product.version,
           })),
         }),
       );
@@ -374,11 +402,11 @@ describe("atomic release package", () => {
       ).toEqual(inventory);
 
       writeFileSync(join(reused, `CodeWide-${version}.dmg`), "tampered original");
-      expect(() => prepareReleaseSet(nextPlan, nextArtifacts, nextOutput, signing)).toThrow(
-        "Reused asset checksum mismatch",
-      );
+      expect(() => {
+        prepareReleaseSet(nextPlan, nextArtifacts, nextOutput, signing);
+      }).toThrow("Reused asset checksum mismatch");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -392,10 +420,11 @@ describe("atomic release package", () => {
       );
       const reused = join(paths.artifacts, "reused-products");
       mkdirSync(reused);
-      for (const product of inventory)
+      for (const product of inventory) {
         for (const asset of product.assets) {
           copyFileSync(join(paths.output, "assets", asset.name), join(reused, asset.name));
         }
+      }
       const nextVersion = "0.5.0";
       const tag = "release-2026-09-30.2";
       const sourceRevision = execFileSync("git", ["rev-parse", "HEAD"], {
@@ -418,14 +447,14 @@ describe("atomic release package", () => {
           targets: inventory.map((product) =>
             product.id === "android-apk"
               ? {
-                  id: product.id,
                   delivery: "build",
-                  version: nextVersion,
+                  id: product.id,
                   previousVersion: product.version,
                   sourceRevision,
                   sourceTag: tag,
+                  version: nextVersion,
                 }
-              : { ...product, previousVersion: product.version, delivery: "reuse" },
+              : { ...product, delivery: "reuse", previousVersion: product.version },
           ),
         }),
       );
@@ -438,15 +467,15 @@ describe("atomic release package", () => {
         inventory.filter(({ id }) => id !== "android-apk"),
       );
       expect(products.find(({ id }) => id === "android-apk")).toMatchObject({
-        version: nextVersion,
-        sourceTag: tag,
         sourceRevision,
+        sourceTag: tag,
+        version: nextVersion,
       });
       expect(readFileSync(join(nextOutput, "assets", "CodeWide-0.5.0-500000.apk"), "utf8")).toBe(
         "new Android",
       );
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -454,11 +483,11 @@ describe("atomic release package", () => {
     const root = mkdtempSync(join(tmpdir(), "codewide-release-"));
     try {
       const paths = fixture(root, { linuxSourceRevision: "b".repeat(40) });
-      expect(() => prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, signing)).toThrow(
-        "Linux Companion bundle provenance does not match the release plan",
-      );
+      expect(() => {
+        prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, signing);
+      }).toThrow("Linux Companion bundle provenance does not match the release plan");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -470,11 +499,11 @@ describe("atomic release package", () => {
         join(paths.artifacts, `CodeWide-${version}`, "appcast.xml"),
         '<enclosure url="https://github.com/MrFlashAccount/CodeWide/releases/download/v0.4.0/CodeWide-0.4.0.dmg" sparkle:edSignature="signature"/>',
       );
-      expect(() =>
-        prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, signing),
-      ).toThrow("appcast does not point");
+      expect(() => {
+        prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, signing);
+      }).toThrow("appcast does not point");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -501,7 +530,7 @@ describe("atomic release package", () => {
         expect(target.rollbackCompatibleFrom).toEqual([baselineTarget?.sha256]);
       }
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -527,7 +556,7 @@ describe("atomic release package", () => {
         expect(target.rollbackCompatibleFrom).toEqual([baselineTarget?.sha256]);
       }
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -536,15 +565,15 @@ describe("atomic release package", () => {
     try {
       // release-2026-10-16.2 signed sequence 6000013 while its newest product was 0.6.12.
       const previous = fixture(join(root, "previous"), {
-        releaseVersion: "0.6.12",
         previousVersion: "0.6.11",
+        releaseVersion: "0.6.12",
       });
       prepareReleaseSet(previous.planPath, previous.artifacts, previous.output, signing);
       const previousManifestPath = join(previous.output, "assets", "release-manifest.json");
       resignWithSequence(previousManifestPath, 6_000_013);
       const next = fixture(join(root, "next"), {
-        releaseVersion: "0.6.13",
         previousVersion: "0.6.12",
+        releaseVersion: "0.6.13",
       });
       prepareReleaseSet(next.planPath, next.artifacts, next.output, {
         ...signing,
@@ -559,7 +588,7 @@ describe("atomic release package", () => {
         expect(target.rollbackCompatibleFrom).toEqual([previousTarget?.sha256]);
       }
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -571,17 +600,17 @@ describe("atomic release package", () => {
       const second = fixture(join(root, "second"));
       prepareReleaseSet(second.planPath, second.artifacts, second.output, signing);
       const next = fixture(join(root, "next"), { releaseVersion: "0.4.2" });
-      expect(() =>
+      expect(() => {
         prepareReleaseSet(next.planPath, next.artifacts, next.output, {
           ...signing,
           previousManifestPaths: [
             join(first.output, "assets", "release-manifest.json"),
             join(second.output, "assets", "release-manifest.json"),
           ],
-        }),
-      ).toThrow("duplicate sequence");
+        });
+      }).toThrow("duplicate sequence");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -592,20 +621,20 @@ describe("atomic release package", () => {
       prepareReleaseSet(baseline.planPath, baseline.artifacts, baseline.output, signing);
       const previousManifestPath = join(baseline.output, "assets", "release-manifest.json");
       const envelopeValue: unknown = JSON.parse(readFileSync(previousManifestPath, "utf8"));
-      if (!isRecord(envelopeValue) || typeof envelopeValue.payload !== "string") {
+      if (!isRecord(envelopeValue) || typeof envelopeValue["payload"] !== "string") {
         throw new Error("Release manifest envelope is invalid");
       }
-      const payload = `${envelopeValue.payload.startsWith("A") ? "B" : "A"}${envelopeValue.payload.slice(1)}`;
+      const payload = `${envelopeValue["payload"].startsWith("A") ? "B" : "A"}${envelopeValue["payload"].slice(1)}`;
       writeFileSync(previousManifestPath, JSON.stringify({ ...envelopeValue, payload }));
       const next = fixture(join(root, "next"), { releaseVersion: "0.4.2" });
-      expect(() =>
+      expect(() => {
         prepareReleaseSet(next.planPath, next.artifacts, next.output, {
           ...signing,
           previousManifestPaths: [previousManifestPath],
-        }),
-      ).toThrow("Previous release manifest signature is invalid");
+        });
+      }).toThrow("Previous release manifest signature is invalid");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 
@@ -613,14 +642,14 @@ describe("atomic release package", () => {
     const root = mkdtempSync(join(tmpdir(), "codewide-release-"));
     try {
       const paths = fixture(root);
-      expect(() =>
+      expect(() => {
         prepareReleaseSet(paths.planPath, paths.artifacts, paths.output, {
           ...signing,
           publicKeySpki: Buffer.from("wrong key").toString("base64"),
-        }),
-      ).toThrow("does not match the pinned public SPKI");
+        });
+      }).toThrow("does not match the pinned public SPKI");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { force: true, recursive: true });
     }
   });
 });

@@ -38,18 +38,18 @@ export function parseTerminalCommand(value: unknown): TerminalCommandSnapshot | 
     return null;
   }
   if (
-    item.type !== "commandExecution" ||
-    typeof item.command !== "string" ||
-    !isCompletedStatus(item.status)
+    item["type"] !== "commandExecution" ||
+    typeof item["command"] !== "string" ||
+    !isCompletedStatus(item["status"])
   ) {
     return null;
   }
   return {
-    command: item.command,
-    exitCode: typeof item.exitCode === "number" ? item.exitCode : null,
-    output: typeof item.aggregatedOutput === "string" ? item.aggregatedOutput : "",
+    command: item["command"],
+    exitCode: typeof item["exitCode"] === "number" ? item["exitCode"] : null,
+    output: typeof item["aggregatedOutput"] === "string" ? item["aggregatedOutput"] : "",
     references: commandOutputReferences(item),
-    status: item.status,
+    status: item["status"],
   };
 }
 
@@ -65,11 +65,11 @@ type QualifiedEvent = {
 
 function parseEvent(method: unknown, params: unknown): QualifiedEvent | null {
   const raw = unknownRecord(params);
-  if (raw === null || typeof raw.threadId !== "string") {
+  if (raw === null || typeof raw["threadId"] !== "string") {
     return null;
   }
-  if (method === "item/commandExecution/outputDelta" && typeof raw.itemId === "string") {
-    return { event: parseDelta(raw), itemId: raw.itemId, threadId: raw.threadId };
+  if (method === "item/commandExecution/outputDelta" && typeof raw["itemId"] === "string") {
+    return { event: parseDelta(raw), itemId: raw["itemId"], threadId: raw["threadId"] };
   }
   if (method !== "item/completed" && method !== "item/updated") {
     return null;
@@ -81,17 +81,21 @@ function parseDelta(raw: Record<string, unknown>): TerminalOutputEvent {
   return {
     kind: "delta",
     reference: commandOutputField(raw, "/delta"),
-    text: typeof raw.delta === "string" ? raw.delta : "",
+    text: typeof raw["delta"] === "string" ? raw["delta"] : "",
   };
 }
 
 function parseCompletion(raw: Record<string, unknown>): QualifiedEvent | null {
-  const item = unknownRecord(raw.item);
+  const item = unknownRecord(raw["item"]);
   const snapshot = parseTerminalCommand(item);
-  if (snapshot === null || typeof item?.id !== "string" || typeof raw.threadId !== "string") {
+  if (
+    snapshot === null ||
+    typeof item?.["id"] !== "string" ||
+    typeof raw["threadId"] !== "string"
+  ) {
     return null;
   }
-  return { event: { kind: "completed", snapshot }, itemId: item.id, threadId: raw.threadId };
+  return { event: { kind: "completed", snapshot }, itemId: item["id"], threadId: raw["threadId"] };
 }
 
 /** No cache: a visible output viewer owns its subscription and received text. */

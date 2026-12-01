@@ -24,9 +24,11 @@ export function RequestFields({
   return (
     <>
       {questions.map((question) => {
-        const id = typeof question.id === "string" ? question.id : "question";
-        const label = typeof question.question === "string" ? question.question : id;
-        const options: readonly unknown[] = Array.isArray(question.options) ? question.options : [];
+        const id = typeof question["id"] === "string" ? question["id"] : "question";
+        const label = typeof question["question"] === "string" ? question["question"] : id;
+        const options: readonly unknown[] = Array.isArray(question["options"])
+          ? question["options"]
+          : [];
         const optionOccurrences = new Map<string, number>();
         return (
           <View key={id} style={styles.approvalQuestion}>
@@ -65,7 +67,7 @@ export function RequestFields({
               onChangeText={(value) => {
                 setAnswers((current) => ({ ...current, [id]: value }));
               }}
-              secureTextEntry={question.isSecret === true}
+              secureTextEntry={question["isSecret"] === true}
               style={styles.approvalInput}
               value={answers[id] ?? ""}
             />

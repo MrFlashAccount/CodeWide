@@ -48,6 +48,7 @@ import {
 } from "./document-preview";
 import { MarkdownLocalLinkProvider } from "./MarkdownLinkHandler";
 import { useImagePreview } from "./ImagePreviewHost";
+import { CsvDocumentPreview } from "./CsvDocumentPreview";
 import { PerfettoPreview } from "./PerfettoPreview";
 import { materializePrivateAsset } from "./private-asset";
 import { RichMarkdownTextScaleProvider } from "./RichMarkdown";
@@ -303,7 +304,7 @@ export function PerfettoDocument({
 
 export type DocumentPagePreviewRequest = Extract<
   DocumentPreviewRequest,
-  { readonly kind: "html" | "markdown" | "text" }
+  { readonly kind: "csv" | "html" | "markdown" | "text" }
 >;
 
 /** Renders text-backed attachments as a full page shared by Router and timeline previews. */
@@ -412,6 +413,9 @@ export function DocumentPagePreview({
           </Pressable>
         </View>
       )}
+      {result.phase === "ready" && request.kind === "csv" && (
+        <CsvDocumentPreview source={result.source} truncated={result.truncated} />
+      )}
       {result.phase === "ready" && request.kind === "html" && (
         <HtmlDocumentPreview source={result.source} />
       )}
@@ -482,7 +486,12 @@ function DocumentHeader({
   title,
 }: {
   close: () => void;
-  icon: "document-text-outline" | "globe-outline" | "image-outline" | "download-outline";
+  icon:
+    | "grid-outline"
+    | "document-text-outline"
+    | "globe-outline"
+    | "image-outline"
+    | "download-outline";
   layoutMode?: DocumentLayoutMode;
   onDecreaseText?: () => void;
   onDownload?: () => void;
@@ -626,7 +635,15 @@ export function HtmlDocumentPreview(props: HtmlDocumentPreviewProps) {
 
 function previewIcon(
   kind: DocumentPreviewKind | undefined,
-): "document-text-outline" | "globe-outline" | "image-outline" | "download-outline" {
+):
+  | "grid-outline"
+  | "document-text-outline"
+  | "globe-outline"
+  | "image-outline"
+  | "download-outline" {
+  if (kind === "csv") {
+    return "grid-outline";
+  }
   if (kind === "html") {
     return "globe-outline";
   }
@@ -648,11 +665,13 @@ export async function loadDocumentPreview(
     request.getTransferAccess,
     {
       accept:
-        request.kind === "markdown"
-          ? "text/markdown, text/plain;q=0.9, */*;q=0.1"
-          : request.kind === "text"
-            ? "text/plain, application/json;q=0.9, application/xml;q=0.8, */*;q=0.1"
-            : "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.5, */*;q=0.1",
+        request.kind === "csv"
+          ? "text/csv, text/plain;q=0.9, */*;q=0.1"
+          : request.kind === "markdown"
+            ? "text/markdown, text/plain;q=0.9, */*;q=0.1"
+            : request.kind === "text"
+              ? "text/plain, application/json;q=0.9, application/xml;q=0.8, */*;q=0.1"
+              : "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.5, */*;q=0.1",
       limit: MAX_DOCUMENT_PREVIEW_BYTES,
       signal,
     },

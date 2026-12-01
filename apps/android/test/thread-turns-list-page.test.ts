@@ -4,14 +4,16 @@ import { parseThreadTurnsListPage } from "../src/data/thread-turns-list-page";
 
 const turn = {
   id: "turn",
-  status: "completed",
   items: [],
+  status: "completed",
 };
 
 describe("thread turns list page", () => {
   it("validates turns and a usable continuation before persistence", () => {
-    expect(parseThreadTurnsListPage({ data: [turn], nextCursor: "older" }, null))
-      .toEqual({ turns: [turn], nextCursor: "older" });
+    expect(parseThreadTurnsListPage({ data: [turn], nextCursor: "older" }, null)).toEqual({
+      nextCursor: "older",
+      turns: [turn],
+    });
   });
 
   it.each([

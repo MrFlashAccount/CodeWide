@@ -5,7 +5,7 @@ import type { GetTransferAccess, PrivateAssetSource } from "../data/private-tran
 import { useEvent } from "../react/useEvent";
 import { colors, iconSize } from "../theme";
 import { MessageVideoPreview, useAttachmentVideoPreview } from "./AttachmentVideoPreview";
-import { remoteFileKind } from "./document-preview";
+import { remoteFileKind, type DocumentPreviewRequest } from "./document-preview";
 import { useDocumentPreview } from "./DocumentPreviewHost";
 import { MessageAttachmentTile } from "./MessageAttachmentTile";
 import { ThreadCodeDocumentContext } from "./ThreadCodeDocumentContext";
@@ -76,7 +76,9 @@ function FileMessageAttachmentCard({
 }: MessageAttachmentCardProps): React.JSX.Element {
   const openDocument = useDocumentPreview();
   const openRouteDocument = useContext(ThreadCodeDocumentContext);
-  const kind = remoteFileKind(attachment.name, attachment.name);
+  const path =
+    attachment.source.type === "url" ? attachment.source.url : attachmentPath(attachment);
+  const kind = remoteFileKind(attachment.name, path);
   const open = useEvent(() => {
     if (getAccess === undefined) {
       return;
@@ -95,16 +97,17 @@ function FileMessageAttachmentCard({
     openDocument(request);
   });
   const audio = attachment.kind === "audio";
+  const fileIcon = kind === "csv" ? "grid-outline" : "document-text-outline";
   return (
     <MessageAttachmentTile
       icon={
         <Ionicons
           color={colors.accent}
-          name={audio ? "musical-note-outline" : "document-text-outline"}
+          name={audio ? "musical-note-outline" : fileIcon}
           size={iconSize.action}
         />
       }
-      label={audio ? "Audio" : kind === "download" ? "File" : kind}
+      label={audio ? "Audio" : attachmentKindLabel(kind)}
       name={attachment.name}
       {...(attachment.source.type === "content"
         ? { bytes: attachment.source.asset.byteLength }
@@ -112,6 +115,13 @@ function FileMessageAttachmentCard({
       {...(getAccess === undefined ? {} : { onOpen: open })}
     />
   );
+}
+
+function attachmentKindLabel(kind: DocumentPreviewRequest["kind"]): string {
+  if (kind === "csv") {
+    return "CSV";
+  }
+  return kind === "download" ? "File" : kind;
 }
 
 function attachmentPath(attachment: UserMessageAttachment): string {

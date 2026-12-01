@@ -23,10 +23,7 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
 type ChunkRequest = { readonly limit: number | undefined; readonly offset: number | undefined };
 type ChunkResult = { readonly nextOffset: number; readonly text: string };
 
-const mockReadPrivateAssetText = jest.fn<
-  Promise<ChunkResult>,
-  [unknown, unknown, ChunkRequest]
->();
+const mockReadPrivateAssetText = jest.fn<Promise<ChunkResult>, [unknown, unknown, ChunkRequest]>();
 
 // WHY: only the Companion read is replaced; the reader's chunk joining, paging and
 // presentation run unchanged.
@@ -45,7 +42,7 @@ function reference(byteLength: number): RenderContentReference {
   return {
     byteLength,
     contentType: "text/plain; charset=utf-8",
-    encoding: "utf-8",
+    encoding: "utf8",
     id: "c".repeat(64),
   };
 }

@@ -31,35 +31,58 @@ const status = { type: "idle" } as const;
 
 function row(overrides: Partial<ThreadDetailRow>): ThreadDetailRow {
   return {
+    activityItems: null,
+    connectionId: "server",
+    historyEpoch: 0,
     id: "row",
     kind: "turn",
-    connectionId: "server",
+    lastOpenedAt: 0,
+    ordinal: 0,
     remoteThreadId: "thread",
     remoteTurnId: "turn",
-    historyEpoch: 0,
-    ordinal: 0,
-    sessionId: null,
-    lastOpenedAt: 0,
     sealed: true,
+    sessionId: null,
     thread: null,
     turn: null,
     turnMetadata: null,
-    activityItems: null,
     ...overrides,
   };
 }
 
 function turn(): Turn {
-  return { id: "turn", status: "completed", items: [], startedAt: 1, completedAt: 2 } as unknown as Turn;
+  return {
+    completedAt: 2,
+    id: "turn",
+    items: [],
+    startedAt: 1,
+    status: "completed",
+  } as unknown as Turn;
 }
 
 describe("thread detail projection", () => {
   it("keeps generated images visible after storing a completed turn without its activity", () => {
     const full: Turn = {
-      ...turn(), itemsView: "full", items: [
-        { type: "imageGeneration", id: "image", status: "completed", revisedPrompt: null, result: "opaque image bytes", savedPath: "/tmp/output.png" },
-        { delivery: null, questions: null, type: "agentMessage", id: "answer", text: "Done", phase: "final_answer", memoryCitation: null },
+      ...turn(),
+      items: [
+        {
+          id: "image",
+          result: "opaque image bytes",
+          revisedPrompt: null,
+          savedPath: "/tmp/output.png",
+          status: "completed",
+          type: "imageGeneration",
+        },
+        {
+          delivery: null,
+          id: "answer",
+          memoryCitation: null,
+          phase: "final_answer",
+          questions: null,
+          text: "Done",
+          type: "agentMessage",
+        },
       ],
+      itemsView: "full",
     };
     const compact = compactCompletedTurnForStorage(full);
     expect(compact.itemsView).toBe("summary");
@@ -71,49 +94,65 @@ describe("thread detail projection", () => {
     expect(projectAgentArtifacts(JSON.parse(persisted))).toEqual(projectAgentArtifacts(full));
   });
   it("keeps optimistic rows and tombstones atomic over an older SQLite window", () => {
-    const stalePending = row({ id: "client", kind: "pending", sealed: false, remoteTurnId: null });
+    const stalePending = row({ id: "client", kind: "pending", remoteTurnId: null, sealed: false });
     const optimisticPending = row({ ...stalePending, lastOpenedAt: 2 });
     const otherThread = row({ id: "other", remoteThreadId: "other-thread" });
 
-    expect(mergePendingTimelineOverlays(
-      [stalePending],
-      [{ key: "client", connectionId: "server", threadId: "thread", row: optimisticPending }],
-      "server",
-      "thread",
-    )).toEqual([optimisticPending]);
-    expect(mergePendingTimelineOverlays(
-      [stalePending, otherThread],
-      [{ key: "client", connectionId: "server", threadId: "thread", row: null }],
-      "server",
-      "thread",
-    )).toEqual([otherThread]);
+    expect(
+      mergePendingTimelineOverlays(
+        [stalePending],
+        [{ connectionId: "server", key: "client", row: optimisticPending, threadId: "thread" }],
+        "server",
+        "thread",
+      ),
+    ).toEqual([optimisticPending]);
+    expect(
+      mergePendingTimelineOverlays(
+        [stalePending, otherThread],
+        [{ connectionId: "server", key: "client", row: null, threadId: "thread" }],
+        "server",
+        "thread",
+      ),
+    ).toEqual([otherThread]);
   });
 
   it("lets an authoritative stable-client-id turn win over a pending overlay", () => {
     const authoritative = row({ id: "client", kind: "turn", ordinal: 7 });
-    const optimistic = row({ id: "client", kind: "pending", sealed: false, remoteTurnId: null, ordinal: 1_000_000 });
+    const optimistic = row({
+      id: "client",
+      kind: "pending",
+      ordinal: 1_000_000,
+      remoteTurnId: null,
+      sealed: false,
+    });
 
-    expect(mergePendingTimelineOverlays(
-      [authoritative],
-      [{ key: "client", connectionId: "server", threadId: "thread", row: optimistic }],
-      "server",
-      "thread",
-    )).toEqual([authoritative]);
+    expect(
+      mergePendingTimelineOverlays(
+        [authoritative],
+        [{ connectionId: "server", key: "client", row: optimistic, threadId: "thread" }],
+        "server",
+        "thread",
+      ),
+    ).toEqual([authoritative]);
     expect(reusableTurnOrdinal(optimistic, 0)).toBeNull();
     expect(reusableTurnOrdinal(authoritative, 0)).toBe(7);
   });
 
   it("extends global ordinals from an overlapping authoritative tail page", () => {
     const existing = [
-      row({ remoteTurnId: "turn-0", ordinal: 0 }),
-      row({ remoteTurnId: "turn-1", ordinal: 1 }),
-      row({ remoteTurnId: "turn-2", ordinal: 2 }),
-      row({ remoteTurnId: "turn-3", ordinal: 3 }),
-      row({ remoteTurnId: "turn-4", ordinal: 4 }),
-      row({ remoteTurnId: "turn-5", ordinal: 5 }),
+      row({ ordinal: 0, remoteTurnId: "turn-0" }),
+      row({ ordinal: 1, remoteTurnId: "turn-1" }),
+      row({ ordinal: 2, remoteTurnId: "turn-2" }),
+      row({ ordinal: 3, remoteTurnId: "turn-3" }),
+      row({ ordinal: 4, remoteTurnId: "turn-4" }),
+      row({ ordinal: 5, remoteTurnId: "turn-5" }),
     ];
 
-    expect(Array.from(projectAuthoritativeTurnOrdinals(existing, ["turn-4", "turn-5", "turn-6", "turn-7"]))).toEqual([
+    expect(
+      Array.from(
+        projectAuthoritativeTurnOrdinals(existing, ["turn-4", "turn-5", "turn-6", "turn-7"]),
+      ),
+    ).toEqual([
       ["turn-4", 4],
       ["turn-5", 5],
       ["turn-6", 6],
@@ -123,8 +162,8 @@ describe("thread detail projection", () => {
 
   it("appends an authoritative tail after the persisted maximum when no turn overlaps", () => {
     const existing = [
-      row({ remoteTurnId: "old-20", ordinal: 20 }),
-      row({ remoteTurnId: "old-21", ordinal: 21 }),
+      row({ ordinal: 20, remoteTurnId: "old-20" }),
+      row({ ordinal: 21, remoteTurnId: "old-21" }),
     ];
 
     expect(Array.from(projectAuthoritativeTurnOrdinals(existing, ["new-1", "new-2"]))).toEqual([
@@ -135,13 +174,15 @@ describe("thread detail projection", () => {
 
   it("isolates a disconnected authoritative tail and prepends cursor pages inside its epoch", () => {
     const oldIsland = [
-      row({ id: "meta", kind: "thread", remoteTurnId: null, historyEpoch: 0, ordinal: -1 }),
-      ...Array.from({ length: 6 }, (_, index) => row({
-        id: `old-${index}`,
-        remoteTurnId: `old-${index}`,
-        historyEpoch: 0,
-        ordinal: index,
-      })),
+      row({ historyEpoch: 0, id: "meta", kind: "thread", ordinal: -1, remoteTurnId: null }),
+      ...Array.from({ length: 6 }, (_, index) =>
+        row({
+          historyEpoch: 0,
+          id: `old-${index}`,
+          ordinal: index,
+          remoteTurnId: `old-${index}`,
+        }),
+      ),
     ];
     const tailIds = Array.from({ length: 6 }, (_, index) => `new-${index + 15}`);
     const nextEpoch = projectAuthoritativeHistoryEpoch(oldIsland, tailIds);
@@ -150,12 +191,14 @@ describe("thread detail projection", () => {
     const tailOrdinals = projectAuthoritativeTurnOrdinals([], tailIds);
     const withTail = [
       ...oldIsland,
-      ...tailIds.map((turnId) => row({
-        id: turnId,
-        remoteTurnId: turnId,
-        historyEpoch: nextEpoch,
-        ordinal: tailOrdinals.get(turnId),
-      })),
+      ...tailIds.map((turnId) =>
+        row({
+          id: turnId,
+          remoteTurnId: turnId,
+          historyEpoch: nextEpoch,
+          ordinal: tailOrdinals.get(turnId),
+        }),
+      ),
     ];
     const firstOlderIds = Array.from({ length: 12 }, (_, index) => `new-${index + 3}`);
     const firstOlderOrdinals = projectPrependedTurnOrdinals(withTail, nextEpoch, firstOlderIds);
@@ -165,12 +208,14 @@ describe("thread detail projection", () => {
 
     const withFirstOlder = [
       ...withTail,
-      ...firstOlderIds.map((turnId) => row({
-        id: turnId,
-        remoteTurnId: turnId,
-        historyEpoch: nextEpoch,
-        ordinal: firstOlderOrdinals.get(turnId),
-      })),
+      ...firstOlderIds.map((turnId) =>
+        row({
+          id: turnId,
+          remoteTurnId: turnId,
+          historyEpoch: nextEpoch,
+          ordinal: firstOlderOrdinals.get(turnId),
+        }),
+      ),
     ];
     const secondOlderIds = [
       ...Array.from({ length: 6 }, (_, index) => `old-${index}`),
@@ -178,48 +223,57 @@ describe("thread detail projection", () => {
       "new-1",
       "new-2",
     ];
-    const secondOlderOrdinals = projectPrependedTurnOrdinals(withFirstOlder, nextEpoch, secondOlderIds);
+    const secondOlderOrdinals = projectPrependedTurnOrdinals(
+      withFirstOlder,
+      nextEpoch,
+      secondOlderIds,
+    );
     expect(secondOlderIds.map((turnId) => secondOlderOrdinals.get(turnId))).toEqual(
       Array.from({ length: 9 }, (_, index) => index - 21),
     );
 
     const migratedRows = new Map<string, ThreadDetailRow>();
     for (const candidate of [...withTail, ...withFirstOlder]) {
-      if (candidate.remoteTurnId !== null) migratedRows.set(candidate.remoteTurnId, candidate);
+      if (candidate.remoteTurnId !== null) {
+        migratedRows.set(candidate.remoteTurnId, candidate);
+      }
     }
     for (const turnId of secondOlderIds) {
-      migratedRows.set(turnId, row({
-        id: turnId,
-        remoteTurnId: turnId,
-        historyEpoch: nextEpoch,
-        ordinal: secondOlderOrdinals.get(turnId),
-      }));
+      migratedRows.set(
+        turnId,
+        row({
+          id: turnId,
+          remoteTurnId: turnId,
+          historyEpoch: nextEpoch,
+          ordinal: secondOlderOrdinals.get(turnId),
+        }),
+      );
     }
-    expect([...migratedRows.values()]
-      .filter((candidate) => candidate.historyEpoch === nextEpoch)
-      .sort((left, right) => left.ordinal - right.ordinal)
-      .map((candidate) => candidate.remoteTurnId)).toEqual([
-      ...secondOlderIds,
-      ...firstOlderIds,
-      ...tailIds,
-    ]);
+    expect(
+      [...migratedRows.values()]
+        .filter((candidate) => candidate.historyEpoch === nextEpoch)
+        .sort((left, right) => left.ordinal - right.ordinal)
+        .map((candidate) => candidate.remoteTurnId),
+    ).toEqual([...secondOlderIds, ...firstOlderIds, ...tailIds]);
   });
 
   it("starts a new epoch when a lone live overlap would collide with older ordinals", () => {
     const existing = [
-      row({ id: "meta", kind: "thread", remoteTurnId: null, historyEpoch: 4, ordinal: -1 }),
-      row({ remoteTurnId: "old-0", historyEpoch: 4, ordinal: 0 }),
-      row({ remoteTurnId: "old-1", historyEpoch: 4, ordinal: 1 }),
-      row({ remoteTurnId: "live-edge", historyEpoch: 4, ordinal: 2 }),
+      row({ historyEpoch: 4, id: "meta", kind: "thread", ordinal: -1, remoteTurnId: null }),
+      row({ historyEpoch: 4, ordinal: 0, remoteTurnId: "old-0" }),
+      row({ historyEpoch: 4, ordinal: 1, remoteTurnId: "old-1" }),
+      row({ historyEpoch: 4, ordinal: 2, remoteTurnId: "live-edge" }),
     ];
 
-    expect(projectAuthoritativeHistoryEpoch(existing, ["missed-0", "missed-1", "live-edge"])).toBe(5);
+    expect(projectAuthoritativeHistoryEpoch(existing, ["missed-0", "missed-1", "live-edge"])).toBe(
+      5,
+    );
   });
 
   it("never rewrites a sealed ordinal in the same history epoch", () => {
     const content = turn();
-    const previous = row({ ordinal: 0, turn: content, sealed: true });
-    const next = row({ ordinal: 6, turn: content, sealed: true });
+    const previous = row({ ordinal: 0, sealed: true, turn: content });
+    const next = row({ ordinal: 6, sealed: true, turn: content });
 
     expect(reconcileAuthoritativeThreadDetailRow(previous, next)).toBe(previous);
     expect(shouldWriteAuthoritativeThreadDetailRow(previous, next)).toBe(false);
@@ -227,94 +281,111 @@ describe("thread detail projection", () => {
 
   it("does not let a late native receipt regress App Server acceptance", () => {
     const acceptedByAppServer = {
-      commandId: "command",
-      method: "turn/steer" as const,
-      presentation: "delivery" as const,
-      text: "already sent",
       attachments: [],
-      state: "appServerAccepted" as const,
       attempts: 1,
-      lastError: null,
+      commandId: "command",
       createdAt: 10,
-      updatedAt: 20,
+      lastError: null,
+      method: "turn/steer" as const,
       order: 10,
+      presentation: "delivery" as const,
+      state: "appServerAccepted" as const,
+      text: "already sent",
+      updatedAt: 20,
     };
 
-    expect(mergePendingTimelineEntry(acceptedByAppServer, {
-      ...acceptedByAppServer,
-      state: "companionAccepted",
-      updatedAt: 21,
-    })).toMatchObject({ state: "appServerAccepted", updatedAt: 20 });
+    expect(
+      mergePendingTimelineEntry(acceptedByAppServer, {
+        ...acceptedByAppServer,
+        state: "companionAccepted",
+        updatedAt: 21,
+      }),
+    ).toMatchObject({ state: "appServerAccepted", updatedAt: 20 });
   });
 
   it("advances Companion acceptance across Android and host clock skew", () => {
     const acceptedByCompanion = {
-      commandId: "command",
-      method: "turn/steer" as const,
-      presentation: "delivery" as const,
-      text: "already sent",
       attachments: [],
-      state: "companionAccepted" as const,
       attempts: 1,
-      lastError: null,
+      commandId: "command",
       createdAt: 10,
-      updatedAt: 21,
+      lastError: null,
+      method: "turn/steer" as const,
       order: 10,
+      presentation: "delivery" as const,
+      state: "companionAccepted" as const,
+      text: "already sent",
+      updatedAt: 21,
     };
 
-    expect(mergePendingTimelineEntry(acceptedByCompanion, {
-      ...acceptedByCompanion,
-      state: "appServerAccepted",
-      updatedAt: 5,
-    })).toMatchObject({ state: "appServerAccepted", updatedAt: 5 });
+    expect(
+      mergePendingTimelineEntry(acceptedByCompanion, {
+        ...acceptedByCompanion,
+        state: "appServerAccepted",
+        updatedAt: 5,
+      }),
+    ).toMatchObject({ state: "appServerAccepted", updatedAt: 5 });
   });
 
   it("still lets an explicit retry leave a failed state", () => {
     const failed = {
-      commandId: "command",
-      method: "turn/steer" as const,
-      presentation: "delivery" as const,
-      text: "retry me",
       attachments: [],
-      state: "failed" as const,
       attempts: 1,
-      lastError: "offline",
+      commandId: "command",
       createdAt: 10,
-      updatedAt: 20,
+      lastError: "offline",
+      method: "turn/steer" as const,
       order: 10,
+      presentation: "delivery" as const,
+      state: "failed" as const,
+      text: "retry me",
+      updatedAt: 20,
     };
 
-    expect(mergePendingTimelineEntry(failed, {
-      ...failed,
-      state: "sending",
-      attempts: 2,
-      lastError: null,
-      updatedAt: 21,
-    }).state).toBe("sending");
+    expect(
+      mergePendingTimelineEntry(failed, {
+        ...failed,
+        attempts: 2,
+        lastError: null,
+        state: "sending",
+        updatedAt: 21,
+      }).state,
+    ).toBe("sending");
   });
 
   it("plans a queue move as one atomic two-row mutation", () => {
-    const pending = (commandId: string, order: number) => row({
-      id: commandId,
-      kind: "pending",
-      remoteTurnId: null,
-      sealed: false,
-      pending: {
-        commandId,
-        method: "turn/start",
-        presentation: "queue",
-        text: commandId,
-        attachments: [],
-        state: "queued",
-        attempts: 0,
-        lastError: null,
-        createdAt: order,
-        updatedAt: order,
-        order,
-      },
-    });
-    const mutation = planQueuedMoveMutation([pending("a", 1), pending("b", 2), pending("c", 3)], "b", -1, 10);
-    expect(mutation?.upserts.map((entry) => [entry.pending?.commandId, entry.pending?.order])).toEqual([["b", 1], ["a", 2]]);
+    const pending = (commandId: string, order: number) =>
+      row({
+        id: commandId,
+        kind: "pending",
+        pending: {
+          attachments: [],
+          attempts: 0,
+          commandId,
+          createdAt: order,
+          lastError: null,
+          method: "turn/start",
+          order,
+          presentation: "queue",
+          state: "queued",
+          text: commandId,
+          updatedAt: order,
+        },
+        remoteTurnId: null,
+        sealed: false,
+      });
+    const mutation = planQueuedMoveMutation(
+      [pending("a", 1), pending("b", 2), pending("c", 3)],
+      "b",
+      -1,
+      10,
+    );
+    expect(
+      mutation?.upserts.map((entry) => [entry.pending?.commandId, entry.pending?.order]),
+    ).toEqual([
+      ["b", 1],
+      ["a", 2],
+    ]);
     expect(mutation?.beforeCommandId).toBe("a");
     expect(mutation?.deletes).toEqual([]);
   });
@@ -324,15 +395,18 @@ describe("thread detail projection", () => {
     const authoritative = {
       ...turn(),
       id: "remote-turn-9",
-      items: [{
-        id: "user-9",
-        type: "userMessage",
-        clientId: commandId,
-        content: [{ type: "text", text: "hello", text_elements: [] }],
-      }],
+      items: [
+        {
+          clientId: commandId,
+          content: [{ text: "hello", text_elements: [], type: "text" }],
+          id: "user-9",
+          type: "userMessage",
+        },
+      ],
     } as Turn;
-    expect(authoritativeTimelineRowId("server", "thread", authoritative))
-      .toBe(pendingTimelineRowId("server", "thread", commandId));
+    expect(authoritativeTimelineRowId("server", "thread", authoritative)).toBe(
+      pendingTimelineRowId("server", "thread", commandId),
+    );
   });
 
   it("normalizes a metadata-only turn inside the Conversation projection", () => {
@@ -346,71 +420,109 @@ describe("thread detail projection", () => {
     const normalized = normalizeConversationTurn(incomplete);
 
     expect(normalized).toMatchObject({ id: "metadata-only", items: [], itemsView: "notLoaded" });
-    expect(authoritativeTimelineRowId("server", "thread", incomplete))
-      .toBe("server\u0000thread\u0000turn\u0000metadata-only");
+    expect(authoritativeTimelineRowId("server", "thread", incomplete)).toBe(
+      "server\u0000thread\u0000turn\u0000metadata-only",
+    );
   });
 
   it("projects pending delivery and queue entries from the thread collection only", () => {
     const delivery = {
-      commandId: "delivery",
-      method: "turn/start" as const,
-      presentation: "delivery" as const,
-      text: "send now",
       attachments: [],
-      state: "accepted" as const,
       attempts: 1,
-      lastError: null,
+      commandId: "delivery",
       createdAt: 20,
-      updatedAt: 21,
+      lastError: null,
+      method: "turn/start" as const,
       order: 20,
+      presentation: "delivery" as const,
+      state: "accepted" as const,
+      text: "send now",
+      updatedAt: 21,
     };
-    const queued = { ...delivery, commandId: "queue", presentation: "queue" as const, text: "later", createdAt: 10, order: 1 };
-    expect(materializePendingTimeline([
-      row({ id: "delivery", kind: "pending", remoteTurnId: null, sealed: false, pending: delivery }),
-      row({ id: "queue", kind: "pending", remoteTurnId: null, sealed: false, pending: queued }),
-      row({ id: "turn", kind: "turn", pending: null, turn: turn() }),
-    ])).toEqual([queued, delivery]);
+    const queued = {
+      ...delivery,
+      commandId: "queue",
+      createdAt: 10,
+      order: 1,
+      presentation: "queue" as const,
+      text: "later",
+    };
+    expect(
+      materializePendingTimeline([
+        row({
+          id: "delivery",
+          kind: "pending",
+          pending: delivery,
+          remoteTurnId: null,
+          sealed: false,
+        }),
+        row({ id: "queue", kind: "pending", pending: queued, remoteTurnId: null, sealed: false }),
+        row({ id: "turn", kind: "turn", pending: null, turn: turn() }),
+      ]),
+    ).toEqual([queued, delivery]);
   });
 
   it("drops the local entry structurally when the same row becomes authoritative", () => {
     const id = pendingTimelineRowId("server", "thread", "command");
-    const authoritative = row({ id, kind: "turn", remoteTurnId: "remote", pending: null, turn: { ...turn(), id: "remote" } });
+    const authoritative = row({
+      id,
+      kind: "turn",
+      pending: null,
+      remoteTurnId: "remote",
+      turn: { ...turn(), id: "remote" },
+    });
     expect(materializePendingTimeline([authoritative])).toEqual([]);
     expect(materializeThreadTurns([authoritative]).map((entry) => entry.id)).toEqual(["remote"]);
   });
 
   it("removes only direct deliveries with a canonical replacement", () => {
-    const pending = (commandId: string, presentation: "delivery" | "queue") => row({
-      id: commandId,
-      kind: "pending",
-      remoteTurnId: null,
-      sealed: false,
-      pending: {
-        commandId,
-        method: "turn/start",
-        presentation,
-        text: commandId,
-        attachments: [],
-        state: "delivered",
-        attempts: 1,
-        lastError: null,
-        createdAt: 1,
-        updatedAt: 2,
-        order: 1,
-      },
-    });
+    const pending = (commandId: string, presentation: "delivery" | "queue") =>
+      row({
+        id: commandId,
+        kind: "pending",
+        pending: {
+          attachments: [],
+          attempts: 1,
+          commandId,
+          createdAt: 1,
+          lastError: null,
+          method: "turn/start",
+          order: 1,
+          presentation,
+          state: "delivered",
+          text: commandId,
+          updatedAt: 2,
+        },
+        remoteTurnId: null,
+        sealed: false,
+      });
 
-    expect(planPendingDeliveryProjectionCleanup([
-      pending("still-native", "delivery"),
-      pending("retired", "delivery"),
-      pending("absent-from-ledger", "delivery"),
-      pending("queued", "queue"),
-      row({ turn: { ...turn(), items: [
-        { type: "userMessage", id: "user", clientId: "retired", content: [{ type: "text", text: "retired", text_elements: [] }] },
-      ] } }),
-    ], new Set(["still-native"]))).toEqual({
-      upserts: [],
+    expect(
+      planPendingDeliveryProjectionCleanup(
+        [
+          pending("still-native", "delivery"),
+          pending("retired", "delivery"),
+          pending("absent-from-ledger", "delivery"),
+          pending("queued", "queue"),
+          row({
+            turn: {
+              ...turn(),
+              items: [
+                {
+                  clientId: "retired",
+                  content: [{ text: "retired", text_elements: [], type: "text" }],
+                  id: "user",
+                  type: "userMessage",
+                },
+              ],
+            },
+          }),
+        ],
+        new Set(["still-native"]),
+      ),
+    ).toEqual({
       deletes: ["retired"],
+      upserts: [],
     });
   });
 
@@ -419,98 +531,163 @@ describe("thread detail projection", () => {
     const pending = row({
       id: "stale-pending-row",
       kind: "pending",
+      pending: {
+        attachments: [],
+        attempts: 1,
+        commandId,
+        createdAt: 1,
+        lastError: null,
+        method: "turn/start",
+        order: 1,
+        presentation: "delivery",
+        state: "delivered",
+        text: "hello",
+        updatedAt: 2,
+      },
       remoteTurnId: null,
       sealed: false,
-      pending: {
-        commandId,
-        method: "turn/start",
-        presentation: "delivery",
-        text: "hello",
-        attachments: [],
-        state: "delivered",
-        attempts: 1,
-        lastError: null,
-        createdAt: 1,
-        updatedAt: 2,
-        order: 1,
-      },
     });
     expect(planPendingDeliveryProjectionCleanup([pending], new Set())).toEqual({
-      upserts: [],
       deletes: [],
+      upserts: [],
     });
   });
 
   it("compacts completed activity without losing its collapsed index or chat boundary", () => {
-    const user = { id: "user", type: "userMessage", content: [{ type: "text", text: "run" }] } as Turn["items"][number];
-    const tool = { id: "tool", type: "commandExecution", command: "pnpm test", status: "completed" } as Turn["items"][number];
-    const intermediate = { id: "intermediate", type: "agentMessage", text: "working" } as Turn["items"][number];
-    const reasoning = { id: "reasoning", type: "reasoning", summary: ["checking"] } as Turn["items"][number];
-    const final = { id: "final", type: "agentMessage", text: "done" } as Turn["items"][number];
+    const user = {
+      content: [{ text: "run", type: "text" }],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const tool = {
+      command: "pnpm test",
+      id: "tool",
+      status: "completed",
+      type: "commandExecution",
+    } as Turn["items"][number];
+    const intermediate = {
+      id: "intermediate",
+      text: "working",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const reasoning = {
+      id: "reasoning",
+      summary: ["checking"],
+      type: "reasoning",
+    } as Turn["items"][number];
+    const final = { id: "final", text: "done", type: "agentMessage" } as Turn["items"][number];
     const compacted = compactCompletedTurnForStorage({
       ...turn(),
       codewide: { activity: { count: 17, kinds: ["commandExecution"] } },
-      itemsView: "full",
       items: [user, tool, intermediate, reasoning, final],
+      itemsView: "full",
     } as Turn);
 
     expect(compacted.itemsView).toBe("summary");
     expect(compacted.items.map((item) => item.id)).toEqual(["user", "final"]);
-    expect((compacted as Turn & { codewide?: { activity?: { count: number; kinds: string[] } } }).codewide?.activity).toEqual({
+    expect(
+      (compacted as Turn & { codewide?: { activity?: { count: number; kinds: string[] } } })
+        .codewide?.activity,
+    ).toEqual({
       count: 17,
       kinds: ["commandExecution"],
     });
   });
 
   it("does not let an empty terminal placeholder replace streamed agent text", () => {
-    const user = { id: "user", type: "userMessage", content: [{ type: "text", text: "run" }] } as Turn["items"][number];
-    const streamed = { id: "streamed", type: "agentMessage", text: "Visible streamed answer", phase: "commentary" } as Turn["items"][number];
-    const emptyTerminal = { id: "terminal", type: "agentMessage", text: "", phase: "final_answer" } as Turn["items"][number];
+    const user = {
+      content: [{ text: "run", type: "text" }],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const streamed = {
+      id: "streamed",
+      phase: "commentary",
+      text: "Visible streamed answer",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const emptyTerminal = {
+      id: "terminal",
+      phase: "final_answer",
+      text: "",
+      type: "agentMessage",
+    } as Turn["items"][number];
 
     const compacted = compactCompletedTurnForStorage({
       ...turn(),
-      itemsView: "full",
       items: [user, streamed, emptyTerminal],
-    } as Turn);
+      itemsView: "full",
+    });
 
     expect(compacted.items.map((item) => item.id)).toEqual(["user", "streamed"]);
   });
 
   it("keeps command output footprint when completed activity is compacted", () => {
-    const user = { id: "user", type: "userMessage", content: [{ type: "text", text: "run" }] } as Turn["items"][number];
+    const user = {
+      content: [{ text: "run", type: "text" }],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
     const tool = {
-      id: "tool",
-      type: "commandExecution",
+      codewideOutputFootprint: {
+        basis: "approxBytesPerToken",
+        bytes: 4000,
+        estimatedTokens: 1000,
+        version: 1,
+      },
       command: "pnpm test",
+      id: "tool",
       status: "completed",
-      codewideOutputFootprint: { version: 1, basis: "approxBytesPerToken", bytes: 4_000, estimatedTokens: 1_000 },
+      type: "commandExecution",
     } as unknown as Turn["items"][number];
-    const final = { id: "final", type: "agentMessage", text: "done" } as Turn["items"][number];
+    const final = { id: "final", text: "done", type: "agentMessage" } as Turn["items"][number];
 
     const compacted = compactCompletedTurnForStorage({
       ...turn(),
-      codewide: { activity: { count: 1, kinds: ["commandExecution"], outputFootprint: { version: 1, basis: "approxBytesPerToken", bytes: 8000, estimatedTokens: 2000 } } },
-      itemsView: "full",
+      codewide: {
+        activity: {
+          count: 1,
+          kinds: ["commandExecution"],
+          outputFootprint: {
+            basis: "approxBytesPerToken",
+            bytes: 8000,
+            estimatedTokens: 2000,
+            version: 1,
+          },
+        },
+      },
       items: [user, tool, final],
+      itemsView: "full",
     } as Turn);
 
-    expect((compacted as Turn & { codewide?: { activity?: { outputFootprint?: unknown } } }).codewide?.activity?.outputFootprint).toEqual({
-      version: 1,
+    expect(
+      (compacted as Turn & { codewide?: { activity?: { outputFootprint?: unknown } } }).codewide
+        ?.activity?.outputFootprint,
+    ).toEqual({
       basis: "approxBytesPerToken",
       bytes: 8000,
       estimatedTokens: 2000,
+      version: 1,
     });
   });
 
   it("never rewrites sealed content from a late live event", () => {
     const previous = row({ sealed: true, turn: turn() });
-    expect(shouldApplyLiveThreadRow(previous, row({ sealed: true, turn: { ...turn(), items: [{ type: "agentMessage", text: "late" }] } as Turn }))).toBe(false);
+    expect(
+      shouldApplyLiveThreadRow(
+        previous,
+        row({
+          sealed: true,
+          turn: { ...turn(), items: [{ text: "late", type: "agentMessage" }] } as Turn,
+        }),
+      ),
+    ).toBe(false);
   });
 
   it("replaces a mutable turn once and seals the authoritative result", () => {
     const mutable = row({
       sealed: false,
-      turn: { ...turn(), status: "inProgress", completedAt: null, durationMs: null } as Turn,
+      turn: { ...turn(), completedAt: null, durationMs: null, status: "inProgress" },
     });
     const authoritative = row({ sealed: true, turn: turn() });
 
@@ -522,24 +699,34 @@ describe("thread detail projection", () => {
   });
 
   it("keeps sealed history and hydrated activity immutable across authoritative refreshes", () => {
-    expect(shouldWriteThreadDetailRow(row({ sealed: true, turn: turn() }), row({ sealed: true, turn: { ...turn(), durationMs: 99 } }))).toBe(false);
-    expect(shouldWriteThreadDetailRow(
-      row({ kind: "activity", activityItems: [{ type: "agentMessage", text: "cached" }] }),
-      row({ kind: "activity", activityItems: [{ type: "agentMessage", text: "replacement" }] }),
-    )).toBe(false);
+    expect(
+      shouldWriteThreadDetailRow(
+        row({ sealed: true, turn: turn() }),
+        row({ sealed: true, turn: { ...turn(), durationMs: 99 } }),
+      ),
+    ).toBe(false);
+    expect(
+      shouldWriteThreadDetailRow(
+        row({ activityItems: [{ text: "cached", type: "agentMessage" }], kind: "activity" }),
+        row({ activityItems: [{ text: "replacement", type: "agentMessage" }], kind: "activity" }),
+      ),
+    ).toBe(false);
   });
 
   it("replaces a stale private asset during explicit activity recovery", () => {
     const staleId = "a".repeat(64);
     const freshId = "b".repeat(64);
-    const activity = (assetId: string) => row({
-      kind: "activity",
-      activityItems: [{
-        id: "image",
-        type: "image",
-        codewideAsset: { version: 1, id: assetId, byteLength: 100, contentType: "image/png" },
-      }] as unknown as Turn["items"],
-    });
+    const activity = (assetId: string) =>
+      row({
+        activityItems: [
+          {
+            codewideAsset: { byteLength: 100, contentType: "image/png", id: assetId, version: 1 },
+            id: "image",
+            type: "image",
+          },
+        ] as unknown as Turn["items"],
+        kind: "activity",
+      });
 
     expect(shouldWriteThreadDetailRow(activity(staleId), activity(freshId))).toBe(false);
     expect(shouldWriteHydratedActivityRow(activity(staleId), activity(freshId))).toBe(true);
@@ -547,10 +734,18 @@ describe("thread detail projection", () => {
   });
 
   it("does not repair missing content after a turn is sealed", () => {
-    const agent = { type: "agentMessage", id: "agent", text: "answer" } as Turn["items"][number];
-    const user = { type: "userMessage", id: "user", clientId: "client", content: [] } as Turn["items"][number];
-    const previous = row({ sealed: true, turn: { ...turn(), items: [agent] } as Turn });
-    const complete = row({ sealed: true, turn: { ...turn(), items: [user, agent], itemsView: "summary" } as Turn });
+    const agent = { id: "agent", text: "answer", type: "agentMessage" } as Turn["items"][number];
+    const user = {
+      clientId: "client",
+      content: [],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const previous = row({ sealed: true, turn: { ...turn(), items: [agent] } });
+    const complete = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, agent], itemsView: "summary" },
+    });
 
     expect(shouldApplyLiveThreadRow(previous, complete)).toBe(false);
     expect(reconcileAuthoritativeThreadDetailRow(previous, complete)).toBe(previous);
@@ -559,11 +754,26 @@ describe("thread detail projection", () => {
   });
 
   it("does not replace a sealed agent boundary", () => {
-    const user = { type: "userMessage", id: "user", clientId: "client", content: [] } as Turn["items"][number];
-    const intermediate = { type: "agentMessage", id: "progress", text: "Working…" } as Turn["items"][number];
-    const final = { type: "agentMessage", id: "final", text: "Done" } as Turn["items"][number];
-    const previous = row({ sealed: true, turn: { ...turn(), items: [user, intermediate], itemsView: "summary" } as Turn });
-    const authoritative = row({ sealed: true, turn: { ...turn(), items: [user, final], itemsView: "summary" } as Turn });
+    const user = {
+      clientId: "client",
+      content: [],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const intermediate = {
+      id: "progress",
+      text: "Working…",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const final = { id: "final", text: "Done", type: "agentMessage" } as Turn["items"][number];
+    const previous = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, intermediate], itemsView: "summary" },
+    });
+    const authoritative = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, final], itemsView: "summary" },
+    });
 
     const reconciled = reconcileAuthoritativeThreadDetailRow(previous, authoritative);
     expect(reconciled).toBe(previous);
@@ -572,11 +782,32 @@ describe("thread detail projection", () => {
   });
 
   it("does not mutate sealed same-id streamed commentary", () => {
-    const user = { type: "userMessage", id: "user", clientId: "client", content: [] } as Turn["items"][number];
-    const partial = { type: "agentMessage", id: "agent", text: "Almost", phase: "commentary" } as Turn["items"][number];
-    const final = { type: "agentMessage", id: "agent", text: "Almost done", phase: "final_answer" } as Turn["items"][number];
-    const previous = row({ sealed: true, turn: { ...turn(), items: [user, partial], itemsView: "summary" } as Turn });
-    const authoritative = row({ sealed: true, turn: { ...turn(), items: [user, final], itemsView: "summary" } as Turn });
+    const user = {
+      clientId: "client",
+      content: [],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const partial = {
+      id: "agent",
+      phase: "commentary",
+      text: "Almost",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const final = {
+      id: "agent",
+      phase: "final_answer",
+      text: "Almost done",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const previous = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, partial], itemsView: "summary" },
+    });
+    const authoritative = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, final], itemsView: "summary" },
+    });
 
     const reconciled = reconcileAuthoritativeThreadDetailRow(previous, authoritative);
     expect(reconciled).toBe(previous);
@@ -585,12 +816,27 @@ describe("thread detail projection", () => {
   });
 
   it("leaves a full sealed boundary immutable", () => {
-    const user = { type: "userMessage", id: "user", clientId: "client", content: [] } as Turn["items"][number];
-    const tool = { type: "commandExecution", id: "tool", command: "test" } as Turn["items"][number];
-    const intermediate = { type: "agentMessage", id: "progress", text: "Working…" } as Turn["items"][number];
-    const final = { type: "agentMessage", id: "final", text: "Done" } as Turn["items"][number];
-    const previous = row({ sealed: true, turn: { ...turn(), items: [user, tool, intermediate], itemsView: "full" } as Turn });
-    const authoritative = row({ sealed: true, turn: { ...turn(), items: [user, final], itemsView: "summary" } as Turn });
+    const user = {
+      clientId: "client",
+      content: [],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const tool = { command: "test", id: "tool", type: "commandExecution" } as Turn["items"][number];
+    const intermediate = {
+      id: "progress",
+      text: "Working…",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const final = { id: "final", text: "Done", type: "agentMessage" } as Turn["items"][number];
+    const previous = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, tool, intermediate], itemsView: "full" },
+    });
+    const authoritative = row({
+      sealed: true,
+      turn: { ...turn(), items: [user, final], itemsView: "summary" },
+    });
 
     const reconciled = reconcileAuthoritativeThreadDetailRow(previous, authoritative);
     expect(reconciled).toBe(previous);
@@ -600,47 +846,76 @@ describe("thread detail projection", () => {
 
   it("does not reconcile rotated ids after the row is sealed", () => {
     const cachedUser = {
-      type: "userMessage",
-      id: "live-user",
       clientId: "command",
-      content: [{ type: "text", text: "Run", text_elements: [] }],
-    } as Turn["items"][number];
-    const cachedAgent = { type: "agentMessage", id: "live-agent", text: "Done", phase: "final_answer" } as Turn["items"][number];
-    const historyUser = {
+      content: [{ text: "Run", text_elements: [], type: "text" }],
+      id: "live-user",
       type: "userMessage",
-      id: "history-user",
-      clientId: null,
-      content: [{ type: "text", text: "Run", text_elements: [] }],
     } as Turn["items"][number];
-    const historyAgent = { type: "agentMessage", id: "history-agent", text: "Done", phase: "final_answer" } as Turn["items"][number];
-    const previous = row({ sealed: true, turn: { ...turn(), items: [cachedUser, cachedAgent], itemsView: "summary" } as Turn });
-    const authoritative = row({ sealed: true, turn: { ...turn(), items: [historyUser, historyAgent], itemsView: "summary" } as Turn });
+    const cachedAgent = {
+      id: "live-agent",
+      phase: "final_answer",
+      text: "Done",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const historyUser = {
+      clientId: null,
+      content: [{ text: "Run", text_elements: [], type: "text" }],
+      id: "history-user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const historyAgent = {
+      id: "history-agent",
+      phase: "final_answer",
+      text: "Done",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const previous = row({
+      sealed: true,
+      turn: { ...turn(), items: [cachedUser, cachedAgent], itemsView: "summary" },
+    });
+    const authoritative = row({
+      sealed: true,
+      turn: { ...turn(), items: [historyUser, historyAgent], itemsView: "summary" },
+    });
 
     const reconciled = reconcileAuthoritativeThreadDetailRow(previous, authoritative);
 
     expect(reconciled.turn?.items).toHaveLength(2);
     expect(reconciled).toBe(previous);
-    expect(reconciled.turn?.items[0]).toMatchObject({ id: "live-user", clientId: "command" });
+    expect(reconciled.turn?.items[0]).toMatchObject({ clientId: "command", id: "live-user" });
     expect(reconciled.turn?.items[1]).toMatchObject({ id: "live-agent", text: "Done" });
   });
 
   it("does not rewrite an already sealed persisted summary", () => {
     const user = {
-      type: "userMessage",
-      id: "user",
       clientId: "command",
-      content: [{ type: "text", text: "Run", text_elements: [] }],
+      content: [{ text: "Run", text_elements: [], type: "text" }],
+      id: "user",
+      type: "userMessage",
     } as Turn["items"][number];
-    const duplicateUser = { ...user, id: "duplicate-user", clientId: null } as Turn["items"][number];
-    const final = { type: "agentMessage", id: "final", text: "Done", phase: "final_answer" } as Turn["items"][number];
-    const duplicateFinal = { ...final, id: "duplicate-final" } as Turn["items"][number];
+    const duplicateUser = {
+      ...user,
+      clientId: null,
+      id: "duplicate-user",
+    } as Turn["items"][number];
+    const final = {
+      id: "final",
+      phase: "final_answer",
+      text: "Done",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const duplicateFinal = { ...final, id: "duplicate-final" };
     const previous = row({
       sealed: true,
-      turn: { ...turn(), items: [user, duplicateUser, duplicateFinal, final], itemsView: "summary" } as Turn,
+      turn: {
+        ...turn(),
+        items: [user, duplicateUser, duplicateFinal, final],
+        itemsView: "summary",
+      },
     });
     const authoritative = row({
       sealed: true,
-      turn: { ...turn(), items: [user, final], itemsView: "summary" } as Turn,
+      turn: { ...turn(), items: [user, final], itemsView: "summary" },
     });
 
     expect(shouldWriteAuthoritativeThreadDetailRow(previous, authoritative)).toBe(false);
@@ -648,15 +923,25 @@ describe("thread detail projection", () => {
   });
 
   it("never erases a persisted final answer when a later summary is incomplete", () => {
-    const user = { type: "userMessage", id: "user", clientId: "command", content: [] } as Turn["items"][number];
-    const final = { type: "agentMessage", id: "final", text: "Done", phase: "final_answer" } as Turn["items"][number];
+    const user = {
+      clientId: "command",
+      content: [],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const final = {
+      id: "final",
+      phase: "final_answer",
+      text: "Done",
+      type: "agentMessage",
+    } as Turn["items"][number];
     const previous = row({
       sealed: true,
-      turn: { ...turn(), items: [user, final], itemsView: "summary" } as Turn,
+      turn: { ...turn(), items: [user, final], itemsView: "summary" },
     });
     const incomplete = row({
       sealed: true,
-      turn: { ...turn(), items: [user], itemsView: "summary" } as Turn,
+      turn: { ...turn(), items: [user], itemsView: "summary" },
     });
 
     const reconciled = reconcileAuthoritativeThreadDetailRow(previous, incomplete);
@@ -665,25 +950,47 @@ describe("thread detail projection", () => {
   });
 
   it("materializes one turn for repeated delivery of the same client command", () => {
-    const prompt = (id: string) => ({
-      type: "userMessage",
-      id: `${id}-user`,
-      clientId: "android-command",
-      content: [{ type: "text", text: "Run", text_elements: [] }],
-    }) as Turn["items"][number];
+    const prompt = (id: string) =>
+      ({
+        clientId: "android-command",
+        content: [{ text: "Run", text_elements: [], type: "text" }],
+        id: `${id}-user`,
+        type: "userMessage",
+      }) as Turn["items"][number];
     const rows = [
-      row({ id: "original-row", remoteTurnId: "original", ordinal: 1, turn: { ...turn(), id: "original", items: [prompt("original")], itemsView: "summary" } as Turn }),
-      row({ id: "retry-row", remoteTurnId: "retry", ordinal: 2, turn: { ...turn(), id: "retry", items: [prompt("retry")], itemsView: "summary" } as Turn }),
+      row({
+        id: "original-row",
+        ordinal: 1,
+        remoteTurnId: "original",
+        turn: { ...turn(), id: "original", items: [prompt("original")], itemsView: "summary" },
+      }),
+      row({
+        id: "retry-row",
+        ordinal: 2,
+        remoteTurnId: "retry",
+        turn: { ...turn(), id: "retry", items: [prompt("retry")], itemsView: "summary" },
+      }),
     ];
 
     expect(materializeThreadTurns(rows).map(({ id }) => id)).toEqual(["original"]);
   });
 
   it("keeps sealed lifecycle and message content immutable", () => {
-    const previousTurn = { ...turn(), durationMs: 10, items: [{ type: "agentMessage", id: "agent", text: "kept" }] } as Turn;
-    const incomingTurn = { ...previousTurn, durationMs: 99, items: [{ type: "agentMessage", id: "agent", text: "stale copy" }] } as Turn;
+    const previousTurn = {
+      ...turn(),
+      durationMs: 10,
+      items: [{ id: "agent", text: "kept", type: "agentMessage" }],
+    } as Turn;
+    const incomingTurn = {
+      ...previousTurn,
+      durationMs: 99,
+      items: [{ id: "agent", text: "stale copy", type: "agentMessage" }],
+    } as Turn;
     const previous = row({ sealed: true, turn: previousTurn });
-    const reconciled = reconcileAuthoritativeThreadDetailRow(previous, row({ sealed: true, turn: incomingTurn }));
+    const reconciled = reconcileAuthoritativeThreadDetailRow(
+      previous,
+      row({ sealed: true, turn: incomingTurn }),
+    );
 
     expect(reconciled).toBe(previous);
     expect(reconciled.turn?.durationMs).toBe(10);
@@ -693,7 +1000,10 @@ describe("thread detail projection", () => {
 
   it("never reopens a terminal turn from a stale authoritative response", () => {
     const previous = row({ sealed: true, turn: turn() });
-    const stale = row({ sealed: false, turn: { ...turn(), status: "inProgress", completedAt: null, durationMs: null } as Turn });
+    const stale = row({
+      sealed: false,
+      turn: { ...turn(), completedAt: null, durationMs: null, status: "inProgress" },
+    });
     const reconciled = reconcileAuthoritativeThreadDetailRow(previous, stale);
 
     expect(reconciled.sealed).toBe(true);
@@ -702,7 +1012,13 @@ describe("thread detail projection", () => {
   });
 
   it("drops an abandoned mutable head unless an event arrived during the refresh", () => {
-    const active = { ...turn(), id: "active", status: "inProgress", completedAt: null, durationMs: null } as Turn;
+    const active = {
+      ...turn(),
+      completedAt: null,
+      durationMs: null,
+      id: "active",
+      status: "inProgress",
+    } as Turn;
     const incoming = { id: "thread", turns: [] } as unknown as Thread;
     const current = { id: "thread", turns: [active] } as unknown as Thread;
 
@@ -712,151 +1028,187 @@ describe("thread detail projection", () => {
 
   it("keeps small late metadata reactive after content is sealed", () => {
     const previous = row({ kind: "turnMeta", sealed: false });
-    expect(shouldApplyLiveThreadRow(previous, row({ kind: "turnMeta", turnMetadata: { diff: "late diff" } }))).toBe(true);
+    expect(
+      shouldApplyLiveThreadRow(
+        previous,
+        row({ kind: "turnMeta", turnMetadata: { diff: "late diff" } }),
+      ),
+    ).toBe(true);
   });
 
   it("materializes immutable content, mutable metadata, and separately hydrated activity", () => {
     const thread = {
+      cwd: "/repo",
+      ephemeral: false,
       id: "thread",
       name: "Thread",
       preview: "preview",
-      cwd: "/repo",
-      updatedAt: 2,
       status,
-      ephemeral: false,
       turns: [],
+      updatedAt: 2,
     } as unknown as Thread;
     const rows = [
       row({ id: "meta", kind: "thread", remoteTurnId: null, sessionId: "current", thread }),
-      row({ id: "content", turn: turn(), ordinal: 4 }),
-      row({ id: "metadata", kind: "turnMeta", turnMetadata: { diff: "final diff" }, ordinal: 4 }),
-      row({ id: "activity", kind: "activity", activityItems: [{ type: "agentMessage", text: "full answer" }], ordinal: 0 }),
+      row({ id: "content", ordinal: 4, turn: turn() }),
+      row({ id: "metadata", kind: "turnMeta", ordinal: 4, turnMetadata: { diff: "final diff" } }),
+      row({
+        activityItems: [{ text: "full answer", type: "agentMessage" }],
+        id: "activity",
+        kind: "activity",
+        ordinal: 0,
+      }),
     ];
 
     const snapshot = materializeThreadDetails(rows, "current")[0];
 
     expect(snapshot?.fresh).toBe(true);
     expect(snapshot?.thread.turns[0]?.itemsView).toBe("full");
-    expect(snapshot?.thread.turns[0]?.items).toEqual([{ type: "agentMessage", text: "full answer" }]);
-    expect((snapshot?.thread.turns[0] as Turn & { codewide?: { diff?: string } }).codewide?.diff).toBe("final diff");
+    expect(snapshot?.thread.turns[0]?.items).toEqual([
+      { text: "full answer", type: "agentMessage" },
+    ]);
+    expect(
+      (snapshot?.thread.turns[0] as Turn & { codewide?: { diff?: string } }).codewide?.diff,
+    ).toBe("final diff");
   });
 
   it("does not let an incomplete activity overlay hide the summary user prompt", () => {
     const thread = {
+      cwd: "/repo",
+      ephemeral: false,
       id: "thread",
       name: "Thread",
       preview: "preview",
-      cwd: "/repo",
-      updatedAt: 2,
       status,
-      ephemeral: false,
       turns: [],
+      updatedAt: 2,
     } as unknown as Thread;
-    const user = { type: "userMessage", id: "user", clientId: "client", content: [] } as Turn["items"][number];
-    const agent = { type: "agentMessage", id: "agent", text: "answer" } as Turn["items"][number];
+    const user = {
+      clientId: "client",
+      content: [],
+      id: "user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const agent = { id: "agent", text: "answer", type: "agentMessage" } as Turn["items"][number];
     const rows = [
       row({ id: "meta", kind: "thread", remoteTurnId: null, sessionId: "current", thread }),
-      row({ id: "content", turn: { ...turn(), items: [user, agent], itemsView: "summary" } as Turn }),
-      row({ id: "activity", kind: "activity", activityItems: [agent] }),
+      row({ id: "content", turn: { ...turn(), items: [user, agent], itemsView: "summary" } }),
+      row({ activityItems: [agent], id: "activity", kind: "activity" }),
     ];
 
-    expect(materializeThreadDetails(rows, "current")[0]?.thread.turns[0]?.items.map((item) => item.type)).toEqual([
-      "userMessage",
-      "agentMessage",
-    ]);
+    expect(
+      materializeThreadDetails(rows, "current")[0]?.thread.turns[0]?.items.map((item) => item.type),
+    ).toEqual(["userMessage", "agentMessage"]);
   });
 
   it("does not duplicate chat boundaries when hydrated activity uses different item ids", () => {
     const thread = {
+      cwd: "/repo",
+      ephemeral: false,
       id: "thread",
       name: "Thread",
       preview: "preview",
-      cwd: "/repo",
-      updatedAt: 2,
       status,
-      ephemeral: false,
       turns: [],
+      updatedAt: 2,
     } as unknown as Thread;
     const summaryUser = {
-      type: "userMessage",
-      id: "summary-user",
       clientId: "command",
-      content: [{ type: "text", text: "Run", text_elements: [] }],
-    } as Turn["items"][number];
-    const summaryAgent = { type: "agentMessage", id: "summary-agent", text: "Done", phase: "final_answer" } as Turn["items"][number];
-    const activityUser = {
+      content: [{ text: "Run", text_elements: [], type: "text" }],
+      id: "summary-user",
       type: "userMessage",
-      id: "activity-user",
-      clientId: null,
-      content: [{ type: "text", text: "Run", text_elements: [] }],
     } as Turn["items"][number];
-    const activityAgent = { type: "agentMessage", id: "activity-agent", text: "Done", phase: "final_answer" } as Turn["items"][number];
+    const summaryAgent = {
+      id: "summary-agent",
+      phase: "final_answer",
+      text: "Done",
+      type: "agentMessage",
+    } as Turn["items"][number];
+    const activityUser = {
+      clientId: null,
+      content: [{ text: "Run", text_elements: [], type: "text" }],
+      id: "activity-user",
+      type: "userMessage",
+    } as Turn["items"][number];
+    const activityAgent = {
+      id: "activity-agent",
+      phase: "final_answer",
+      text: "Done",
+      type: "agentMessage",
+    } as Turn["items"][number];
     const rows = [
       row({ id: "meta", kind: "thread", remoteTurnId: null, sessionId: "current", thread }),
-      row({ id: "content", turn: { ...turn(), items: [summaryUser, summaryAgent], itemsView: "summary" } as Turn }),
-      row({ id: "activity", kind: "activity", activityItems: [activityUser, activityAgent] }),
+      row({
+        id: "content",
+        turn: { ...turn(), items: [summaryUser, summaryAgent], itemsView: "summary" },
+      }),
+      row({ activityItems: [activityUser, activityAgent], id: "activity", kind: "activity" }),
     ];
 
     const items = materializeThreadDetails(rows, "current")[0]?.thread.turns[0]?.items;
 
     expect(items).toHaveLength(2);
-    expect(items?.[0]).toMatchObject({ id: "summary-user", clientId: "command" });
+    expect(items?.[0]).toMatchObject({ clientId: "command", id: "summary-user" });
     expect(items?.[1]).toMatchObject({ id: "summary-agent", text: "Done" });
   });
 
   it("orders retained history by immutable server time when page ordinals overlap", () => {
     const thread = {
+      cwd: "/repo",
+      ephemeral: false,
       id: "thread",
       name: "Thread",
       preview: "preview",
-      cwd: "/repo",
-      updatedAt: 3,
       status,
-      ephemeral: false,
       turns: [],
+      updatedAt: 3,
     } as unknown as Thread;
     const older = { ...turn(), id: "older", startedAt: 1 };
     const newer = { ...turn(), id: "newer", startedAt: 2 };
     const rows = [
       row({ id: "meta", kind: "thread", remoteTurnId: null, sessionId: "current", thread }),
-      row({ id: "newer-row", remoteTurnId: "newer", turn: newer, ordinal: 0 }),
-      row({ id: "older-row", remoteTurnId: "older", turn: older, ordinal: 0 }),
+      row({ id: "newer-row", ordinal: 0, remoteTurnId: "newer", turn: newer }),
+      row({ id: "older-row", ordinal: 0, remoteTurnId: "older", turn: older }),
     ];
 
-    expect(materializeThreadDetails(rows, "current")[0]?.thread.turns.map((entry) => entry.id)).toEqual(["older", "newer"]);
+    expect(
+      materializeThreadDetails(rows, "current")[0]?.thread.turns.map((entry) => entry.id),
+    ).toEqual(["older", "newer"]);
   });
 
   it("preserves static turn identity when only another turn changes", () => {
     const thread = {
+      cwd: "/repo",
+      ephemeral: false,
       id: "thread",
       name: "Thread",
       preview: "preview",
-      cwd: "/repo",
-      updatedAt: 3,
       status,
-      ephemeral: false,
       turns: [],
+      updatedAt: 3,
     } as unknown as Thread;
     const completed = { ...turn(), id: "completed" };
     const active = { ...turn(), id: "active", status: "inProgress" } as Turn;
     const rows = [
       row({ id: "meta", kind: "thread", remoteTurnId: null, sessionId: "current", thread }),
-      row({ id: "completed-row", remoteTurnId: "completed", turn: completed, ordinal: 0 }),
-      row({ id: "active-row", remoteTurnId: "active", turn: active, ordinal: 1, sealed: false }),
+      row({ id: "completed-row", ordinal: 0, remoteTurnId: "completed", turn: completed }),
+      row({ id: "active-row", ordinal: 1, remoteTurnId: "active", sealed: false, turn: active }),
     ];
 
     const first = materializeThreadDetails(rows, "current")[0]!.thread.turns;
-    const second = materializeThreadDetails([
-      rows[0]!,
-      rows[1]!,
-      row({
-        id: "active-row",
-        remoteTurnId: "active",
-        turn: { ...active, items: [{ type: "agentMessage", text: "delta" }] } as Turn,
-        ordinal: 1,
-        sealed: false,
-      }),
-    ], "current")[0]!.thread.turns;
+    const second = materializeThreadDetails(
+      [
+        rows[0]!,
+        rows[1]!,
+        row({
+          id: "active-row",
+          ordinal: 1,
+          remoteTurnId: "active",
+          sealed: false,
+          turn: { ...active, items: [{ text: "delta", type: "agentMessage" }] } as Turn,
+        }),
+      ],
+      "current",
+    )[0]!.thread.turns;
 
     expect(second[0]).toBe(first[0]);
     expect(second[1]).not.toBe(first[1]);
@@ -866,14 +1218,27 @@ describe("thread detail projection", () => {
     const sealed = { ...turn(), id: "sealed" };
     const active = { ...turn(), id: "active", status: "inProgress" } as Turn;
     const sealedRows = [
-      row({ id: "sealed-content", remoteTurnId: "sealed", turn: sealed, ordinal: 0, sealed: true }),
-      row({ id: "sealed-meta", kind: "turnMeta", remoteTurnId: "sealed", turnMetadata: { diff: "stable" }, ordinal: 0, sealed: true }),
+      row({ id: "sealed-content", ordinal: 0, remoteTurnId: "sealed", sealed: true, turn: sealed }),
+      row({
+        id: "sealed-meta",
+        kind: "turnMeta",
+        ordinal: 0,
+        remoteTurnId: "sealed",
+        sealed: true,
+        turnMetadata: { diff: "stable" },
+      }),
     ];
 
     const first = materializeThreadTurns(sealedRows);
     const second = materializeThreadTurns(sealedRows);
     const live = materializeThreadTurns([
-      row({ id: "active-content", remoteTurnId: "active", turn: active, ordinal: 1, sealed: false }),
+      row({
+        id: "active-content",
+        ordinal: 1,
+        remoteTurnId: "active",
+        sealed: false,
+        turn: active,
+      }),
     ]);
 
     expect(first[0]).toBe(second[0]);
@@ -883,23 +1248,23 @@ describe("thread detail projection", () => {
 
   it("reuses a materialized turn while activity and metadata overlays are unchanged", () => {
     const thread = {
+      cwd: "/repo",
+      ephemeral: false,
       id: "thread",
       name: "Thread",
       preview: "preview",
-      cwd: "/repo",
-      updatedAt: 3,
       status,
-      ephemeral: false,
       turns: [],
+      updatedAt: 3,
     } as unknown as Thread;
     const content = turn();
     const metadata = { diff: "stable diff" };
-    const activity = [{ type: "agentMessage", text: "full answer" }] as Turn["items"];
+    const activity = [{ text: "full answer", type: "agentMessage" }] as Turn["items"];
     const rows = [
       row({ id: "meta", kind: "thread", remoteTurnId: null, sessionId: "current", thread }),
       row({ id: "content", turn: content }),
       row({ id: "metadata", kind: "turnMeta", turnMetadata: metadata }),
-      row({ id: "activity", kind: "activity", activityItems: activity }),
+      row({ activityItems: activity, id: "activity", kind: "activity" }),
     ];
 
     const first = materializeThreadDetails(rows, "current")[0]!.thread.turns[0];
@@ -907,5 +1272,4 @@ describe("thread detail projection", () => {
 
     expect(second).toBe(first);
   });
-
 });

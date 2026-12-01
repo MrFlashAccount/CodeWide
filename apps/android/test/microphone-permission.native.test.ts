@@ -20,15 +20,6 @@ const platform = vi.hoisted(() => ({
 // WHY: Android permissions and the native audio bridge are unavailable in Node.
 // The real permission adapter and capture admission run against this platform boundary.
 vi.mock("react-native", () => ({
-  Platform: { OS: "android" },
-  NativeModules: {
-    CodeWideNative: {
-      microphonePermissionGranted: false,
-      refreshMicrophonePermission: platform.refresh,
-      startPcmCapture: platform.start,
-      stopPcmCapture: platform.stop,
-    },
-  },
   NativeEventEmitter: class {
     addListener(name: string, listener: (value: unknown) => void) {
       platform.listeners.set(name, listener);
@@ -39,11 +30,20 @@ vi.mock("react-native", () => ({
       };
     }
   },
+  NativeModules: {
+    CodeWideNative: {
+      microphonePermissionGranted: false,
+      refreshMicrophonePermission: platform.refresh,
+      startPcmCapture: platform.start,
+      stopPcmCapture: platform.stop,
+    },
+  },
   PermissionsAndroid: {
     PERMISSIONS: { RECORD_AUDIO: "record_audio" },
-    RESULTS: { GRANTED: "granted", DENIED: "denied", NEVER_ASK_AGAIN: "never_ask_again" },
     request: platform.request,
+    RESULTS: { DENIED: "denied", GRANTED: "granted", NEVER_ASK_AGAIN: "never_ask_again" },
   },
+  Platform: { OS: "android" },
 }));
 
 import {

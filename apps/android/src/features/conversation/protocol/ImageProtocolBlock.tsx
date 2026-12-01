@@ -139,14 +139,14 @@ function ImageProtocolContent(props: ImageProtocolContentInput) {
   const gallery = useContext(ArtifactImageReferences);
   const localPath =
     props.block.kind === "imageView"
-      ? typeof props.block.raw.path === "string"
-        ? props.block.raw.path
+      ? typeof props.block.raw["path"] === "string"
+        ? props.block.raw["path"]
         : null
-      : typeof props.block.raw.savedPath === "string"
-        ? props.block.raw.savedPath
+      : typeof props.block.raw["savedPath"] === "string"
+        ? props.block.raw["savedPath"]
         : null;
-  const projectedAsset = privateImageAssetProjection(props.block.raw.codewideAsset);
-  const remoteResult = safeImageUri(props.block.raw.result);
+  const projectedAsset = privateImageAssetProjection(props.block.raw["codewideAsset"]);
+  const remoteResult = safeImageUri(props.block.raw["result"]);
   const inGallery =
     props.block.kind === "imageGeneration" &&
     gallery !== null &&
@@ -184,8 +184,8 @@ function ImageProtocolContent(props: ImageProtocolContentInput) {
         </Text>
       )}
       {props.block.kind === "imageGeneration" &&
-        typeof props.block.raw.revisedPrompt === "string" && (
-          <RichMarkdown source={props.block.raw.revisedPrompt} />
+        typeof props.block.raw["revisedPrompt"] === "string" && (
+          <RichMarkdown source={props.block.raw["revisedPrompt"]} />
         )}
     </>
   );

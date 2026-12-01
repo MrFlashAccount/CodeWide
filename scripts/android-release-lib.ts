@@ -1,7 +1,7 @@
 export type AndroidReleaseVersion = {
-  versionName: string;
-  versionCode: number;
   runtimeVersion: string;
+  versionCode: number;
+  versionName: string;
 };
 
 export type AndroidReleaseVersionPlan = {
@@ -16,8 +16,8 @@ export type ReleaseSourceFiles = {
 };
 
 type UpdatedReleaseSourceFiles = ReleaseSourceFiles & {
-  previous: AndroidReleaseVersion;
   next: AndroidReleaseVersion;
+  previous: AndroidReleaseVersion;
 };
 
 export const ANDROID_PREVIEW_VERSION_NAME = "0.0.0.0";
@@ -27,8 +27,9 @@ const MAX_ANDROID_VERSION_CODE = 2_100_000_000;
 
 export function nextPatchVersion(version: string): string {
   const match = /^(\d+)\.(\d+)\.(\d+)$/u.exec(version);
-  if (match === null)
+  if (match === null) {
     throw new Error(`Android version must be MAJOR.MINOR.PATCH, received ${version}`);
+  }
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`;
 }
 
@@ -71,8 +72,9 @@ export function updateAndroidReleaseVersion(
 ): UpdatedReleaseSourceFiles {
   const previous = readAndroidReleaseVersion(files);
   const versionName = plan.requestedVersion ?? nextPatchVersion(previous.versionName);
-  if (!/^\d+\.\d+\.\d+$/u.test(versionName))
+  if (!/^\d+\.\d+\.\d+$/u.test(versionName)) {
     throw new Error(`Invalid Android version ${versionName}`);
+  }
   if (compareVersions(versionName, previous.versionName) <= 0) {
     throw new Error(
       `Android version must increase from ${previous.versionName}, received ${versionName}`,
@@ -86,9 +88,9 @@ export function updateAndroidReleaseVersion(
     );
   }
   return updateAndroidVersion(files, previous, {
-    versionName,
-    versionCode,
     runtimeVersion: `${versionName}-native-${versionCode}`,
+    versionCode,
+    versionName,
   });
 }
 
@@ -96,7 +98,7 @@ export function previewVersionCodeAt(timestampMs: number): number {
   if (!Number.isSafeInteger(timestampMs) || timestampMs < ANDROID_PREVIEW_VERSION_EPOCH_MS) {
     throw new Error("Android preview build time must be on or after 2026-01-01");
   }
-  const versionCode = Math.floor((timestampMs - ANDROID_PREVIEW_VERSION_EPOCH_MS) / 1_000) + 1;
+  const versionCode = Math.floor((timestampMs - ANDROID_PREVIEW_VERSION_EPOCH_MS) / 1000) + 1;
   validateAndroidVersionCode(versionCode);
   return versionCode;
 }
@@ -108,9 +110,9 @@ export function updateAndroidPreviewVersion(
   validateAndroidVersionCode(versionCode);
   const previous = readAndroidReleaseVersion(files);
   return updateAndroidVersion(files, previous, {
-    versionName: ANDROID_PREVIEW_VERSION_NAME,
-    versionCode,
     runtimeVersion: `${ANDROID_PREVIEW_VERSION_NAME}-native-${versionCode}`,
+    versionCode,
+    versionName: ANDROID_PREVIEW_VERSION_NAME,
   });
 }
 
@@ -120,10 +122,11 @@ function updateAndroidVersion(
   next: AndroidReleaseVersion,
 ): UpdatedReleaseSourceFiles {
   const parsed = JSON.parse(files.appConfig) as {
-    expo?: { version?: unknown; runtimeVersion?: unknown; android?: { versionCode?: unknown } };
+    expo?: { android?: { versionCode?: unknown }; runtimeVersion?: unknown; version?: unknown };
   };
-  if (parsed.expo?.android === undefined)
+  if (parsed.expo?.android === undefined) {
     throw new Error("apps/android/app.json must define expo.android");
+  }
   parsed.expo.version = next.versionName;
   parsed.expo.runtimeVersion = next.runtimeVersion;
   parsed.expo.android.versionCode = next.versionCode;
@@ -150,8 +153,8 @@ function updateAndroidVersion(
     appConfig: `${JSON.stringify(parsed, null, 2)}\n`,
     gradle,
     manifest,
-    previous,
     next,
+    previous,
   };
 }
 
@@ -169,7 +172,7 @@ function validateAndroidVersionCode(versionCode: number): void {
 
 function parseAppConfig(source: string): AndroidReleaseVersion {
   const parsed = JSON.parse(source) as {
-    expo?: { version?: unknown; runtimeVersion?: unknown; android?: { versionCode?: unknown } };
+    expo?: { android?: { versionCode?: unknown }; runtimeVersion?: unknown; version?: unknown };
   };
   const versionName = parsed.expo?.version;
   const runtimeVersion = parsed.expo?.runtimeVersion;
@@ -183,12 +186,14 @@ function parseAppConfig(source: string): AndroidReleaseVersion {
       "apps/android/app.json must define version, runtimeVersion, and integer android.versionCode",
     );
   }
-  return { versionName, runtimeVersion, versionCode: versionCode as number };
+  return { runtimeVersion, versionCode: versionCode as number, versionName };
 }
 
 function capture(source: string, pattern: RegExp, label: string): string {
   const match = pattern.exec(source);
-  if (match?.[1] === undefined) throw new Error(`Could not read ${label}`);
+  if (match?.[1] === undefined) {
+    throw new Error(`Could not read ${label}`);
+  }
   return match[1];
 }
 
@@ -199,8 +204,9 @@ function replaceExactlyOnce(
   label: string,
 ): string {
   const matches = source.match(new RegExp(pattern.source, `${pattern.flags.replace("g", "")}g`));
-  if (matches?.length !== 1)
+  if (matches?.length !== 1) {
     throw new Error(`Expected exactly one ${label}, found ${matches?.length ?? 0}`);
+  }
   return source.replace(pattern, replacement);
 }
 
@@ -209,7 +215,9 @@ function compareVersions(left: string, right: string): number {
   const rightParts = right.split(".").map(Number);
   for (let index = 0; index < 3; index += 1) {
     const difference = (leftParts[index] ?? 0) - (rightParts[index] ?? 0);
-    if (difference !== 0) return difference;
+    if (difference !== 0) {
+      return difference;
+    }
   }
   return 0;
 }

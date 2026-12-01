@@ -407,19 +407,19 @@ async function executeRows(
   // WHY: This boundary validates and constructs one complete persisted or native payload atomically; its field precedence must remain in one owner.
   // oxlint-disable-next-line eslint/complexity
   return extractRows(await executor.execute(sql, params)).flatMap((row) => {
-    if (typeof row.__payload !== "string") {
+    if (typeof row["__payload"] !== "string") {
       return [];
     }
     try {
-      const parsed: unknown = JSON.parse(row.__payload);
+      const parsed: unknown = JSON.parse(row["__payload"]);
       const record = unknownRecord(parsed);
       if (
         record === null ||
-        typeof record.connectionId !== "string" ||
-        typeof record.remoteThreadId !== "string" ||
-        typeof record.archived !== "boolean" ||
-        typeof record.pinned !== "boolean" ||
-        typeof record.updatedAt !== "number"
+        typeof record["connectionId"] !== "string" ||
+        typeof record["remoteThreadId"] !== "string" ||
+        typeof record["archived"] !== "boolean" ||
+        typeof record["pinned"] !== "boolean" ||
+        typeof record["updatedAt"] !== "number"
       ) {
         return [];
       }

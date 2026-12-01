@@ -19,7 +19,10 @@ describe("review drafts contract", () => {
     const sessionDraft = prDraft("s1", {
       destination: "pr",
       pr: { state: "pending" },
-      revision: { revision: "turn-1", source: { kind: "session", resource: "lastTurn", threadId: "thread-1" } },
+      revision: {
+        revision: "turn-1",
+        source: { kind: "session", resource: "lastTurn", threadId: "thread-1" },
+      },
       sourceKind: "session",
     });
     expect(parseDrafts({ drafts: [sessionDraft], revision: "turn-1" })).toBeNull();
@@ -35,8 +38,15 @@ describe("review guide contract", () => {
 
   it("accepts only the two guide error codes", () => {
     const at = "2026-10-21T09:00:00Z";
-    expect(parseGuideState({ ...guideState, lastError: { at, code: -32_085, reason: "Unknown hunk h7" } })?.lastError?.code).toBe(-32_085);
-    expect(parseGuideState({ ...guideState, lastError: { at, code: -32_000, reason: "x" } })).toBeNull();
+    expect(
+      parseGuideState({
+        ...guideState,
+        lastError: { at, code: -32_085, reason: "Unknown hunk h7" },
+      })?.lastError?.code,
+    ).toBe(-32_085);
+    expect(
+      parseGuideState({ ...guideState, lastError: { at, code: -32_000, reason: "x" } }),
+    ).toBeNull();
   });
 });
 
@@ -57,7 +67,13 @@ describe("diff sources", () => {
 
 function parseKey(value: string) {
   const parsed = parseDrafts({
-    drafts: [prDraft("k", { destination: "pr", pr: { state: "pending" }, revision: { revision: "r", source: { kind: "pullRequest", pullRequest: value } } })],
+    drafts: [
+      prDraft("k", {
+        destination: "pr",
+        pr: { state: "pending" },
+        revision: { revision: "r", source: { kind: "pullRequest", pullRequest: value } },
+      }),
+    ],
     revision: "r",
   });
   const source = parsed?.drafts[0]?.revision.source;

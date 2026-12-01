@@ -9,7 +9,7 @@ describe("filter tray viewport geometry", () => {
         bottomInset: 24,
         keyboardHeight: 0,
         topInset: 24,
-        windowHeight: 1_000,
+        windowHeight: 1000,
       }),
     ).toStrictEqual({ bottomInsetCompensation: 0, height: 720 });
   });

@@ -74,7 +74,7 @@ function time(value: unknown, path: string): string {
 function runState(value: unknown, path: string): ScenarioRunState {
   const state = record(value, path);
   const status = oneOf(
-    state.status,
+    state["status"],
     ["idle", "queued", "running", "done", "failed"],
     `${path}.status`,
   );
@@ -82,22 +82,23 @@ function runState(value: unknown, path: string): ScenarioRunState {
     return { status };
   }
   const run = {
-    headRevision: headRevision(state.headRevision, `${path}.headRevision`),
-    threadId: threadId(state.threadId, `${path}.threadId`),
+    headRevision: headRevision(state["headRevision"], `${path}.headRevision`),
+    threadId: threadId(state["threadId"], `${path}.threadId`),
   };
   if (status === "queued") {
-    return { ...run, queuedAt: time(state.queuedAt, `${path}.queuedAt`), status };
+    return { ...run, queuedAt: time(state["queuedAt"], `${path}.queuedAt`), status };
   }
   if (status === "running") {
-    return { ...run, startedAt: time(state.startedAt, `${path}.startedAt`), status };
+    return { ...run, startedAt: time(state["startedAt"], `${path}.startedAt`), status };
   }
   if (status === "done") {
-    return { ...run, finishedAt: time(state.finishedAt, `${path}.finishedAt`), status };
+    return { ...run, finishedAt: time(state["finishedAt"], `${path}.finishedAt`), status };
   }
   return {
     ...run,
-    finishedAt: state.finishedAt === null ? null : time(state.finishedAt, `${path}.finishedAt`),
-    reason: text(state.reason, `${path}.reason`),
+    finishedAt:
+      state["finishedAt"] === null ? null : time(state["finishedAt"], `${path}.finishedAt`),
+    reason: text(state["reason"], `${path}.reason`),
     status,
   };
 }
@@ -105,17 +106,17 @@ function runState(value: unknown, path: string): ScenarioRunState {
 /** Parses `companion/pullRequest/scenarios/read`; a contract mismatch is `null`. */
 export function parsePullRequestScenarios(value: unknown): PullRequestScenarios | null {
   return decodeOrNull(() => ({
-    scenarios: list(record(value, "result").scenarios, "scenarios", (entry, path) => {
+    scenarios: list(record(value, "result")["scenarios"], "scenarios", (entry, path) => {
       const slot = record(entry, path);
       return {
-        checkId: optionalText(slot.checkId, `${path}.checkId`),
-        reviewThreadId: optionalText(slot.reviewThreadId, `${path}.reviewThreadId`),
+        checkId: optionalText(slot["checkId"], `${path}.checkId`),
+        reviewThreadId: optionalText(slot["reviewThreadId"], `${path}.reviewThreadId`),
         scenario: oneOf(
-          slot.scenario,
+          slot["scenario"],
           ["addressComments", "fixCi", "rebase", "reviewPr"],
           `${path}.scenario`,
         ),
-        state: runState(slot.state, `${path}.state`),
+        state: runState(slot["state"], `${path}.state`),
       };
     }),
   }));

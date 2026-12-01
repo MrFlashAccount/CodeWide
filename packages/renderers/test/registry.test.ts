@@ -13,49 +13,49 @@ describe("renderer registry", () => {
   });
 
   it("renders every item in a large deterministic fixture", () => {
-    const fixture = createLargeFixtureThread(1_000);
+    const fixture = createLargeFixtureThread(1000);
     const server = connectionId("renderer-fixture");
     const items = normalizeThread(server, fixture).turns.flatMap((turn) => turn.items);
     const started = performance.now();
     const blocks = items.map(toRenderBlock);
     const elapsedMs = performance.now() - started;
 
-    expect(blocks).toHaveLength(2_000);
+    expect(blocks).toHaveLength(2000);
     expect(blocks.filter((block) => block.kind === "unknown")).toEqual([]);
     expect(blocks.every((block) => block.title.length > 0)).toBe(true);
-    expect(elapsedMs).toBeLessThan(2_000);
+    expect(elapsedMs).toBeLessThan(2000);
   });
 
   it("uses a bounded inspectable fallback for future items", () => {
     const block = toRenderBlock({
-      key: "server/thread/turn/item",
       connectionId: connectionId("server"),
+      itemId: "item",
+      key: "server/thread/turn/item",
+      payload: { content: "x".repeat(20_000), id: "item", type: "futureThing" },
       threadId: "thread",
       turnId: "turn",
-      itemId: "item",
       type: "futureThing",
-      payload: { type: "futureThing", id: "item", content: "x".repeat(20_000) },
       unknown: true,
     });
     expect(block.kind).toBe("unknown");
-    expect(block.body?.length).toBeLessThan(8_300);
+    expect(block.body?.length).toBeLessThan(8300);
     expect(block.raw).toEqual(expect.objectContaining({ type: "futureThing" }));
   });
 
   it("titles a dynamic tool call with its primary argument", () => {
     const block = (tool: string, args: unknown) =>
       toRenderBlock({
-        key: `server/thread/turn/${tool}`,
         connectionId: connectionId("server"),
+        itemId: tool,
+        key: `server/thread/turn/${tool}`,
+        payload: { arguments: args, id: tool, status: "completed", tool, type: "dynamicToolCall" },
         threadId: "thread",
         turnId: "turn",
-        itemId: tool,
         type: "dynamicToolCall",
-        payload: { type: "dynamicToolCall", id: tool, tool, arguments: args, status: "completed" },
         unknown: false,
       });
     expect(block("Read", { file_path: "src/a.ts", limit: 20 }).title).toBe("Read src/a.ts");
-    expect(block("Grep", { pattern: "TODO", path: "src" }).title).toBe("Grep TODO");
+    expect(block("Grep", { path: "src", pattern: "TODO" }).title).toBe("Grep TODO");
     expect(block("LS", { path: "/repo" }).title).toBe("LS /repo");
     expect(block("Agent", { prompt: "summarize" }).title).toBe("Agent");
     expect(block("Read", "src/a.ts").title).toBe("Read");
@@ -63,20 +63,20 @@ describe("renderer registry", () => {
 
   it("projects hook prompt fragments as Markdown instead of JSON", () => {
     const block = toRenderBlock({
-      key: "server/thread/turn/hook",
       connectionId: connectionId("server"),
+      itemId: "hook",
+      key: "server/thread/turn/hook",
+      payload: {
+        fragments: [
+          { hookRunId: "one", text: "## Verify" },
+          { hookRunId: "two", text: "- [x] Tests" },
+        ],
+        id: "hook",
+        type: "hookPrompt",
+      },
       threadId: "thread",
       turnId: "turn",
-      itemId: "hook",
       type: "hookPrompt",
-      payload: {
-        type: "hookPrompt",
-        id: "hook",
-        fragments: [
-          { text: "## Verify", hookRunId: "one" },
-          { text: "- [x] Tests", hookRunId: "two" },
-        ],
-      },
       unknown: false,
     });
     expect(block.body).toBe("## Verify\n\n- [x] Tests");
@@ -84,18 +84,18 @@ describe("renderer registry", () => {
 
   it("keeps the latest thinking text when the server streams content without a summary", () => {
     const block = toRenderBlock({
-      key: "server/thread/turn/reasoning",
       connectionId: connectionId("server"),
-      threadId: "thread",
-      turnId: "turn",
       itemId: "reasoning",
-      type: "reasoning",
+      key: "server/thread/turn/reasoning",
       payload: {
-        type: "reasoning",
+        content: ["Inspecting history", "Planning pagination repair…"],
         id: "reasoning",
         summary: [],
-        content: ["Inspecting history", "Planning pagination repair…"],
+        type: "reasoning",
       },
+      threadId: "thread",
+      turnId: "turn",
+      type: "reasoning",
       unknown: false,
     });
     expect(block.body).toBe("Inspecting history\nPlanning pagination repair…");
@@ -103,67 +103,102 @@ describe("renderer registry", () => {
 
   it("renders context compaction as a running lifecycle state until completion", () => {
     const running = toRenderBlock({
-      key: "server/thread/turn/compaction",
       connectionId: connectionId("server"),
+      itemId: "compaction",
+      key: "server/thread/turn/compaction",
+      payload: { codewideLifecyclePhase: "started", id: "compaction", type: "contextCompaction" },
       threadId: "thread",
       turnId: "turn",
-      itemId: "compaction",
       type: "contextCompaction",
-      payload: { type: "contextCompaction", id: "compaction", codewideLifecyclePhase: "started" },
       unknown: false,
     });
-    expect(running).toEqual(expect.objectContaining({
-      title: "Compacting context",
-      status: "inProgress",
-    }));
+    expect(running).toEqual(
+      expect.objectContaining({
+        status: "inProgress",
+        title: "Compacting context",
+      }),
+    );
 
     const completed = toRenderBlock({
-      key: "server/thread/turn/compaction-completed",
       connectionId: connectionId("server"),
+      itemId: "compaction",
+      key: "server/thread/turn/compaction-completed",
+      payload: { codewideLifecyclePhase: "completed", id: "compaction", type: "contextCompaction" },
       threadId: "thread",
       turnId: "turn",
-      itemId: "compaction",
       type: "contextCompaction",
-      payload: { type: "contextCompaction", id: "compaction", codewideLifecyclePhase: "completed" },
       unknown: false,
     });
-    expect(completed).toEqual(expect.objectContaining({
-      title: "Context compacted",
-      status: "completed",
-    }));
+    expect(completed).toEqual(
+      expect.objectContaining({
+        status: "completed",
+        title: "Context compacted",
+      }),
+    );
   });
 
   it("projects a synthetic 20,000-item thread without dropping blocks", () => {
     const synthetic: Thread = {
-      environments: null,
-      projectId: null,
-      model: null,
-      reasoningEffort: null,
-      originator: null,
+      agentNickname: null,
+      agentRole: null,
+      canAcceptDirectInput: true,
+      cliVersion: "0.155.1",
+      createdAt: 1,
+      cwd: "/workspace",
       daybreakEnabled: null,
-      id: "synthetic-20k", extra: null, sessionId: "synthetic-20k", forkedFromId: null, parentThreadId: null,
-      preview: "stress", ephemeral: false, section: null, sectionEnteredAt: null, historyMode: "paginated",
-      modelProvider: "openai", createdAt: 1, updatedAt: 1, recencyAt: 1, status: { type: "idle" }, path: null,
-      cwd: "/workspace", cliVersion: "0.155.1", source: "appServer", canAcceptDirectInput: true, threadSource: null,
-      agentNickname: null, agentRole: null, gitInfo: null, name: "20k renderer stress",
-      turns: [{
-        id: "turn", itemsView: "full", status: "completed", error: null, startedAt: 1, completedAt: 2, durationMs: 1_000,
-        items: Array.from({ length: 20_000 }, (_, index) => ({
-          type: "agentMessage" as const,
-          id: `item-${index}`,
-          text: `Result ${index}`,
-          phase: null,
-          memoryCitation: null,
-          delivery: null,
-          questions: null,
-        })),
-      }],
+      environments: null,
+      ephemeral: false,
+      extra: null,
+      forkedFromId: null,
+      gitInfo: null,
+      historyMode: "paginated",
+      id: "synthetic-20k",
+      model: null,
+      modelProvider: "openai",
+      name: "20k renderer stress",
+      originator: null,
+      parentThreadId: null,
+      path: null,
+      preview: "stress",
+      projectId: null,
+      reasoningEffort: null,
+      recencyAt: 1,
+      section: null,
+      sectionEnteredAt: null,
+      sessionId: "synthetic-20k",
+      source: "appServer",
+      status: { type: "idle" },
+      threadSource: null,
+      turns: [
+        {
+          completedAt: 2,
+          durationMs: 1000,
+          error: null,
+          id: "turn",
+          items: Array.from({ length: 20_000 }, (_, index) => ({
+            delivery: null,
+            id: `item-${index}`,
+            memoryCitation: null,
+            phase: null,
+            questions: null,
+            text: `Result ${index}`,
+            type: "agentMessage" as const,
+          })),
+          itemsView: "full",
+          startedAt: 1,
+          status: "completed",
+        },
+      ],
+      updatedAt: 1,
     };
     const started = performance.now();
-    const blocks = normalizeThread(connectionId("synthetic-renderer"), synthetic).turns[0]?.items.map(toRenderBlock) ?? [];
+    const blocks =
+      normalizeThread(connectionId("synthetic-renderer"), synthetic).turns[0]?.items.map(
+        toRenderBlock,
+      ) ?? [];
     const elapsedMs = performance.now() - started;
     expect(blocks).toHaveLength(20_000);
     expect(blocks.every((block) => block.kind === "agentMessage")).toBe(true);
-    expect(elapsedMs).toBeLessThan(2_000);
+    expect(elapsedMs).toBeLessThan(2000);
   });
 });

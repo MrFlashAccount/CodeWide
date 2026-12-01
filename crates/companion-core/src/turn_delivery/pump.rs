@@ -2,7 +2,7 @@
 //!
 //! Each ready command is routed to its thread's provider. A provider that is
 //! not live leaves the command queued. Admission (`AgentProvider::admit_turn`)
-//! runs before every command, exactly where the account pool ran before.
+//! runs before dispatch. Reading history to settle a lost acknowledgement does not consume quota.
 //! Native (`codex.native`) providers keep today's `turn/start` dispatch;
 //! other providers get a neutral `turn.start`, whose `busy` outcome keeps the
 //! command queued as "deliver after idle" until the thread's turn completes.
@@ -318,9 +318,6 @@ async fn reconcile_outbox_command(context: &PumpContext, command: OutboxCommand)
     if target.provider.status() != ProviderStatus::Live {
         return;
     }
-    if !admit(context, &target, &command).await {
-        return;
-    }
     let poll_ms = u64::try_from(OUTBOX_POLL_INTERVAL.as_millis()).unwrap_or(500);
     if command.state == OutboxState::Uncertain {
         match history_client_message_turn_id(&target, &command).await {
@@ -348,6 +345,9 @@ async fn reconcile_outbox_command(context: &PumpContext, command: OutboxCommand)
                     .await;
             }
         }
+        return;
+    }
+    if !admit(context, &target, &command).await {
         return;
     }
     // A hidden notice obeys the same rule as an explicit queue entry: it

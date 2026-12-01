@@ -10,7 +10,7 @@ export async function observeGlobalVoiceNativePeer(peerId: number): Promise<() =
   // WHY: This same-binary React Native registry has no generated module contract; the peer id
   // comes from react-native-webrtc and is validated again at the Kotlin boundary.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const bridge = NativeModules.CodeWideGlobalVoiceForeground as NativePeerBridge;
+  const bridge = NativeModules["CodeWideGlobalVoiceForeground"] as NativePeerBridge;
   await bridge.observeWebRtc(peerId);
   return () => {
     bridge.stopObservingWebRtc(peerId);

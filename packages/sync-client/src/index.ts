@@ -4,7 +4,7 @@ export * from "./rpc-error";
 export * from "./thread-metadata";
 export * from "./thread-events";
 export * from "./thread-items";
-export * from "./types";
+export type * from "./types";
 export * from "./command-output";
 export * from "./background-commands";
 

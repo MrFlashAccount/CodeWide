@@ -12,7 +12,7 @@ function reference(text: string): CommandOutputReference {
     id: createHash("sha256").update(text).digest("hex"),
     byteLength: Buffer.byteLength(text),
     contentType: "text/plain; charset=utf-8",
-    encoding: "utf-8",
+    encoding: "utf8",
   };
 }
 
@@ -50,12 +50,13 @@ describe("lazy command output", () => {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const address = server.address();
-    if (address === null || typeof address === "string")
+    if (address === null || typeof address === "string") {
       throw new Error("Test listener has no TCP address");
+    }
     const getTransferAccess = async () => ({
+      authorization: "test",
       baseUrl: `http://127.0.0.1:${address.port}`,
       transport: urlTransport,
-      authorization: "test",
     });
     const request = {
       scope: crypto.randomUUID(),
@@ -69,39 +70,41 @@ describe("lazy command output", () => {
     Object.defineProperty(signal, "throwIfAborted", { value: undefined });
     try {
       expect(requests).toEqual([]);
-      expect(await readCommandOutput(request, signal)).toEqual({ text: "first\n", hasMore: false });
+      expect(await readCommandOutput(request, signal)).toEqual({ hasMore: false, text: "first\n" });
       const live = { ...request, references: [first, second, second] };
       expect(await readCommandOutput(live, new AbortController().signal)).toEqual({
-        text: "first\nsecond\nsecond\n",
         hasMore: false,
+        text: "first\nsecond\nsecond\n",
       });
       expect(requests).toEqual([first.id, second.id]);
       expect(await readCommandOutput(live, new AbortController().signal)).toEqual({
-        text: "first\nsecond\nsecond\n",
         hasMore: false,
+        text: "first\nsecond\nsecond\n",
       });
       expect(requests).toEqual([first.id, second.id]);
       expect(
         await readCommandOutput({ ...live, byteLimit: 3 }, new AbortController().signal),
-      ).toEqual({ text: "fir", hasMore: true });
+      ).toEqual({ hasMore: true, text: "fir" });
       const cancelledDuringRead = new AbortController();
       Object.defineProperty(cancelledDuringRead.signal, "throwIfAborted", { value: undefined });
       await expect(
         readCommandOutput(
           {
             ...request,
-            scope: crypto.randomUUID(),
             getTransferAccess: async () => {
               cancelledDuringRead.abort();
-              return await getTransferAccess();
+              return getTransferAccess();
             },
+            scope: crypto.randomUUID(),
           },
           cancelledDuringRead.signal,
         ),
       ).rejects.toMatchObject({ name: "AbortError" });
     } finally {
       await new Promise<void>((resolve, reject) =>
-        server.close((error) => (error === undefined ? resolve() : reject(error))),
+        server.close((error) => {
+          error === undefined ? resolve() : reject(error);
+        }),
       );
     }
   });
@@ -114,17 +117,17 @@ describe("lazy command output", () => {
     await expect(
       readCommandOutput(
         {
-          scope: "cancelled-output",
-          references: [reference("cancelled")],
           byteLimit: 1024,
           getTransferAccess: async () => {
             transfers += 1;
             return {
+              authorization: "test",
               baseUrl: "http://unused.invalid",
               transport: urlTransport,
-              authorization: "test",
             };
           },
+          references: [reference("cancelled")],
+          scope: "cancelled-output",
         },
         controller.signal,
       ),

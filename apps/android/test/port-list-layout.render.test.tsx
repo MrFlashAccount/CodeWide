@@ -24,18 +24,18 @@ function discoveredPort(port: number): PortForwardingManagerProps["discoveredPor
 }
 
 const profile: PortForwardingProfile = {
+  enabled: true,
+  error: null,
   id: "profile",
   label: "Dev server",
+  localPort: 43_000,
+  preference: "included",
+  preferredLocalPort: null,
+  previewUrl: "http://127.0.0.1:43000/",
   remoteHost: "127.0.0.1",
   remotePort: 3000,
-  preferredLocalPort: null,
-  localPort: 43000,
-  status: "live",
-  error: null,
   serviceKey: null,
-  preference: "included",
-  enabled: true,
-  previewUrl: "http://127.0.0.1:43000/",
+  status: "live",
 };
 const defaults: PortForwardingManagerProps = {
   serverName: "Test",
@@ -58,9 +58,9 @@ const defaults: PortForwardingManagerProps = {
 it("virtualizes individual ports and headers through the standard list", () => {
   const view = render(<PortForwardingManager {...defaults} />);
   const list = view.UNSAFE_getByType(AppList);
-  expect(list.props.virtualized).toBe(true);
-  expect(list.props.data).toHaveLength(2);
-  expect(view.UNSAFE_getByType(AppListRow).props.fixedHeight).toBe(listRowHeight.double);
+  expect(list.props["virtualized"]).toBe(true);
+  expect(list.props["data"]).toHaveLength(2);
+  expect(view.UNSAFE_getByType(AppListRow).props["fixedHeight"]).toBe(listRowHeight.double);
   fireEvent.press(view.getByLabelText("Dev server, Live"));
   expect(defaults.onOpenBrowser).toHaveBeenCalledWith(profile.label, profile.previewUrl);
 });
@@ -74,11 +74,11 @@ it("rounds only the outer rows in a port group", () => {
   const view = render(
     <PortForwardingManager
       {...defaults}
-      profiles={profiles}
       discoveredPorts={profiles.map((entry) => discoveredPort(entry.remotePort))}
+      profiles={profiles}
     />,
   );
-  expect(view.UNSAFE_getAllByType(AppListRow).map((row) => row.props.position)).toEqual([
+  expect(view.UNSAFE_getAllByType(AppListRow).map((row) => row.props["position"])).toEqual([
     "first",
     "middle",
     "last",
@@ -89,7 +89,7 @@ it("reserves a fixed two-line error area and updates it when a port recovers", (
   const view = render(
     <PortForwardingManager
       {...defaults}
-      profiles={[{ ...profile, status: "error", error: "Upstream closed" }]}
+      profiles={[{ ...profile, error: "Upstream closed", status: "error" }]}
     />,
   );
   expect(view.getByText("Upstream closed")).toBeVisible();
@@ -107,7 +107,7 @@ it("removes disappeared services from the visible list even when a stale profile
 });
 
 it("hides an unavailable forward until it recovers without listing it as available", () => {
-  const unavailable = { ...profile, status: "unavailable" as const, error: "Service changed" };
+  const unavailable = { ...profile, error: "Service changed", status: "unavailable" as const };
   const view = render(<PortForwardingManager {...defaults} profiles={[unavailable]} />);
   expect(view.queryByLabelText("Dev server, Unavailable")).toBeNull();
   expect(view.queryByText("Service changed")).toBeNull();
@@ -130,10 +130,10 @@ it("keeps exclusion separate from forwarding and restores both actions after fai
   const view = render(
     <PortForwardingManager
       {...defaults}
-      profiles={[]}
       discoveredPorts={[candidate]}
-      onSelectPort={onSelectPort}
       onExcludePort={onExcludePort}
+      onSelectPort={onSelectPort}
+      profiles={[]}
     />,
   );
   fireEvent.press(view.getByText("Available 1"));
@@ -148,7 +148,9 @@ it("keeps exclusion separate from forwarding and restores both actions after fai
   expect(view.getByLabelText("Exclude Dev server port 3000")).toBeVisible();
   expect(view.getByText("Exclusion failed")).toBeVisible();
   fireEvent.press(view.getByLabelText("Forward Dev server port 3000"));
-  await waitFor(() => expect(onSelectPort).toHaveBeenCalledWith(candidate));
+  await waitFor(() => {
+    expect(onSelectPort).toHaveBeenCalledWith(candidate);
+  });
   expect(onExcludePort).toHaveBeenCalledTimes(1);
 });
 
@@ -161,6 +163,8 @@ it("opens the anchored profile actions without opening the preview", async () =>
   fireEvent.press(view.getByLabelText("Forwarding actions Dev server"));
   expect(onOpenBrowser).not.toHaveBeenCalled();
   fireEvent.press(view.getByLabelText("Forwarding actions Dev server: Stop"));
-  await waitFor(() => expect(onStop).toHaveBeenCalledWith(profile.id));
+  await waitFor(() => {
+    expect(onStop).toHaveBeenCalledWith(profile.id);
+  });
   expect(onOpenBrowser).not.toHaveBeenCalled();
 });

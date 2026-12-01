@@ -22,8 +22,8 @@ describe("release inventory boundary", () => {
     expect(releaseTag("v0.4.0")).toBe("v0.4.0");
     expect(readReleaseDelivery({ delivery: "reuse", ...product("macos") })).toMatchObject({
       delivery: "reuse",
-      version: "0.5.0",
       sourceTag: "release-2026-09-30.1",
+      version: "0.5.0",
     });
     expect(
       readReleaseProducts({

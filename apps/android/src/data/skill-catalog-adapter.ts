@@ -47,41 +47,41 @@ function icon(metadata: Record<string, unknown> | null): PrivateAssetSource | nu
 
 /** Decode the picker contract without trusting RPC generic type parameters. */
 export function parseCatalogSkills(value: unknown): CatalogSkill[] {
-  const entries = record(value)?.data;
+  const entries = record(value)?.["data"];
   if (!Array.isArray(entries)) {
     throw new Error("Invalid skills catalog response");
   }
   const skills = new Map<string, CatalogSkill>();
   for (const entry of entries) {
-    const items = record(entry)?.skills;
+    const items = record(entry)?.["skills"];
     if (!Array.isArray(items)) {
       throw new Error("Invalid skills catalog entry");
     }
     for (const item of items) {
       const skill = record(item);
-      const name = label(skill?.name);
-      const path = label(skill?.path);
+      const name = label(skill?.["name"]);
+      const path = label(skill?.["path"]);
       if (
         name === null ||
         path === null ||
-        typeof skill?.description !== "string" ||
-        typeof skill.enabled !== "boolean"
+        typeof skill?.["description"] !== "string" ||
+        typeof skill["enabled"] !== "boolean"
       ) {
         throw new Error("Invalid skill metadata");
       }
-      const metadata = record(skill.interface);
+      const metadata = record(skill["interface"]);
       skills.set(path, {
         catalog: {
           description:
-            label(metadata?.shortDescription) ??
-            label(skill.shortDescription) ??
-            skill.description.trim(),
+            label(metadata?.["shortDescription"]) ??
+            label(skill["shortDescription"]) ??
+            skill["description"].trim(),
           pluginLink: { status: "unavailable" },
-          source: source(skill.scope),
-          title: label(metadata?.displayName) ?? name,
+          source: source(skill["scope"]),
+          title: label(metadata?.["displayName"]) ?? name,
         },
-        description: skill.description,
-        enabled: skill.enabled,
+        description: skill["description"],
+        enabled: skill["enabled"],
         name,
         path,
       });
@@ -93,37 +93,40 @@ export function parseCatalogSkills(value: unknown): CatalogSkill[] {
 /** Catalog IDs, not display-name prefixes, own plugin section identity. */
 export function parseInstalledSkillPlugins(value: unknown): InstalledSkillPlugin[] {
   const response = record(value);
-  if (!Array.isArray(response?.marketplaces)) {
+  if (!Array.isArray(response?.["marketplaces"])) {
     throw new Error("Invalid installed plugin catalog");
   }
-  if (Array.isArray(response.marketplaceLoadErrors) && response.marketplaceLoadErrors.length > 0) {
+  if (
+    Array.isArray(response["marketplaceLoadErrors"]) &&
+    response["marketplaceLoadErrors"].length > 0
+  ) {
     throw new Error("Some plugin marketplaces are unavailable");
   }
   const result: InstalledSkillPlugin[] = [];
-  for (const item of response.marketplaces) {
+  for (const item of response["marketplaces"]) {
     const marketplace = record(item);
-    const marketplaceName = label(marketplace?.name);
-    if (marketplaceName === null || !Array.isArray(marketplace?.plugins)) {
+    const marketplaceName = label(marketplace?.["name"]);
+    if (marketplaceName === null || !Array.isArray(marketplace?.["plugins"])) {
       throw new Error("Invalid plugin marketplace");
     }
-    for (const item of marketplace.plugins) {
+    for (const item of marketplace["plugins"]) {
       const plugin = record(item);
-      if (plugin?.installed !== true) {
+      if (plugin?.["installed"] !== true) {
         continue;
       }
-      const id = label(plugin.id);
-      const name = label(plugin.name);
+      const id = label(plugin["id"]);
+      const name = label(plugin["name"]);
       if (id === null || name === null) {
         throw new Error("Invalid installed plugin");
       }
-      const metadata = record(plugin.interface);
-      const marketplacePath = label(marketplace.path);
+      const metadata = record(plugin["interface"]);
+      const marketplacePath = label(marketplace["path"]);
       result.push({
         marketplacePath,
         plugin: {
           icon: icon(metadata),
           id: `${marketplaceName}:${id}`,
-          label: label(metadata?.displayName) ?? name,
+          label: label(metadata?.["displayName"]) ?? name,
         },
         pluginName: name,
         remoteMarketplaceName: marketplacePath === null ? marketplaceName : null,
@@ -135,16 +138,16 @@ export function parseInstalledSkillPlugins(value: unknown): InstalledSkillPlugin
 
 /** Exact paths from plugin/read are the authoritative membership relation. */
 export function parsePluginSkillPaths(value: unknown): string[] {
-  const skills = record(record(value)?.plugin)?.skills;
+  const skills = record(record(value)?.["plugin"])?.["skills"];
   if (!Array.isArray(skills)) {
     throw new Error("Invalid plugin skills response");
   }
   return skills.flatMap((item) => {
     const skill = record(item);
-    if (skill === null || !(skill.path === null || typeof skill.path === "string")) {
+    if (skill === null || !(skill["path"] === null || typeof skill["path"] === "string")) {
       throw new Error("Invalid plugin skill path");
     }
-    return typeof skill.path === "string" && skill.path !== "" ? [skill.path] : [];
+    return typeof skill["path"] === "string" && skill["path"] !== "" ? [skill["path"]] : [];
   });
 }
 

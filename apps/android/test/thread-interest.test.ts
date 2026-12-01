@@ -189,7 +189,10 @@ describe("thread interest desired set", () => {
       throw new Error("Workspace sync supervisor is not running");
     });
     // A silent logger keeps the expected rejection out of the test output.
-    const port = createThreadInterestPort(declare, createLogger(() => undefined));
+    const port = createThreadInterestPort(
+      declare,
+      createLogger(() => undefined),
+    );
 
     port.update("server", "a", true);
     port.update("server", "b", true);
@@ -209,9 +212,10 @@ describe("thread sync remote loader", () => {
     const readThread = vi.fn(async () => null);
     // WHY: The loader reads only these runtime members on the tested paths.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const sync = { interest: createThreadInterestPort(declare), readThread } as unknown as ReturnType<
-      typeof createThreadSyncRuntime
-    >;
+    const sync = {
+      interest: createThreadInterestPort(declare),
+      readThread,
+    } as unknown as ReturnType<typeof createThreadSyncRuntime>;
     // WHY: hydrateWindow does not touch the detail database.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const loader = createThreadSyncRemoteLoader({} as ThreadDetailDatabase, sync);

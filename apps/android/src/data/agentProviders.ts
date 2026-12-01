@@ -168,18 +168,18 @@ const RESET_CONSUMPTION_OUTCOMES: ReadonlySet<string> = new Set([
 /** Validates the result of consuming a provider reset grant. */
 export function parseProviderResetConsumption(value: unknown): ProviderResetConsumption | null {
   const record = unknownRecord(value);
-  if (record === null || !isResetConsumptionOutcome(record.outcome)) {
+  if (record === null || !isResetConsumptionOutcome(record["outcome"])) {
     return null;
   }
   const fields = parseResetConsumptionFields(record);
-  return fields === null ? null : { ...fields, outcome: record.outcome };
+  return fields === null ? null : { ...fields, outcome: record["outcome"] };
 }
 
 function parseResetConsumptionFields(
   record: Record<string, unknown>,
 ): Omit<ProviderResetConsumption, "outcome"> | null {
-  const cleared = boundedTexts(record.cleared, MAX_LIMIT_WINDOWS, MAX_WINDOW_ID_CHARACTERS);
-  const resetsLeft = nonNegativeIntegerOrNull(record.resetsLeft);
+  const cleared = boundedTexts(record["cleared"], MAX_LIMIT_WINDOWS, MAX_WINDOW_ID_CHARACTERS);
+  const resetsLeft = nonNegativeIntegerOrNull(record["resetsLeft"]);
   if (cleared === null || resetsLeft === undefined) {
     return null;
   }
@@ -190,8 +190,8 @@ function parseResetConsumptionFields(
 function parseResetConsumptionTextFields(
   record: Record<string, unknown>,
 ): Pick<ProviderResetConsumption, "reason" | "weeklyResetsAt"> | null {
-  const reason = boundedTextOrNull(record.reason, MAX_RESET_REASON_CHARACTERS);
-  const weeklyResetsAt = boundedTextOrNull(record.weeklyResetsAt, MAX_RESET_LABEL_CHARACTERS);
+  const reason = boundedTextOrNull(record["reason"], MAX_RESET_REASON_CHARACTERS);
+  const weeklyResetsAt = boundedTextOrNull(record["weeklyResetsAt"], MAX_RESET_LABEL_CHARACTERS);
   return reason === undefined || weeklyResetsAt === undefined ? null : { reason, weeklyResetsAt };
 }
 
@@ -210,7 +210,7 @@ function boundedTextOrNull(value: unknown, limit: number): string | null | undef
 /** Validates one read result or change notification payload; `null` for any other shape. */
 export function parseAgentProvidersResult(value: unknown): AgentProvidersSnapshot | null {
   const record = unknownRecord(value);
-  const rows: unknown = record?.providers;
+  const rows: unknown = record?.["providers"];
   if (record === null || !Array.isArray(rows) || rows.length > MAX_PROVIDERS) {
     return null;
   }
@@ -222,7 +222,7 @@ export function parseAgentProvidersResult(value: unknown): AgentProvidersSnapsho
     }
     providers.push(entry);
   }
-  const hostCapabilities = supportedNames(record.hostCapabilities);
+  const hostCapabilities = supportedNames(record["hostCapabilities"]);
   return hostCapabilities === null ? null : { hostCapabilities, providers };
 }
 
@@ -280,19 +280,19 @@ export function accountPoolPresence(state: AgentProvidersState | undefined): Acc
 
 function parseEntry(value: unknown): AgentProviderStatusEntry | null {
   const row = unknownRecord(value);
-  const id = parseAgentProviderId(row?.id);
+  const id = parseAgentProviderId(row?.["id"]);
   const state = row === null ? null : entryState(row);
   if (row === null || id === null || state === null) {
     return null;
   }
   return {
-    accountLabel: boundedText(row.accountLabel, MAX_ACCOUNT_LABEL_CHARACTERS),
+    accountLabel: boundedText(row["accountLabel"], MAX_ACCOUNT_LABEL_CHARACTERS),
     auth: state.auth,
     capabilities: state.capabilities,
     id,
     limits: entryLimits(row),
-    name: boundedText(row.name, MAX_NAME_CHARACTERS) ?? id,
-    planLabel: boundedText(row.planLabel, MAX_PLAN_LABEL_CHARACTERS),
+    name: boundedText(row["name"], MAX_NAME_CHARACTERS) ?? id,
+    planLabel: boundedText(row["planLabel"], MAX_PLAN_LABEL_CHARACTERS),
     status: state.status,
   };
 }
@@ -302,7 +302,7 @@ function entryState(
   row: Record<string, unknown>,
 ): Pick<AgentProviderStatusEntry, "auth" | "capabilities" | "status"> | null {
   const { auth, status } = row;
-  const capabilities = entryCapabilities(row.capabilities);
+  const capabilities = entryCapabilities(row["capabilities"]);
   if (!isRuntimeStatus(status) || !isAuth(auth) || capabilities === undefined) {
     return null;
   }
@@ -316,7 +316,7 @@ function entryCapabilities(value: unknown): readonly string[] | null | undefined
 
 /** Absent `rateLimits`: the provider does not report provider-level limits. */
 function entryLimits(row: Record<string, unknown>): ProviderLimits {
-  return Object.hasOwn(row, "rateLimits") ? parseLimits(row.rateLimits) : NOT_REPORTED;
+  return Object.hasOwn(row, "rateLimits") ? parseLimits(row["rateLimits"]) : NOT_REPORTED;
 }
 
 /**
@@ -329,7 +329,7 @@ function parseLimits(value: unknown): ProviderLimits {
   if (record === null) {
     return PENDING;
   }
-  const rows = boundedWindowRows(record.windows);
+  const rows = boundedWindowRows(record["windows"]);
   const { updatedAt } = record;
   if (rows === null || !isPositiveInteger(updatedAt)) {
     return PENDING;
@@ -341,18 +341,18 @@ function parseLimits(value: unknown): ProviderLimits {
       windows.push(window);
     }
   }
-  return { kind: "known", resets: parseResets(record.resets), updatedAt, windows };
+  return { kind: "known", resets: parseResets(record["resets"]), updatedAt, windows };
 }
 
 /** An absent or malformed additive reset block does not hide valid limit windows. */
 function parseResets(value: unknown): ProviderRateLimitResets | null {
   const record = unknownRecord(value);
-  const grants = record === null ? null : boundedResetRows(record.grants);
+  const grants = record === null ? null : boundedResetRows(record["grants"]);
   if (
     record === null ||
     grants === null ||
-    typeof record.eligible !== "boolean" ||
-    !isNonNegativeInteger(record.availableCount)
+    typeof record["eligible"] !== "boolean" ||
+    !isNonNegativeInteger(record["availableCount"])
   ) {
     return null;
   }
@@ -364,13 +364,13 @@ function parseResets(value: unknown): ProviderRateLimitResets | null {
     }
   }
   return {
-    availableCount: record.availableCount,
-    cooldownUntil: positiveIntegerOrNull(record.cooldownUntil),
-    eligible: record.eligible,
+    availableCount: record["availableCount"],
+    cooldownUntil: positiveIntegerOrNull(record["cooldownUntil"]),
+    eligible: record["eligible"],
     grants: parsedGrants,
-    ineligibleReason: optionalBoundedText(record.ineligibleReason, MAX_RESET_REASON_CHARACTERS),
-    nextGrantId: optionalBoundedText(record.nextGrantId, MAX_RESET_ID_CHARACTERS),
-    weeklyResetsAt: positiveIntegerOrNull(record.weeklyResetsAt),
+    ineligibleReason: optionalBoundedText(record["ineligibleReason"], MAX_RESET_REASON_CHARACTERS),
+    nextGrantId: optionalBoundedText(record["nextGrantId"], MAX_RESET_ID_CHARACTERS),
+    weeklyResetsAt: positiveIntegerOrNull(record["weeklyResetsAt"]),
   };
 }
 
@@ -390,15 +390,15 @@ function parseResetGrant(value: unknown): ProviderResetGrant | null {
   }
   return {
     clears: identity.clears,
-    expiresAt: positiveIntegerOrNull(row.expiresAt),
+    expiresAt: positiveIntegerOrNull(row["expiresAt"]),
     id: identity.id,
     kind: identity.kind,
     label: identity.label,
     paused: availability.paused,
     resetsLeft: availability.resetsLeft,
     resetsTotal: availability.resetsTotal,
-    startsAt: positiveIntegerOrNull(row.startsAt),
-    unavailableReason: optionalBoundedText(row.unavailableReason, MAX_RESET_REASON_CHARACTERS),
+    startsAt: positiveIntegerOrNull(row["startsAt"]),
+    unavailableReason: optionalBoundedText(row["unavailableReason"], MAX_RESET_REASON_CHARACTERS),
     usableNow: availability.usableNow,
     useRequiresLimit: availability.useRequiresLimit,
   };
@@ -407,9 +407,9 @@ function parseResetGrant(value: unknown): ProviderResetGrant | null {
 function resetGrantIdentity(
   row: Record<string, unknown>,
 ): Pick<ProviderResetGrant, "clears" | "id" | "kind" | "label"> | null {
-  const id = boundedText(row.id, MAX_RESET_ID_CHARACTERS);
-  const label = boundedString(row.label, MAX_RESET_LABEL_CHARACTERS);
-  const clears = boundedTexts(row.clears, MAX_LIMIT_WINDOWS, MAX_WINDOW_ID_CHARACTERS);
+  const id = boundedText(row["id"], MAX_RESET_ID_CHARACTERS);
+  const label = boundedString(row["label"], MAX_RESET_LABEL_CHARACTERS);
+  const clears = boundedTexts(row["clears"], MAX_LIMIT_WINDOWS, MAX_WINDOW_ID_CHARACTERS);
   const { kind } = row;
   if (id === null || label === null || clears === null || !isResetKind(kind)) {
     return null;
@@ -470,10 +470,10 @@ function parseLimitWindow(value: unknown): ProviderLimitWindow | null {
     id: identity.id,
     kind: identity.kind,
     label: identity.label,
-    resetsAt: positiveIntegerOrNull(row.resetsAt),
+    resetsAt: positiveIntegerOrNull(row["resetsAt"]),
     status: identity.status,
-    usedPercent: isPercent(row.usedPercent) ? row.usedPercent : null,
-    windowDurationMins: positiveIntegerOrNull(row.windowDurationMins),
+    usedPercent: isPercent(row["usedPercent"]) ? row["usedPercent"] : null,
+    windowDurationMins: positiveIntegerOrNull(row["windowDurationMins"]),
   };
 }
 
@@ -481,8 +481,8 @@ function parseLimitWindow(value: unknown): ProviderLimitWindow | null {
 function limitWindowIdentity(
   row: Record<string, unknown>,
 ): Pick<ProviderLimitWindow, "id" | "kind" | "label" | "status"> | null {
-  const id = boundedText(row.id, MAX_WINDOW_ID_CHARACTERS);
-  const label = boundedText(row.label, MAX_WINDOW_LABEL_CHARACTERS);
+  const id = boundedText(row["id"], MAX_WINDOW_ID_CHARACTERS);
+  const label = boundedText(row["label"], MAX_WINDOW_LABEL_CHARACTERS);
   const { kind, status } = row;
   if (id === null || label === null || !isWindowKind(kind) || !isWindowStatus(status)) {
     return null;

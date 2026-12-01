@@ -141,13 +141,13 @@ export function createForgeMutationEnvelope(input: {
 /** Re-validates a mutation restored from device storage. */
 export function parseForgeMutationEnvelope(value: unknown): ForgeMutationEnvelope | null {
   const record = unknownRecord(value);
-  if (record === null || record.version !== 1) {
+  if (record === null || record["version"] !== 1) {
     return null;
   }
-  const connectionId = boundedText(record.connectionId, MAX_CONNECTION_ID_LENGTH);
-  const method = durableMethod(record.method);
-  const operationId = boundedText(record.operationId, MAX_OPERATION_ID_LENGTH);
-  const scope = boundedText(record.scope, MAX_SCOPE_LENGTH);
+  const connectionId = boundedText(record["connectionId"], MAX_CONNECTION_ID_LENGTH);
+  const method = durableMethod(record["method"]);
+  const operationId = boundedText(record["operationId"], MAX_OPERATION_ID_LENGTH);
+  const scope = boundedText(record["scope"], MAX_SCOPE_LENGTH);
   if (connectionId === null || method === null || operationId === null || scope === null) {
     return null;
   }
@@ -156,7 +156,7 @@ export function parseForgeMutationEnvelope(value: unknown): ForgeMutationEnvelop
       connectionId,
       method,
       operationId,
-      params: record.params,
+      params: record["params"],
       scope,
     });
   } catch {

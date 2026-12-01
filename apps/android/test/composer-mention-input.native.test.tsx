@@ -48,7 +48,7 @@ jest.mock("react-native-enriched-markdown", () => {
 // replace only its native host; closing a popup must still remove its items.
 jest.mock("@expo/ui/jetpack-compose", () => {
   const React = jest.requireActual<typeof import("react")>("react");
-  const { View, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { Text, View } = jest.requireActual<typeof import("react-native")>("react-native");
   const Expanded = React.createContext(false);
   const Host = (props: { children?: ReactNode }) => <View>{props.children}</View>;
   const Menu = (props: { children?: ReactNode; expanded: boolean }) => (
@@ -67,8 +67,8 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     Icon: Host,
     RNHostView: Host,
     Text,
-    DropdownMenu: Object.assign(Menu, { Trigger: Host, Items }),
-    DropdownMenuItem: Object.assign(Item, { Text: Host, LeadingIcon: Host, TrailingIcon: Host }),
+    DropdownMenu: Object.assign(Menu, { Items, Trigger: Host }),
+    DropdownMenuItem: Object.assign(Item, { LeadingIcon: Host, Text: Host, TrailingIcon: Host }),
   };
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
@@ -121,53 +121,53 @@ it("uses the dark composer palette", () => {
   const editor = view.getByTestId("native-editor");
   // V1's input envelope is the explicit visual contract, not a measured text snapshot.
   expect(editor).toHaveStyle({
-    maxHeight: touchTarget + 4 * typeScale.composerInput.lineHeight,
     color: colors.text,
+    maxHeight: touchTarget + 4 * typeScale.composerInput.lineHeight,
   });
-  expect(editor.props.markdownStyle.h1.color).toBe(colors.text);
-  expect(editor.props.markdownStyle.h2.color).toBe(colors.text);
-  expect(editor.props.markdownStyle.h5.color).toBe(colors.textMuted);
-  expect(editor.props.markdownStyle.strong.color).toBe(colors.text);
-  expect(editor.props.markdownStyle.em.color).toBe(colors.text);
-  expect(editor.props.markdownStyle.link.color).toBe(colors.text);
-  expect(editor.props.markdownStyle.spoiler.backgroundColor).toBe(colors.surfaceContainerHigh);
-  expect(editor.props.cursorColor).toBe(colors.text);
-  expect(view.getByTestId("native-editor").props.defaultValue).toBe("**Initial**");
+  expect(editor.props["markdownStyle"].h1.color).toBe(colors.text);
+  expect(editor.props["markdownStyle"].h2.color).toBe(colors.text);
+  expect(editor.props["markdownStyle"].h5.color).toBe(colors.textMuted);
+  expect(editor.props["markdownStyle"].strong.color).toBe(colors.text);
+  expect(editor.props["markdownStyle"].em.color).toBe(colors.text);
+  expect(editor.props["markdownStyle"].link.color).toBe(colors.text);
+  expect(editor.props["markdownStyle"].spoiler.backgroundColor).toBe(colors.surfaceContainerHigh);
+  expect(editor.props["cursorColor"]).toBe(colors.text);
+  expect(view.getByTestId("native-editor").props["defaultValue"]).toBe("**Initial**");
 });
 
 it("fills the composer shell, grows intrinsically and keeps the empty-state placeholder visible", () => {
   const view = render(
     <ComposerMarkdownInput
       accessibilityLabel="Main composer"
-      value=""
-      placeholder="Message the agent…"
       mentionIndicators={["/"]}
-      search={async () => []}
       onChangeValue={jest.fn()}
-      style={{ flex: 1, flexBasis: 0, minWidth: 0, width: 0, maxHeight: 132 }}
+      placeholder="Message the agent…"
+      search={async () => []}
+      style={{ flex: 1, flexBasis: 0, maxHeight: 132, minWidth: 0, width: 0 }}
+      value=""
     />,
   );
 
   const editor = view.getByTestId("native-editor");
   expect(editor).toHaveStyle({
     alignSelf: "stretch",
+    flexBasis: "auto",
     flexGrow: 0,
     flexShrink: 1,
-    flexBasis: "auto",
-    width: "100%",
     maxHeight: 132,
+    width: "100%",
   });
   // The native editor draws text from its top and sizes one line by font
   // metrics: the root owns the touch-target height and centres the editor in
   // it, so the editor itself has no taller minimum to leave space under text.
-  expect(StyleSheet.flatten(editor.props.style).minHeight).toBeUndefined();
+  expect(StyleSheet.flatten(editor.props["style"]).minHeight).toBeUndefined();
   expect(view.getByTestId("composer-input-layout")).toHaveStyle({
     justifyContent: "center",
     minHeight: touchTarget,
   });
-  expect(editor.props.placeholder).toBe("Message the agent…");
-  expect(editor.props.placeholderTextColor).toBe(colors.textDim);
-  expect(editor.props.scrollEnabled).toBe(true);
+  expect(editor.props["placeholder"]).toBe("Message the agent…");
+  expect(editor.props["placeholderTextColor"]).toBe(colors.textDim);
+  expect(editor.props["scrollEnabled"]).toBe(true);
 });
 
 it("publishes one coherent text snapshot after native Markdown compilation", () => {
@@ -228,7 +228,7 @@ it("filters suggestions and inserts the selected display name and URL", async ()
   ).toHaveStyle({ bottom: "100%", left: 0, position: "absolute", right: 0 });
   expect(view.queryByLabelText("Insert Tests")).toBeNull();
   expect(view.getByLabelText("Composer suggestions")).toHaveStyle({ width: "100%" });
-  expect(view.getByTestId("composer-suggestions-scroll").props.nestedScrollEnabled).toBe(true);
+  expect(view.getByTestId("composer-suggestions-scroll").props["nestedScrollEnabled"]).toBe(true);
   expect(view.queryByText("Built-in")).toBeNull();
   fireEvent.press(view.getByLabelText("Insert Review"));
   expect(mockEditor.insertMention).toHaveBeenCalledWith(
@@ -255,44 +255,44 @@ it("returns a large paste to the attachment owner without committing it to the d
   const view = render(
     <ComposerMarkdownInput
       accessibilityLabel="Large paste composer"
-      value="before after"
-      placeholder="Message"
-      mentionIndicators={["/"]}
-      search={async () => []}
-      onChangeValue={onChangeValue}
       largePasteThreshold={10}
+      mentionIndicators={["/"]}
+      onChangeValue={onChangeValue}
       onLargePaste={onLargePaste}
+      placeholder="Message"
+      search={async () => []}
+      value="before after"
     />,
   );
   fireEvent(view.getByTestId("native-editor"), "changeText", "before 01234567890after");
   expect(onChangeValue).not.toHaveBeenCalled();
-  expect(onLargePaste).toHaveBeenCalledWith({ text: "01234567890", start: 7, end: 7 });
+  expect(onLargePaste).toHaveBeenCalledWith({ end: 7, start: 7, text: "01234567890" });
   expect(mockEditor.setValue).toHaveBeenCalledWith("before after");
   expect(mockEditor.setSelection).toHaveBeenCalledWith(7, 7);
 });
 
 it("keeps the resident composer editor mounted while a new chat restores its draft", () => {
   const editorProps: Parameters<typeof ComposerEditor>[0] = {
-    voicePhase: "idle",
+    attachments: [],
+    composerInputRef: { current: null },
     composerScope: "server:first",
-    getTransferAccess: undefined,
+    draft: "First draft",
+    draftSelectionRef: { current: { end: 0, start: 0 } },
+    editingQueuedMessage: false,
+    fileAttachmentEnabled: false,
     getStableTransferAccess: async () => {
       throw new Error("No attachment read expected");
     },
-    composerInputRef: { current: null },
-    fileAttachmentEnabled: false,
-    pastedAttachmentPending: false,
-    attachments: [],
+    getTransferAccess: undefined,
     handleComposerLargePaste: () => undefined,
-    draft: "First draft",
     handleComposerTextChange: () => undefined,
-    draftSelectionRef: { current: { start: 0, end: 0 } },
+    pastedAttachmentPending: false,
     pendingVoiceSelection: null,
-    voiceController: null,
     searchComposerSuggestions: async () => [],
     selectComposerMention: () => undefined,
-    editingQueuedMessage: false,
     voiceBackend: "remote",
+    voiceController: null,
+    voicePhase: "idle",
     voiceResource: null,
   };
   const wrapper = (props: Parameters<typeof ComposerEditor>[0]) => <ComposerEditor {...props} />;
@@ -300,9 +300,9 @@ it("keeps the resident composer editor mounted while a new chat restores its dra
   const residentEditor = view.getByTestId("native-editor");
   const nextProps = {
     ...editorProps,
+    composerInputRef: { current: null },
     composerScope: "server:second",
     draft: "Restored second draft",
-    composerInputRef: { current: null },
   };
   view.rerender(wrapper(nextProps));
   expect(view.getByTestId("native-editor")).toBe(residentEditor);
@@ -335,7 +335,7 @@ it("centres one composer line box on the bottom-aligned controls' centre line", 
       voiceResource={null}
     />,
   );
-  const editor = StyleSheet.flatten(view.getByTestId("native-editor").props.style);
+  const editor = StyleSheet.flatten(view.getByTestId("native-editor").props["style"]);
   // The + / mic / send controls are touch-target squares aligned to the
   // composer's bottom; the editor's insets put one line box (the placeholder,
   // a single line, or the last line of a grown draft) on their centre line.
@@ -346,11 +346,11 @@ it("centres one composer line box on the bottom-aligned controls' centre line", 
 });
 
 function PasteSendHarness({
-  scope,
   onSend,
+  scope,
 }: {
-  readonly scope: string;
   readonly onSend: (text: string) => void;
+  readonly scope: string;
 }) {
   const session = useComposerSession(scope, {
     attachments: [],
@@ -368,8 +368,8 @@ function PasteSendHarness({
         value={useComposerValue(session, (state) => state.plainText)}
       />
       <Pressable
-        accessibilityRole="button"
         accessibilityLabel="Send"
+        accessibilityRole="button"
         disabled={useComposerValue(session, (state) => state.plainText.trim() === "")}
         onPress={() => {
           onSend(session.read().markdown);

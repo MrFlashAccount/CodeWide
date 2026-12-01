@@ -40,7 +40,7 @@ const target = { connectionId: "server", threadId: "thread", turnId: "turn" };
 const outputReference = {
   byteLength: 13,
   contentType: "text/plain; charset=utf-8",
-  encoding: "utf-8",
+  encoding: "utf8",
   id: "a".repeat(64),
 };
 
@@ -86,14 +86,14 @@ it("opens exact command output without offering a competing inline disclosure", 
   fireEvent.press(view.getByLabelText("Open output for pnpm test"));
   expect(opened).toEqual([
     {
+      command: "pnpm test",
+      commandReference: null,
       fallbackOutput: "first line\n",
       getTransferAccess: null,
       itemId: "item-command",
       kind: "command",
       references: [],
       threadId: "thread",
-      command: "pnpm test",
-      commandReference: null,
       turnId: "turn",
     },
   ]);
@@ -352,7 +352,9 @@ it("opens an image Activity step directly in the shared swipe preview", async ()
     </AppFullscreenOverlayProvider>,
   );
 
-  await waitFor(() => expect(registered.size).toBe(2));
+  await waitFor(() => {
+    expect(registered.size).toBe(2);
+  });
 
   fireEvent.press(view.getByLabelText("Open preview for First image"));
 
@@ -524,7 +526,7 @@ it("shows command output that the Companion moved into private content", async (
   const reference = {
     byteLength: 13,
     contentType: "text/plain; charset=utf-8",
-    encoding: "utf-8",
+    encoding: "utf8",
     id: "a".repeat(64),
   };
   const externalized = {
@@ -546,14 +548,14 @@ it("shows command output that the Companion moved into private content", async (
       current={externalized}
       onClose={jest.fn()}
       request={{
+        command: "pnpm test",
+        commandReference: null,
         fallbackOutput: "",
         getTransferAccess,
         itemId: "item-command",
         kind: "command",
         references: [reference],
         threadId: "thread",
-        command: "pnpm test",
-        commandReference: null,
         turnId: "turn",
       }}
       resourceKey="server:thread:item-command"
@@ -585,14 +587,14 @@ it("reads the output it was opened with when the thread holds the item no longer
       current={null}
       onClose={jest.fn()}
       request={{
+        command: "pnpm test",
+        commandReference: null,
         fallbackOutput: "",
         getTransferAccess,
         itemId: "item-command",
         kind: "command",
         references: [outputReference],
         threadId: "thread:agent:a1",
-        command: "pnpm test",
-        commandReference: null,
         turnId: "turn",
       }}
       resourceKey="server:thread:agent:a1:item-command"
@@ -653,7 +655,7 @@ it("reads a command the Companion moved into private content in place of its pre
   const commandReference = {
     byteLength: 40,
     contentType: "text/plain; charset=utf-8",
-    encoding: "utf-8",
+    encoding: "utf8",
     id: "c".repeat(64),
   };
   const whole = "pnpm test --filter one --filter two\nexit";
@@ -693,7 +695,7 @@ it("hands the command's reference to its output screen instead of a full-content
   const commandReference = {
     byteLength: 20_000,
     contentType: "text/plain; charset=utf-8",
-    encoding: "utf-8",
+    encoding: "utf8",
     id: "c".repeat(64),
   };
   const opened: LargeContentRouteRequest[] = [];

@@ -30,11 +30,11 @@ jest.mock(
 const annotate = jest.fn(async () => undefined);
 const attach = jest.fn(async (_markdown: string) => "review-attachment");
 const image = {
+  draft: { attachmentId: "photo", scope: "thread" },
   id: "photo",
   label: "Photo",
-  source: { uri: "file:///photo.png" },
   reference: "scoped:attachments:photo.png",
-  draft: { scope: "thread", attachmentId: "photo" },
+  source: { uri: "file:///photo.png" },
 };
 
 function Preview({
@@ -48,23 +48,29 @@ function Preview({
   useContentReviewRuntime({
     attach,
     attachmentId: null,
-    thread: null,
-    voiceScope: "thread",
     resources: null,
+    thread: null,
     voiceController: null,
+    voiceScope: "thread",
   });
-  const close = () => setOverlay(null);
+  const close = () => {
+    setOverlay(null);
+  };
   const fullscreen: AppFullscreenOverlayController = {
-    present: (content) => {
-      setOverlay(content({ close }));
-      return { id: "preview", close };
-    },
     dismissAll: close,
     dismissScope: close,
+    present: (content) => {
+      setOverlay(content({ close }));
+      return { close, id: "preview" };
+    },
   };
   return (
     <>
-      <Pressable onPress={() => open(item, fullscreen)}>
+      <Pressable
+        onPress={() => {
+          open(item, fullscreen);
+        }}
+      >
         <Text>Open photo</Text>
       </Pressable>
       {overlay}
@@ -86,17 +92,17 @@ it("lets the bubble frame own preview width instead of retaining the legacy 220d
     </AppFullscreenOverlayProvider>,
   );
 
-  await waitFor(() =>
+  await waitFor(() => {
     expect(view.getByLabelText("Open Tall screenshot")).toHaveStyle({
       alignSelf: "stretch",
       flex: 1,
       height: "100%",
       width: "100%",
-    }),
-  );
+    });
+  });
   expect(view.getByLabelText("Open Tall screenshot")).not.toHaveStyle({ width: 220 });
   expect(view.getByLabelText("Open Tall screenshot")).not.toHaveStyle({ aspectRatio: 4 / 3 });
-  expect(view.getByLabelText("Tall screenshot").props.resizeMode).toBe("cover");
+  expect(view.getByLabelText("Tall screenshot").props["resizeMode"]).toBe("cover");
 });
 
 it("keeps the decoded preview above detail until the replacement frame loads", () => {
@@ -110,7 +116,7 @@ it("keeps the decoded preview above detail until the replacement frame loads", (
     />,
   );
 
-  expect(view.UNSAFE_getAllByType(Image).map((node) => node.props.accessibilityLabel)).toEqual([
+  expect(view.UNSAFE_getAllByType(Image).map((node) => node.props["accessibilityLabel"])).toEqual([
     "Photo high quality",
     "Photo full screen",
   ]);
@@ -152,16 +158,18 @@ it("offers both drawing and pins, saves the image comment and restores its point
   fireEvent.press(view.getByText("Open photo"));
   expect(view.queryByLabelText("Photo full screen")).toBeNull();
   fireEvent(view.getByTestId("image-preview-viewport"), "layout", {
-    nativeEvent: { layout: { width: 300, height: 300 } },
+    nativeEvent: { layout: { height: 300, width: 300 } },
   });
-  expect(view.getByLabelText("Photo full screen").props.resizeMethod).toBe("resize");
+  expect(view.getByLabelText("Photo full screen").props["resizeMethod"]).toBe("resize");
   fireEvent.press(view.getByLabelText("Annotate image in QuickDraw"));
-  await waitFor(() => expect(annotate).toHaveBeenCalledWith(image, expect.any(Function)));
+  await waitFor(() => {
+    expect(annotate).toHaveBeenCalledWith(image, expect.any(Function));
+  });
   fireEvent(view.getByTestId("image-preview-viewport"), "layout", {
-    nativeEvent: { layout: { width: 300, height: 300 } },
+    nativeEvent: { layout: { height: 300, width: 300 } },
   });
   fireEvent(view.getByLabelText("Photo full screen"), "load", {
-    nativeEvent: { source: { width: 200, height: 100 } },
+    nativeEvent: { source: { height: 100, width: 200 } },
   });
   fireEvent.press(view.getByLabelText("Pin a comment on image"));
   // The 200x100 photo fits the 300x300 viewport as 300x150; a tap at its centre pins 50%/50%.
@@ -171,14 +179,14 @@ it("offers both drawing and pins, saves the image comment and restores its point
   });
   fireEvent.changeText(view.getByPlaceholderText("What should change here?"), "Change the center");
   fireEvent.press(view.getByLabelText("Save review comment"));
-  await waitFor(() =>
-    expect(attach).toHaveBeenCalledWith(expect.stringContaining("Change the center")),
-  );
+  await waitFor(() => {
+    expect(attach).toHaveBeenCalledWith(expect.stringContaining("Change the center"));
+  });
   expect(attach).toHaveBeenCalledWith(expect.stringContaining("(50.0%, 50.0%)"));
   fireEvent.press(view.getByLabelText("Close image"));
   fireEvent.press(view.getByText("Open photo"));
   fireEvent(view.getByTestId("image-preview-viewport"), "layout", {
-    nativeEvent: { layout: { width: 300, height: 300 } },
+    nativeEvent: { layout: { height: 300, width: 300 } },
   });
   expect(view.getByText("1")).toBeTruthy();
   expect(view.queryByPlaceholderText("What should change here?")).toBeNull();
@@ -199,7 +207,7 @@ it("keeps the actions menu at the trailing edge of the top bar", () => {
   fireEvent.press(view.getByText("Open photo"));
   const labels = within(view.getByTestId("image-preview-controls"))
     .getAllByRole("button")
-    .map((button) => String(button.props.accessibilityLabel));
+    .map((button) => String(button.props["accessibilityLabel"]));
   expect(labels.at(-1)).toBe("Image actions");
   expect(labels.indexOf("Annotate image in QuickDraw")).toBeLessThan(
     labels.indexOf("Image actions"),
@@ -220,22 +228,22 @@ it("titles the viewer with the image name and hides its chrome on a tap", () => 
   );
   fireEvent.press(view.getByText("Open photo"));
   fireEvent(view.getByTestId("image-preview-viewport"), "layout", {
-    nativeEvent: { layout: { width: 300, height: 300 } },
+    nativeEvent: { layout: { height: 300, width: 300 } },
   });
   const controls = () => view.getByTestId("image-preview-controls");
   expect(within(controls()).getByText("Photo")).toBeTruthy();
   // A single image has no position to show.
   expect(view.queryByTestId("media-preview-position")).toBeNull();
-  expect(controls().props.pointerEvents).toBe("box-none");
+  expect(controls().props["pointerEvents"]).toBe("box-none");
 
   act(() => {
     tapZoomChild(10, 10);
   });
-  expect(controls().props.pointerEvents).toBe("none");
+  expect(controls().props["pointerEvents"]).toBe("none");
   act(() => {
     tapZoomChild(10, 10);
   });
-  expect(controls().props.pointerEvents).toBe("box-none");
+  expect(controls().props["pointerEvents"]).toBe("box-none");
 });
 
 it("shows a gallery position only for more than one item", () => {

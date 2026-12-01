@@ -7,7 +7,27 @@ import { fileURLToPath } from "node:url";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const androidDirectory = path.resolve(scriptDirectory, "..");
-const baselinePath = path.join(androidDirectory, "oxlint.v1.baseline.json");
+const profile = process.argv.includes("--package")
+  ? {
+      baseline: "oxlint.baseline.json",
+      config: "oxlint.config.mts",
+      label: "Android package hygiene",
+      targets: ["."],
+    }
+  : {
+      baseline: "oxlint.v1.baseline.json",
+      config: "oxlint.v1.config.mjs",
+      label: "V1 hygiene",
+      targets: [
+        "--tsconfig",
+        "tsconfig.json",
+        "--no-error-on-unmatched-pattern",
+        "app/legacy.tsx",
+        "app/(workspace)",
+        "src",
+      ],
+    };
+const baselinePath = path.join(androidDirectory, profile.baseline);
 const oxlintPath = path.join(androidDirectory, "node_modules", ".bin", "oxlint");
 const updateBaseline = process.argv.includes("--update-baseline");
 const UNUSED_DISABLE_CODE = "oxlint(unused-disable-directive)";
@@ -40,19 +60,14 @@ const result = spawnSync(
   oxlintPath,
   [
     "--config",
-    "oxlint.v1.config.mjs",
-    "--tsconfig",
-    "tsconfig.json",
+    profile.config,
     "--type-aware",
     "--type-check",
     "--deny-warnings",
     "--report-unused-disable-directives",
     "--format",
     "json",
-    "--no-error-on-unmatched-pattern",
-    "app/legacy.tsx",
-    "app/(workspace)",
-    "src",
+    ...profile.targets,
   ],
   {
     cwd: androidDirectory,
@@ -83,6 +98,11 @@ if (!Array.isArray(report.diagnostics)) {
   throw new TypeError("Oxlint JSON report does not contain a diagnostics array.");
 }
 
+if (result.status !== 0 && (result.status !== 1 || report.diagnostics.length === 0)) {
+  process.stderr.write(result.stderr);
+  throw new Error(`Oxlint failed with status ${result.status}.`);
+}
+
 const current = new Map();
 for (const value of report.diagnostics) {
   const diagnostic = readDiagnostic(value);
@@ -102,7 +122,7 @@ if (updateBaseline) {
     `${JSON.stringify({ version: 1, violations: manifest }, null, 2)}\n`,
     "utf8",
   );
-  process.stdout.write(`Recorded ${report.diagnostics.length} V1 hygiene violations.\n`);
+  process.stdout.write(`Recorded ${report.diagnostics.length} violations in ${profile.baseline}.\n`);
   process.exitCode = 0;
 } else {
   const baselineDocument = JSON.parse(await readFile(baselinePath, "utf8"));
@@ -114,7 +134,7 @@ if (updateBaseline) {
     baselineDocument.violations === null ||
     Array.isArray(baselineDocument.violations)
   ) {
-    throw new TypeError("The V1 hygiene baseline has an invalid shape.");
+    throw new TypeError(`${profile.baseline} has an invalid shape.`);
   }
 
   const baselineEntries = Object.entries(baselineDocument.violations);
@@ -123,7 +143,7 @@ if (updateBaseline) {
       ([, count]) => typeof count !== "number" || !Number.isSafeInteger(count) || count < 0,
     )
   ) {
-    throw new TypeError("The V1 hygiene baseline contains an invalid violation count.");
+    throw new TypeError(`${profile.baseline} contains an invalid violation count.`);
   }
 
   const regressions = [];
@@ -150,13 +170,13 @@ if (updateBaseline) {
       );
     }
     process.stderr.write(
-      `V1 hygiene introduced ${regressions.length} new file/rule regression groups.\n`,
+      `${profile.label} introduced ${regressions.length} new file/rule regression groups.\n`,
     );
     process.exitCode = 1;
   } else {
     const baselineCount = baselineEntries.reduce((sum, [, count]) => sum + count, 0);
     process.stdout.write(
-      `V1 hygiene: ${report.diagnostics.length} current violations, ${baselineCount} baseline; no regressions.\n`,
+      `${profile.label}: ${report.diagnostics.length} current violations, ${baselineCount} baseline; no regressions.\n`,
     );
   }
 }

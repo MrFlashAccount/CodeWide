@@ -12,7 +12,6 @@ const LIMITS: GetAccountRateLimitsResponse = {
   accountId: null,
   ordinaryUsageAllowed: null,
   rateLimitResetCredits: { availableCount: 0, credits: [] },
-  rateLimitUpsell: null,
   rateLimits: {
     credits: null,
     individualLimit: null,
@@ -26,22 +25,23 @@ const LIMITS: GetAccountRateLimitsResponse = {
     spendControlReached: null,
   },
   rateLimitsByLimitId: null,
+  rateLimitUpsell: null,
 };
 
 function profile(id: string): AccountPoolProfile {
   return {
-    id,
+    active: false,
     email: null,
+    enabled: true,
+    exhaustedIndefinitely: false,
+    exhaustedUntil: null,
+    id,
+    lastUsedAt: null,
     planType: null,
     priority: 0,
-    enabled: true,
-    active: false,
-    exhaustedUntil: null,
-    exhaustedIndefinitely: false,
     rateLimits: LIMITS,
-    rateLimitsUpdatedAt: Math.floor(Date.now() / 1000),
     rateLimitsError: null,
-    lastUsedAt: null,
+    rateLimitsUpdatedAt: Math.floor(Date.now() / 1000),
   };
 }
 
@@ -61,9 +61,9 @@ function setup(withAccounts: boolean) {
         updatedAt: Date.now(),
         accountPool: {
           activeProfileId: null,
-          profiles: [profile("first"), profile("second")],
-          nextResetAt: null,
           allExhausted: false,
+          nextResetAt: null,
+          profiles: [profile("first"), profile("second")],
         },
       },
     },
@@ -83,8 +83,8 @@ function setup(withAccounts: boolean) {
             }
           : {})}
         actions={[
-          { id: "projects", label: "Manage Projects", icon: "folder-outline", onPress: onProjects },
-          { id: "settings", label: "Settings", icon: "settings-outline", onPress: jest.fn() },
+          { icon: "folder-outline", id: "projects", label: "Manage Projects", onPress: onProjects },
+          { icon: "settings-outline", id: "settings", label: "Settings", onPress: jest.fn() },
         ]}
       >
         <Pressable accessibilityLabel="Thread list menu">
@@ -96,8 +96,8 @@ function setup(withAccounts: boolean) {
   // The shell's native trigger is tested separately; exercise its open-state contract here.
   fireEvent(view.UNSAFE_getByType(ContentMenu), "openChange", true);
   // Native popup placement is unavailable in Jest; render the actual supplied menu body.
-  const body = render(view.UNSAFE_getByType(ContentMenu).props.children);
-  return { view: body, shell: view, onProjects, onRefresh };
+  const body = render(view.UNSAFE_getByType(ContentMenu).props["children"]);
+  return { onProjects, onRefresh, shell: view, view: body };
 }
 
 it("refreshes even fresh account data when the menu opens", () => {
@@ -110,24 +110,25 @@ it("keeps only the account-to-actions divider and removes action arrows", () => 
   expect(test.view.queryByText("chevron-forward")).toBeNull();
   for (const id of ["first", "second"]) {
     expect(
-      StyleSheet.flatten(test.view.getByTestId(`usage-account-server/${id}`).props.style).borderTopWidth ??
-        0,
+      StyleSheet.flatten(test.view.getByTestId(`usage-account-server/${id}`).props["style"])
+        .borderTopWidth ?? 0,
     ).toBe(0);
   }
   expect(test.view.getByLabelText("Manage Projects")).toHaveStyle({
     borderTopWidth: StyleSheet.hairlineWidth,
   });
   expect(
-    StyleSheet.flatten(test.view.getByLabelText("Settings").props.style).borderTopWidth ?? 0,
+    StyleSheet.flatten(test.view.getByLabelText("Settings").props["style"]).borderTopWidth ?? 0,
   ).toBe(0);
   fireEvent.press(test.view.getByLabelText("Manage Projects"));
   expect(test.onProjects).toHaveBeenCalledTimes(1);
-  expect(test.shell.UNSAFE_getByType(ContentMenu).props.open).toBe(false);
+  expect(test.shell.UNSAFE_getByType(ContentMenu).props["open"]).toBe(false);
 });
 
 it("does not add a leading divider when there is no account or usage section", () => {
   const test = setup(false);
   expect(
-    StyleSheet.flatten(test.view.getByLabelText("Manage Projects").props.style).borderTopWidth ?? 0,
+    StyleSheet.flatten(test.view.getByLabelText("Manage Projects").props["style"]).borderTopWidth ??
+      0,
   ).toBe(0);
 });

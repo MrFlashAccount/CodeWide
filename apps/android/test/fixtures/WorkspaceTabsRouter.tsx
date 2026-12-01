@@ -36,7 +36,12 @@ function ThreadsScreen(): React.JSX.Element {
     <WorkspaceCatalogMaster mode="threads">
       <View>
         <Text testID="workspace-tabs-threads">Threads</Text>
-        <Pressable onPress={() => router.push("/settings")} testID="open-transparent-settings">
+        <Pressable
+          onPress={() => {
+            router.push("/settings");
+          }}
+          testID="open-transparent-settings"
+        >
           <Text>Settings</Text>
         </Pressable>
       </View>
@@ -67,6 +72,11 @@ const routeOverrides = {
     default: WorkspaceTabsRouteLayout,
     unstable_settings: { initialRouteName: "(threads)" },
   },
+  "(workspace)/(tabs)/(pull-requests)/_layout": {
+    default: StackLayout,
+    unstable_settings: { anchor: "pulls/index", initialRouteName: "pulls/index" },
+  },
+  "(workspace)/(tabs)/(pull-requests)/pulls/index": PullRequestsScreen,
   "(workspace)/(tabs)/(threads)/_layout": {
     default: StackLayout,
     unstable_settings: { anchor: "(lists)", initialRouteName: "(lists)" },
@@ -75,11 +85,6 @@ const routeOverrides = {
   "(workspace)/(tabs)/(threads)/(lists)/index": ThreadsScreen,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/_layout": StackLayout,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/index": ThreadDetail,
-  "(workspace)/(tabs)/(pull-requests)/_layout": {
-    default: StackLayout,
-    unstable_settings: { anchor: "pulls/index", initialRouteName: "pulls/index" },
-  },
-  "(workspace)/(tabs)/(pull-requests)/pulls/index": PullRequestsScreen,
   "(workspace)/settings/index": TransparentSettings,
 };
 

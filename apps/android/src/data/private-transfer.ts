@@ -464,10 +464,10 @@ async function materializeRemoteAsset(
     throw new Error(`Private asset materialization failed (${String(response.status)})`);
   }
   const body = unknownRecord(await response.json());
-  if (body === null || !isMediaId(body.id)) {
+  if (body === null || !isMediaId(body["id"])) {
     throw new Error("Private asset response is invalid");
   }
-  return { id: body.id, kind: "media" };
+  return { id: body["id"], kind: "media" };
 }
 
 function resolvedPrivateAssetCacheKey(source: ResolvedPrivateAssetSource): string {

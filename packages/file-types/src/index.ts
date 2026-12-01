@@ -361,7 +361,18 @@ const CODE_FILE_IDENTIFIERS = new Set<string>([
 
 const MARKDOWN_EXTENSIONS = new Set(["md", "markdown"]);
 const HTML_EXTENSIONS = new Set(["htm", "html", "xhtml"]);
-const IMAGE_EXTENSIONS = new Set(["avif", "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "svg", "webp"]);
+const IMAGE_EXTENSIONS = new Set([
+  "avif",
+  "bmp",
+  "gif",
+  "heic",
+  "heif",
+  "jpeg",
+  "jpg",
+  "png",
+  "svg",
+  "webp",
+]);
 const AUDIO_EXTENSIONS = new Set(["aac", "flac", "m4a", "mp3", "ogg", "opus", "wav", "webm"]);
 
 /** Filename-only classification used before bytes or MIME metadata exist.
@@ -382,11 +393,19 @@ export function isHtmlFile(value: string): boolean {
 
 export function fileMediaKind(value: string, mimeType = ""): "image" | "audio" | null {
   const mime = mimeType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-  if (mime.startsWith("image/")) return "image";
-  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("image/")) {
+    return "image";
+  }
+  if (mime.startsWith("audio/")) {
+    return "audio";
+  }
   const extension = fileExtension(value);
-  if (IMAGE_EXTENSIONS.has(extension)) return "image";
-  if (AUDIO_EXTENSIONS.has(extension)) return "audio";
+  if (IMAGE_EXTENSIONS.has(extension)) {
+    return "image";
+  }
+  if (AUDIO_EXTENSIONS.has(extension)) {
+    return "audio";
+  }
   return null;
 }
 

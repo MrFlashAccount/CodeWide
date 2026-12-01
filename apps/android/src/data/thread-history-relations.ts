@@ -153,7 +153,7 @@ export async function prepareHistoryRelations(executor: HistoryExecutor): Promis
   );
   const version = rows(
     await executor.execute(`SELECT schema_version FROM ${META} WHERE runtime_id=?`, [RUNTIME]),
-  )[0]?.schema_version;
+  )[0]?.["schema_version"];
   if (
     version !== undefined &&
     (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > VERSION)
@@ -161,8 +161,9 @@ export async function prepareHistoryRelations(executor: HistoryExecutor): Promis
     throw new Error("Unsupported thread history schema version");
   }
   const legacy =
-    rows(await executor.execute(`SELECT type FROM sqlite_master WHERE name=?`, [VIEW]))[0]?.type ===
-    "table";
+    rows(await executor.execute(`SELECT type FROM sqlite_master WHERE name=?`, [VIEW]))[0]?.[
+      "type"
+    ] === "table";
   if (version !== VERSION) {
     await createTables(executor);
     if (legacy) {
@@ -262,7 +263,7 @@ export async function persistHistoryRow(
     ORDER BY content_id DESC LIMIT 1`,
       [key, row.kind, payload, payload, payload, items],
     ),
-  )[0]?.content_id;
+  )[0]?.["content_id"];
   if (contentId === undefined) {
     contentId = rows(
       await executor.execute(
@@ -283,7 +284,7 @@ export async function persistHistoryRow(
           payload,
         ],
       ),
-    )[0]?.content_id;
+    )[0]?.["content_id"];
     if (typeof contentId !== "number") {
       throw new Error("History revision insert returned no identity");
     }

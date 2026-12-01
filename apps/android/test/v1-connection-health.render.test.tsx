@@ -18,7 +18,7 @@ function subtitle(health: ConnectionHealthStatus, status: ThreadListServer["stat
 
 it("preserves the actual server and folder text across retry and syncing transitions", () => {
   const view = render(subtitle("online", "live"));
-  const content = view.getByTestId("conversation-subtitle").props.children;
+  const content = view.getByTestId("conversation-subtitle").props["children"];
   expect(content).toEqual(expect.stringContaining("Home"));
   expect(content).toEqual(expect.stringContaining("project"));
   view.rerender(subtitle("online", "connecting"));
@@ -34,7 +34,7 @@ it("preserves the actual server and folder text across retry and syncing transit
 
 it("adds the confirmed cause without replacing the server and folder", () => {
   const view = render(subtitle("online", "live"));
-  const content = view.getByTestId("conversation-subtitle").props.children;
+  const content = view.getByTestId("conversation-subtitle").props["children"];
   view.rerender(subtitle("noConnection", "offline"));
   expect(view.getByTestId("conversation-subtitle")).toHaveTextContent(
     `${content} · Нет подключения`,

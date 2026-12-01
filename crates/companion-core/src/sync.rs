@@ -59,6 +59,7 @@ mod list_rows;
 mod provider_rpc;
 mod queue;
 mod replay;
+mod rpc_timing;
 mod search_routing;
 mod server_responses;
 
@@ -1092,6 +1093,7 @@ impl SyncHub {
                     let Some(Ok(message)) = message else { break; };
                     match message {
                         Message::Text(raw) => {
+                            let received_at = Instant::now();
                             let Ok(message) = serde_json::from_str::<Value>(&raw) else {
                                 close_with(&socket, 1007, "invalid_json_object").await;
                                 break;
@@ -1189,6 +1191,7 @@ impl SyncHub {
                                     }
                                 }
                                 Some("rpc") => {
+                                    let timing = rpc_timing::RpcTiming::new(received_at, message.get("request"));
                                     let request = message.get("request").cloned();
                                     let mutation_lane = thread_mutation_lanes.for_request(request.as_ref());
                                     let Ok(permit) = rpc_permits.clone().try_acquire_owned() else {
@@ -1197,14 +1200,14 @@ impl SyncHub {
                                             .and_then(|request| request.get("id"))
                                             .cloned()
                                             .unwrap_or(Value::Null);
-                                        if send_rpc_error(&socket, id, -32004, "Too many concurrent sync RPCs").await.is_err() { break; }
+                                        if timing.scope(send_rpc_error(&socket, id, -32004, "Too many concurrent sync RPCs")).await.is_err() { break; }
                                         continue;
                                     };
                                     let hub = self.clone();
                                     let task_socket = socket.clone();
                                     let task_authorization = authorization.clone();
                                     let task_failed = task_failed_tx.clone();
-                                    session_tasks.spawn(async move {
+                                    session_tasks.spawn(timing.scope(async move {
                                         let _permit = permit;
                                         let result = if let Some(mutation_lane) = mutation_lane {
                                             let _guard = mutation_lane.lock().await;
@@ -1215,7 +1218,7 @@ impl SyncHub {
                                         if result.is_err() {
                                             let _ = task_failed.send(());
                                         }
-                                    });
+                                    }));
                                 }
                                 Some("serverResponse") => {
                                     let Ok(permit) = rpc_permits.clone().try_acquire_owned() else {
@@ -3371,7 +3374,15 @@ async fn send_rpc_failure(
 }
 
 async fn send_json(socket: &SessionSocket, value: &Value) -> Result<(), axum::Error> {
-    socket.send(Message::Text(value.to_string().into())).await
+    let body = value.to_string();
+    let bytes = body.len();
+    let delivery = socket.send(Message::Text(body.into()));
+    if value.get("type").and_then(Value::as_str) == Some("rpc")
+        && let Some(response) = value.get("response")
+    {
+        return rpc_timing::deliver(response, bytes, delivery).await;
+    }
+    delivery.await
 }
 
 async fn receive_authorization_change(

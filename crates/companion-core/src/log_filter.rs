@@ -14,7 +14,7 @@ use tracing_subscriber::{EnvFilter, filter::Directive};
 
 /// Base directives, applied before `RUST_LOG`.
 pub const DEFAULT_LOG_DIRECTIVES: &str = "warn,codewide_companion=info,companion_swift_ffi=info,\
-companion_core::agent=info,agent_transport=info,agent_provider_codex=info,agent_provider_claude=info";
+companion_core::sync::rpc_timing=info,companion_core::agent=info,agent_transport=info,agent_provider_codex=info,agent_provider_claude=info";
 
 /// The environment variable whose directives refine the defaults.
 pub const LOG_FILTER_ENV: &str = "RUST_LOG";
@@ -92,6 +92,7 @@ mod tests {
         warn!(target: "agent_transport::stdio", "host-stderr-warn");
         info!(target: "agent_provider_claude", "claude-info");
         info!(target: "companion_core::agent::providers", "providers-info");
+        info!(target: "companion_core::sync::rpc_timing", "rpc-timing");
         info!(target: "companion_core::sync", "sync-info");
         warn!(target: "companion_core::sync", "sync-warn");
         info!(target: "future_crate", "future-info");
@@ -124,6 +125,7 @@ mod tests {
             "claude-info",
             "providers-info",
             "sync-warn",
+            "rpc-timing",
             "future-warn",
         ] {
             assert!(output.contains(expected), "missing {expected} in {output}");

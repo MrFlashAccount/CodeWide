@@ -201,9 +201,9 @@ function isHostEnvelope(value: unknown): value is {
     return false;
   }
   return (
-    value.version === CODE_REVIEW_BRIDGE_VERSION &&
-    Number.isSafeInteger(value.sequence) &&
-    typeof value.command === "string" &&
+    value["version"] === CODE_REVIEW_BRIDGE_VERSION &&
+    Number.isSafeInteger(value["sequence"]) &&
+    typeof value["command"] === "string" &&
     "payload" in value
   );
 }
@@ -322,9 +322,9 @@ function setEmptyState(
 ): void {
   host.hidden = state === null;
   if (loading) {
-    host.dataset.loading = "true";
+    host.dataset["loading"] = "true";
   } else {
-    delete host.dataset.loading;
+    delete host.dataset["loading"];
   }
   if (state === null) {
     return;
@@ -399,7 +399,7 @@ function renderRecordedPatches(
   fileHost.hidden = true;
   diffHost.hidden = true;
   patchHost.hidden = false;
-  patchHost.dataset.wrap = String(wrapLines);
+  patchHost.dataset["wrap"] = String(wrapLines);
   activeFileRenderer = null;
   activeDiffRenderer = null;
   trimRecordedPatchViews(payload.patches.length);
@@ -736,7 +736,7 @@ function renderAnnotation(
     };
   }
   root.className = "review-comment";
-  root.dataset.state = comment.state;
+  root.dataset["state"] = comment.state;
   const body = document.createElement("div");
   body.className = "review-comment-body";
   body.textContent = comment.body;

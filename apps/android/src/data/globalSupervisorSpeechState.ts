@@ -23,10 +23,10 @@ type Activity =
 
 function readStatus(status: unknown): Activity | null {
   const value = unknownRecord(status);
-  if (value?.type === "active") {
+  if (value?.["type"] === "active") {
     return { kind: "busy" };
   }
-  if (value?.type === "idle" || value?.type === "systemError") {
+  if (value?.["type"] === "idle" || value?.["type"] === "systemError") {
     return { kind: "idle" };
   }
   return null;
@@ -34,20 +34,22 @@ function readStatus(status: unknown): Activity | null {
 
 function readActivity(method: unknown, params: Readonly<Record<string, unknown>>): Activity | null {
   if (method === "thread/status/changed") {
-    return readStatus(params.status);
+    return readStatus(params["status"]);
   }
   if (method === "item/started") {
-    return typeof params.turnId === "string" ? { kind: "started", turnId: params.turnId } : null;
+    return typeof params["turnId"] === "string"
+      ? { kind: "started", turnId: params["turnId"] }
+      : null;
   }
-  const turn = unknownRecord(params.turn);
-  if (typeof turn?.id !== "string") {
+  const turn = unknownRecord(params["turn"]);
+  if (typeof turn?.["id"] !== "string") {
     return null;
   }
   if (method === "turn/started") {
-    return { kind: "started", turnId: turn.id };
+    return { kind: "started", turnId: turn["id"] };
   }
   if (method === "turn/completed") {
-    return { kind: "completed", turnId: turn.id };
+    return { kind: "completed", turnId: turn["id"] };
   }
   return null;
 }
@@ -142,9 +144,9 @@ export function createGlobalSupervisorSpeechState(options: {
       }
       const value = unknownRecord(item);
       if (
-        value?.role === "user" ||
-        value?.role === "assistant" ||
-        value?.type === "function_call"
+        value?.["role"] === "user" ||
+        value?.["role"] === "assistant" ||
+        value?.["type"] === "function_call"
       ) {
         awaitingResponse = true;
         publish();
@@ -155,11 +157,11 @@ export function createGlobalSupervisorSpeechState(options: {
         return;
       }
       for (const event of events) {
-        const params = unknownRecord(event.payload.params);
-        if (params?.threadId !== options.home.threadId) {
+        const params = unknownRecord(event.payload["params"]);
+        if (params?.["threadId"] !== options.home.threadId) {
           continue;
         }
-        if (applyActivity(readActivity(event.payload.method, params))) {
+        if (applyActivity(readActivity(event.payload["method"], params))) {
           options.publishExchangeCompleted?.();
         }
       }

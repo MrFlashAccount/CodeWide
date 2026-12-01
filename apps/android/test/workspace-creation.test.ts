@@ -13,41 +13,45 @@ describe("workspace creation contract", () => {
   });
 
   it("parses provider capability metadata", () => {
-    expect(parseWorkspaceSupport({
-      support: {
-        capability: WORKSPACE_CREATE_CAPABILITY,
-        provider: "git",
-        displayName: "Git worktree",
-        repositoryRoot: "/work/repo",
-      },
-    })).toEqual({
+    expect(
+      parseWorkspaceSupport({
+        support: {
+          capability: WORKSPACE_CREATE_CAPABILITY,
+          displayName: "Git worktree",
+          provider: "git",
+          repositoryRoot: "/work/repo",
+        },
+      }),
+    ).toEqual({
       capability: WORKSPACE_CREATE_CAPABILITY,
-      provider: "git",
       displayName: "Git worktree",
+      provider: "git",
       repositoryRoot: "/work/repo",
     });
   });
 
   it("rejects a provider result outside the versioned contract", () => {
-    expect(() => parseCreatedWorkspace({
-      workspace: {
-        capability: "workspace.create@2",
-        provider: "git",
-        repositoryRoot: "/work/repo",
-        cwd: "/work/repo",
-        created: true,
-      },
-    })).toThrow("invalid created workspace");
+    expect(() =>
+      parseCreatedWorkspace({
+        workspace: {
+          capability: "workspace.create@2",
+          created: true,
+          cwd: "/work/repo",
+          provider: "git",
+          repositoryRoot: "/work/repo",
+        },
+      }),
+    ).toThrow("invalid created workspace");
   });
 
   it("starts the session in the provider-returned cwd", async () => {
     const observedCwds: string[] = [];
     const workspace = {
       capability: WORKSPACE_CREATE_CAPABILITY,
+      created: true,
+      cwd: "/worktrees/request/repo/packages/app",
       provider: "git",
       repositoryRoot: "/work/repo",
-      cwd: "/worktrees/request/repo/packages/app",
-      created: true,
     } as const;
 
     const result = await startThreadInCreatedWorkspace({

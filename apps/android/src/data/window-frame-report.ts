@@ -40,7 +40,7 @@ export function parseWindowFrameSample(input: unknown): WindowFrameSample | null
   if (!record(input)) {
     return null;
   }
-  const surface = input.surface ?? "app";
+  const surface = input["surface"] ?? "app";
   if (
     surface !== "app" &&
     surface !== "sheet" &&
@@ -52,11 +52,11 @@ export function parseWindowFrameSample(input: unknown): WindowFrameSample | null
   ) {
     return null;
   }
-  const activity = input.activity ?? "other";
+  const activity = input["activity"] ?? "other";
   if (activity !== "scroll" && activity !== "other") {
     return null;
   }
-  const appBuild = input.appBuild ?? null;
+  const appBuild = input["appBuild"] ?? null;
   if (
     appBuild !== null &&
     (typeof appBuild !== "number" || !Number.isSafeInteger(appBuild) || appBuild < 0)
@@ -72,8 +72,8 @@ export function parseWindowFrameSample(input: unknown): WindowFrameSample | null
     values[field] = value;
   }
   if (
-    Number(input.windowEndUnixMs) < Number(input.windowStartUnixMs) ||
-    Number(input.jankFrameCount) > Number(input.frameCount)
+    Number(input["windowEndUnixMs"]) < Number(input["windowStartUnixMs"]) ||
+    Number(input["jankFrameCount"]) > Number(input["frameCount"])
   ) {
     return null;
   }
@@ -91,33 +91,33 @@ export function parseWindowFrameReport(json: unknown): WindowFrameReport | null 
   } catch {
     return null;
   }
-  if (!record(input) || input.version !== 1 || !Array.isArray(input.windows)) {
+  if (!record(input) || input["version"] !== 1 || !Array.isArray(input["windows"])) {
     return null;
   }
   if (
-    typeof input.evictedWindows !== "number" ||
-    !Number.isSafeInteger(input.evictedWindows) ||
-    input.evictedWindows < 0
+    typeof input["evictedWindows"] !== "number" ||
+    !Number.isSafeInteger(input["evictedWindows"]) ||
+    input["evictedWindows"] < 0
   ) {
     return null;
   }
   if (
-    typeof input.unobservedWindows !== "number" ||
-    !Number.isSafeInteger(input.unobservedWindows) ||
-    input.unobservedWindows < 0
+    typeof input["unobservedWindows"] !== "number" ||
+    !Number.isSafeInteger(input["unobservedWindows"]) ||
+    input["unobservedWindows"] < 0
   ) {
     return null;
   }
   const windows: WindowFrameSample[] = [];
-  for (let index = 0; index < Math.min(input.windows.length, 600); index += 1) {
-    const sample = parseWindowFrameSample(input.windows[index]);
+  for (let index = 0; index < Math.min(input["windows"].length, 600); index += 1) {
+    const sample = parseWindowFrameSample(input["windows"][index]);
     if (sample !== null) {
       windows.push(sample);
     }
   }
   return {
-    evictedWindows: input.evictedWindows,
-    unobservedWindows: input.unobservedWindows,
+    evictedWindows: input["evictedWindows"],
+    unobservedWindows: input["unobservedWindows"],
     version: 1,
     windows,
   };

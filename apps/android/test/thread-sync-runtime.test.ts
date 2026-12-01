@@ -9,20 +9,20 @@ import { createV1TestThread } from "./fixtures/v1Thread";
 
 function runtime() {
   return createThreadSyncRuntime({
+    clearInvalidationArchived: () => undefined,
+    declareInterest: async () => undefined,
     getDetails: () => null,
-    getSummaries: () => null,
     getSession: () => undefined,
+    getSummaries: () => null,
+    readInvalidationArchived: () => undefined,
+    refreshSubagents: async () => undefined,
+    refreshThreadCatalog: async () => undefined,
     rpcAfterAttach: async () => {
       throw new Error("no authenticated session");
     },
-    refreshSubagents: async () => undefined,
     transferAccess: async () => {
       throw new Error("no transfer authority");
     },
-    readInvalidationArchived: () => undefined,
-    clearInvalidationArchived: () => undefined,
-    declareInterest: async () => undefined,
-    refreshThreadCatalog: async () => undefined,
   });
 }
 
@@ -73,15 +73,17 @@ describe("V1 shared thread sync lifetime", () => {
     let reads = 0;
     const bind = createThreadSyncForeground({
       desiredThreadId: () => "thread",
-      refreshThreadCatalog: async (id, force) => {
-        expect(force).toBe(true);
-        calls.push(`catalog:${id}`);
-      },
       readThread: async (id, threadId, _cached, authoritative) => {
         expect(authoritative).toBe(true);
         calls.push(`thread:${id}:${threadId}`);
-        if (++reads === 1) await release.promise;
+        if (++reads === 1) {
+          await release.promise;
+        }
         return null;
+      },
+      refreshThreadCatalog: async (id, force) => {
+        expect(force).toBe(true);
+        calls.push(`catalog:${id}`);
       },
     });
     const repair = bind({
@@ -91,7 +93,9 @@ describe("V1 shared thread sync lifetime", () => {
     });
     const first = repair("server");
     const second = repair("server");
-    await vi.waitFor(() => expect(reads).toBe(1));
+    await vi.waitFor(() => {
+      expect(reads).toBe(1);
+    });
     expect(calls).toEqual(["attach:server", "catalog:server", "thread:server:thread"]);
     release.resolve();
     await Promise.all([first, second]);
@@ -184,6 +188,7 @@ function interestRuntime(options: {
     historySourceWitness: () => undefined,
     latestSealedTurnId: async () => null,
     liveRevision: () => 0,
+    needsHostQueueSnapshot: () => false,
     reconcileNativeCommands: async () => undefined,
   } as unknown as ThreadDetailDatabase;
   const sync = createThreadSyncRuntime({

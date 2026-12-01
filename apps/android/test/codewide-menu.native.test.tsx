@@ -17,7 +17,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   return {
     Host,
     RNHostView,
-    DropdownMenu: Object.assign(Host, { Trigger: Host, Items: Host }),
+    DropdownMenu: Object.assign(Host, { Items: Host, Trigger: Host }),
   };
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
@@ -55,14 +55,14 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     const select = jest.fn();
     const menu = (selected: string) => (
       <Menu
-        expanded
-        onDismiss={jest.fn()}
-        onSelect={select}
         actions={[
           { id: "model-a", label: "Model A", selected: selected === "model-a" },
           { id: "model-b", label: "Model B", selected: selected === "model-b" },
           { id: "other", label: "Ordinary action" },
         ]}
+        expanded
+        onDismiss={jest.fn()}
+        onSelect={select}
       >
         <Text>Models</Text>
       </Menu>
@@ -72,7 +72,7 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     const second = view.getByRole("menuitem", { name: /Model B/ });
     expect(view.getAllByTestId("rn-bridge")).toHaveLength(2);
     expect(view.getAllByText("checkmark")).toHaveLength(1);
-    expect(first.props.accessibilityState.selected).toBe(true);
+    expect(first.props["accessibilityState"].selected).toBe(true);
     expect(within(first).getByText("checkmark")).toBeOnTheScreen();
     expect(within(second).queryByText("checkmark")).toBeNull();
     fireEvent.press(second);
@@ -82,7 +82,7 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     expect(view.getByRole("menuitem", { name: /Model B/ })).toBe(second);
     expect(view.getAllByText("checkmark")).toHaveLength(1);
     expect(within(first).queryByText("checkmark")).toBeNull();
-    expect(second.props.accessibilityState.selected).toBe(true);
+    expect(second.props["accessibilityState"].selected).toBe(true);
     expect(within(second).getByText("checkmark")).toBeOnTheScreen();
     view.rerender(menu("model-a"));
     expect(view.getAllByText("checkmark")).toHaveLength(1);
@@ -99,13 +99,13 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     const imageSource = { uri: "https://example.invalid/icon.png" };
     const view = render(
       <Menu
+        actions={[
+          { icon: "folder-outline", id: "named", label: "Named icon" },
+          { icon: imageSource, id: "source", label: "Image icon" },
+        ]}
         expanded
         onDismiss={jest.fn()}
         onSelect={jest.fn()}
-        actions={[
-          { id: "named", label: "Named icon", icon: "folder-outline" },
-          { id: "source", label: "Image icon", icon: imageSource },
-        ]}
       >
         <Text>Actions</Text>
       </Menu>,
@@ -114,7 +114,7 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     expect(view.getByText("folder-outline")).toBeOnTheScreen();
     const icons = view.UNSAFE_getAllByType(Image);
     expect(icons).toHaveLength(1);
-    expect(icons[0]?.props.source).toBe(imageSource);
+    expect(icons[0]?.props["source"]).toBe(imageSource);
   },
 );
 
@@ -123,10 +123,10 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
   ({ Menu }) => {
     const view = render(
       <Menu
+        actions={[{ icon: "american-football-outline", id: "custom", label: "Custom icon" }]}
         expanded
         onDismiss={jest.fn()}
         onSelect={jest.fn()}
-        actions={[{ id: "custom", label: "Custom icon", icon: "american-football-outline" }]}
       >
         <Text>Actions</Text>
       </Menu>,

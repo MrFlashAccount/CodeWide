@@ -5,9 +5,9 @@ import { ScrollView, Text, View } from "react-native";
 export { Extrapolation, interpolate } from "react-native-reanimated/src/interpolation";
 
 interface SharedValue<Value> {
-  value: Value;
   get(): Value;
   set(value: Value): void;
+  value: Value;
 }
 
 export const Easing = {
@@ -133,14 +133,14 @@ export function useSharedValue<Value>(initial: Value): SharedValue<Value> {
 export function makeMutable<Value>(initial: Value): SharedValue<Value> {
   let value = initial;
   return {
+    get: () => value,
+    set: (next) => {
+      value = next;
+    },
     get value() {
       return value;
     },
     set value(next: Value) {
-      value = next;
-    },
-    get: () => value,
-    set: (next) => {
       value = next;
     },
   };
@@ -174,8 +174,10 @@ export function cancelAnimation<Value>(_value: SharedValue<Value>): void {
   // Mock animations settle synchronously, so there is no scheduled frame to cancel.
 }
 
-export function createAnimatedComponent<Props>(component: ComponentType<Props>): ComponentType<Props> {
+export function createAnimatedComponent<Props>(
+  component: ComponentType<Props>,
+): ComponentType<Props> {
   return component;
 }
 
-export default { ScrollView, Text, View, createAnimatedComponent };
+export default { createAnimatedComponent, ScrollView, Text, View };

@@ -42,18 +42,18 @@ it("opens an anchored icon grid, exposes selection and chooses directly in the p
     name: "Choose server icon. Selected: Desktop",
   });
   expect(trigger).toHaveStyle({ height: touchTarget, width: touchTarget });
-  expect(trigger.props.accessibilityState).toEqual({ expanded: false });
+  expect(trigger.props["accessibilityState"]).toEqual({ expanded: false });
 
   fireEvent.press(trigger);
   layOutContentMenus(view);
-  expect(view.getByTestId("server-icon-menu").props.expanded).toBe(true);
+  expect(view.getByTestId("server-icon-menu").props["expanded"]).toBe(true);
   const options = view.getAllByRole("radio");
   expect(options.length).toBeGreaterThanOrEqual(16);
   expect(
-    view.getByRole("radio", { name: "Server icon: Desktop" }).props.accessibilityState,
+    view.getByRole("radio", { name: "Server icon: Desktop" }).props["accessibilityState"],
   ).toEqual({ checked: true, selected: true });
 
   fireEvent.press(view.getByRole("radio", { name: "Server icon: Server" }));
-  expect(view.getByTestId("server-icon-menu").props.expanded).toBe(false);
+  expect(view.getByTestId("server-icon-menu").props["expanded"]).toBe(false);
   expect(view.getByText("server-outline")).toBeTruthy();
 });

@@ -14,11 +14,11 @@ export type WebSearchResult = {
 /** Validates the provider-owned raw search payload before presentation consumes it. */
 export function webSearchResults(block: RenderBlock): readonly WebSearchResult[] {
   return rawWebSearchResults(block).map((result, index) => {
-    const urlValue = nonEmptyString(result.url);
+    const urlValue = nonEmptyString(result["url"]);
     const url = urlValue !== null && isSafeHttpUrl(urlValue) ? urlValue : null;
     const domain = webSearchDomain(url);
-    const title = nonEmptyString(result.title) ?? domain ?? `Result ${String(index + 1)}`;
-    const snippet = nonEmptyString(result.snippet) ?? nonEmptyString(result.text);
+    const title = nonEmptyString(result["title"]) ?? domain ?? `Result ${String(index + 1)}`;
+    const snippet = nonEmptyString(result["snippet"]) ?? nonEmptyString(result["text"]);
     return {
       domain,
       key: url ?? `${title}\u0000${snippet ?? ""}`,
@@ -35,16 +35,16 @@ export function webSearchSummary(block: RenderBlock): {
   readonly resultCount: number;
 } {
   return {
-    query: nonEmptyString(block.raw.query) ?? "Search",
+    query: nonEmptyString(block.raw["query"]) ?? "Search",
     resultCount: rawWebSearchResults(block).length,
   };
 }
 
 function rawWebSearchResults(block: RenderBlock): readonly Record<string, unknown>[] {
-  if (!Array.isArray(block.raw.results)) {
+  if (!Array.isArray(block.raw["results"])) {
     return [];
   }
-  return block.raw.results.filter(
+  return block.raw["results"].filter(
     (result): result is Record<string, unknown> =>
       result !== null && typeof result === "object" && !Array.isArray(result),
   );

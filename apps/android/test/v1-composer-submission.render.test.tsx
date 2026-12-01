@@ -14,38 +14,38 @@ function createActivation(
   goalSubmission: Parameters<typeof useComposerSubmission>[0]["goalSubmission"] = null,
 ) {
   const preferences: StoredComposerPreferences = {
-    model: null,
     effort: null,
-    personality: null,
+    model: null,
     permissions: null,
-    skillPaths: [],
+    personality: null,
     sendMode: "start",
     serviceTier: undefined,
+    skillPaths: [],
   };
   const composerSession = composerSessionFixture(threadId, preferences);
   const draft: Parameters<typeof useComposerDraftCommands>[0] = {
     composerSession,
-    queuedComposerEdit: null,
     draftConnectionId: "server",
     draftThreadId: threadId,
+    queuedComposerEdit: null,
     saveDraft: jest.fn(async () => undefined),
     saveDraftAttachments: jest.fn(async () => undefined),
   };
   const owner = { current: true, replacement: false };
   const settings: Parameters<typeof useComposerSettings>[0] = {
+    composerPreferences: preferences,
     composerScope: threadId,
     composerSession,
-    newChat: true,
+    controlsResourceId: null,
+    conversationOwner: { hasReplacement: () => owner.replacement, isCurrent: () => owner.current },
     cwd: "/workspace",
     draftConnectionId: "server",
     draftThreadId: threadId,
-    workspaceResources: null,
-    controlsResourceId: null,
-    composerPreferences: preferences,
-    conversationOwner: { isCurrent: () => owner.current, hasReplacement: () => owner.replacement },
+    newChat: true,
     onLoadControls: undefined,
     onUpdateSettings: undefined,
     saveComposerPreferences: jest.fn(async () => undefined),
+    workspaceResources: null,
   };
   const onSend = jest.fn((_text: string, _mode: unknown, _options: unknown) =>
     Promise.resolve("command"),
@@ -61,46 +61,46 @@ function createActivation(
     toggleUnorderedList: jest.fn(),
   };
   return {
-    threadId,
-    draft,
-    settings,
-    owner,
-    onSend,
-    goalSubmission,
     composerInput,
     composerSession,
+    draft,
+    goalSubmission,
+    onSend,
+    owner,
+    settings,
+    threadId,
   };
 }
 function useActivation(activation: ReturnType<typeof createActivation>) {
   const commands = useComposerDraftCommands(activation.draft);
   const settings = useComposerSettings(activation.settings);
   return useComposerSubmission({
-    composerScope: activation.threadId,
-    composerUploadScope: activation.threadId,
-    composerInputRef: { current: activation.composerInput },
-    composerSession: activation.composerSession,
-    selectedModel: settings.selectedModel,
-    selectedServiceTier: settings.selectedServiceTier,
-    selectedEffort: settings.selectedEffort,
-    selectedPersonality: settings.selectedPersonality,
-    selectedPermissions: settings.selectedPermissions,
-    capturePreferenceUpdate: settings.capturePreferenceUpdate,
     captureControlsResource: settings.captureControlsResource,
-    queuedComposerEdit: null,
-    pastedAttachmentPendingRef: { current: false },
     captureDraftMutations: commands.captureDraftMutations,
-    threadLifecycleActive: false,
-    currentTurnId: null,
-    contentReviewAttachmentId: null,
+    capturePreferenceUpdate: settings.capturePreferenceUpdate,
     clearContentReviewAttachmentId: () => undefined,
+    composerInputRef: { current: activation.composerInput },
+    composerScope: activation.threadId,
+    composerSession: activation.composerSession,
+    composerUploadScope: activation.threadId,
+    contentReviewAttachmentId: null,
     conversationOwner: activation.settings.conversationOwner,
+    currentTurnId: null,
     draftConnectionId: "server",
     draftThreadId: activation.threadId,
     goalSubmission: activation.goalSubmission,
-    onSend: activation.onSend,
     onListQueue: undefined,
+    onSend: activation.onSend,
+    pastedAttachmentPendingRef: { current: false },
+    queuedComposerEdit: null,
     saveDraft: activation.draft.saveDraft,
     saveDraftAttachments: activation.draft.saveDraftAttachments,
+    selectedEffort: settings.selectedEffort,
+    selectedModel: settings.selectedModel,
+    selectedPermissions: settings.selectedPermissions,
+    selectedPersonality: settings.selectedPersonality,
+    selectedServiceTier: settings.selectedServiceTier,
+    threadLifecycleActive: false,
   });
 }
 
@@ -113,7 +113,9 @@ it("sends the selected Fast tier with a new chat turn", async () => {
   activation.composerSession.updateText({ markdown: "fast-message", plainText: "fast-message" });
   const hook = renderHook(useActivation, { initialProps: activation });
 
-  await act(async () => { await hook.result.current.send(); });
+  await act(async () => {
+    await hook.result.current.send();
+  });
 
   expect(activation.onSend).toHaveBeenCalledWith(
     "fast-message",
@@ -128,10 +130,15 @@ it("keeps an explicit standard choice on a new chat turn", async () => {
     ...activation.settings.composerPreferences,
     serviceTier: "default",
   };
-  activation.composerSession.updateText({ markdown: "standard-message", plainText: "standard-message" });
+  activation.composerSession.updateText({
+    markdown: "standard-message",
+    plainText: "standard-message",
+  });
   const hook = renderHook(useActivation, { initialProps: activation });
 
-  await act(async () => { await hook.result.current.send(); });
+  await act(async () => {
+    await hook.result.current.send();
+  });
 
   expect(activation.onSend).toHaveBeenCalledWith(
     "standard-message",
@@ -146,10 +153,10 @@ it("keeps visible plain text when the markdown event lags behind an attachment s
   activation.composerSession.updateAttachments([
     {
       id: "attachment",
-      rootId: "attachments",
-      path: "thread/photo.png",
-      name: "photo.png",
       kind: "image",
+      name: "photo.png",
+      path: "thread/photo.png",
+      rootId: "attachments",
     },
   ]);
   const hook = renderHook(useActivation, { initialProps: activation });
@@ -175,10 +182,10 @@ it("reads the native editor before allowing an attachment-only fallback", async 
   activation.composerSession.updateAttachments([
     {
       id: "attachment",
-      rootId: "attachments",
-      path: "thread/photo.png",
-      name: "photo.png",
       kind: "image",
+      name: "photo.png",
+      path: "thread/photo.png",
+      rootId: "attachments",
     },
   ]);
   const hook = renderHook(useActivation, { initialProps: activation });
@@ -203,10 +210,10 @@ it("finishes a pending native read against the chat that started Send", async ()
   first.composerSession.updateAttachments([
     {
       id: "attachment",
-      rootId: "attachments",
-      path: "thread/photo.png",
-      name: "photo.png",
       kind: "image",
+      name: "photo.png",
+      path: "thread/photo.png",
+      rootId: "attachments",
     },
   ]);
   const hook = renderHook(useActivation, { initialProps: first });
@@ -236,10 +243,10 @@ it("submits the main composer text as a goal and closes only its goal attachment
   const activation = createActivation("Ship the goal composer", { close, submit });
   const attachment: StoredDraftAttachment = {
     id: "attachment",
-    rootId: "attachments",
-    path: "goal/reference.md",
-    name: "reference.md",
     kind: "file",
+    name: "reference.md",
+    path: "goal/reference.md",
+    rootId: "attachments",
   };
   activation.composerSession.updateAttachments([attachment]);
   const hook = renderHook(useActivation, { initialProps: activation });
@@ -289,10 +296,10 @@ it("delivers a late final transcript with captured attachments and leaves the cu
   const second = createActivation("second");
   const capturedAttachment: StoredDraftAttachment = {
     id: "captured-attachment",
-    rootId: "attachments",
-    path: "voice/context.md",
-    name: "context.md",
     kind: "file",
+    name: "context.md",
+    path: "voice/context.md",
+    rootId: "attachments",
   };
   first.composerSession.updateAttachments([capturedAttachment]);
   const hook = renderHook(useActivation, { initialProps: first });
@@ -324,26 +331,26 @@ it("restores the complete captured voice submission when admission fails", async
   const pending = pendingSubmission();
   const capturedAttachment: StoredDraftAttachment = {
     id: "voice-attachment",
-    rootId: "attachments",
-    path: "voice/reference.md",
-    name: "reference.md",
     kind: "file",
+    name: "reference.md",
+    path: "voice/reference.md",
+    rootId: "attachments",
   };
   activation.composerSession.updateAttachments([capturedAttachment]);
   activation.onSend.mockImplementation(() => pending.promise);
   const hook = renderHook(useActivation, { initialProps: activation });
   const finishVoice = hook.result.current.captureSend();
 
-  act(() => finishVoice("draft before voice final transcript"));
+  act(() => {
+    finishVoice("draft before voice final transcript");
+  });
   expect(activation.composerSession.read().plainText).toBe("");
   expect(activation.composerSession.read().attachments).toEqual([]);
 
   await act(async () => {
     pending.reject(new Error("Admission failed"));
   });
-  expect(activation.composerSession.read().plainText).toBe(
-    "draft before voice final transcript",
-  );
+  expect(activation.composerSession.read().plainText).toBe("draft before voice final transcript");
   expect(activation.composerSession.read().attachments).toEqual([capturedAttachment]);
 });
 

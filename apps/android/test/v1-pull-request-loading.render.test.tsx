@@ -36,8 +36,12 @@ import { createMemoryQueryPersister } from "./fixtures/queryPersister";
 jest.mock("../src/rendering/RichMarkdown", () => {
   const { Text } = jest.requireActual("react-native");
   return {
-    RichMarkdown: (props: React.ComponentProps<typeof import("../src/rendering/RichMarkdown").RichMarkdown>) => (
-      <Text testID="rich-markdown">{props.segment === undefined ? props.source : props.segment.source}</Text>
+    RichMarkdown: (
+      props: React.ComponentProps<typeof import("../src/rendering/RichMarkdown").RichMarkdown>,
+    ) => (
+      <Text testID="rich-markdown">
+        {props.segment === undefined ? props.source : props.segment.source}
+      </Text>
     ),
   };
 });
@@ -155,7 +159,7 @@ it("presents filters in a tray with a full-width primary action", () => {
   expect(view.getByRole("button", { name: "Close" })).toBeOnTheScreen();
   expect(view.queryByTestId("pull-request-reset-filters")).toBeNull();
   expect(
-    StyleSheet.flatten(view.getByRole("button", { name: "Apply filters" }).props.style),
+    StyleSheet.flatten(view.getByRole("button", { name: "Apply filters" }).props["style"]),
   ).toMatchObject({
     alignItems: "center",
     width: "100%",
@@ -182,9 +186,9 @@ it("bounds the filter tray to the viewport above the keyboard", () => {
   );
 
   for (const trayView of view.UNSAFE_getAllByType(Tray.View)) {
-    expect(StyleSheet.flatten(trayView.props.style).height).toBe(464);
+    expect(StyleSheet.flatten(trayView.props["style"]).height).toBe(464);
   }
-  expect(StyleSheet.flatten(view.UNSAFE_getByType(Tray.Content).props.style)).toMatchObject({
+  expect(StyleSheet.flatten(view.UNSAFE_getByType(Tray.Content).props["style"])).toMatchObject({
     marginBottom: -24,
   });
 });
@@ -352,17 +356,19 @@ it("renders a stable pull-request detail skeleton from the first route frame", (
   const view = render(<PullRequestScreenSkeleton />);
 
   expect(view.getByTestId("pull-request-loading")).toBeVisible();
-  expect(view.getByTestId("pull-request-loading").props.accessibilityState).toMatchObject({
+  expect(view.getByTestId("pull-request-loading").props["accessibilityState"]).toMatchObject({
     busy: true,
   });
 });
 
 it("renders stale-while-revalidate progress to the right of the catalog title", () => {
-  const view = render(<PullRequestsHeader onAddAccount={null} onOpenSettings={jest.fn()} refreshing />);
+  const view = render(
+    <PullRequestsHeader onAddAccount={null} onOpenSettings={jest.fn()} refreshing />,
+  );
 
   expect(view.getByTestId("pull-requests-refresh-indicator")).toBeVisible();
   expect(view.getByRole("header", { name: "Pull requests" })).toBeVisible();
-  expect(view.getByTestId("pull-requests-header").props.accessibilityState).toStrictEqual({
+  expect(view.getByTestId("pull-requests-header").props["accessibilityState"]).toStrictEqual({
     busy: true,
   });
 });
@@ -385,9 +391,9 @@ it("keeps the published rows visible while a filter refresh is pending", () => {
         nowMs={0}
         onCategory={() => undefined}
         onEndReached={() => undefined}
+        onOpen={() => undefined}
         onOpenFilters={() => undefined}
         onOpenSearch={() => undefined}
-        onOpen={() => undefined}
         onReconnect={() => undefined}
         onRetry={() => undefined}
         onSearch={() => undefined}
@@ -405,7 +411,7 @@ it("keeps the published rows visible while a filter refresh is pending", () => {
   expect(view.queryByTestId("pull-request-quick-views")).toBeNull();
   expect(view.queryByTestId("pull-request-active-filters")).toBeNull();
   const list = view.UNSAFE_getByType(LegendList);
-  const scrollView = list.props.renderScrollComponent?.({});
+  const scrollView = list.props["renderScrollComponent"]?.({});
   expect(scrollView?.type).toBe(GestureDetector);
   expect(scrollView?.props.children.type).toBe(Animated.ScrollView);
   expect(scrollView?.props.gesture.gestures[0].config.testId).toBe(

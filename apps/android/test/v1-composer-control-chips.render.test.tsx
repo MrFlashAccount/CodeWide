@@ -40,42 +40,42 @@ jest.mock("../src/ui/TurnControlMenus", () => {
         Native.View,
         null,
         props.triggerChildren,
-        button("Apply Sol high", () =>
+        button("Apply Sol high", () => {
           props.onApplySettings({
             effort: "high",
             executionChanged: true,
             model: "sol",
             personality: null,
             serviceTier: null,
-          }),
-        ),
-        button("Enable Fast", () =>
+          });
+        }),
+        button("Enable Fast", () => {
           props.onApplySettings({
             effort: "medium",
             executionChanged: true,
             model: "sol",
             personality: null,
             serviceTier: "fast",
-          }),
-        ),
-        button("Apply Haiku", () =>
+          });
+        }),
+        button("Apply Haiku", () => {
           props.onApplySettings({
             effort: null,
             executionChanged: true,
             model: "haiku",
             personality: null,
             serviceTier: null,
-          }),
-        ),
-        button("Apply Opus max", () =>
+          });
+        }),
+        button("Apply Opus max", () => {
           props.onApplySettings({
             effort: "max",
             executionChanged: true,
             model: "opus",
             personality: null,
             serviceTier: null,
-          }),
-        ),
+          });
+        }),
         React.createElement(
           Native.Text,
           { testID: "menu-model-count" },
@@ -101,12 +101,19 @@ jest.mock("../src/ui/TurnControlMenus", () => {
         Native.View,
         { accessibilityLabel: props.accessibilityLabel, accessible: true },
         props.triggerChildren,
-        button("Choose full access", () => props.onSelectPermissions(":full-access")),
-        button("Choose read only", () => props.onSelectPermissions(":read-only")),
+        button("Choose full access", () => {
+          props.onSelectPermissions(":full-access");
+        }),
+        button("Choose read only", () => {
+          props.onSelectPermissions(":read-only");
+        }),
         button("Choose server default", () => {
           const option = props.serverDefault;
-          if (option.kind === "draft") props.onSelectPermissions(null);
-          else if (option.kind === "reset") props.onSelectPermissions(option.resolved);
+          if (option.kind === "draft") {
+            props.onSelectPermissions(null);
+          } else if (option.kind === "reset") {
+            props.onSelectPermissions(option.resolved);
+          }
         }),
         React.createElement(
           Native.Text,
@@ -319,9 +326,9 @@ describe("Codex thread", () => {
     const load = jest.fn(async () => multiProvider);
     const listed = {
       cursor: 8,
+      effort: "high",
       model: "m",
       modelLabel: "Catalog model",
-      effort: "high",
       permissions: ":read-only",
     };
     const view = render(
@@ -330,13 +337,29 @@ describe("Codex thread", () => {
     expect(modelLabel(view)).toHaveTextContent("Catalog model · High");
     expect(accessLabel(view)).toHaveTextContent("Read only");
     const detail = thread(
-      { model: "sol", effort: "medium", permissions: ":workspace" },
+      { effort: "medium", model: "sol", permissions: ":workspace" },
       codexAgent,
     );
-    view.rerender(<Harness detailCursor={7} listed={listed} load={load} remoteThread={detail} resources={null} />);
+    view.rerender(
+      <Harness
+        detailCursor={7}
+        listed={listed}
+        load={load}
+        remoteThread={detail}
+        resources={null}
+      />,
+    );
     expect(modelLabel(view)).toHaveTextContent("Catalog model · High");
     expect(accessLabel(view)).toHaveTextContent("Read only");
-    view.rerender(<Harness detailCursor={8} listed={listed} load={load} remoteThread={detail} resources={null} />);
+    view.rerender(
+      <Harness
+        detailCursor={8}
+        listed={listed}
+        load={load}
+        remoteThread={detail}
+        resources={null}
+      />,
+    );
     expect(modelLabel(view)).toHaveTextContent("sol · Medium");
     expect(accessLabel(view)).toHaveTextContent("Workspace");
     await act(async () => {
@@ -347,11 +370,19 @@ describe("Codex thread", () => {
 
   it("keeps the listed name when newer detail confirms the same model without a label", () => {
     const listed = {
-      cursor: 7, model: "gpt-6.2-astra", modelLabel: "GPT-6.2-Astra",
-      effort: "medium", permissions: ":read-only",
+      cursor: 7,
+      effort: "medium",
+      model: "gpt-6.2-astra",
+      modelLabel: "GPT-6.2-Astra",
+      permissions: ":read-only",
     };
-    const detail = thread({ model: listed.model, effort: "high", permissions: ":workspace" }, codexAgent);
-    const view = render(<Harness detailCursor={8} listed={listed} remoteThread={detail} resources={null} />);
+    const detail = thread(
+      { effort: "high", model: listed.model, permissions: ":workspace" },
+      codexAgent,
+    );
+    const view = render(
+      <Harness detailCursor={8} listed={listed} remoteThread={detail} resources={null} />,
+    );
     expect(modelLabel(view)).toHaveTextContent("GPT-6.2-Astra · High");
     expect(accessLabel(view)).toHaveTextContent("Workspace");
   });
@@ -359,23 +390,53 @@ describe("Codex thread", () => {
   it("shows the listed effective access before history without loading controls or choosing a profile", async () => {
     const load = jest.fn();
     const listed = {
-      cursor: 5, model: "m", modelLabel: "Model M", effort: "high", permissions: undefined,
-      accessPolicy: { sandboxPolicy: "workspaceWrite", approvalPolicy: "on-request" } as const,
+      accessPolicy: { approvalPolicy: "on-request", sandboxPolicy: "workspaceWrite" } as const,
+      cursor: 5,
+      effort: "high",
+      model: "m",
+      modelLabel: "Model M",
+      permissions: undefined,
     };
-    const view = render(<Harness listed={listed} load={load} remoteThread={null} resources={null} />);
+    const view = render(
+      <Harness listed={listed} load={load} remoteThread={null} resources={null} />,
+    );
     expect(modelLabel(view)).toHaveTextContent("Model M · High");
     expect(accessLabel(view)).toHaveTextContent("Workspace · Ask");
-    const detail = thread({ model: "m", effort: "high", permissions: "custom-profile" }, codexAgent);
-    view.rerender(<Harness detailCursor={6} listed={listed} load={load} remoteThread={detail} resources={null} />);
+    const detail = thread(
+      { effort: "high", model: "m", permissions: "custom-profile" },
+      codexAgent,
+    );
+    view.rerender(
+      <Harness
+        detailCursor={6}
+        listed={listed}
+        load={load}
+        remoteThread={detail}
+        resources={null}
+      />,
+    );
     expect(accessLabel(view)).toHaveTextContent("custom-profile");
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(load).not.toHaveBeenCalled();
   });
 
   it("updates a cached access profile when a newer listing supplies only permissions", () => {
-    const detail = thread({ model: "sol", effort: "medium", permissions: ":workspace" }, codexAgent);
-    const listed = { cursor: 8, model: null, modelLabel: null, effort: null, permissions: ":read-only" };
-    const view = render(<Harness detailCursor={7} listed={listed} remoteThread={detail} resources={null} />);
+    const detail = thread(
+      { effort: "medium", model: "sol", permissions: ":workspace" },
+      codexAgent,
+    );
+    const listed = {
+      cursor: 8,
+      effort: null,
+      model: null,
+      modelLabel: null,
+      permissions: ":read-only",
+    };
+    const view = render(
+      <Harness detailCursor={7} listed={listed} remoteThread={detail} resources={null} />,
+    );
     expect(modelLabel(view)).toHaveTextContent("sol · Medium");
     expect(accessLabel(view)).toHaveTextContent("Read only");
   });

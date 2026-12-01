@@ -5,7 +5,6 @@ const platform = vi.hoisted(() => {
   const nativeListeners = new Map<string, Set<(value?: unknown) => void>>();
   const audioRouting = {
     forcedCommunicationRoute: null as "speaker" | null,
-    systemMediaRoute: "speaker" as "a2dp" | "speaker",
     output(): "a2dp" | "speaker" {
       return this.forcedCommunicationRoute ?? this.systemMediaRoute;
     },
@@ -16,6 +15,7 @@ const platform = vi.hoisted(() => {
     selectSystemMediaRoute(route: "a2dp" | "speaker"): void {
       this.systemMediaRoute = route;
     },
+    systemMediaRoute: "speaker" as "a2dp" | "speaker",
   };
   class PeerConnection {
     constructor() {
@@ -40,7 +40,10 @@ const platform = vi.hoisted(() => {
       return { sender };
     });
     close = vi.fn();
-    channel = { close: vi.fn(), onmessage: null as ((event: { readonly data: unknown }) => void) | null };
+    channel = {
+      close: vi.fn(),
+      onmessage: null as ((event: { readonly data: unknown }) => void) | null,
+    };
     createDataChannel = vi.fn(() => this.channel);
     receivers = [{ track: { enabled: true } }];
     getReceivers = vi.fn(() => this.receivers);
@@ -51,7 +54,7 @@ const platform = vi.hoisted(() => {
           ["assistant", { audioLevel: 0.73, kind: "audio", type: "inbound-rtp" }],
           [
             "microphone-rtp",
-            { bytesSent: 8_192, kind: "audio", packetsSent: 64, type: "outbound-rtp" },
+            { bytesSent: 8192, kind: "audio", packetsSent: 64, type: "outbound-rtp" },
           ],
         ]),
     );
@@ -86,12 +89,22 @@ const platform = vi.hoisted(() => {
     };
   }
   function captureStream() {
-    const track = { enabled: true, onended: null as (() => void) | null, stop: vi.fn(() => { track.enabled = false; }) };
+    const track = {
+      enabled: true,
+      onended: null as (() => void) | null,
+      stop: vi.fn(() => {
+        track.enabled = false;
+      }),
+    };
     return {
       emitFrame(frame: number): void {
-        if (!track.enabled || captureMuted) return;
+        if (!track.enabled || captureMuted) {
+          return;
+        }
         for (const peer of peerConnections) {
-          if (peer.senders.some((sender) => sender.track === track)) peer.receivedFrames.push(frame);
+          if (peer.senders.some((sender) => sender.track === track)) {
+            peer.receivedFrames.push(frame);
+          }
         }
       },
       getAudioTracks: vi.fn(() => [track]),
@@ -132,13 +145,22 @@ const platform = vi.hoisted(() => {
     audioRouting,
     captureStream,
     audioRouteBridge: {
-      acquire: vi.fn(async (muted: boolean) => { captureMuted = muted; return "route-lease"; }),
-      release: vi.fn(async () => { captureMuted = false; }),
-      setMuted: vi.fn(async (_token: string, muted: boolean) => { captureMuted = muted; }),
+      acquire: vi.fn(async (muted: boolean) => {
+        captureMuted = muted;
+        return "route-lease";
+      }),
+      release: vi.fn(async () => {
+        captureMuted = false;
+      }),
+      setMuted: vi.fn(async (_token: string, muted: boolean) => {
+        captureMuted = muted;
+      }),
     },
     communicationAudioBridge,
     emitNative(eventName: string, value?: unknown): void {
-      for (const listener of nativeListeners.get(eventName) ?? []) listener(value);
+      for (const listener of nativeListeners.get(eventName) ?? []) {
+        listener(value);
+      }
     },
     foregroundBridge,
     mediaDevices: {
@@ -196,7 +218,10 @@ import {
   stageGlobalVoiceOrbLaunchOrigin,
 } from "../src/native/globalVoiceOverlayPermission.native";
 
-async function connectSession(session: Awaited<ReturnType<typeof createGlobalSupervisorWebRtcSession>>, peer: InstanceType<typeof platform.PeerConnection>): Promise<void> {
+async function connectSession(
+  session: Awaited<ReturnType<typeof createGlobalSupervisorWebRtcSession>>,
+  peer: InstanceType<typeof platform.PeerConnection>,
+): Promise<void> {
   const accepted = session.acceptAnswer("v=0\r\nanswer");
   peer.transitionConnection("connected");
   await accepted;
@@ -227,9 +252,13 @@ describe("Global Voice native WebRTC offer", () => {
       onTerminal: vi.fn(),
       onUserSpeaking,
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected WebRTC peer");
+    if (peer === undefined) {
+      throw new Error("Expected WebRTC peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -239,15 +268,24 @@ describe("Global Voice native WebRTC offer", () => {
     receive?.({ data: '{"type":"response.done"}' });
     receive?.({ data: '{"type":"input_audio_buffer.speech_stopped"}' });
     expect(onUserSpeaking.mock.calls).toEqual([[true], [false]]);
-    await vi.waitFor(() => expect(onPlaybackLevel).toHaveBeenCalledWith(0.73));
-    const pending = Promise.withResolvers<Map<string, { audioLevel: number; kind: string; type: string }>>();
+    await vi.waitFor(() => {
+      expect(onPlaybackLevel).toHaveBeenCalledWith(0.73);
+    });
+    const pending =
+      Promise.withResolvers<Map<string, { audioLevel: number; kind: string; type: string }>>();
     const statsBefore = peer.getStats.mock.calls.length;
     peer.getStats.mockImplementationOnce(() => pending.promise);
-    await vi.waitFor(() => expect(peer.getStats).toHaveBeenCalledTimes(statsBefore + 1));
+    await vi.waitFor(() => {
+      expect(peer.getStats).toHaveBeenCalledTimes(statsBefore + 1);
+    });
     await session.stop();
-    expect(platform.foregroundBridge.stopObservingWebRtc).toHaveBeenCalledExactlyOnceWith(peer._pcId);
+    expect(platform.foregroundBridge.stopObservingWebRtc).toHaveBeenCalledExactlyOnceWith(
+      peer._pcId,
+    );
     const callsAtStop = onPlaybackLevel.mock.calls.length;
-    pending.resolve(new Map([["assistant", { audioLevel: 1, kind: "audio", type: "inbound-rtp" }]]));
+    pending.resolve(
+      new Map([["assistant", { audioLevel: 1, kind: "audio", type: "inbound-rtp" }]]),
+    );
     await Promise.resolve();
     receive?.({ data: '{"type":"input_audio_buffer.speech_started"}' });
     expect(peer.channel.onmessage).toBeNull();
@@ -263,14 +301,20 @@ describe("Global Voice native WebRTC offer", () => {
       onTerminal: vi.fn(),
       personalVoiceFilterEnabled: true,
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected the WebRTC peer to be created");
+    if (peer === undefined) {
+      throw new Error("Expected the WebRTC peer to be created");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
     const stream = platform.streams[0];
-    if (stream === undefined) throw new Error("Expected microphone capture");
+    if (stream === undefined) {
+      throw new Error("Expected microphone capture");
+    }
 
     expect(stream.track.enabled).toBe(false);
     expect(stream.track.stop).not.toHaveBeenCalled();
@@ -290,9 +334,13 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected the WebRTC peer to be created");
+    if (peer === undefined) {
+      throw new Error("Expected the WebRTC peer to be created");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -321,7 +369,9 @@ describe("Global Voice native WebRTC offer", () => {
     await session.setMicrophoneMuted(false);
 
     const resumedCapture = platform.streams[1];
-    if (resumedCapture === undefined) throw new Error("Expected microphone capture to resume");
+    if (resumedCapture === undefined) {
+      throw new Error("Expected microphone capture to resume");
+    }
     expect(sender.replaceTrack).toHaveBeenLastCalledWith(resumedCapture.track);
     expect(sender.track).toBe(resumedCapture.track);
     resumedCapture.emitFrame(4);
@@ -332,10 +382,19 @@ describe("Global Voice native WebRTC offer", () => {
   });
 
   it("unmutes after a same-tick off/on pair instead of leaving the native gate closed", async () => {
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -350,10 +409,19 @@ describe("Global Voice native WebRTC offer", () => {
   });
 
   it("fences capture acquired after a newer mute and ignores duplicate mute requests", async () => {
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: true, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: true,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -361,7 +429,9 @@ describe("Global Voice native WebRTC offer", () => {
     const pending = Promise.withResolvers<typeof capture>();
     platform.mediaDevices.getUserMedia.mockImplementationOnce(() => pending.promise);
     const opening = session.setMicrophoneMuted(false);
-    await vi.waitFor(() => expect(platform.mediaDevices.getUserMedia).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(platform.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+    });
     const closing = session.setMicrophoneMuted(true);
     const duplicate = session.setMicrophoneMuted(true);
     pending.resolve(capture);
@@ -383,10 +453,19 @@ describe("Global Voice native WebRTC offer", () => {
   });
 
   it("Stop closes playback immediately and releases a late capture without attaching it", async () => {
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: true, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: true,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -394,7 +473,9 @@ describe("Global Voice native WebRTC offer", () => {
     const pending = Promise.withResolvers<typeof capture>();
     platform.mediaDevices.getUserMedia.mockImplementationOnce(() => pending.promise);
     const opening = session.setMicrophoneMuted(false);
-    await vi.waitFor(() => expect(platform.mediaDevices.getUserMedia).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(platform.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+    });
     const stopping = session.stop();
     expect(peer.close).toHaveBeenCalledOnce();
     expect(peer.channel.close).toHaveBeenCalledOnce();
@@ -409,23 +490,36 @@ describe("Global Voice native WebRTC offer", () => {
   });
 
   it("keeps capture closed while native detach is pending and after detach rejects", async () => {
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
     const sender = peer.senders[0];
     const capture = platform.streams[0];
-    if (sender === undefined || capture === undefined) throw new Error("Expected sender and capture");
+    if (sender === undefined || capture === undefined) {
+      throw new Error("Expected sender and capture");
+    }
     capture.emitFrame(1);
     const detach = Promise.withResolvers<void>();
     sender.replaceTrack.mockImplementationOnce(() => detach.promise);
     const mute = session.setMicrophoneMuted(true);
     const rejected = expect(mute).rejects.toThrow("native detach failed");
     capture.emitFrame(2);
-    await vi.waitFor(() => expect(sender.replaceTrack).toHaveBeenCalledWith(null));
+    await vi.waitFor(() => {
+      expect(sender.replaceTrack).toHaveBeenCalledWith(null);
+    });
     capture.emitFrame(3);
     detach.reject(new Error("native detach failed"));
     await rejected;
@@ -443,9 +537,13 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected the WebRTC peer to be created");
+    if (peer === undefined) {
+      throw new Error("Expected the WebRTC peer to be created");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -465,7 +563,9 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel,
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
     expect(peer).toBeDefined();
     if (peer === undefined) {
@@ -501,7 +601,9 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
     if (peer === undefined) {
       throw new Error("Expected the WebRTC peer to be created");
@@ -525,7 +627,9 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
     if (peer === undefined) {
       throw new Error("Expected the WebRTC peer to be created");
@@ -545,7 +649,9 @@ describe("Global Voice native WebRTC offer", () => {
 
   it("does not acquire communication audio ownership for receive-only voice previews", async () => {
     const creation = createGlobalSupervisorWebRtcSession({ mode: "preview", onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
     if (peer === undefined) {
       throw new Error("Expected the WebRTC peer to be created");
@@ -568,10 +674,19 @@ describe("Global Voice native WebRTC offer", () => {
     platform.audioRouting.selectSystemMediaRoute("a2dp");
     platform.mediaDevices.getUserMedia.mockRejectedValueOnce(new Error("microphone failed"));
 
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await expect(connectSession(session, peer)).rejects.toThrow("microphone failed");
@@ -590,9 +705,13 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected the WebRTC peer");
+    if (peer === undefined) {
+      throw new Error("Expected the WebRTC peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -615,7 +734,9 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal: vi.fn(),
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
     if (peer === undefined) {
       throw new Error("Expected the WebRTC peer to be created");
@@ -643,22 +764,26 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal,
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected the WebRTC peer to be created");
+    if (peer === undefined) {
+      throw new Error("Expected the WebRTC peer to be created");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
 
     peer.transitionConnection("disconnected");
-    await vi.advanceTimersByTimeAsync(2_999);
+    await vi.advanceTimersByTimeAsync(2999);
     expect(onTerminal).not.toHaveBeenCalled();
     peer.transitionConnection("connected");
     await vi.advanceTimersByTimeAsync(1);
     expect(onTerminal).not.toHaveBeenCalled();
 
     peer.transitionConnection("disconnected");
-    await vi.advanceTimersByTimeAsync(3_000);
+    await vi.advanceTimersByTimeAsync(3000);
     expect(onTerminal).toHaveBeenCalledOnce();
     await session.stop();
   });
@@ -671,9 +796,13 @@ describe("Global Voice native WebRTC offer", () => {
       onPlaybackLevel: vi.fn(),
       onTerminal,
     });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected the WebRTC peer to be created");
+    if (peer === undefined) {
+      throw new Error("Expected the WebRTC peer to be created");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -689,10 +818,19 @@ describe("Global Voice native WebRTC offer", () => {
 
 describe("Global Voice offline capture contract", () => {
   it("does not open the microphone until answer and connected state both exist", async () => {
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     peer.transitionConnection("connected");
@@ -707,10 +845,20 @@ describe("Global Voice offline capture contract", () => {
     vi.useFakeTimers();
     const onTerminal = vi.fn();
     const onMediaConnection = vi.fn();
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onMediaConnection, onPlaybackLevel: vi.fn(), onTerminal });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onMediaConnection,
+      onPlaybackLevel: vi.fn(),
+      onTerminal,
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -735,10 +883,19 @@ describe("Global Voice offline capture contract", () => {
   });
 
   it("retains a mute selected offline and rejects late connected callbacks after failure", async () => {
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn() });
-    await vi.waitFor(() => expect(platform.peerConnections).toHaveLength(1));
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+    });
+    await vi.waitFor(() => {
+      expect(platform.peerConnections).toHaveLength(1);
+    });
     const peer = platform.peerConnections[0];
-    if (peer === undefined) throw new Error("Expected peer");
+    if (peer === undefined) {
+      throw new Error("Expected peer");
+    }
     peer.completeIce();
     const session = await creation;
     await connectSession(session, peer);
@@ -756,9 +913,17 @@ describe("Global Voice offline capture contract", () => {
 
   it("cancels pending ICE gathering and closes local media when Stop aborts startup", async () => {
     const abort = new AbortController();
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn(), signal: abort.signal });
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+      signal: abort.signal,
+    });
     const rejected = expect(creation).rejects.toThrow("cancelled");
-    await vi.waitFor(() => expect(platform.peerConnections[0]?.onicegatheringstatechange).toBeTypeOf("function"));
+    await vi.waitFor(() => {
+      expect(platform.peerConnections[0]?.onicegatheringstatechange).toBeTypeOf("function");
+    });
     abort.abort();
     await rejected;
     expect(platform.peerConnections[0]?.close).toHaveBeenCalledOnce();
@@ -770,9 +935,17 @@ describe("Global Voice offline capture contract", () => {
     const route = Promise.withResolvers<string>();
     platform.audioRouteBridge.acquire.mockImplementationOnce(() => route.promise);
     const abort = new AbortController();
-    const creation = createGlobalSupervisorWebRtcSession({ initiallyMuted: false, mode: "interactive", onPlaybackLevel: vi.fn(), onTerminal: vi.fn(), signal: abort.signal });
+    const creation = createGlobalSupervisorWebRtcSession({
+      initiallyMuted: false,
+      mode: "interactive",
+      onPlaybackLevel: vi.fn(),
+      onTerminal: vi.fn(),
+      signal: abort.signal,
+    });
     const rejected = expect(creation).rejects.toThrow("cancelled");
-    await vi.waitFor(() => expect(platform.audioRouteBridge.acquire).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(platform.audioRouteBridge.acquire).toHaveBeenCalledOnce();
+    });
     abort.abort();
     route.resolve("late-route");
     await rejected;

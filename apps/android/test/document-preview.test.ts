@@ -133,22 +133,22 @@ describe("document preview", () => {
     });
     expect(resolvePreviewableDocumentLink("src/Screen.tsx:2080", "/srv/project")).toEqual({
       kind: "text",
+      line: 2080,
       name: "Screen.tsx",
       path: "/srv/project/src/Screen.tsx",
-      line: 2080,
     });
     expect(resolvePreviewableDocumentLink("src/Screen.tsx:2080:14", "/srv/project")).toEqual({
+      column: 14,
       kind: "text",
+      line: 2080,
       name: "Screen.tsx",
       path: "/srv/project/src/Screen.tsx",
-      line: 2080,
-      column: 14,
     });
     expect(resolvePreviewableDocumentLink("README.md:42", "/srv/project")).toEqual({
       kind: "markdown",
+      line: 42,
       name: "README.md",
       path: "/srv/project/README.md",
-      line: 42,
     });
     expect(resolvePreviewableDocumentLink("artifacts/build.zip", "/srv/project")).toEqual({
       kind: "download",
@@ -176,9 +176,9 @@ describe("document preview", () => {
     const source = "# Intro\n\nFirst\n\n## Details\n\nBody";
     const segments = ["# Intro\n\nFirst\n\n", "## Details\n\nBody"];
 
-    expect(markdownLineTarget(source, segments, 1)).toEqual({ segmentIndex: 0, line: 1 });
-    expect(markdownLineTarget(source, segments, 5)).toEqual({ segmentIndex: 1, line: 1 });
-    expect(markdownLineTarget(source, segments, 7)).toEqual({ segmentIndex: 1, line: 3 });
+    expect(markdownLineTarget(source, segments, 1)).toEqual({ line: 1, segmentIndex: 0 });
+    expect(markdownLineTarget(source, segments, 5)).toEqual({ line: 1, segmentIndex: 1 });
+    expect(markdownLineTarget(source, segments, 7)).toEqual({ line: 3, segmentIndex: 1 });
     expect(markdownLineTarget(source, segments, undefined)).toBeNull();
   });
 

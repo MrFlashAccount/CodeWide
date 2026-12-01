@@ -291,21 +291,21 @@ describe("pull request reads", () => {
       );
     expect(read({})?.checkItems[0]).toMatchObject({
       activity: null,
-      required: null,
       onDemand: null,
+      required: null,
       viewerUrl: null,
     });
     expect(
       read({
         activity: "running",
-        required: false,
         onDemand: true,
+        required: false,
         viewerUrl: "https://ci.example/job",
       })?.checkItems[0],
     ).toMatchObject({
       activity: "running",
-      required: false,
       onDemand: true,
+      required: false,
       viewerUrl: "https://ci.example/job",
     });
     expect(read({ required: "false" })).toBeNull();

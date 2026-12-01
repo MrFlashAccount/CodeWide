@@ -45,20 +45,20 @@ export async function loadThreadCatalogPage(
   );
   if (
     response === null ||
-    !Array.isArray(response.data) ||
-    (response.nextCursor !== null && typeof response.nextCursor !== "string")
+    !Array.isArray(response["data"]) ||
+    (response["nextCursor"] !== null && typeof response["nextCursor"] !== "string")
   ) {
     throw new Error("thread/list returned an invalid catalog page");
   }
   if (
-    response.nextCursor !== null &&
-    (response.nextCursor.length === 0 || response.nextCursor === request.cursor)
+    response["nextCursor"] !== null &&
+    (response["nextCursor"].length === 0 || response["nextCursor"] === request.cursor)
   ) {
     throw new Error("thread/list returned a repeated catalog cursor");
   }
   const rows: ThreadListRow[] = [];
   const threads: SyncSnapshotThread[] = [];
-  for (const candidate of response.data) {
+  for (const candidate of response["data"]) {
     const row = parseThreadListRow(candidate);
     if (row.status === "error") {
       throw new Error(`thread/list returned ${row.error}`);
@@ -67,11 +67,11 @@ export async function loadThreadCatalogPage(
     // The row's own archive state, not the request partition, is authoritative.
     threads.push({ archived: row.value.meta.archived, thread: row.value.thread });
   }
-  const archivedCount = parseArchivedCatalogCount(response.codewideCatalogSummary ?? null);
+  const archivedCount = parseArchivedCatalogCount(response["codewideCatalogSummary"] ?? null);
   return {
     archivedCount,
-    excludedThreadIds: catalogExcludedThreadIds(response.codewideCatalogSummary),
-    nextCursor: response.nextCursor,
+    excludedThreadIds: catalogExcludedThreadIds(response["codewideCatalogSummary"]),
+    nextCursor: response["nextCursor"],
     rows,
     threads,
   };

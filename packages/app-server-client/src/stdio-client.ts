@@ -16,18 +16,18 @@ const DEFAULT_MAX_FRAME_BYTES = 64 * 1024 * 1024;
 const STDERR_TAIL_BYTES = 16 * 1024;
 
 type PendingRequest = {
-  resolve(value: unknown): void;
   reject(error: Error): void;
+  resolve(value: unknown): void;
   timeout: NodeJS.Timeout;
 };
 
 export type StdioAppServerOptions = {
-  command?: string;
   args?: string[];
+  command?: string;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
-  requestTimeoutMs?: number;
   maxFrameBytes?: number;
+  requestTimeoutMs?: number;
 };
 
 export type AppServerEvent =
@@ -36,12 +36,12 @@ export type AppServerEvent =
 
 export class StdioAppServerClient {
   readonly #options: {
-    command: string;
     args: string[];
+    command: string;
     cwd: string | undefined;
     env: NodeJS.ProcessEnv | undefined;
-    requestTimeoutMs: number;
     maxFrameBytes: number;
+    requestTimeoutMs: number;
   };
   readonly #pending = new Map<JsonRpcId, PendingRequest>();
   readonly #listeners = new Set<(event: AppServerEvent) => void>();
@@ -52,12 +52,12 @@ export class StdioAppServerClient {
 
   constructor(options: StdioAppServerOptions = {}) {
     this.#options = {
-      command: options.command ?? "codex",
       args: options.args ?? ["app-server", "--stdio"],
-      requestTimeoutMs: options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
-      maxFrameBytes: options.maxFrameBytes ?? DEFAULT_MAX_FRAME_BYTES,
+      command: options.command ?? "codex",
       cwd: options.cwd,
       env: options.env,
+      maxFrameBytes: options.maxFrameBytes ?? DEFAULT_MAX_FRAME_BYTES,
+      requestTimeoutMs: options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
     };
   }
 
@@ -81,13 +81,17 @@ export class StdioAppServerClient {
     });
     this.#child = child;
 
-    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    lines.on("line", (line) => this.#handleLine(line));
+    const lines = createInterface({ crlfDelay: Infinity, input: child.stdout });
+    lines.on("line", (line) => {
+      this.#handleLine(line);
+    });
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk: string) => {
       this.#stderrTail = (this.#stderrTail + chunk).slice(-STDERR_TAIL_BYTES);
     });
-    child.once("error", (error) => this.#failAll(error));
+    child.once("error", (error) => {
+      this.#failAll(error);
+    });
     child.once("exit", (code, signal) => {
       this.#closed = true;
       this.#failAll(
@@ -120,8 +124,10 @@ export class StdioAppServerClient {
         reject(new Error(`App Server request timed out: ${method}`));
       }, this.#options.requestTimeoutMs);
       this.#pending.set(id, {
-        resolve: (value) => resolve(value as T),
         reject,
+        resolve: (value) => {
+          resolve(value as T);
+        },
         timeout,
       });
     });
@@ -134,7 +140,7 @@ export class StdioAppServerClient {
   }
 
   async respondError(id: JsonRpcId, error: JsonRpcError): Promise<void> {
-    await this.#write({ id, error });
+    await this.#write({ error, id });
   }
 
   async close(): Promise<void> {
@@ -146,13 +152,13 @@ export class StdioAppServerClient {
     child.stdin.end();
     await Promise.race([
       once(child, "exit"),
-      new Promise<void>((resolve) => setTimeout(resolve, 1_000)),
+      new Promise<void>((resolve) => setTimeout(resolve, 1000)),
     ]);
     if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGTERM");
       await Promise.race([
         once(child, "exit"),
-        new Promise<void>((resolve) => setTimeout(resolve, 1_000)),
+        new Promise<void>((resolve) => setTimeout(resolve, 1000)),
       ]);
     }
     this.#failAll(new Error("App Server client closed"));
@@ -201,9 +207,7 @@ export class StdioAppServerClient {
       return;
     }
     const event: AppServerEvent =
-      "id" in message
-        ? { kind: "request", message }
-        : { kind: "notification", message };
+      "id" in message ? { kind: "request", message } : { kind: "notification", message };
     for (const listener of this.#listeners) {
       listener(event);
     }

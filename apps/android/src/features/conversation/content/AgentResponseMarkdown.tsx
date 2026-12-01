@@ -106,7 +106,7 @@ export function AgentResponseMarkdown({
     const document = prepareCompleteMarkdown(body);
     fill = document.fill;
     content = (
-      <SearchMessage itemId={block.raw.id}>
+      <SearchMessage itemId={block.raw["id"]}>
         <CompleteMarkdownDocument document={document} reviewTarget={reviewTarget} />
       </SearchMessage>
     );

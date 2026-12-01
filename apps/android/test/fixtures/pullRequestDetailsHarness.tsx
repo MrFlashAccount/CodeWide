@@ -40,14 +40,14 @@ export type WireOverview = Readonly<Record<string, unknown>> & { readonly activi
 export function companion({
   conversation,
   conversationDeclared,
-  extraCapabilities,
   drafts = [],
+  extraCapabilities,
   olderConversation,
   overview = overview91,
 }: {
-  readonly drafts?: readonly unknown[];
   readonly conversation: unknown;
   readonly conversationDeclared: boolean;
+  readonly drafts?: readonly unknown[];
   /** Further capabilities the PR's plugin declares. */
   readonly extraCapabilities: readonly string[];
   /** The page answered for a non-null cursor. */
@@ -76,7 +76,7 @@ export function companion({
     "companion/pullRequest/conversation/read": conversation,
     "companion/pullRequest/files/read": { files: [], headRevision: "head-1", nextCursor: null },
     "companion/pullRequest/read": overview,
-    "companion/review/drafts/read": { drafts, revision: overview.headRevision },
+    "companion/review/drafts/read": { drafts, revision: overview["headRevision"] },
   };
   const cursors: unknown[] = [];
   const rpcAfterAttach = async <Result,>(
@@ -130,7 +130,9 @@ export function companion({
 }
 
 export function capabilities(overrides: Partial<Capabilities>): Capabilities {
-  const unused = async (): Promise<never> => Promise.reject(new Error("not part of this test"));
+  const unused = async (): Promise<never> => {
+    throw new Error("not part of this test");
+  };
   return {
     createComment: unused,
     ensureReviewChat: unused,
@@ -204,13 +206,14 @@ export function renderScreen({
         connectionId="server"
         describeThread={() => null}
         forge={server.forge}
+        initialChangesView="files"
         isThreadUnread={readNoChat}
         navigation={{
           back: () => undefined,
           closeChanges: () => undefined,
-          deferReviewChatScenario: async () => Promise.resolve(null),
-          openReviewChat: () => undefined,
+          deferReviewChatScenario: async () => null,
           openChanges,
+          openReviewChat: () => undefined,
           openThread,
         }}
         pullRequest={PULL_REQUEST}
@@ -218,14 +221,18 @@ export function renderScreen({
         // WHY: the Details tab never reaches the Changes review target; an empty owner suffices.
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         reviewCapabilities={{} as ReviewTargetCapabilities}
-        initialChangesView="files"
         tab="overview"
         tablet={false}
         voiceRuntime={null}
       />,
     ),
   );
-  mounted.push({ clear: () => server.forge.queryClient.clear(), unmount: view.unmount });
+  mounted.push({
+    clear: () => {
+      server.forge.queryClient.clear();
+    },
+    unmount: view.unmount,
+  });
   return { server, view };
 }
 
@@ -236,9 +243,9 @@ export async function renderVisibleDiscussion(options: Parameters<typeof renderS
   const section = screen.view.getByTestId("pull-request-conversation");
   const page = screen.view.getByTestId("pull-request-overview");
   fireEvent(section, "layout", {
-    nativeEvent: { layout: { x: 0, y: 480, width: 420, height: 40 } },
+    nativeEvent: { layout: { height: 40, width: 420, x: 0, y: 480 } },
   });
-  fireEvent(page, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 420, height: 900 } } });
+  fireEvent(page, "layout", { nativeEvent: { layout: { height: 900, width: 420, x: 0, y: 0 } } });
   return screen;
 }
 
@@ -246,8 +253,8 @@ export async function renderVisibleDiscussion(options: Parameters<typeof renderS
 export function type(input: ReturnType<typeof within>, text: string): void {
   const editor = input.getByTestId("native-editor");
   act(() => {
-    editor.props.onChangeText(text);
-    editor.props.onChangeMarkdown(text);
+    editor.props["onChangeText"](text);
+    editor.props["onChangeMarkdown"](text);
   });
 }
 
@@ -270,6 +277,6 @@ export async function unmountScreens(): Promise<void> {
 export function textOf(node: Parameters<typeof within>[0]): string {
   return within(node)
     .queryAllByText(/.+/u)
-    .map((child) => String(child.props.children))
+    .map((child) => String(child.props["children"]))
     .join(" ");
 }

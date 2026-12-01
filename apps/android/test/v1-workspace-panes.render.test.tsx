@@ -6,7 +6,7 @@ import {
 } from "expo-router/build/react-navigation/core";
 import { DefaultTheme } from "expo-router/build/react-navigation/native";
 import { createNativeStackNavigator } from "expo-router/build/react-navigation/native-stack/navigators/createNativeStackNavigator";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 
 import {
   PullRequestsWorkspacePaneLayout,
@@ -79,9 +79,9 @@ function ThreadsSubtree(): React.JSX.Element {
       layout={ThreadsWorkspacePaneLayout}
       screenLayout={ThreadsWorkspaceScreenLayout}
     >
-      <Threads.Screen name="(lists)" component={ThreadsCatalog} />
-      <Threads.Screen name="threads/detail" component={ThreadDetail} />
-      <Threads.Screen name="projects/index" component={Projects} />
+      <Threads.Screen component={ThreadsCatalog} name="(lists)" />
+      <Threads.Screen component={ThreadDetail} name="threads/detail" />
+      <Threads.Screen component={Projects} name="projects/index" />
     </Threads.Navigator>
   );
 }
@@ -93,9 +93,9 @@ function PullRequestsSubtree(): React.JSX.Element {
       layout={PullRequestsWorkspacePaneLayout}
       screenLayout={PullRequestsWorkspaceScreenLayout}
     >
-      <PullRequests.Screen name="pulls/index" component={PullRequestsCatalog} />
-      <PullRequests.Screen name="pulls/detail" component={PullRequestDetail} />
-      <PullRequests.Screen name="pulls/changes" component={PullRequestChanges} />
+      <PullRequests.Screen component={PullRequestsCatalog} name="pulls/index" />
+      <PullRequests.Screen component={PullRequestDetail} name="pulls/detail" />
+      <PullRequests.Screen component={PullRequestChanges} name="pulls/changes" />
     </PullRequests.Navigator>
   );
 }
@@ -105,8 +105,8 @@ function Application(): React.JSX.Element {
     <BaseNavigationContainer ref={navigation}>
       <ThemeProvider value={DefaultTheme}>
         <Root.Navigator initialRouteName="(threads)">
-          <Root.Screen name="(threads)" component={ThreadsSubtree} />
-          <Root.Screen name="(pull-requests)" component={PullRequestsSubtree} />
+          <Root.Screen component={ThreadsSubtree} name="(threads)" />
+          <Root.Screen component={PullRequestsSubtree} name="(pull-requests)" />
         </Root.Navigator>
       </ThemeProvider>
     </BaseNavigationContainer>
@@ -115,14 +115,18 @@ function Application(): React.JSX.Element {
 
 function rootState() {
   const state = navigation.getRootState();
-  if (state.key === undefined) throw new Error("Root stack is unavailable");
+  if (state.key === undefined) {
+    throw new Error("Root stack is unavailable");
+  }
   return state;
 }
 
 function subtreeState() {
   const root = rootState();
   const subtree = root.routes[root.index ?? 0]?.state;
-  if (subtree?.key === undefined) throw new Error("Active subtree stack is unavailable");
+  if (subtree?.key === undefined) {
+    throw new Error("Active subtree stack is unavailable");
+  }
   return subtree;
 }
 
@@ -153,7 +157,9 @@ it("keeps Threads geometry responsive without changing its Router identity", () 
 it("keeps one real PR catalog descriptor and removes a closed detail node", () => {
   mockDesktop = true;
   const view = render(<Application />);
-  act(() => replaceRoot("(pull-requests)"));
+  act(() => {
+    replaceRoot("(pull-requests)");
+  });
   const pulls = subtreeState();
   expect(view.getAllByTestId("pull-requests-catalog")).toHaveLength(1);
   expect(view.getByTestId("pull-requests-preview-pane")).toBeVisible();
@@ -163,7 +169,9 @@ it("keeps one real PR catalog descriptor and removes a closed detail node", () =
   });
   expect(view.getByTestId("pull-request-detail")).toBeVisible();
 
-  act(() => navigation.goBack());
+  act(() => {
+    navigation.goBack();
+  });
   expect(view.queryByTestId("pull-request-detail", { includeHiddenElements: true })).toBeNull();
   expect(subtreeState().routes.map((route) => route.name)).toEqual(["pulls/index"]);
   view.unmount();
@@ -171,7 +179,9 @@ it("keeps one real PR catalog descriptor and removes a closed detail node", () =
 
 it("replaces Details and Changes without stacking two PR detail routes", () => {
   const view = render(<Application />);
-  act(() => replaceRoot("(pull-requests)"));
+  act(() => {
+    replaceRoot("(pull-requests)");
+  });
   const pulls = subtreeState();
   act(() => {
     navigation.dispatch({ payload: { name: "pulls/detail" }, target: pulls.key, type: "PUSH" });
@@ -189,14 +199,18 @@ it("replaces Details and Changes without stacking two PR detail routes", () => {
 
 it("physically removes the PR subtree before Projects opens inside Threads", () => {
   const view = render(<Application />);
-  act(() => replaceRoot("(pull-requests)"));
+  act(() => {
+    replaceRoot("(pull-requests)");
+  });
   const pulls = subtreeState();
   act(() => {
     navigation.dispatch({ payload: { name: "pulls/detail" }, target: pulls.key, type: "PUSH" });
   });
   expect(view.getByTestId("pull-request-detail")).toBeVisible();
 
-  act(() => replaceRoot("(threads)"));
+  act(() => {
+    replaceRoot("(threads)");
+  });
   expect(rootState().routes.map((route) => route.name)).toEqual(["(threads)"]);
   expect(view.queryByTestId("pull-request-detail", { includeHiddenElements: true })).toBeNull();
   expect(view.queryByTestId("pull-requests-catalog", { includeHiddenElements: true })).toBeNull();

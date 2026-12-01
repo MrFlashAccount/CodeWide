@@ -71,7 +71,7 @@ describe("native companion transport", () => {
   it("streams upload ranges from the file and discards HEAD bodies", async () => {
     const { baseUrl, transport } = companionConnectionTransport(connection);
     bridge.respond = async (request) =>
-      request.method === "HEAD"
+      request["method"] === "HEAD"
         ? { headers: [["x-upload-offset", "4"]], payload: { kind: "none" }, status: 204 }
         : textResult(308, "", [["x-upload-offset", "8"]]);
 
@@ -86,7 +86,7 @@ describe("native companion transport", () => {
     expect(head.status).toBe(204);
     expect(head.headers.get("x-upload-offset")).toBe("4");
     expect(put.status).toBe(308);
-    expect(bridge.calls.map((call) => [call.method, call.body, call.sink])).toEqual([
+    expect(bridge.calls.map((call) => [call["method"], call["body"], call["sink"]])).toEqual([
       ["HEAD", { kind: "none" }, { kind: "discard" }],
       [
         "PUT",
@@ -133,7 +133,7 @@ describe("native companion transport", () => {
     pending.reject(new Error("Companion HTTP GET failed: IOException: Canceled"));
 
     await expect(response).rejects.toMatchObject({ name: "AbortError" });
-    expect(bridge.cancelled).toEqual([bridge.calls[0]?.requestId]);
+    expect(bridge.cancelled).toEqual([bridge.calls[0]?.["requestId"]]);
   });
 
   it("rejects addresses outside its own address space and malformed native results", async () => {

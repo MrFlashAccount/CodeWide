@@ -12,7 +12,7 @@ import { ThreadSyncLane } from "../src/data/thread-cursor-sync";
 import { turnBackgroundCommands } from "../src/features/conversation/protocol/backgroundCommand";
 
 const harness = vi.hoisted(() => ({
-  persisted: [] as Array<{ type: string; key?: string; value?: { id: string } }>,
+  persisted: [] as Array<{ key?: string; type: string; value?: { id: string } }>,
   commits: [] as Array<{ durable?: boolean } | undefined>,
   loadBoundary: vi.fn(),
   loadResolvedWindow: vi.fn(),
@@ -23,41 +23,15 @@ const harness = vi.hoisted(() => ({
 
 vi.mock("../src/data/thread-detail-sqlite.native", () => ({
   createThreadDetailSqlite: (onCommit: (changes: readonly unknown[]) => void) => {
-    let transaction: Array<{ type: string; key?: string; value?: { id: string } }> | null = null;
+    let transaction: Array<{ key?: string; type: string; value?: { id: string } }> | null = null;
     return {
-      prepare: async () => undefined,
-      confirmCommandReceipts: async () => [],
-      diagnostics: async () => ({
-        rowCount: 0,
-        payloadBytes: 0,
-        historyPayloadBytes: 0,
-        pendingRows: 0,
-        pendingDeliveryRows: 0,
-        physicalBytes: 0,
-        reusableBytes: 0,
-        mainFileBytes: 0,
-        walFileBytes: 0,
-        shmFileBytes: 0,
-        staleDeliveryRowsRemoved: 0,
-        historyFamiliesEvicted: 0,
-        historyBytesEvicted: 0,
-      }),
       begin: () => {
-        if (transaction !== null)
+        if (transaction !== null) {
           throw new Error("Thread detail SQLite transaction is already open");
+        }
         transaction = [];
       },
-      write: (change: { type: string; key?: string; value?: { id: string } }) => {
-        if (harness.failNextWrite) {
-          harness.failNextWrite = false;
-          throw new TypeError("simulated projection failure");
-        }
-        transaction?.push(change);
-      },
-      rollback: () => {
-        transaction = null;
-        harness.rollbacks += 1;
-      },
+      close: async () => undefined,
       commit: async (options?: { durable?: boolean }) => {
         const changes = transaction ?? [];
         transaction = null;
@@ -65,13 +39,40 @@ vi.mock("../src/data/thread-detail-sqlite.native", () => ({
         harness.persisted.push(...changes);
         onCommit(changes);
       },
+      confirmCommandReceipts: async () => [],
+      diagnostics: async () => ({
+        historyBytesEvicted: 0,
+        historyFamiliesEvicted: 0,
+        historyPayloadBytes: 0,
+        mainFileBytes: 0,
+        payloadBytes: 0,
+        pendingDeliveryRows: 0,
+        pendingRows: 0,
+        physicalBytes: 0,
+        reusableBytes: 0,
+        rowCount: 0,
+        shmFileBytes: 0,
+        staleDeliveryRowsRemoved: 0,
+        walFileBytes: 0,
+      }),
       flush: async () => undefined,
-      close: async () => undefined,
-      loadBoundary: harness.loadBoundary,
-      loadResolvedWindow: harness.loadResolvedWindow,
       loadAdjacentWindow: harness.loadAdjacentWindow,
       loadAuthoritativeFacts: async () => [],
+      loadBoundary: harness.loadBoundary,
       loadPrependFacts: async () => [],
+      loadResolvedWindow: harness.loadResolvedWindow,
+      prepare: async () => undefined,
+      rollback: () => {
+        transaction = null;
+        harness.rollbacks += 1;
+      },
+      write: (change: { key?: string; type: string; value?: { id: string } }) => {
+        if (harness.failNextWrite) {
+          harness.failNextWrite = false;
+          throw new TypeError("simulated projection failure");
+        }
+        transaction?.push(change);
+      },
     };
   },
 }));
@@ -99,46 +100,46 @@ function mountedThreadDetailDatabase(threadId = "thread") {
 function authoritativeThread(commandId: string): Thread {
   const turn = completedTurn("remote-turn", commandId);
   return {
+    cwd: "/repo",
+    ephemeral: false,
     id: "thread",
     name: "Thread",
     preview: "hello",
-    cwd: "/repo",
-    updatedAt: 2,
     status: { type: "idle" },
-    ephemeral: false,
     turns: [turn],
+    updatedAt: 2,
   } as unknown as Thread;
 }
 
 function completedTurn(id: string, commandId: string): Turn {
   return {
-    id,
-    status: "completed",
-    startedAt: 1,
     completedAt: 2,
+    id,
     items: [
-      { type: "userMessage", id: `${id}-user`, clientId: commandId, content: [] },
-      { type: "agentMessage", id: `${id}-agent`, text: "done", phase: "final_answer" },
+      { clientId: commandId, content: [], id: `${id}-user`, type: "userMessage" },
+      { id: `${id}-agent`, phase: "final_answer", text: "done", type: "agentMessage" },
     ],
+    startedAt: 1,
+    status: "completed",
   } as unknown as Turn;
 }
 
 function sparseCompletedTurn(id: string, commandId: string): Turn {
   return {
     ...completedTurn(id, commandId),
-    items: [{ type: "userMessage", id: `${id}-user`, clientId: commandId, content: [] }],
+    items: [{ clientId: commandId, content: [], id: `${id}-user`, type: "userMessage" }],
   } as unknown as Turn;
 }
 
 function liveThread(commandId: string): Thread {
   return {
     ...authoritativeThread(commandId),
-    status: { type: "active", activeFlags: [] },
+    status: { activeFlags: [], type: "active" },
     turns: [
       {
         ...sparseCompletedTurn("remote-turn", commandId),
-        status: "inProgress",
         completedAt: null,
+        status: "inProgress",
       } as Turn,
     ],
   } as unknown as Thread;
@@ -146,21 +147,21 @@ function liveThread(commandId: string): Thread {
 
 function sealedTurnRow(ordinal: number) {
   return {
+    activityItems: null,
+    connectionId: "server",
+    historyEpoch: 0,
     id: `turn:server:thread:turn-${ordinal}`,
     kind: "turn",
-    connectionId: "server",
+    lastOpenedAt: 0,
+    ordinal,
+    pending: null,
     remoteThreadId: "thread",
     remoteTurnId: `turn-${ordinal}`,
-    historyEpoch: 0,
-    ordinal,
-    sessionId: null,
-    lastOpenedAt: 0,
     sealed: true,
+    sessionId: null,
     thread: null,
     turn: null,
     turnMetadata: null,
-    activityItems: null,
-    pending: null,
   } as const;
 }
 
@@ -198,14 +199,14 @@ function completeResolvedWindow() {
     liveRows: [
       {
         ...sealedTurnRow(-1),
+        historyCoverageMaxOrdinal: 1,
+        historyCoverageMinOrdinal: 1,
+        historyCursor: "older-page",
+        historyHadTurns: true,
         id: "server\u0000thread\u0000thread",
         kind: "thread" as const,
         remoteTurnId: null,
         sealed: false,
-        historyCursor: "older-page",
-        historyHadTurns: true,
-        historyCoverageMinOrdinal: 1,
-        historyCoverageMaxOrdinal: 1,
         thread: { ...authoritativeThread("command-1"), turns: [] },
         turn: null,
       },
@@ -224,10 +225,10 @@ function completeEmptyResolvedWindow() {
     liveRows: [
       {
         ...metadata,
+        historyCoverageMaxOrdinal: null,
+        historyCoverageMinOrdinal: null,
         historyCursor: null,
         historyHadTurns: false,
-        historyCoverageMinOrdinal: null,
-        historyCoverageMaxOrdinal: null,
         thread: { ...authoritativeThread("unused"), turns: [] },
       },
     ],
@@ -252,14 +253,14 @@ describe("thread detail ownership races", () => {
       );
     harness.loadAdjacentWindow
       .mockReset()
-      .mockResolvedValue({ turnRows: [], detailRows: [], liveRows: [] });
+      .mockResolvedValue({ detailRows: [], liveRows: [], turnRows: [] });
     harness.loadResolvedWindow.mockReset().mockResolvedValue({
+      detailRows: [],
+      earliestSealedOrdinal: null,
       historyEpoch: 0,
       latestSealedOrdinal: null,
-      earliestSealedOrdinal: null,
-      turnRows: [],
-      detailRows: [],
       liveRows: [],
+      turnRows: [],
     });
   });
 
@@ -289,16 +290,16 @@ describe("thread detail ownership races", () => {
     coldThread.turns = [
       {
         ...coldThread.turns[0]!,
-        itemsView: "full",
         items: [
           coldThread.turns[0]!.items[0]!,
           {
-            type: "reasoning",
             id: "reasoning-1",
             summary: ["thought"],
+            type: "reasoning",
           } as unknown as Turn["items"][number],
           coldThread.turns[0]!.items[1]!,
         ],
+        itemsView: "full",
       },
     ];
     try {
@@ -322,23 +323,25 @@ describe("thread detail ownership races", () => {
       releaseRefresh = resolve;
     });
     harness.loadResolvedWindow.mockResolvedValue(completeResolvedWindow());
-    const hydrateWindow = vi.fn(async () => await refresh);
+    const hydrateWindow = vi.fn(async () => {
+      await refresh;
+    });
     const details = createThreadDetailDatabase();
     const reconcilePending = vi.fn(
       async ({ connectionId, threadId }: { connectionId: string; threadId: string }) => {
         await details.reconcileNativeCommands(connectionId, threadId, [
           {
-            connectionId,
-            commandId: "pending-command",
-            targetCommandId: null,
-            method: "turn/start",
-            threadId,
-            text: "pending prompt",
             attachments: [],
-            state: "accepted",
             attempts: 0,
-            lastError: null,
+            commandId: "pending-command",
+            connectionId,
             createdAt: 1_000_000,
+            lastError: null,
+            method: "turn/start",
+            state: "accepted",
+            targetCommandId: null,
+            text: "pending prompt",
+            threadId,
             updatedAt: 1_000_001,
           },
         ]);
@@ -346,27 +349,29 @@ describe("thread detail ownership races", () => {
     );
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
     const resource = details.windowResource({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
 
     expect(hydrateWindow).toHaveBeenCalledWith(
       expect.objectContaining({
         cachedThread: expect.objectContaining({ id: "thread" }),
-        requireAuthoritative: true,
         reason: "activation",
+        requireAuthoritative: true,
       }),
     );
     expect(reconcilePending).toHaveBeenCalledWith({ connectionId: "server", threadId: "thread" });
@@ -382,9 +387,9 @@ describe("thread detail ownership races", () => {
     expect(details.chat.window$("server", "thread").peek().status).toBe("ready");
     expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(true);
     releaseRefresh();
-    await vi.waitFor(() =>
-      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false),
-    );
+    await vi.waitFor(() => {
+      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false);
+    });
     await details.close();
   });
 
@@ -394,33 +399,61 @@ describe("thread detail ownership races", () => {
     harness.loadResolvedWindow.mockResolvedValue({ ...cached, liveRows: [meta] });
     const details = createThreadDetailDatabase();
     let finishRefresh!: () => void;
-    const pending = new Promise<void>((resolve) => { finishRefresh = resolve; });
+    const pending = new Promise<void>((resolve) => {
+      finishRefresh = resolve;
+    });
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => pending,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     try {
       await details.prepare();
-      const ready = details.windowResource({ connectionId: "server", threadId: "thread", anchorTurnId: null });
-      await vi.waitFor(() => expect(ready.ready$.peek()).toBe(true));
+      const ready = details.windowResource({
+        anchorTurnId: null,
+        connectionId: "server",
+        threadId: "thread",
+      });
+      await vi.waitFor(() => {
+        expect(ready.ready$.peek()).toBe(true);
+      });
       const snapshot = details.chat.window$("server", "thread").peek();
       const window = { ...details.readWindowRows(snapshot), snapshot };
       expect(snapshot.backendRefreshing).toBe(true);
       expect(threadWindowHistoryBounds(window)).toEqual({
-        completeTurnHeaders: true, containsBeginning: true, containsLatest: true,
+        completeTurnHeaders: true,
+        containsBeginning: true,
+        containsLatest: true,
       });
       for (const historyCursor of [undefined, "more"]) {
-        expect(threadWindowHistoryBounds({ ...window, liveRows: [{ ...meta, historyCursor }] }).containsBeginning).toBe(false);
+        expect(
+          threadWindowHistoryBounds({ ...window, liveRows: [{ ...meta, historyCursor }] })
+            .containsBeginning,
+        ).toBe(false);
       }
-      expect(threadWindowHistoryBounds({ ...window, liveRows: [{ ...meta, historyEpoch: meta.historyEpoch + 1 }] }).containsBeginning).toBe(false);
-      expect(threadWindowHistoryBounds({ ...window, snapshot: { ...snapshot, earliestSealedOrdinal: 0 } }).containsBeginning).toBe(false);
+      expect(
+        threadWindowHistoryBounds({
+          ...window,
+          liveRows: [{ ...meta, historyEpoch: meta.historyEpoch + 1 }],
+        }).containsBeginning,
+      ).toBe(false);
+      expect(
+        threadWindowHistoryBounds({
+          ...window,
+          snapshot: { ...snapshot, earliestSealedOrdinal: 0 },
+        }).containsBeginning,
+      ).toBe(false);
       expect(threadWindowHistoryBounds({ ...window, turnRows: [] }).containsBeginning).toBe(false);
-      expect(threadWindowHistoryBounds({ ...window, liveRows: [{ ...meta, historyCoverageMinOrdinal: 0 }] }).containsBeginning).toBe(false);
+      expect(
+        threadWindowHistoryBounds({
+          ...window,
+          liveRows: [{ ...meta, historyCoverageMinOrdinal: 0 }],
+        }).containsBeginning,
+      ).toBe(false);
     } finally {
       finishRefresh();
       await details.close();
@@ -432,32 +465,34 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => {
         throw new Error("upstream unavailable");
       },
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
     const resource = details.windowResource({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
+    await vi.waitFor(() => {
       expect(details.chat.window$("server", "thread").peek()).toEqual(
         expect.objectContaining({
           backendRefreshing: false,
           error: "upstream unavailable",
           status: "background-retrying",
         }),
-      ),
-    );
+      );
+    });
     expect(details.readWindowRows(resource.window$.peek()).turnRows).not.toHaveLength(0);
     await details.close();
   });
@@ -467,25 +502,29 @@ describe("thread detail ownership races", () => {
     harness.loadResolvedWindow
       .mockResolvedValueOnce(completeEmptyResolvedWindow())
       .mockResolvedValueOnce(completeResolvedWindow());
-    const hydrateWindow = vi.fn(async () => await refresh.promise);
+    const hydrateWindow = vi.fn(async () => {
+      await refresh.promise;
+    });
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
     const resource = details.windowResource({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(hydrateWindow).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(hydrateWindow).toHaveBeenCalledTimes(1);
+    });
 
     expect(resource.ready$.peek()).not.toBe(true);
     expect(details.chat.window$("server", "thread").peek()).toEqual(
@@ -493,7 +532,9 @@ describe("thread detail ownership races", () => {
     );
 
     refresh.resolve();
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
     expect(details.chat.window$("server", "thread").peek()).toEqual(
       expect.objectContaining({
         status: "ready",
@@ -508,23 +549,25 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => {
         throw new Error("offline");
       },
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
     const resource = details.windowResource({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
 
     expect(details.chat.window$("server", "thread").peek()).toEqual(
       expect.objectContaining({ status: "ready", turnRowIds: [] }),
@@ -537,27 +580,34 @@ describe("thread detail ownership races", () => {
     const lane = new ThreadSyncLane<void>();
     const snapshot = Promise.withResolvers<void>();
     const followUpSnapshot = Promise.withResolvers<void>();
-    const hydrateWindow = vi.fn(
-      async () =>
-        await lane.run("server/thread", async () => await snapshot.promise, "afterCurrent"),
-    );
+    const hydrateWindow = vi.fn(async () => {
+      await lane.run(
+        "server/thread",
+        async () => {
+          await snapshot.promise;
+        },
+        "afterCurrent",
+      );
+    });
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
     const resource = details.windowResource({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
     expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(true);
 
     let followUpInstalled = false;
@@ -570,9 +620,9 @@ describe("thread detail ownership races", () => {
       "afterCurrent",
     );
     snapshot.resolve();
-    await vi.waitFor(() =>
-      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false),
-    );
+    await vi.waitFor(() => {
+      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false);
+    });
     expect(details.chat.window$("server", "thread").peek().status).toBe("ready");
     expect(followUpInstalled).toBe(false);
 
@@ -588,22 +638,24 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
     const request = {
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     };
     const first = details.windowResource(request);
-    await vi.waitFor(() => expect(hydrateWindow).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(hydrateWindow).toHaveBeenCalledTimes(1);
+    });
 
     const repeated = details.windowResource(request);
 
@@ -611,8 +663,8 @@ describe("thread detail ownership races", () => {
     expect(hydrateWindow).toHaveBeenCalledTimes(1);
     expect(hydrateWindow).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        requireAuthoritative: true,
         reason: "activation",
+        requireAuthoritative: true,
       }),
     );
     expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(1);
@@ -624,12 +676,12 @@ describe("thread detail ownership races", () => {
     const cached = completeResolvedWindow();
     const meta = cached.liveRows[0]!;
     const rows: ThreadDetailRow[] = [
-      { ...meta, historyCoverageMinOrdinal: 0, historyCoverageMaxOrdinal: 2 },
+      { ...meta, historyCoverageMaxOrdinal: 2, historyCoverageMinOrdinal: 0 },
       { ...sealedTurnRow(0), turn: completedTurn("turn-0", "command-0") },
       { ...sealedTurnRow(2), turn: completedTurn("turn-2", "command-2") },
       mutableTurnRow(liveThread("live-command").turns[0]!),
     ];
-    const request = { connectionId: "server", threadId: "thread", anchorTurnId: null };
+    const request = { anchorTurnId: null, connectionId: "server", threadId: "thread" };
     const previous = details.chat.window$("server", "thread").peek();
     expect(residentThreadWindow(request, rows, previous)).toBeNull();
     const missing = { ...sealedTurnRow(1), turn: completedTurn("turn-1", "command-1") };
@@ -638,7 +690,7 @@ describe("thread detail ownership races", () => {
     expect(complete?.turnRows.map((row) => row.ordinal)).toEqual([2, 1, 0]);
     expect(complete?.turnRows[1]).toBe(missing);
     expect(complete?.liveRows).toContainEqual(
-      expect.objectContaining({ sealed: false, kind: "turn" }),
+      expect.objectContaining({ kind: "turn", sealed: false }),
     );
     expect(
       residentThreadWindow({ ...request, anchorTurnId: "not-resident" }, rows, previous),
@@ -651,8 +703,8 @@ describe("thread detail ownership races", () => {
     const rows: ThreadDetailRow[] = [
       {
         ...completeResolvedWindow().liveRows[0]!,
-        historyCoverageMinOrdinal: 0,
         historyCoverageMaxOrdinal: 99,
+        historyCoverageMinOrdinal: 0,
       },
     ];
     for (let ordinal = 0; ordinal < 100; ordinal += 1) {
@@ -662,7 +714,7 @@ describe("thread detail ownership races", () => {
       });
     }
     const window = residentThreadWindow(
-      { connectionId: "server", threadId: "thread", anchorTurnId: "turn-30" },
+      { anchorTurnId: "turn-30", connectionId: "server", threadId: "thread" },
       rows,
       details.chat.window$("server", "thread").peek(),
     );
@@ -689,15 +741,15 @@ describe("thread detail ownership races", () => {
     });
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(1);
     const rows = details.readWindowRows(details.chat.window$("server", "thread").peek());
     expect(rows.turnRows.map((row) => row.turn?.id)).toEqual(["remote-turn"]);
@@ -723,20 +775,24 @@ describe("thread detail ownership races", () => {
     });
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     const resource = details.windowResource({
+      anchorTurnId: null,
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: null,
     });
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
-    await vi.waitFor(() => expect(resource.window$.peek().backendRefreshing).toBe(false));
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(resource.window$.peek().backendRefreshing).toBe(false);
+    });
     expect(hydrateWindow).toHaveBeenCalledOnce();
     expect(harness.loadResolvedWindow).toHaveBeenCalledOnce();
     const rows = details.readWindowRows(resource.window$.peek());
@@ -750,35 +806,35 @@ describe("thread detail ownership races", () => {
   it("rereads storage when hydration has not supplied the missing resident rows", async () => {
     harness.loadResolvedWindow
       .mockResolvedValueOnce({
+        detailRows: [],
+        earliestSealedOrdinal: null,
         historyEpoch: 0,
         latestSealedOrdinal: null,
-        earliestSealedOrdinal: null,
-        turnRows: [],
-        detailRows: [],
         liveRows: [],
+        turnRows: [],
       })
       .mockResolvedValueOnce(completeResolvedWindow());
     const hydrateWindow = vi.fn(async () => undefined);
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
 
     expect(hydrateWindow).toHaveBeenCalledOnce();
     expect(hydrateWindow).toHaveBeenCalledWith(
       expect.objectContaining({
         cachedThread: null,
-        requireAuthoritative: true,
         reason: "metadata-missing",
+        requireAuthoritative: true,
       }),
     );
     expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(2);
@@ -790,29 +846,29 @@ describe("thread detail ownership races", () => {
 
   it("rejects a cold hydration that still has no authoritative range", async () => {
     const empty = {
+      detailRows: [],
+      earliestSealedOrdinal: null,
       historyEpoch: 0,
       latestSealedOrdinal: null,
-      earliestSealedOrdinal: null,
-      turnRows: [],
-      detailRows: [],
       liveRows: [],
+      turnRows: [],
     };
     harness.loadResolvedWindow.mockResolvedValue(empty);
     const hydrateWindow = vi.fn(async () => undefined);
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
 
     await expect(
-      details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null }),
+      details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" }),
     ).rejects.toThrow("Authoritative thread hydration left no readable turns");
 
     expect(hydrateWindow).toHaveBeenCalledOnce();
@@ -843,21 +899,25 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
       hydrateWindow: async () => undefined,
-      reconcilePending: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
-    const request = { connectionId: "server", threadId: "thread", anchorTurnId: "first-unread" };
+    const request = { anchorTurnId: "first-unread", connectionId: "server", threadId: "thread" };
     const resource = details.windowResource(request);
     try {
-      await vi.waitFor(() => expect(loadOlder).toHaveBeenCalledOnce());
+      await vi.waitFor(() => {
+        expect(loadOlder).toHaveBeenCalledOnce();
+      });
       expect(resource.window$.peek().installedRequestKey).toBeFalsy();
       older.resolve();
-      await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
+      await vi.waitFor(() => {
+        expect(resource.ready$.peek()).toBe(true);
+      });
       const rows = details.readWindowRows(resource.window$.peek());
       expect(rows.turnRows.map((row) => row.remoteTurnId)).toContain("first-unread");
     } finally {
@@ -876,38 +936,44 @@ describe("thread detail ownership races", () => {
     harness.loadResolvedWindow
       .mockResolvedValueOnce({ ...cached, liveRows: [...cached.liveRows, mutableTurnRow(live)] })
       .mockResolvedValueOnce(completeResolvedWindow());
-    const hydrateWindow = vi.fn(async () => await repair);
+    const hydrateWindow = vi.fn(async () => {
+      await repair;
+    });
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
-    const request = { connectionId: "server", threadId: "thread", anchorTurnId: null };
+    const request = { anchorTurnId: null, connectionId: "server", threadId: "thread" };
 
     const resource = details.windowResource(request);
-    await vi.waitFor(() => expect(hydrateWindow).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(hydrateWindow).toHaveBeenCalledOnce();
+    });
     expect(hydrateWindow).toHaveBeenCalledWith(
       expect.objectContaining({
-        requireAuthoritative: true,
         reason: "mutable-head",
+        requireAuthoritative: true,
       }),
     );
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
 
     expect(details.chat.window$("server", "thread").peek().status).toBe("ready");
     expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(true);
     expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(1);
 
     releaseRepair();
-    await vi.waitFor(() =>
-      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false),
-    );
+    await vi.waitFor(() => {
+      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false);
+    });
     expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(1);
     await details.close();
   });
@@ -924,9 +990,9 @@ describe("thread detail ownership races", () => {
       liveRows: [
         {
           ...cached.liveRows[0]!,
-          historyCursor: null,
-          historyCoverageMinOrdinal: null,
           historyCoverageMaxOrdinal: null,
+          historyCoverageMinOrdinal: null,
+          historyCursor: null,
           historyHadTurns: true,
         },
         mutableTurnRow(live),
@@ -943,9 +1009,9 @@ describe("thread detail ownership races", () => {
       liveRows: [
         {
           ...cached.liveRows[0]!,
-          historyCursor: null,
-          historyCoverageMinOrdinal: 1,
           historyCoverageMaxOrdinal: 3,
+          historyCoverageMinOrdinal: 1,
+          historyCursor: null,
         },
       ],
     };
@@ -962,12 +1028,12 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
     const request = {
@@ -977,8 +1043,12 @@ describe("thread detail ownership races", () => {
     };
 
     const resource = details.windowResource(request);
-    await vi.waitFor(() => expect(resource.ready$.peek()).toBe(true));
-    await vi.waitFor(() => expect(hydrateWindow).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(resource.ready$.peek()).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(hydrateWindow).toHaveBeenCalledOnce();
+    });
     const releaseMounted = resource.retain(() => undefined);
     expect(details.readWindowRows(resource.window$.peek()).liveRows).toContainEqual(
       expect.objectContaining({ remoteTurnId: "remote-turn" }),
@@ -992,9 +1062,9 @@ describe("thread detail ownership races", () => {
     await other.ready$.peek();
     hydration.resolve();
 
-    await vi.waitFor(() =>
-      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false),
-    );
+    await vi.waitFor(() => {
+      expect(details.chat.window$("server", "thread").peek().backendRefreshing).toBe(false);
+    });
     expect(
       details.readWindowRows(details.chat.window$("server", "thread").peek()).turnRows,
     ).toHaveLength(3);
@@ -1005,16 +1075,16 @@ describe("thread detail ownership races", () => {
   it("distinguishes a server-proven empty tail from metadata-only or evicted history", () => {
     const metadata = {
       ...sealedTurnRow(-1),
+      historyCoverageMaxOrdinal: null,
+      historyCoverageMinOrdinal: null,
+      historyCursor: null,
       id: "meta",
       kind: "thread" as const,
       remoteTurnId: null,
       sealed: false,
-      historyCursor: null,
-      historyCoverageMinOrdinal: null,
-      historyCoverageMaxOrdinal: null,
       thread: { id: "thread", turns: [] } as unknown as Thread,
     };
-    const rows = { turnRows: [], liveRows: [metadata] };
+    const rows = { liveRows: [metadata], turnRows: [] };
 
     expect(threadWindowCoverage({ anchorTurnId: null }, rows)).toEqual({
       complete: false,
@@ -1050,8 +1120,8 @@ describe("thread detail ownership races", () => {
           liveRows: [
             {
               ...metadata,
-              historyCoverageMinOrdinal: undefined,
               historyCoverageMaxOrdinal: undefined,
+              historyCoverageMinOrdinal: undefined,
             },
           ],
         },
@@ -1065,7 +1135,7 @@ describe("thread detail ownership races", () => {
             { ...sealedTurnRow(3), turn: completedTurn("turn-3", "command-3") },
             { ...sealedTurnRow(1), turn: completedTurn("turn-1", "command-1") },
           ],
-          liveRows: [{ ...metadata, historyCoverageMinOrdinal: 1, historyCoverageMaxOrdinal: 3 }],
+          liveRows: [{ ...metadata, historyCoverageMaxOrdinal: 3, historyCoverageMinOrdinal: 1 }],
         },
       ),
     ).toEqual({ complete: false, reason: "history-evicted" });
@@ -1089,29 +1159,32 @@ describe("thread detail ownership races", () => {
   it("keeps three pages resident and trims only after the gesture without dropping the mutable head", async () => {
     harness.loadResolvedWindow.mockResolvedValue(resolvedWindow(38, 47));
     harness.loadAdjacentWindow.mockImplementation(async ({ boundaryOrdinal, direction }) => {
-      if (direction === "older" && boundaryOrdinal === 38)
+      if (direction === "older" && boundaryOrdinal === 38) {
         return { ...resolvedWindow(33, 37), liveRows: [] };
-      if (direction === "older" && boundaryOrdinal === 33)
+      }
+      if (direction === "older" && boundaryOrdinal === 33) {
         return { ...resolvedWindow(28, 32), liveRows: [] };
-      if (direction === "newer" && boundaryOrdinal === 42)
+      }
+      if (direction === "newer" && boundaryOrdinal === 42) {
         return { ...resolvedWindow(43, 47), liveRows: [] };
-      return { turnRows: [], detailRows: [], liveRows: [] };
+      }
+      return { detailRows: [], liveRows: [], turnRows: [] };
     });
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 1,
       commandId: "live-delivery",
+      connectionId: "server",
+      createdAt: 24,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "still live",
-      attachments: [],
       state: "accepted",
-      attempts: 1,
-      lastError: null,
-      createdAt: 24,
+      text: "still live",
+      threadId: "thread",
       updatedAt: 24,
     });
     await details.commitPending(pending, { durable: true });
@@ -1164,11 +1237,13 @@ describe("thread detail ownership races", () => {
     });
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
 
     const first = details.pullRange("server", "thread", "older");
     const second = details.pullRange("server", "thread", "older");
-    await vi.waitFor(() => expect(harness.loadAdjacentWindow).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(harness.loadAdjacentWindow).toHaveBeenCalledTimes(1);
+    });
     releaseOlder();
 
     await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
@@ -1196,7 +1271,7 @@ describe("thread detail ownership races", () => {
     ];
     harness.loadResolvedWindow.mockResolvedValue(initial);
     harness.loadAdjacentWindow
-      .mockResolvedValueOnce({ turnRows: [], detailRows: [], liveRows: [] })
+      .mockResolvedValueOnce({ detailRows: [], liveRows: [], turnRows: [] })
       .mockResolvedValueOnce({
         turnRows: [
           {
@@ -1227,28 +1302,28 @@ describe("thread detail ownership races", () => {
           undefined,
         );
         return persisted.accepted
-          ? { status: "persisted" as const, lastTurnId: "turn-3", hasMore: false }
+          ? { hasMore: false, lastTurnId: "turn-3", status: "persisted" as const }
           : { status: "superseded" as const };
       },
     );
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer,
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
 
     await expect(details.pullRange("server", "thread", "newer")).resolves.toBe(true);
     expect(loadNewer).toHaveBeenCalledWith({
-      connectionId: "server",
-      threadId: "thread",
       afterTurnId: "turn-1",
+      connectionId: "server",
       historyEpoch: 0,
+      threadId: "thread",
     });
     const window = details.chat.window$("server", "thread").peek();
     expect(
@@ -1286,7 +1361,7 @@ describe("thread detail ownership races", () => {
     ];
     harness.loadResolvedWindow.mockResolvedValue(initial);
     harness.loadAdjacentWindow
-      .mockResolvedValueOnce({ turnRows: [fourthRow], detailRows: [], liveRows: [] })
+      .mockResolvedValueOnce({ detailRows: [], liveRows: [], turnRows: [fourthRow] })
       .mockResolvedValueOnce({
         turnRows: [
           fourthRow,
@@ -1318,24 +1393,24 @@ describe("thread detail ownership races", () => {
           undefined,
         );
         return persisted.accepted
-          ? { status: "persisted" as const, lastTurnId: "turn-4", hasMore: false }
+          ? { hasMore: false, lastTurnId: "turn-4", status: "persisted" as const }
           : { status: "superseded" as const };
       },
     );
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer,
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.prepare();
     await details.loadWindow({
+      anchorTurnId: "turn-1",
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: "turn-1",
     });
 
     await expect(details.pullRange("server", "thread", "newer")).resolves.toBe(true);
@@ -1354,9 +1429,9 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     await details.prepare();
     await details.loadWindow({
+      anchorTurnId: "turn-12",
       connectionId: "server",
       threadId: "thread",
-      anchorTurnId: "turn-12",
     });
 
     expect(await details.pullRange("server", "thread", "latest")).toBe(true);
@@ -1372,10 +1447,10 @@ describe("thread detail ownership races", () => {
 
   it("publishes a remote older page in the same atomic range commit that persists it", async () => {
     harness.loadResolvedWindow.mockResolvedValue(resolvedWindow(24, 47));
-    harness.loadAdjacentWindow.mockResolvedValue({ turnRows: [], detailRows: [], liveRows: [] });
+    harness.loadAdjacentWindow.mockResolvedValue({ detailRows: [], liveRows: [], turnRows: [] });
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
 
     expect(await details.pullRange("server", "thread", "older")).toBe(false);
     const remotePage = Array.from({ length: 12 }, (_, index) =>
@@ -1400,44 +1475,48 @@ describe("thread detail ownership races", () => {
       releaseFirst = resolve;
     });
     harness.loadResolvedWindow.mockImplementation(async ({ connectionId, threadId, turnLimit }) => {
-      if (threadId === "first") await firstRead;
+      if (threadId === "first") {
+        await firstRead;
+      }
       const row = {
+        activityItems: null,
+        connectionId,
+        historyEpoch: 0,
         id: `turn:${connectionId}:${threadId}:turn-1`,
         kind: "turn",
-        connectionId,
+        lastOpenedAt: 0,
+        ordinal: 1,
+        pending: null,
         remoteThreadId: threadId,
         remoteTurnId: "turn-1",
-        historyEpoch: 0,
-        ordinal: 1,
-        sessionId: null,
-        lastOpenedAt: 0,
         sealed: true,
+        sessionId: null,
         thread: null,
         turn: null,
         turnMetadata: null,
-        activityItems: null,
-        pending: null,
       };
       return {
+        detailRows: [],
+        earliestSealedOrdinal: 1,
         historyEpoch: 0,
         latestSealedOrdinal: 1,
-        earliestSealedOrdinal: 1,
-        turnRows: [row],
-        detailRows: [],
         liveRows: [],
         residentTurnLimit: turnLimit,
+        turnRows: [row],
       };
     });
     const details = createThreadDetailDatabase();
     await details.prepare();
     const request = (threadId: string) => ({
+      anchorTurnId: null,
       connectionId: "server",
       threadId,
-      anchorTurnId: null,
     });
 
     const firstResource = details.windowResource(request("first"));
-    await vi.waitFor(() => expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => {
+      expect(harness.loadResolvedWindow).toHaveBeenCalledTimes(1);
+    });
     const secondResource = details.windowResource(request("second"));
     const releaseMounted = secondResource.retain(() => undefined);
     releaseFirst();
@@ -1465,24 +1544,24 @@ describe("thread detail ownership races", () => {
     const details = mountedThreadDetailDatabase();
     await details.prepare();
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 0,
       commandId: "command",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "hello",
-      attachments: [],
       state: "sending",
-      attempts: 0,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "hello",
+      threadId: "thread",
       updatedAt: 1_000_000,
     });
-    const optimistic = details.stagePendingMutation({ upserts: [pending], deletes: [] });
+    const optimistic = details.stagePendingMutation({ deletes: [], upserts: [pending] });
 
     await details.importThreadSnapshot("server", authoritativeThread("command"), "recovery");
     optimistic.rollback();
-    await details.commitPendingMutation({ upserts: [], deletes: [pending.id] }, { durable: true });
+    await details.commitPendingMutation({ deletes: [pending.id], upserts: [] }, { durable: true });
 
     expect(details.getThread("server", "thread")?.turns.map(({ id }) => id)).toEqual([
       "remote-turn",
@@ -1497,7 +1576,7 @@ describe("thread detail ownership races", () => {
     harness.loadResolvedWindow.mockResolvedValue(completeResolvedWindow());
     const details = createThreadDetailDatabase();
     await details.prepare();
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     const pending = details.createPending({
       attachments: [],
       attempts: 0,
@@ -1526,37 +1605,37 @@ describe("thread detail ownership races", () => {
     const details = mountedThreadDetailDatabase();
     await details.prepare();
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 1,
       commandId: "command",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "hello",
-      attachments: [],
       state: "companionAccepted",
-      attempts: 1,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "hello",
+      threadId: "thread",
       updatedAt: 1_000_001,
     });
     await details.commitPending(pending, { durable: true });
     await details.applyCommandDelivery({
-      connectionId: "server",
-      commandId: "command",
-      targetCommandId: null,
-      method: "turn/start",
-      threadId: "thread",
-      text: "hello",
       attachments: [],
-      state: "delivered",
       attempts: 1,
-      lastError: null,
+      commandId: "command",
+      connectionId: "server",
       createdAt: 1_000_000,
+      lastError: null,
+      method: "turn/start",
+      state: "delivered",
+      targetCommandId: null,
+      text: "hello",
+      threadId: "thread",
       updatedAt: 1_000_002,
     });
 
     expect(details.hasPendingDelivery("server", "thread", "command")).toBe(true);
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(
       details.chat.readRows(details.chat.window$("server", "thread").peek().liveRowIds),
     ).toContainEqual(
@@ -1580,17 +1659,17 @@ describe("thread detail ownership races", () => {
     await details.prepare();
     await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
     const delivery = {
-      connectionId: "server",
-      commandId: "historical-replay",
-      targetCommandId: null,
-      method: "turn/start" as const,
-      threadId: "thread",
-      text: "old prompt",
       attachments: [],
-      state: "sending" as const,
       attempts: 2,
-      lastError: null,
+      commandId: "historical-replay",
+      connectionId: "server",
       createdAt: 1_000_000,
+      lastError: null,
+      method: "turn/start" as const,
+      state: "sending" as const,
+      targetCommandId: null,
+      text: "old prompt",
+      threadId: "thread",
       updatedAt: 1_000_001,
     };
 
@@ -1607,17 +1686,17 @@ describe("thread detail ownership races", () => {
     await details.prepare();
     await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
     const delivery = {
-      connectionId: "server",
-      commandId: "accepted-before-sqlite",
-      targetCommandId: null,
-      method: "turn/start" as const,
-      threadId: "thread",
-      text: "recover me",
       attachments: [],
-      state: "delivered" as const,
       attempts: 1,
-      lastError: null,
+      commandId: "accepted-before-sqlite",
+      connectionId: "server",
       createdAt: 1_000_000,
+      lastError: null,
+      method: "turn/start" as const,
+      state: "delivered" as const,
+      targetCommandId: null,
+      text: "recover me",
+      threadId: "thread",
       updatedAt: 1_000_001,
     };
 
@@ -1633,33 +1712,33 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     await details.prepare();
     const queued = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 0,
       commandId: "queued-prompt",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "queue",
-      text: "edited prompt",
-      attachments: [],
       state: "queued",
-      attempts: 0,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "edited prompt",
+      threadId: "thread",
       updatedAt: 1_000_001,
     });
     await details.commitPending(queued);
 
     await details.applyCommandDelivery({
-      connectionId: "server",
-      commandId: "queue-edit-receipt",
-      targetCommandId: "queued-prompt",
-      method: "companion/queue/edit",
-      threadId: null,
-      text: "edited prompt",
       attachments: [],
-      state: "delivered",
       attempts: 1,
-      lastError: null,
+      commandId: "queue-edit-receipt",
+      connectionId: "server",
       createdAt: 1_000_001,
+      lastError: null,
+      method: "companion/queue/edit",
+      state: "delivered",
+      targetCommandId: "queued-prompt",
+      text: "edited prompt",
+      threadId: null,
       updatedAt: 1_000_002,
     });
 
@@ -1681,27 +1760,27 @@ describe("thread detail ownership races", () => {
     await details.replaceQueued("server", "thread", [
       {
         commandId: "historical-direct",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "old prompt" }] },
-        presentation: "delivery",
-        workspaceRequestId: null,
-        state: "uncertain",
-        order: 1,
         createdAt: 1_000_000,
-        updatedAt: 1_000_000,
         lastError: null,
+        order: 1,
+        params: { input: [{ text: "old prompt", type: "text" }], threadId: "thread" },
+        presentation: "delivery",
+        remoteThreadId: "thread",
+        state: "uncertain",
+        updatedAt: 1_000_000,
+        workspaceRequestId: null,
       },
       {
         commandId: "queued-prompt",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "next prompt" }] },
-        presentation: "queue",
-        workspaceRequestId: null,
-        state: "queued",
-        order: 2,
         createdAt: 1_000_001,
-        updatedAt: 1_000_001,
         lastError: null,
+        order: 2,
+        params: { input: [{ text: "next prompt", type: "text" }], threadId: "thread" },
+        presentation: "queue",
+        remoteThreadId: "thread",
+        state: "queued",
+        updatedAt: 1_000_001,
+        workspaceRequestId: null,
       },
     ]);
 
@@ -1719,23 +1798,23 @@ describe("thread detail ownership races", () => {
     const commands = parseHostQueueSnapshot([
       {
         commandId: "child-result",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "<child agent result>" }] },
-        presentation: "notice",
-        state: "queued",
-        order: 1,
         createdAt: 1_000_000,
         lastError: null,
+        order: 1,
+        params: { input: [{ text: "<child agent result>", type: "text" }], threadId: "thread" },
+        presentation: "notice",
+        remoteThreadId: "thread",
+        state: "queued",
       },
       {
         commandId: "queued-prompt",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "next prompt" }] },
-        presentation: "queue",
-        state: "queued",
-        order: 2,
         createdAt: 1_000_001,
         lastError: null,
+        order: 2,
+        params: { input: [{ text: "next prompt", type: "text" }], threadId: "thread" },
+        presentation: "queue",
+        remoteThreadId: "thread",
+        state: "queued",
       },
     ]);
     expect(commands).not.toBeNull();
@@ -1743,9 +1822,9 @@ describe("thread detail ownership races", () => {
     await details.replaceQueued("server", "thread", commands!);
 
     expect(details.hasPendingDelivery("server", "thread", "child-result")).toBe(false);
-    expect(details.listQueued("server", "thread").map(({ commandId, text }) => [commandId, text])).toEqual([
-      ["queued-prompt", "next prompt"],
-    ]);
+    expect(
+      details.listQueued("server", "thread").map(({ commandId, text }) => [commandId, text]),
+    ).toEqual([["queued-prompt", "next prompt"]]);
     await details.close();
   });
 
@@ -1754,17 +1833,17 @@ describe("thread detail ownership races", () => {
     await details.prepare();
     await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
     const queued = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 0,
       commandId: "queued-prompt",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "queue",
-      text: "next prompt",
-      attachments: [],
       state: "queued",
-      attempts: 0,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "next prompt",
+      threadId: "thread",
       updatedAt: 1_000_000,
     });
     await details.commitPending(queued);
@@ -1772,15 +1851,15 @@ describe("thread detail ownership races", () => {
     await details.replaceQueued("server", "thread", [
       {
         commandId: "queued-prompt",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "next prompt" }] },
-        presentation: "queue",
-        workspaceRequestId: null,
-        state: "delivered",
-        order: 1,
         createdAt: 1_000_000,
-        updatedAt: 1_000_001,
         lastError: null,
+        order: 1,
+        params: { input: [{ text: "next prompt", type: "text" }], threadId: "thread" },
+        presentation: "queue",
+        remoteThreadId: "thread",
+        state: "delivered",
+        updatedAt: 1_000_001,
+        workspaceRequestId: null,
       },
     ]);
 
@@ -1789,7 +1868,7 @@ describe("thread detail ownership races", () => {
     // turn/start receipt for this handoff, but its prompt must remain visible.
     await details.reconcileNativeCommands("server", "thread", []);
     expect(details.hasPendingDelivery("server", "thread", "queued-prompt")).toBe(true);
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(
       details.chat.readRows(details.chat.window$("server", "thread").peek().liveRowIds),
     ).toContainEqual(
@@ -1816,15 +1895,15 @@ describe("thread detail ownership races", () => {
     await details.replaceQueued("server", "thread", [
       {
         commandId: "restored-queue-prompt",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "restored prompt" }] },
-        presentation: "queue",
-        workspaceRequestId: null,
-        state: "delivered",
-        order: 1,
         createdAt: 1_000_000,
-        updatedAt: 1_000_001,
         lastError: null,
+        order: 1,
+        params: { input: [{ text: "restored prompt", type: "text" }], threadId: "thread" },
+        presentation: "queue",
+        remoteThreadId: "thread",
+        state: "delivered",
+        updatedAt: 1_000_001,
+        workspaceRequestId: null,
       },
     ]);
 
@@ -1833,41 +1912,102 @@ describe("thread detail ownership races", () => {
     await details.close();
   });
 
+  it("retains a host rejection across phone receipt replay and accepts only a newer host retry", async () => {
+    const details = mountedThreadDetailDatabase();
+    await details.prepare();
+    await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
+    const direct = {
+      attachments: [],
+      attempts: 1,
+      commandId: "rejected",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
+      method: "turn/start" as const,
+      presentation: "delivery" as const,
+      state: "sending" as const,
+      text: "keep my message",
+      threadId: "thread",
+      updatedAt: 1_000_150,
+    };
+    await details.commitPending(details.createPending(direct), { durable: true });
+    const failed = {
+      commandId: direct.commandId,
+      createdAt: direct.createdAt,
+      lastError: "all configured Codex accounts are exhausted",
+      order: 1,
+      params: { input: [{ text: direct.text, type: "text" }] },
+      presentation: direct.presentation,
+      remoteThreadId: direct.threadId,
+      state: "failed" as const,
+      updatedAt: 1_000_100,
+      workspaceRequestId: null,
+    };
+    await details.replaceQueued("server", "thread", [failed]);
+    const receipt = { ...direct, state: "delivered" as const, targetCommandId: null };
+    await details.reconcileNativeCommands("server", "thread", [receipt]);
+    await details.reconcileNativeCommands("server", "thread", []);
+    await details.replaceQueued("server", "thread", [
+      { ...failed, lastError: null, state: "queued", updatedAt: failed.updatedAt - 1 },
+    ]);
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
+    const pending = () =>
+      details.chat
+        .readRows(details.chat.window$("server", "thread").peek().liveRowIds)
+        .find((row) => row.pending?.commandId === direct.commandId)?.pending;
+    expect(pending()).toMatchObject({
+      lastError: failed.lastError,
+      state: "failed",
+      text: direct.text,
+    });
+    expect(details.needsHostQueueSnapshot("server", "thread")).toBe(true);
+    await details.replaceQueued("server", "thread", [
+      { ...failed, lastError: null, state: "queued", updatedAt: failed.updatedAt + 1 },
+    ]);
+    expect(pending()).toMatchObject({ lastError: null, state: "companionAccepted" });
+    await details.replaceQueued("server", "thread", [
+      { ...failed, lastError: null, state: "delivered", updatedAt: failed.updatedAt + 2 },
+    ]);
+    expect(pending()).toMatchObject({ state: "appServerAccepted", text: direct.text });
+    expect(details.needsHostQueueSnapshot("server", "thread")).toBe(false);
+    await details.close();
+  });
+
   it("projects every delivery checkpoint until canonical history takes ownership", async () => {
     const details = createThreadDetailDatabase();
     await details.prepare();
     await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 0,
       commandId: "current-direct",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "current prompt",
-      attachments: [],
       state: "sending",
-      attempts: 0,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "current prompt",
+      threadId: "thread",
       updatedAt: 1_000_000,
     });
     await details.commitPending(pending);
 
     await details.applyCommandDelivery({
-      connectionId: "server",
-      commandId: "current-direct",
-      targetCommandId: null,
-      method: "turn/start",
-      threadId: "thread",
-      text: "current prompt",
       attachments: [],
-      state: "delivered",
       attempts: 1,
-      lastError: null,
+      commandId: "current-direct",
+      connectionId: "server",
       createdAt: 1_000_000,
+      lastError: null,
+      method: "turn/start",
+      state: "delivered",
+      targetCommandId: null,
+      text: "current prompt",
+      threadId: "thread",
       updatedAt: 1_000_001,
     });
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(
       details.chat.readRows(details.chat.window$("server", "thread").peek().liveRowIds),
     ).toContainEqual(
@@ -1883,19 +2023,19 @@ describe("thread detail ownership races", () => {
     await details.replaceQueued("server", "thread", [
       {
         commandId: "current-direct",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "current prompt" }] },
-        presentation: "delivery",
-        workspaceRequestId: null,
-        state: "delivered",
-        order: 1,
         createdAt: 1_000_000,
-        updatedAt: 1_000_002,
         lastError: null,
+        order: 1,
+        params: { input: [{ text: "current prompt", type: "text" }], threadId: "thread" },
+        presentation: "delivery",
+        remoteThreadId: "thread",
+        state: "delivered",
+        updatedAt: 1_000_002,
+        workspaceRequestId: null,
       },
     ]);
 
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(
       details.chat.readRows(details.chat.window$("server", "thread").peek().liveRowIds),
     ).toContainEqual(
@@ -1909,17 +2049,17 @@ describe("thread detail ownership races", () => {
     );
 
     await details.applyCommandDelivery({
-      connectionId: "server",
-      commandId: "current-direct",
-      targetCommandId: null,
-      method: "turn/start",
-      threadId: "thread",
-      text: "current prompt",
       attachments: [],
-      state: "delivered",
       attempts: 1,
-      lastError: null,
+      commandId: "current-direct",
+      connectionId: "server",
       createdAt: 1_000_000,
+      lastError: null,
+      method: "turn/start",
+      state: "delivered",
+      targetCommandId: null,
+      text: "current prompt",
+      threadId: "thread",
       updatedAt: 1_000_003,
     });
     expect(
@@ -1944,17 +2084,17 @@ describe("thread detail ownership races", () => {
     await details.prepare();
     await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 1,
       commandId: "rejected-direct",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "current prompt",
-      attachments: [],
       state: "companionAccepted",
-      attempts: 1,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "current prompt",
+      threadId: "thread",
       updatedAt: 1_000_000,
     });
     await details.commitPending(pending, { durable: true });
@@ -1962,25 +2102,25 @@ describe("thread detail ownership races", () => {
     await details.replaceQueued("server", "thread", [
       {
         commandId: "rejected-direct",
-        remoteThreadId: "thread",
-        params: { threadId: "thread", input: [{ type: "text", text: "current prompt" }] },
-        presentation: "delivery",
-        workspaceRequestId: null,
-        state: "failed",
-        order: 1,
         createdAt: 1_000_000,
-        updatedAt: 1_000_001,
         lastError: "thread not found",
+        order: 1,
+        params: { input: [{ text: "current prompt", type: "text" }], threadId: "thread" },
+        presentation: "delivery",
+        remoteThreadId: "thread",
+        state: "failed",
+        updatedAt: 1_000_001,
+        workspaceRequestId: null,
       },
     ]);
 
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(
       details.chat.readRows(details.chat.window$("server", "thread").peek().liveRowIds),
     ).toContainEqual(
       expect.objectContaining({
         kind: "pending",
-        pending: expect.objectContaining({ state: "failed", lastError: "thread not found" }),
+        pending: expect.objectContaining({ lastError: "thread not found", state: "failed" }),
       }),
     );
     await details.close();
@@ -1993,20 +2133,20 @@ describe("thread detail ownership races", () => {
       await details.prepare();
       await details.importThreadSnapshot("server", authoritativeThread("previous"), "initial");
       const pending = details.createPending({
-        connectionId: "server",
-        threadId: "thread",
+        attachments: [],
+        attempts: 0,
         commandId: "new-command",
+        connectionId: "server",
+        createdAt: 3000,
+        lastError: null,
         method,
         presentation: "delivery",
-        text: "New prompt",
-        attachments: [],
         state: "queued",
-        attempts: 0,
-        lastError: null,
-        createdAt: 3_000,
-        updatedAt: 3_000,
+        text: "New prompt",
+        threadId: "thread",
+        updatedAt: 3000,
       });
-      const staged = details.stagePendingMutation({ upserts: [pending], deletes: [] });
+      const staged = details.stagePendingMutation({ deletes: [], upserts: [pending] });
       await details.commitPending(pending, { durable: true });
       staged.complete();
 
@@ -2017,19 +2157,19 @@ describe("thread detail ownership races", () => {
       expect(details.chat.row$(pending.id).peek()?.pending?.text).toBe("New prompt");
       const streaming: Turn = {
         ...completedTurn("new-turn", "new-command"),
-        status: "inProgress",
-        startedAt: 3,
         items: [
           {
             delivery: null,
-            questions: null,
-            type: "agentMessage",
             id: "answer",
-            text: "Working",
-            phase: "commentary",
             memoryCitation: null,
+            phase: "commentary",
+            questions: null,
+            text: "Working",
+            type: "agentMessage",
           },
         ],
+        startedAt: 3,
+        status: "inProgress",
       };
       await details.replaceActiveThread("server", {
         ...authoritativeThread("previous"),
@@ -2045,10 +2185,10 @@ describe("thread detail ownership races", () => {
         ...streaming,
         items: [
           {
-            type: "userMessage",
-            id: "user",
             clientId: "new-command",
-            content: [{ type: "text", text: "New prompt", text_elements: [] }],
+            content: [{ text: "New prompt", text_elements: [], type: "text" }],
+            id: "user",
+            type: "userMessage",
           },
           ...streaming.items,
         ],
@@ -2071,20 +2211,20 @@ describe("thread detail ownership races", () => {
     await details.prepare();
     await details.importThreadSnapshot("server", authoritativeThread("canonical"), "initial");
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 0,
       commandId: "in-flight",
+      connectionId: "server",
+      createdAt: 1_000_000,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "new prompt",
-      attachments: [],
       state: "sending",
-      attempts: 0,
-      lastError: null,
-      createdAt: 1_000_000,
+      text: "new prompt",
+      threadId: "thread",
       updatedAt: 1_000_000,
     });
-    const optimistic = details.stagePendingMutation({ upserts: [pending], deletes: [] });
+    const optimistic = details.stagePendingMutation({ deletes: [], upserts: [pending] });
 
     await details.reconcileNativeCommands("server", "thread", []);
     expect(details.hasPendingDelivery("server", "thread", pending.pending!.commandId)).toBe(true);
@@ -2104,7 +2244,7 @@ describe("thread detail ownership races", () => {
     );
     expect(details.hasPendingDelivery("server", "thread", pending.pending!.commandId)).toBe(false);
 
-    await details.loadWindow({ connectionId: "server", threadId: "thread", anchorTurnId: null });
+    await details.loadWindow({ anchorTurnId: null, connectionId: "server", threadId: "thread" });
     expect(
       details.chat.readRows(details.chat.window$("server", "thread").peek().liveRowIds),
     ).not.toContainEqual(expect.objectContaining({ kind: "pending" }));
@@ -2168,7 +2308,7 @@ describe("thread detail ownership races", () => {
       "server",
       {
         ...authoritativeThread("active-command"),
-        status: { type: "active", activeFlags: [] },
+        status: { activeFlags: [], type: "active" },
         turns: [active],
       },
       "initial",
@@ -2194,25 +2334,25 @@ describe("thread detail ownership races", () => {
     await details.importThreadSnapshot("server", liveThread("initial"), "initial");
 
     const events = [
-      { cursor: 1, id: "user-test", clientId: "android-test", text: "Test" },
-      { cursor: 2, id: "user-test-2", clientId: "android-test-2", text: "Test2" },
-    ].map(({ cursor, id, clientId, text }) => {
+      { clientId: "android-test", cursor: 1, id: "user-test", text: "Test" },
+      { clientId: "android-test-2", cursor: 2, id: "user-test-2", text: "Test2" },
+    ].map(({ clientId, cursor, id, text }) => {
       const item = {
-        type: "userMessage",
-        id,
         clientId,
-        content: [{ type: "text", text, text_elements: [] }],
+        content: [{ text, text_elements: [], type: "text" }],
+        id,
+        type: "userMessage",
       } as Turn["items"][number];
       return {
         cursor,
         payload: {
-          method: "item/completed",
-          params: { threadId: "thread", turnId: "remote-turn", item },
           codewideThreadPatch: {
-            version: 1,
+            operation: { item, itemPhase: "completed", kind: "itemUpsert", turnId: "remote-turn" },
             threadId: "thread",
-            operation: { kind: "itemUpsert", itemPhase: "completed", turnId: "remote-turn", item },
+            version: 1,
           },
+          method: "item/completed",
+          params: { item, threadId: "thread", turnId: "remote-turn" },
         },
       };
     });
@@ -2242,19 +2382,21 @@ describe("thread detail ownership races", () => {
     await details.importThreadSnapshot("server", liveThread("initial"), "initial");
     const recoveredAgent = {
       delivery: null,
-      questions: null,
-      type: "agentMessage",
       id: "recovered-agent",
-      text: "recovered",
-      phase: null,
       memoryCitation: null,
+      phase: null,
+      questions: null,
+      text: "recovered",
+      type: "agentMessage",
     } satisfies Turn["items"][number];
     let repaired = false;
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => undefined,
+      loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
       async repairProjection() {
         const finishSnapshot = details.beginProjectionSnapshot("server", "thread");
         try {
@@ -2279,25 +2421,23 @@ describe("thread detail ownership races", () => {
         }
         repaired = true;
       },
-      loadOlder: async () => undefined,
-      loadNewer: async () => ({ status: "superseded" }),
     });
 
     const projected = await details.applyEvents("server", [
       {
         cursor: 1,
         payload: {
+          codewideThreadPatch: {
+            operation: { itemType: "agentMessage", kind: "itemTextDelta" },
+            threadId: "thread",
+            version: 1,
+          },
           method: "item/agentMessage/delta",
           params: {
+            delta: " delta",
+            itemId: "recovered-agent",
             threadId: "thread",
             turnId: "remote-turn",
-            itemId: "recovered-agent",
-            delta: " delta",
-          },
-          codewideThreadPatch: {
-            version: 1,
-            threadId: "thread",
-            operation: { kind: "itemTextDelta", itemType: "agentMessage" },
           },
         },
       },
@@ -2324,30 +2464,30 @@ describe("thread detail ownership races", () => {
     const repairProjection = vi.fn(async () => undefined);
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => undefined,
-      shouldRepairProjection: () => false,
-      repairProjection,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection,
+      shouldRepairProjection: () => false,
     });
 
     const projected = await details.applyEvents("server", [
       {
         cursor: 1,
         payload: {
+          codewideThreadPatch: {
+            operation: { itemType: "agentMessage", kind: "itemTextDelta" },
+            threadId: "thread",
+            version: 1,
+          },
           method: "item/agentMessage/delta",
           params: {
+            delta: "new",
+            itemId: "background-agent",
             threadId: "thread",
             turnId: "remote-turn",
-            itemId: "background-agent",
-            delta: "new",
-          },
-          codewideThreadPatch: {
-            version: 1,
-            threadId: "thread",
-            operation: { kind: "itemTextDelta", itemType: "agentMessage" },
           },
         },
       },
@@ -2367,30 +2507,30 @@ describe("thread detail ownership races", () => {
     await details.importThreadSnapshot("server", liveThread("initial"), "initial");
     const tailItem = {
       delivery: null,
-      questions: null,
-      type: "agentMessage",
       id: "tail-agent",
-      text: "after snapshot",
-      phase: null,
       memoryCitation: null,
+      phase: null,
+      questions: null,
+      text: "after snapshot",
+      type: "agentMessage",
     } satisfies Turn["items"][number];
     const finishSnapshot = details.beginProjectionSnapshot("server", "thread");
     const pendingProjection = details.applyEvents("server", [
       {
         cursor: 2,
         payload: {
-          method: "item/completed",
-          params: { threadId: "thread", turnId: "remote-turn", item: tailItem },
           codewideThreadPatch: {
-            version: 1,
-            threadId: "thread",
             operation: {
-              kind: "itemUpsert",
-              itemPhase: "completed",
-              turnId: "remote-turn",
               item: tailItem,
+              itemPhase: "completed",
+              kind: "itemUpsert",
+              turnId: "remote-turn",
             },
+            threadId: "thread",
+            version: 1,
           },
+          method: "item/completed",
+          params: { item: tailItem, threadId: "thread", turnId: "remote-turn" },
         },
       },
     ]);
@@ -2448,51 +2588,51 @@ describe("thread detail ownership races", () => {
 
   it("keeps live tool activity across summary sealing and SQLite rematerialization", async () => {
     const user = {
-      type: "userMessage",
-      id: "remote-turn-user",
       clientId: "command",
       content: [],
+      id: "remote-turn-user",
+      type: "userMessage",
     } as Turn["items"][number];
     const tool = {
-      type: "commandExecution",
-      id: "remote-turn-tool",
       command: "pnpm test",
+      id: "remote-turn-tool",
       status: "completed",
+      type: "commandExecution",
     } as Turn["items"][number];
     const final = {
-      type: "agentMessage",
       id: "remote-turn-agent",
-      text: "done",
       phase: "final_answer",
+      text: "done",
+      type: "agentMessage",
     } as Turn["items"][number];
     const live = {
       ...completedTurn("remote-turn", "command"),
-      itemsView: "full",
-      status: "inProgress",
       completedAt: null,
       items: [user, tool],
+      itemsView: "full",
+      status: "inProgress",
     } as Turn;
     const summary = {
       ...completedTurn("remote-turn", "command"),
-      itemsView: "summary",
       items: [user, final],
+      itemsView: "summary",
     } as Turn;
     const details = mountedThreadDetailDatabase();
     await details.prepare();
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => undefined,
-      repairProjection: async () => undefined,
-      loadOlder: async () => undefined,
       loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
+      repairProjection: async () => undefined,
     });
     await details.importThreadSnapshot(
       "server",
       {
         ...authoritativeThread("command"),
-        status: { type: "active", activeFlags: [] },
+        status: { activeFlags: [], type: "active" },
         turns: [live],
       },
       "initial",
@@ -2505,29 +2645,29 @@ describe("thread detail ownership races", () => {
 
     const completedFull = {
       ...live,
-      status: "completed",
       completedAt: 2,
       items: [user, tool, final],
+      status: "completed",
     } as Turn;
     const projected = await details.applyEvents("server", [
       {
         cursor: 1,
         payload: {
+          codewideThreadPatch: {
+            operation: { kind: "turnCompleted", turn: completedFull },
+            threadId: "thread",
+            version: 1,
+          },
           method: "turn/completed",
           params: { threadId: "thread", turn: completedFull },
-          codewideThreadPatch: {
-            version: 1,
-            threadId: "thread",
-            operation: { kind: "turnCompleted", turn: completedFull },
-          },
         },
       },
     ]);
     await projected.checkpoint;
 
     expect(details.getThread("server", "thread")?.turns[0]).toMatchObject({
-      itemsView: "full",
       items: expect.arrayContaining([expect.objectContaining({ id: "remote-turn-tool" })]),
+      itemsView: "full",
     });
     expect(harness.persisted).toContainEqual(
       expect.objectContaining({
@@ -2536,8 +2676,8 @@ describe("thread detail ownership races", () => {
           remoteTurnId: "remote-turn",
           sealed: false,
           turn: expect.objectContaining({
-            itemsView: "full",
             items: expect.arrayContaining([expect.objectContaining({ id: "remote-turn-tool" })]),
+            itemsView: "full",
           }),
         }),
       }),
@@ -2546,18 +2686,18 @@ describe("thread detail ownership races", () => {
     await details.appendTurns("server", "thread", [summary]);
 
     expect(details.getThread("server", "thread")?.turns[0]).toMatchObject({
-      itemsView: "full",
       items: expect.arrayContaining([expect.objectContaining({ id: "remote-turn-tool" })]),
+      itemsView: "full",
     });
     expect(harness.persisted).toContainEqual(
       expect.objectContaining({
         value: expect.objectContaining({
-          kind: "activity",
-          remoteTurnId: "remote-turn",
-          sealed: true,
           activityItems: expect.arrayContaining([
             expect.objectContaining({ id: "remote-turn-tool" }),
           ]),
+          kind: "activity",
+          remoteTurnId: "remote-turn",
+          sealed: true,
         }),
       }),
     );
@@ -2571,9 +2711,11 @@ describe("thread detail ownership races", () => {
     const repaired = completedTurn("remote-turn", "command");
     details.setRemoteLoader({
       ensureInterest: () => undefined,
-      releaseInterest: () => undefined,
-      reconcilePending: async () => undefined,
       hydrateWindow: async () => undefined,
+      loadNewer: async () => ({ status: "superseded" }),
+      loadOlder: async () => undefined,
+      reconcilePending: async () => undefined,
+      releaseInterest: () => undefined,
       async repairProjection() {
         const finishSnapshot = details.beginProjectionSnapshot("server", "thread");
         try {
@@ -2589,21 +2731,19 @@ describe("thread detail ownership races", () => {
           finishSnapshot();
         }
       },
-      loadOlder: async () => undefined,
-      loadNewer: async () => ({ status: "superseded" }),
     });
     await details.importThreadSnapshot("server", liveThread("command"), "initial");
     const projected = await details.applyEvents("server", [
       {
         cursor: 1,
         payload: {
+          codewideThreadPatch: {
+            operation: { kind: "turnCompleted", turn: sparse },
+            threadId: "thread",
+            version: 1,
+          },
           method: "turn/completed",
           params: { threadId: "thread", turn: sparse },
-          codewideThreadPatch: {
-            version: 1,
-            threadId: "thread",
-            operation: { kind: "turnCompleted", turn: sparse },
-          },
         },
       },
     ]);
@@ -2622,13 +2762,13 @@ describe("thread detail ownership races", () => {
     const details = mountedThreadDetailDatabase();
     await details.prepare();
     const incomplete = {
-      id: "remote-turn",
-      status: "completed",
-      error: null,
-      startedAt: 1,
       completedAt: 2,
-      durationMs: 1_000,
+      durationMs: 1000,
+      error: null,
+      id: "remote-turn",
       itemsView: "notLoaded",
+      startedAt: 1,
+      status: "completed",
     } as unknown as Turn;
 
     await expect(
@@ -2751,8 +2891,8 @@ describe("thread detail ownership races", () => {
       "server",
       [
         {
-          thread: { ...authoritativeThread("command"), name: "Renamed", turns: [] },
           archived: false,
+          thread: { ...authoritativeThread("command"), name: "Renamed", turns: [] },
         },
       ],
       17,
@@ -2795,13 +2935,13 @@ describe("thread detail ownership races", () => {
       {
         cursor: 1,
         payload: {
-          method: "diagnostic/not-a-boundary",
-          params: { threadId: "thread", status: { type: "active", activeFlags: [] } },
           codewideThreadPatch: {
-            version: 1,
+            operation: { kind: "threadStatus", status: { activeFlags: [], type: "active" } },
             threadId: "thread",
-            operation: { kind: "threadStatus", status: { type: "active", activeFlags: [] } },
+            version: 1,
           },
+          method: "diagnostic/not-a-boundary",
+          params: { status: { activeFlags: [], type: "active" }, threadId: "thread" },
         },
       },
     ]);
@@ -2813,13 +2953,13 @@ describe("thread detail ownership races", () => {
       {
         cursor: 2,
         payload: {
+          codewideThreadPatch: {
+            operation: { kind: "threadName", threadName: "Raw method is irrelevant" },
+            threadId: "thread",
+            version: 1,
+          },
           method: "thread/status/changed",
           params: { threadId: "thread", threadName: "Raw method is irrelevant" },
-          codewideThreadPatch: {
-            version: 1,
-            threadId: "thread",
-            operation: { kind: "threadName", threadName: "Raw method is irrelevant" },
-          },
         },
       },
     ]);
@@ -2859,29 +2999,29 @@ describe("thread detail ownership races", () => {
     } satisfies Turn;
     const stale = {
       ...authoritativeThread("sealed"),
-      status: { type: "active", activeFlags: [] },
+      status: { activeFlags: [], type: "active" },
       turns: [completedTurn("sealed-turn", "sealed"), active],
     } satisfies Thread;
     await details.importThreadSnapshot("server", stale, "initial", "older");
     const revision = details.liveRevision("server", "thread");
     const item = {
-      type: "agentMessage",
       id: "streamed-agent",
-      text: "newer live text",
       phase: null,
+      text: "newer live text",
+      type: "agentMessage",
     } as Turn["items"][number];
 
     const projected = await details.applyEvents("server", [
       {
         cursor: 1,
         payload: {
-          method: "item/completed",
-          params: { threadId: "thread", turnId: "active-turn", item },
           codewideThreadPatch: {
-            version: 1,
+            operation: { item, itemPhase: "completed", kind: "itemUpsert", turnId: "active-turn" },
             threadId: "thread",
-            operation: { kind: "itemUpsert", itemPhase: "completed", turnId: "active-turn", item },
+            version: 1,
           },
+          method: "item/completed",
+          params: { item, threadId: "thread", turnId: "active-turn" },
         },
       },
     ]);
@@ -2890,11 +3030,11 @@ describe("thread detail ownership races", () => {
 
     await details.synchronizeThread({
       connectionId: "server",
-      thread: stale,
-      mode: "merge",
-      historyCursor: "older",
-      throughCursor: 1,
       expectedLiveRevision: revision,
+      historyCursor: "older",
+      mode: "merge",
+      thread: stale,
+      throughCursor: 1,
     });
 
     expect(details.getThread("server", "thread")?.turns.map(({ id }) => id)).toEqual([
@@ -2944,21 +3084,21 @@ describe("thread detail ownership races", () => {
     );
     const correctedTurn: Turn = {
       ...completedTurn("remote-turn", "prompt-client"),
-      itemsView: "summary",
       items: [
         {
-          type: "userMessage",
-          id: "prompt",
           clientId: "prompt-client",
-          content: [{ type: "text", text: "Original question", text_elements: [] }],
+          content: [{ text: "Original question", text_elements: [], type: "text" }],
+          id: "prompt",
+          type: "userMessage",
         },
         {
-          type: "userMessage",
-          id: "reply",
           clientId: "reply-client",
-          content: [{ type: "text", text: "Reply with logs", text_elements: [] }],
+          content: [{ text: "Reply with logs", text_elements: [], type: "text" }],
+          id: "reply",
+          type: "userMessage",
         },
       ],
+      itemsView: "summary",
     };
     await details.synchronizeThread({
       connectionId: "server",
@@ -3008,7 +3148,7 @@ describe("thread detail ownership races", () => {
     expect(details.historyCursor("server", "thread")).toBe("older-1");
     expect(harness.persisted).toContainEqual(
       expect.objectContaining({
-        value: expect.objectContaining({ kind: "thread", historyHadTurns: true }),
+        value: expect.objectContaining({ historyHadTurns: true, kind: "thread" }),
       }),
     );
     await details.appendTurns(
@@ -3050,17 +3190,17 @@ describe("thread detail ownership races", () => {
     const details = createThreadDetailDatabase();
     await details.prepare();
     const pending = details.createPending({
-      connectionId: "server",
-      threadId: "thread",
+      attachments: [],
+      attempts: 1,
       commandId: "accepted-before-close",
+      connectionId: "server",
+      createdAt: 2,
+      lastError: null,
       method: "turn/start",
       presentation: "delivery",
-      text: "hello",
-      attachments: [],
       state: "accepted",
-      attempts: 1,
-      lastError: null,
-      createdAt: 2,
+      text: "hello",
+      threadId: "thread",
       updatedAt: 2,
     });
 
@@ -3079,11 +3219,11 @@ describe("thread detail ownership races", () => {
         items: [
           ...completedTurn("remote-turn", "command").items,
           {
-            type: "commandExecution",
-            id: "dev",
-            command: "npm run dev",
-            status: "completed",
             codewideBackgroundTask: { taskId: "bdev00001", ...state },
+            command: "npm run dev",
+            id: "dev",
+            status: "completed",
+            type: "commandExecution",
           },
         ],
       } as unknown as Turn;
@@ -3100,7 +3240,11 @@ describe("thread detail ownership races", () => {
     it("repairs a sealed turn's chip from a read after its live event was lost", async () => {
       const details = mountedThreadDetailDatabase();
       await details.prepare();
-      await details.importThreadSnapshot("server", backgroundThread({ status: "running" }), "initial");
+      await details.importThreadSnapshot(
+        "server",
+        backgroundThread({ status: "running" }),
+        "initial",
+      );
       expect(await chipStates(details)).toEqual(["running"]);
 
       // No live event arrived; the next read carries the provider's state.
@@ -3113,7 +3257,11 @@ describe("thread detail ownership races", () => {
     it("lets a read's end replace a stale running state", async () => {
       const details = mountedThreadDetailDatabase();
       await details.prepare();
-      await details.importThreadSnapshot("server", backgroundThread({ status: "running" }), "initial");
+      await details.importThreadSnapshot(
+        "server",
+        backgroundThread({ status: "running" }),
+        "initial",
+      );
       await details.appendTurns(
         "server",
         "thread",

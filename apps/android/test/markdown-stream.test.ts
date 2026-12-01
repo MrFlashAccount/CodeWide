@@ -13,17 +13,25 @@ describe("incremental agent Markdown projection", () => {
     const source = Array.from({ length: 12_000 }, (_, index) => `Paragraph ${index}\n\n`).join("");
     let remainder = "";
     const segments: string[] = [];
-    for (let offset = 0; offset < source.length; offset += 8_191) {
-      const end = Math.min(source.length, offset + 8_191);
-      const result = projectMarkdownStream(remainder, source.slice(offset, end), end === source.length);
+    for (let offset = 0; offset < source.length; offset += 8191) {
+      const end = Math.min(source.length, offset + 8191);
+      const result = projectMarkdownStream(
+        remainder,
+        source.slice(offset, end),
+        end === source.length,
+      );
       segments.push(...result.segments);
       remainder = result.remainder;
     }
 
     expect(remainder).toBe("");
     expect(segments.join("")).toBe(source);
-    expect(Math.max(...segments.map((segment) => segment.length))).toBeLessThanOrEqual(MAX_MARKDOWN_SEGMENT_CHARS + 1);
-    for (const segment of segments) expect(parseRichMarkdown(segment).truncated).toBe(false);
+    expect(Math.max(...segments.map((segment) => segment.length))).toBeLessThanOrEqual(
+      MAX_MARKDOWN_SEGMENT_CHARS + 1,
+    );
+    for (const segment of segments) {
+      expect(parseRichMarkdown(segment).truncated).toBe(false);
+    }
   });
 
   it("bounds a huge fenced block by closing and reopening synthetic fences", () => {
@@ -33,12 +41,19 @@ describe("incremental agent Markdown projection", () => {
 
     expect(result.remainder).toBe("");
     expect(segments.length).toBeGreaterThan(1);
-    expect(Math.max(...segments.map((segment) => segment.length))).toBeLessThan(MAX_MARKDOWN_SEGMENT_CHARS + 64);
-    for (const segment of segments) expect(parseRichMarkdown(segment).truncated).toBe(false);
+    expect(Math.max(...segments.map((segment) => segment.length))).toBeLessThan(
+      MAX_MARKDOWN_SEGMENT_CHARS + 64,
+    );
+    for (const segment of segments) {
+      expect(parseRichMarkdown(segment).truncated).toBe(false);
+    }
   });
 
   it("maps a source line through synthetic fence segments", () => {
-    const sourceLines = Array.from({ length: 300 }, (_, index) => `line-${index}-${"x".repeat(900)}`);
+    const sourceLines = Array.from(
+      { length: 300 },
+      (_, index) => `line-${index}-${"x".repeat(900)}`,
+    );
     const source = `\`\`\`text\n${sourceLines.join("\n")}\n\`\`\`\n`;
     const segments = projectCompleteMarkdown(source);
     const targetSourceLine = 175;
@@ -55,6 +70,8 @@ describe("incremental agent Markdown projection", () => {
 
     expect(segments.join("")).toBe(source);
     expect(segments.length).toBeGreaterThan(1);
-    for (const segment of segments) expect(parseRichMarkdown(segment).truncated).toBe(false);
+    for (const segment of segments) {
+      expect(parseRichMarkdown(segment).truncated).toBe(false);
+    }
   });
 });

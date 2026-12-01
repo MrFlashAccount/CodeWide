@@ -10,46 +10,46 @@ it("retains each qualified conversation's changes mode without transferring anot
     initialProps: { scope: "changes-first" },
   });
   const update = hook.result.current.setChangesPreferences;
-  act(() => update({ scope: "uncommitted", mode: "split", wrapLines: true }));
+  act(() => update({ mode: "split", scope: "uncommitted", wrapLines: true }));
   expect(hook.result.current.changesPreferences).toEqual({
-    scope: "uncommitted",
     mode: "split",
+    scope: "uncommitted",
     wrapLines: true,
   });
   hook.rerender({ scope: "changes-second" });
   expect(hook.result.current.changesPreferences).toEqual({
-    scope: null,
     mode: "unified",
+    scope: null,
     wrapLines: false,
   });
   expect(hook.result.current.setChangesPreferences).toBe(update);
-  act(() => update({ scope: "session", mode: "source", wrapLines: false }));
+  act(() => update({ mode: "source", scope: "session", wrapLines: false }));
   hook.rerender({ scope: "changes-first" });
   expect(hook.result.current.changesPreferences).toEqual({
-    scope: "uncommitted",
     mode: "split",
+    scope: "uncommitted",
     wrapLines: true,
   });
   hook.rerender({ scope: "changes-second" });
   expect(hook.result.current.changesPreferences).toEqual({
-    scope: "session",
     mode: "source",
+    scope: "session",
     wrapLines: false,
   });
 });
 
 it("drops a legacy scope from current Changes preferences", () => {
   const hook = renderHook(() => useChangesPreferences("changes-legacy-scope"));
-  act(() =>
+  act(() => {
     hook.result.current.setChangesPreferences({
-      scope: "lastTurn",
       mode: "split",
+      scope: "lastTurn",
       wrapLines: true,
-    }),
-  );
+    });
+  });
   expect(hook.result.current.changesPreferences).toEqual({
-    scope: null,
     mode: "split",
+    scope: null,
     wrapLines: true,
   });
 });
@@ -63,9 +63,9 @@ it("falls back to the available Changes scope before a route loads", () => {
 
   const arcResource: ThreadResourcesValue = {
     attachments: [],
+    changes: [],
     changeScope: "branch",
     changeScopes: ["session", "branch"],
-    changes: [],
     revision: "arc-branch-r1",
     threadId: "thread",
   };

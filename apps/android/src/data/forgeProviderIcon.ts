@@ -45,10 +45,10 @@ export function providerIcon(value: unknown): ProviderIcon | null {
   if (icon === null) {
     return null;
   }
-  if (icon.kind === "glyph") {
-    return glyphIcon(icon.viewBox, icon.path);
+  if (icon["kind"] === "glyph") {
+    return glyphIcon(icon["viewBox"], icon["path"]);
   }
-  return icon.kind === "image" ? imageIcon(icon.mimeType, icon.dataBase64) : null;
+  return icon["kind"] === "image" ? imageIcon(icon["mimeType"], icon["dataBase64"]) : null;
 }
 
 function glyphIcon(viewBox: unknown, path: unknown): ProviderIcon | null {

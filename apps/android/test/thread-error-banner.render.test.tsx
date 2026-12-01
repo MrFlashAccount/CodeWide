@@ -4,7 +4,7 @@ import { ThreadErrorBanner } from "../src/ui/ThreadErrorBanner";
 
 describe("ThreadErrorBanner", () => {
   it("shows a non-blocking error and permits selecting the full details", () => {
-    render(<ThreadErrorBanner kind="generic" message="Request rejected by server" acceptsInput />);
+    render(<ThreadErrorBanner acceptsInput kind="generic" message="Request rejected by server" />);
     expect(screen.getByRole("alert")).toHaveTextContent("Response failed");
     expect(screen.getByText("You can send a new message.")).toBeVisible();
     fireEvent.press(screen.getByRole("button", { name: "Details" }));
@@ -14,7 +14,7 @@ describe("ThreadErrorBanner", () => {
   });
 
   it("does not promise direct input without server authority or offer automatic retry", () => {
-    render(<ThreadErrorBanner kind="generic" message="Response failed" acceptsInput={false} />);
+    render(<ThreadErrorBanner acceptsInput={false} kind="generic" message="Response failed" />);
     expect(screen.queryByText("You can send a new message.")).toBeNull();
     expect(screen.getByText("This message was not automatically retried.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /retry/i })).toBeNull();

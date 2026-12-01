@@ -69,7 +69,7 @@ export function ReviewableText({
   );
 
   useLayoutEffect(() => {
-    const nativeModule = contentReviewNativeModule(NativeModules.CodeWideContentReview);
+    const nativeModule = contentReviewNativeModule(NativeModules["CodeWideContentReview"]);
     if (nativeModule === null) {
       return undefined;
     }
@@ -98,7 +98,7 @@ export function ReviewableText({
     if (!hasHighlights && !hasAppliedHighlights.current) {
       return;
     }
-    const nativeModule = contentReviewNativeModule(NativeModules.CodeWideContentReview);
+    const nativeModule = contentReviewNativeModule(NativeModules["CodeWideContentReview"]);
     if (nativeModule?.setHighlights === undefined) {
       return;
     }

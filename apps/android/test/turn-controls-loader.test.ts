@@ -10,10 +10,10 @@ import { turnControlsResourceKey } from "../src/data/workspace-resource-keys";
 import type { TurnControlsValue } from "../src/data/turn-controls-types";
 
 const empty: TurnControlsValue = {
+  defaults: { effort: null, model: null, permissions: null, serviceTier: null },
   models: [],
-  skills: [],
   permissions: [],
-  defaults: { model: null, effort: null, permissions: null, serviceTier: null },
+  skills: [],
 };
 
 function deferred<T>() {
@@ -23,16 +23,16 @@ function deferred<T>() {
     resolve = resolvePromise;
     reject = rejectPromise;
   });
-  return { promise, resolve, reject };
+  return { promise, reject, resolve };
 }
 
 describe("turn controls loader", () => {
   it("repairs incomplete caches without expiring a usable value by age", () => {
     const cached = {
-      status: "ready" as const,
-      value: empty,
       error: "Some controls are unavailable",
-      updatedAt: 1_000,
+      status: "ready" as const,
+      updatedAt: 1000,
+      value: empty,
     };
 
     expect(turnControlsCacheNeedsRepair(cached)).toBe(true);
@@ -44,30 +44,60 @@ describe("turn controls loader", () => {
   it("refreshes a model catalog cached before service tier support", () => {
     const oldCatalog: TurnControlsValue = {
       ...empty,
-      models: [{ id: "sol", label: "Sol", defaultEffort: "high", efforts: ["high"], supportsPersonality: false, isDefault: true, provider: null }],
+      models: [
+        {
+          defaultEffort: "high",
+          efforts: ["high"],
+          id: "sol",
+          isDefault: true,
+          label: "Sol",
+          provider: null,
+          supportsPersonality: false,
+        },
+      ],
     };
-    expect(turnControlsCacheNeedsRepair({ status: "ready", error: null, value: oldCatalog })).toBe(true);
+    expect(turnControlsCacheNeedsRepair({ error: null, status: "ready", value: oldCatalog })).toBe(
+      true,
+    );
     const cachedModel = oldCatalog.models[0];
-    if (cachedModel === undefined) { throw new Error("Model fixture is absent"); }
-    cachedModel.serviceTiers = [{ id: "priority", name: "Fast", description: "" }];
-    expect(turnControlsCacheNeedsRepair({ status: "ready", error: null, value: oldCatalog })).toBe(false);
+    if (cachedModel === undefined) {
+      throw new Error("Model fixture is absent");
+    }
+    cachedModel.serviceTiers = [{ description: "", id: "priority", name: "Fast" }];
+    expect(turnControlsCacheNeedsRepair({ error: null, status: "ready", value: oldCatalog })).toBe(
+      false,
+    );
   });
 
   it("refreshes a catalog cached before provider annotations", () => {
-    const model = { id: "sol", label: "Sol", defaultEffort: "high", efforts: ["high"], supportsPersonality: false, isDefault: true, serviceTiers: [] };
+    const model = {
+      defaultEffort: "high",
+      efforts: ["high"],
+      id: "sol",
+      isDefault: true,
+      label: "Sol",
+      serviceTiers: [],
+      supportsPersonality: false,
+    };
     const annotated: TurnControlsValue = { ...empty, models: [{ ...model, provider: null }] };
-    expect(turnControlsCacheNeedsRepair({ status: "ready", error: null, value: annotated })).toBe(false);
+    expect(turnControlsCacheNeedsRepair({ error: null, status: "ready", value: annotated })).toBe(
+      false,
+    );
     // WHY: simulates a catalog persisted by an earlier client version, which lacks the provider field.
     const persisted = { ...empty, models: [model] } as unknown as TurnControlsValue;
-    expect(turnControlsCacheNeedsRepair({ status: "ready", error: null, value: persisted })).toBe(true);
+    expect(turnControlsCacheNeedsRepair({ error: null, status: "ready", value: persisted })).toBe(
+      true,
+    );
   });
 
   it("refreshes cached defaults that predate service tier settings", () => {
     const oldDefaults: TurnControlsValue = {
       ...empty,
-      defaults: { model: null, effort: null, permissions: null },
+      defaults: { effort: null, model: null, permissions: null },
     };
-    expect(turnControlsCacheNeedsRepair({ status: "ready", error: null, value: oldDefaults })).toBe(true);
+    expect(turnControlsCacheNeedsRepair({ error: null, status: "ready", value: oldDefaults })).toBe(
+      true,
+    );
   });
 
   it("publishes a fast section without waiting for slower catalogs", async () => {
@@ -80,28 +110,37 @@ describe("turn controls loader", () => {
     const resultPromise = loadTurnControlsIncrementally(
       empty,
       {
-        models: () => models.promise,
-        skills: () => skills.promise,
-        permissions: () => permissions.promise,
         defaults: () => defaults.promise,
+        models: () => models.promise,
+        permissions: () => permissions.promise,
+        skills: () => skills.promise,
       },
       (value, section) => {
         partials.push({ section, value });
         firstPartial.resolve();
       },
-      1_000,
+      1000,
     );
 
-    models.resolve([{ id: "gpt", label: "GPT", defaultEffort: "high", efforts: ["high"], supportsPersonality: true, isDefault: true }]);
+    models.resolve([
+      {
+        defaultEffort: "high",
+        efforts: ["high"],
+        id: "gpt",
+        isDefault: true,
+        label: "GPT",
+        supportsPersonality: true,
+      },
+    ]);
     await firstPartial.promise;
 
     expect(partials).toHaveLength(1);
     expect(partials[0]?.section).toBe("models");
     expect(partials[0]?.value.models[0]?.id).toBe("gpt");
 
-    skills.resolve([{ name: "docs", path: "/docs", description: "Docs", enabled: true }]);
-    permissions.resolve([{ id: ":workspace", description: null, allowed: true }]);
-    defaults.resolve({ model: "gpt", effort: "high", permissions: ":workspace" });
+    skills.resolve([{ description: "Docs", enabled: true, name: "docs", path: "/docs" }]);
+    permissions.resolve([{ allowed: true, description: null, id: ":workspace" }]);
+    defaults.resolve({ effort: "high", model: "gpt", permissions: ":workspace" });
     const result = await resultPromise;
     expect(result.loadedSections).toBe(4);
     expect(result.errors).toEqual([]);
@@ -109,21 +148,34 @@ describe("turn controls loader", () => {
 
   it("keeps cached sections when one refresh fails", async () => {
     const cached: TurnControlsValue = {
-      models: [{ id: "cached", label: "Cached", defaultEffort: "medium", efforts: ["medium"], supportsPersonality: false, isDefault: true }],
+      defaults: { effort: "medium", model: "cached", permissions: ":read-only" },
+      models: [
+        {
+          defaultEffort: "medium",
+          efforts: ["medium"],
+          id: "cached",
+          isDefault: true,
+          label: "Cached",
+          supportsPersonality: false,
+        },
+      ],
+      permissions: [{ allowed: true, description: null, id: ":read-only" }],
       skills: [],
-      permissions: [{ id: ":read-only", description: null, allowed: true }],
-      defaults: { model: "cached", effort: "medium", permissions: ":read-only" },
     };
     const result = await loadTurnControlsIncrementally(
       cached,
       {
-        models: async () => { throw new Error("offline"); },
-        skills: async () => [{ name: "fresh", path: "/fresh", description: "Fresh", enabled: true }],
-        permissions: async () => cached.permissions,
         defaults: async () => cached.defaults,
+        models: async () => {
+          throw new Error("offline");
+        },
+        permissions: async () => cached.permissions,
+        skills: async () => [
+          { description: "Fresh", enabled: true, name: "fresh", path: "/fresh" },
+        ],
       },
       () => undefined,
-      1_000,
+      1000,
     );
 
     expect(result.loadedSections).toBe(3);
@@ -159,7 +211,7 @@ describe("turn controls loader", () => {
         },
       },
       () => undefined,
-      1_000,
+      1000,
       ["models", "defaults"],
     );
 
@@ -171,15 +223,15 @@ describe("merged catalog with an unavailable provider", () => {
   type Row = Omit<import("../src/data/turn-controls-types").TurnControlsRow, "updatedAt">;
   function modelRow(id: string, provider: string, isDefault = false) {
     return {
-      id,
-      model: id,
-      displayName: id,
-      isDefault,
-      defaultReasoningEffort: "high",
-      supportedReasoningEfforts: [{ reasoningEffort: "high" }],
-      serviceTiers: [],
-      supportsPersonality: false,
       codewideAgentProvider: provider,
+      defaultReasoningEffort: "high",
+      displayName: id,
+      id,
+      isDefault,
+      model: id,
+      serviceTiers: [],
+      supportedReasoningEfforts: [{ reasoningEffort: "high" }],
+      supportsPersonality: false,
     };
   }
 

@@ -85,16 +85,16 @@ const ENDED_AGENT_STATES: ReadonlySet<string> = new Set([
  * not override.
  */
 export function reportedSubagentStates(payload: unknown): ReportedSubagentState[] {
-  const item = unknownRecord(unknownRecord(unknownRecord(payload)?.params)?.item);
-  if (item?.type !== "collabAgentToolCall") {
+  const item = unknownRecord(unknownRecord(unknownRecord(payload)?.["params"])?.["item"]);
+  if (item?.["type"] !== "collabAgentToolCall") {
     return [];
   }
-  const states = unknownRecord(item.agentsStates);
+  const states = unknownRecord(item["agentsStates"]);
   if (states === null) {
     return [];
   }
   return Object.entries(states).flatMap(([threadId, state]): ReportedSubagentState[] => {
-    const status = unknownRecord(state)?.status;
+    const status = unknownRecord(state)?.["status"];
     if (typeof status !== "string") {
       return [];
     }

@@ -34,7 +34,7 @@ function attachment(name: string, path: string | null): ThreadAttachmentResource
 it("filters the chat's attachments by name or path, opens a match and clears the search", () => {
   const model = createThreadResourcesModel();
   const openDocument = jest.fn();
-  const update = (attachments: ThreadAttachmentResource[]) =>
+  const update = (attachments: ThreadAttachmentResource[]) => {
     model.put({
       connectionId: "server",
       error: null,
@@ -51,6 +51,7 @@ it("filters the chat's attachments by name or path, opens a match and clears the
         threadId: "thread",
       },
     });
+  };
   const notes = attachment("Notes.md", null);
   const report = attachment("Report.pdf", "/workspace/invoices/Report.pdf");
   update([notes, report]);
@@ -98,7 +99,9 @@ it("filters the chat's attachments by name or path, opens a match and clears the
   fireEvent.changeText(field, ".png");
   expect(view.getByText("No matching attachments.")).toBeVisible();
   const image = attachment("chart.png", "/workspace/chart.png");
-  act(() => update([notes, report, image]));
+  act(() => {
+    update([notes, report, image]);
+  });
   expect(view.getByText(image.name)).toBeVisible();
   expect(view.queryByText("No matching attachments.")).toBeNull();
 
@@ -106,6 +109,8 @@ it("filters the chat's attachments by name or path, opens a match and clears the
   expect(view.getByDisplayValue("")).toBeVisible();
   expect(view.getByText(notes.name)).toBeVisible();
   expect(view.getByText(report.name)).toBeVisible();
-  act(() => update([]));
+  act(() => {
+    update([]);
+  });
   expect(view.getByText("No attachments in this thread.")).toBeVisible();
 });

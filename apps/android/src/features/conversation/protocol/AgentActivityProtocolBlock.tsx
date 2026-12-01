@@ -22,10 +22,10 @@ export function AgentActivityProtocolBlock({ block }: { block: RenderBlock }) {
           openSubagent(targetThreadId);
         };
   const canOpen = handlePress !== undefined;
-  const path = typeof block.raw.agentPath === "string" ? block.raw.agentPath.trim() : "";
+  const path = typeof block.raw["agentPath"] === "string" ? block.raw["agentPath"].trim() : "";
   const pathSegment = path.split("/").filter(Boolean).at(-1)?.replaceAll("_", " ") ?? "";
   const title = pathSegment !== "" ? pathSegment : block.title === "" ? "Subagent" : block.title;
-  const activity = typeof block.raw.kind === "string" ? block.raw.kind : null;
+  const activity = typeof block.raw["kind"] === "string" ? block.raw["kind"] : null;
   const activityLabel = activity === null ? "Subagent activity" : subagentActivityLabel(activity);
   const running = block.status === "inProgress" || block.status === "running";
   return (

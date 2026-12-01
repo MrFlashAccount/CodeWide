@@ -18,7 +18,9 @@ function fixture() {
   const speech = createGlobalSupervisorSpeechState({
     home,
     now: () => time,
-    publish: (event) => model.publishRuntimeEvent({ activationId: "activation", event }),
+    publish: (event) => {
+      model.publishRuntimeEvent({ activationId: "activation", event });
+    },
     publishUnsolicitedIdle: (idle) => unsolicitedIdle.push(idle),
   });
   return {
@@ -38,7 +40,7 @@ function turn(method: string, id = "turn", threadId = "hidden"): SyncEvent {
 
 describe("Global Voice authoritative speech projection", () => {
   it("projects listening -> thinking -> speaking -> listening through the real render model", () => {
-    const { speech, advance, states } = fixture();
+    const { advance, speech, states } = fixture();
     speech.start();
     speech.setUserSpeaking(true);
     speech.acceptTranscript("user", false);
@@ -58,7 +60,7 @@ describe("Global Voice authoritative speech projection", () => {
   });
 
   it("admits playback without itemAdded and holds speaking through short silence", () => {
-    const { speech, advance, states } = fixture();
+    const { advance, speech, states } = fixture();
     speech.start();
     speech.setPlaybackLevel(0.02);
     speech.acceptTranscript("assistant", true);
@@ -77,7 +79,7 @@ describe("Global Voice authoritative speech projection", () => {
   });
 
   it("uses exact qualified home activity, ignores unrelated and stale completions, resumes thinking after playback", () => {
-    const { speech, advance, states } = fixture();
+    const { advance, speech, states } = fixture();
     speech.start();
     speech.acceptThreadEvents("other", [turn("turn/started")]);
     speech.acceptThreadEvents("home", [turn("turn/started", "turn", "visible")]);
@@ -119,7 +121,7 @@ describe("Global Voice authoritative speech projection", () => {
   });
 
   it("fences startup and stopped transports from connecting/error/disabled/idle", () => {
-    const { speech, model, states } = fixture();
+    const { model, speech, states } = fixture();
     speech.setPlaybackLevel(0.7);
     expect(globalVoiceOrbStateForPhase(model.render$.peek().phase)).toBe("connecting");
     speech.start();

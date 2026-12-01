@@ -45,9 +45,7 @@ it("hides a retained native sheet when its owning route loses focus", async () =
   );
 
   await waitFor(() => {
-    const compose = jest.requireMock("@expo/ui/jetpack-compose") as {
-      readonly hideNativeSheet: jest.Mock;
-    };
+    const compose = jest.requireMock("@expo/ui/jetpack-compose");
     expect(compose.hideNativeSheet).toHaveBeenCalledTimes(1);
   });
   await waitFor(() => {
@@ -60,13 +58,10 @@ it("lets the workspace shell own browser safe-area padding", () => {
   tabs.open({ title: "Development server", url: "http://127.0.0.1:43000/" });
   const view = render(
     <AppFullscreenOverlayProvider>
-      <BrowserWorkspace
-        onClose={jest.fn()}
-        tabs={tabs}
-      />
+      <BrowserWorkspace onClose={jest.fn()} tabs={tabs} />
     </AppFullscreenOverlayProvider>,
   );
-  const style = StyleSheet.flatten(view.getByTestId("browser-workspace").props.style);
+  const style = StyleSheet.flatten(view.getByTestId("browser-workspace").props["style"]);
   expect(style.paddingBottom).toBeUndefined();
   expect(style.paddingTop).toBeUndefined();
 });

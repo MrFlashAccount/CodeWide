@@ -9,7 +9,12 @@ import {
 describe("background command marker", () => {
   it("accepts each state with exactly the fields that state carries", () => {
     expect(
-      parseBackgroundCommand({ description: "Run it", startedAt: 3, status: "running", taskId: "b1" }),
+      parseBackgroundCommand({
+        description: "Run it",
+        startedAt: 3,
+        status: "running",
+        taskId: "b1",
+      }),
     ).toEqual({ description: "Run it", startedAt: 3, status: "running", taskId: "b1" });
     expect(
       parseBackgroundCommand({ endedAt: 5, exitCode: null, status: "failed", taskId: "b1" }),

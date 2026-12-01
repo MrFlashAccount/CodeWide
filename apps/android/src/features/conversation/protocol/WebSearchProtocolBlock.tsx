@@ -32,7 +32,7 @@ function WebSearchProtocolDetails({ block }: { block: RenderBlock }) {
   const results = webSearchResults(block);
   const occurrences = new Map<string, number>();
   return results.length === 0 ? (
-    <LazyJsonProtocolBody value={block.raw.action ?? block.raw} />
+    <LazyJsonProtocolBody value={block.raw["action"] ?? block.raw} />
   ) : (
     results.map((result, index) => (
       <WebSearchResultRow

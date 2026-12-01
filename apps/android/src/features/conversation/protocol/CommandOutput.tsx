@@ -104,7 +104,7 @@ function useCommandOutputAction(
   const openTask = useContext(BackgroundTaskContext);
   const turnTarget = useContext(TurnTargetContext);
   const dispatchOutput = openContent ?? ignoreContentRequest;
-  const itemId = typeof block.raw.id === "string" ? block.raw.id : block.key;
+  const itemId = typeof block.raw["id"] === "string" ? block.raw["id"] : block.key;
   const taskId = commandBackgroundTask(block.raw)?.taskId ?? null;
   const openItemOutput = useEvent(() => {
     if (turnTarget === null) {

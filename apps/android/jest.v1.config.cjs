@@ -12,7 +12,10 @@ module.exports = {
     "<rootDir>/test/setup-expo-render-runtime.cjs",
     "react-native-gesture-handler/jestSetup.js",
   ],
-  setupFilesAfterEnv: ["<rootDir>/test/setup-render-console.cjs", "<rootDir>/test/setup-legend-list.cjs"],
+  setupFilesAfterEnv: [
+    "<rootDir>/test/setup-render-console.cjs",
+    "<rootDir>/test/setup-legend-list.cjs",
+  ],
   testMatch: [
     "<rootDir>/test/app-popover.native.test.tsx",
     "<rootDir>/test/global-search.render.test.tsx",
@@ -64,10 +67,14 @@ module.exports = {
         babelrc: false,
         configFile: false,
         presets: ["module:@react-native/babel-preset"],
-        plugins: [[
-          require.resolve("babel-plugin-react-compiler", { paths: [require.resolve("babel-preset-expo")] }),
-          require("./react-compiler.config.cjs"),
-        ]],
+        plugins: [
+          [
+            require.resolve("babel-plugin-react-compiler", {
+              paths: [require.resolve("babel-preset-expo")],
+            }),
+            require("./react-compiler.config.cjs"),
+          ],
+        ],
       },
     ],
   },

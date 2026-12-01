@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 
-const rendererUrl = pathToFileURL(`${process.cwd()}/apps/android/android/app/src/main/assets/ascii-diagram-renderer.html`).href;
+const rendererUrl = pathToFileURL(
+  `${process.cwd()}/apps/android/android/app/src/main/assets/ascii-diagram-renderer.html`,
+).href;
 const architecture = `                 TypeScript source
                         │
           ┌─────────────┴─────────────┐
@@ -19,7 +21,7 @@ const architecture = `                 TypeScript source
         contracts / diagnostics / fixes`;
 
 test("bundled Svgbob renders generated ASCII architecture as scalable SVG", async ({ page }) => {
-  await page.setViewportSize({ width: 920, height: 620 });
+  await page.setViewportSize({ height: 620, width: 920 });
   await page.addInitScript(() => {
     const messages: string[] = [];
     Object.assign(window, {
@@ -28,22 +30,34 @@ test("bundled Svgbob renders generated ASCII architecture as scalable SVG", asyn
     });
   });
   await page.goto(rendererUrl);
-  await expect.poll(async () => await page.evaluate(() => {
-    const messages = (window as typeof window & { __rendererMessages?: string[] }).__rendererMessages ?? [];
-    return messages.some((value) => JSON.parse(value).type === "ready");
-  })).toBe(true);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const messages =
+          (window as typeof window & { __rendererMessages?: string[] }).__rendererMessages ?? [];
+        return messages.some((value) => JSON.parse(value).type === "ready");
+      }),
+    )
+    .toBe(true);
 
   await page.evaluate((source) => {
-    const runtime = window as typeof window & { renderAsciiDiagram(source: string, requestId: number, mode: string): Promise<void> };
+    const runtime = window as typeof window & {
+      renderAsciiDiagram(source: string, requestId: number, mode: string): Promise<void>;
+    };
     return runtime.renderAsciiDiagram(source, 1, "fullscreen");
   }, architecture);
-  await expect.poll(async () => await page.evaluate(() => {
-    const messages = (window as typeof window & { __rendererMessages?: string[] }).__rendererMessages ?? [];
-    return messages.some((value) => {
-      const message = JSON.parse(value) as { type?: string; requestId?: number };
-      return message.type === "rendered" && message.requestId === 1;
-    });
-  })).toBe(true);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const messages =
+          (window as typeof window & { __rendererMessages?: string[] }).__rendererMessages ?? [];
+        return messages.some((value) => {
+          const message = JSON.parse(value) as { requestId?: number; type?: string };
+          return message.type === "rendered" && message.requestId === 1;
+        });
+      }),
+    )
+    .toBe(true);
 
   await expect(page.locator("#canvas svg.svgbob")).toBeVisible();
   expect(await page.locator("#canvas svg line").count()).toBeGreaterThan(5);
@@ -54,7 +68,7 @@ test("bundled Svgbob renders generated ASCII architecture as scalable SVG", asyn
 });
 
 test("bundled Svgbob preserves Cyrillic labels on the monospace cell grid", async ({ page }) => {
-  await page.setViewportSize({ width: 920, height: 620 });
+  await page.setViewportSize({ height: 620, width: 920 });
   await page.addInitScript(() => {
     const messages: string[] = [];
     Object.assign(window, {
@@ -75,16 +89,23 @@ test("bundled Svgbob preserves Cyrillic labels on the monospace cell grid", asyn
    Запросить окно треда из SQLite
        максимум 36 turns`;
   await page.evaluate((diagram) => {
-    const runtime = window as typeof window & { renderAsciiDiagram(source: string, requestId: number, mode: string): Promise<void> };
+    const runtime = window as typeof window & {
+      renderAsciiDiagram(source: string, requestId: number, mode: string): Promise<void>;
+    };
     return runtime.renderAsciiDiagram(diagram, 2, "fullscreen");
   }, source);
-  await expect.poll(async () => await page.evaluate(() => {
-    const messages = (window as typeof window & { __rendererMessages?: string[] }).__rendererMessages ?? [];
-    return messages.some((value) => {
-      const message = JSON.parse(value) as { type?: string; requestId?: number };
-      return message.type === "rendered" && message.requestId === 2;
-    });
-  })).toBe(true);
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const messages =
+          (window as typeof window & { __rendererMessages?: string[] }).__rendererMessages ?? [];
+        return messages.some((value) => {
+          const message = JSON.parse(value) as { requestId?: number; type?: string };
+          return message.type === "rendered" && message.requestId === 2;
+        });
+      }),
+    )
+    .toBe(true);
 
   const userLabel = page.locator("#canvas svg text").filter({ hasText: "Пользователь" });
   await expect(userLabel).toHaveCount(1);

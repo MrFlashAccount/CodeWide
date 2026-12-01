@@ -41,7 +41,7 @@ function pausedGoal(): ThreadGoal {
     threadId: "thread",
     timeUsedSeconds: 90,
     tokenBudget: null,
-    tokensUsed: 1_000,
+    tokensUsed: 1000,
     updatedAt: 2,
   };
 }

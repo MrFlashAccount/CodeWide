@@ -80,6 +80,7 @@ export type ThreadDetailDatabase = {
     historyCursor: string | null,
     isCurrent?: () => boolean,
   ) => Promise<void>;
+  needsHostQueueSnapshot: (connectionId: string, threadId: string) => boolean;
   // WHY: This signature mirrors an established storage or native compatibility contract; parameter order is part of every current implementation and caller.
   // oxlint-disable-next-line eslint/max-params
   planQueuedEdit: (

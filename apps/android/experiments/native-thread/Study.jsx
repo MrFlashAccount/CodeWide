@@ -50,27 +50,34 @@ export function studyViewport(standard, props, timelineRows) {
 
 function viewport(standard, props, timelineRows) {
   const prose = /^prose-(reference|native)-(plain|rich)$/.exec(mode);
-  if (prose)
+  if (prose) {
     return (
       <ProseStudy
-        key={props.composerScope}
         arm={prose[1]}
+        key={props.composerScope}
         kind={prose[2]}
         props={props}
         rows={timelineRows}
       />
     );
-  if (mode === "stock") return standard;
-  if (mode === "hosted-mixed") return hostedTimeline(standard, props);
+  }
+  if (mode === "stock") {
+    return standard;
+  }
+  if (mode === "hosted-mixed") {
+    return hostedTimeline(standard, props);
+  }
   if (mode === "mixed-audit") {
     return <Coverage rows={timelineRows} standard={standard} />;
   }
   const match = /^(native|reference)-(paragraph|list|table)$/.exec(mode);
-  if (!match) return standard;
+  if (!match) {
+    return standard;
+  }
   return (
     <Study
-      key={props.composerScope}
       arm={match[1]}
+      key={props.composerScope}
       kind={match[2]}
       props={props}
       rows={timelineRows}
@@ -104,14 +111,20 @@ function blocksForRange(rows, kind) {
   const result = [];
   const visited = new Set();
   for (const row of rows) {
-    if (row.kind !== "turnSlice") continue;
+    if (row.kind !== "turnSlice") {
+      continue;
+    }
     for (const part of row.parts) {
-      if (part.kind !== "markdownBlock" || part.streaming || part.block.node.type !== kind)
+      if (part.kind !== "markdownBlock" || part.streaming || part.block.node.type !== kind) {
         continue;
+      }
       const block = part.block;
-      if (kind === "paragraph" && !block.node.children.every((child) => child.type === "text"))
+      if (kind === "paragraph" && !block.node.children.every((child) => child.type === "text")) {
         continue;
-      if (kind === "table" && plainMarkdownTable(block.node) === null) continue;
+      }
+      if (kind === "table" && plainMarkdownTable(block.node) === null) {
+        continue;
+      }
       const blocks =
         kind === "list"
           ? block.listGroup
@@ -125,9 +138,11 @@ function blocksForRange(rows, kind) {
           candidate.key,
           candidate.listGroup?.firstItem ?? "",
         ].join("/");
-        if (visited.has(id)) continue;
+        if (visited.has(id)) {
+          continue;
+        }
         visited.add(id);
-        result.push({ key: id, block: candidate });
+        result.push({ block: candidate, key: id });
       }
     }
   }
@@ -137,7 +152,7 @@ function blocksForRange(rows, kind) {
 function makeNativeModel(item, kind, multiplier, width, density) {
   const { block, key } = item;
   const gapAfter = geometry.blockGap;
-  if (kind === "list")
+  if (kind === "list") {
     return {
       key,
       kind,
@@ -158,6 +173,7 @@ function makeNativeModel(item, kind, multiplier, width, density) {
         textColor: colors.text,
       },
     };
+  }
   if (kind === "table") {
     const grid = plainMarkdownTable(block.node);
     const layout = markdownTableLayout(width, grid.alignments.length);
@@ -211,18 +227,22 @@ function Study({ arm, kind, props, rows }) {
   const [width, setWidth] = React.useState(0);
   const layout = useEvent((event) => {
     const w = event.nativeEvent.layout.width;
-    if (w > 0) setWidth(w);
+    if (w > 0) {
+      setWidth(w);
+    }
   });
   const ready = useEvent(() => {
-    if (selected.length > 0) props.commitInitialTimelineLoad();
+    if (selected.length > 0) {
+      props.commitInitialTimelineLoad();
+    }
   });
-  const render = ({ item, index }) => (
+  const render = ({ index, item }) => (
     <View style={index === selected.length - 1 ? undefined : styles.gap}>
-      <RichMarkdownDocumentBlockView completedChat block={item.block} />
+      <RichMarkdownDocumentBlockView block={item.block} completedChat />
     </View>
   );
   return (
-    <View testID="conversation-timeline" style={styles.study}>
+    <View style={styles.study} testID="conversation-timeline">
       <View
         onLayout={layout}
         style={styles.fill}
@@ -232,9 +252,9 @@ function Study({ arm, kind, props, rows }) {
           width > 0 &&
           (arm === "native" ? (
             <Host
+              onLayout={ready}
               style={styles.fill}
               testID="lab-transcript-ink"
-              onLayout={ready}
               window={{
                 scope: props.composerScope,
                 rows: selected.map((item) =>
@@ -243,15 +263,15 @@ function Study({ arm, kind, props, rows }) {
               }}
             />
           ) : (
-            <View style={styles.fill} testID="lab-transcript-ink" onLayout={ready}>
+            <View onLayout={ready} style={styles.fill} testID="lab-transcript-ink">
               <LegendList
-                style={styles.fill}
                 data={selected}
-                keyExtractor={(item) => item.key}
-                renderItem={render}
                 estimatedItemSize={100}
+                keyExtractor={(item) => item.key}
                 recycleItems={false}
+                renderItem={render}
                 showsVerticalScrollIndicator={false}
+                style={styles.fill}
               />
             </View>
           ))}

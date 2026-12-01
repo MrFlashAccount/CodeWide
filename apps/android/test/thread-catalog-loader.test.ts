@@ -10,38 +10,38 @@ export function catalogThread(id: string, archived = false): Thread {
 
 function threadMetadata(id: string): Thread {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id,
-    parentThreadId: null,
-    name: id,
-    preview: "",
-    cwd: "/repo",
-    updatedAt: 1,
-    status: { type: "idle" },
-    ephemeral: false,
-    turns: [],
-    extra: null,
-    sessionId: id,
-    forkedFromId: null,
-    section: null,
-    sectionEnteredAt: null,
-    historyMode: "default",
-    modelProvider: "openai",
-    createdAt: 1,
-    recencyAt: 1,
-    path: null,
-    cliVersion: "test",
-    source: "cli",
-    canAcceptDirectInput: null,
-    threadSource: null,
     agentNickname: null,
     agentRole: null,
+    canAcceptDirectInput: null,
+    cliVersion: "test",
+    createdAt: 1,
+    cwd: "/repo",
+    daybreakEnabled: null,
+    environments: null,
+    ephemeral: false,
+    extra: null,
+    forkedFromId: null,
     gitInfo: null,
+    historyMode: "default",
+    id,
+    model: null,
+    modelProvider: "openai",
+    name: id,
+    originator: null,
+    parentThreadId: null,
+    path: null,
+    preview: "",
+    projectId: null,
+    reasoningEffort: null,
+    recencyAt: 1,
+    section: null,
+    sectionEnteredAt: null,
+    sessionId: id,
+    source: "cli",
+    status: { type: "idle" },
+    threadSource: null,
+    turns: [],
+    updatedAt: 1,
   };
 }
 
@@ -101,13 +101,13 @@ describe("bounded thread catalog page", () => {
     for (const archived of [false, true]) {
       const test = client({ data: [catalogThread("project-thread")], nextCursor: "project-next" });
       const page = await loadThreadCatalogPage(test.session, {
-        projectCwd: "/repo",
         archived,
         cursor: "project-cursor",
+        projectCwd: "/repo",
       });
       expect(test.rpc).toHaveBeenCalledExactlyOnceWith(
         "thread/list",
-        expect.objectContaining({ cwd: "/repo", archived, cursor: "project-cursor" }),
+        expect.objectContaining({ archived, cursor: "project-cursor", cwd: "/repo" }),
       );
       expect(page.nextCursor).toBe("project-next");
     }
@@ -137,7 +137,7 @@ describe("bounded thread catalog page", () => {
     const test = client({ data: [root, child, temporary], nextCursor: "next" });
     const page = await loadThreadCatalogPage(test.session, { archived: false, cursor: null });
     expect(page.threads).toEqual(
-      [root, child, temporary].map((thread) => ({ thread, archived: false })),
+      [root, child, temporary].map((thread) => ({ archived: false, thread })),
     );
     expect(page.nextCursor).toBe("next");
     expect(test.rpc).toHaveBeenCalledExactlyOnceWith(

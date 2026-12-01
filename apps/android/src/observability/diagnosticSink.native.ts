@@ -3,7 +3,7 @@ import { diagnosticLogJson, type DiagnosticLogInput } from "./diagnosticReport";
 
 /** Commits before returning so a following fatal exception cannot discard the JS queue. */
 export function persistDiagnosticLog(record: DiagnosticLogInput): void {
-  const bridge: unknown = NativeModules.CodeWideNative;
+  const bridge: unknown = NativeModules["CodeWideNative"];
   if (
     typeof bridge !== "object" ||
     bridge === null ||

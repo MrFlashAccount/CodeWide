@@ -1,0 +1,6 @@
+# Upstream code and generated bundles. The editable WebView sources are checked.
+/apps/android/android/app/src/main/assets/
+/apps/android/src/vendor/reacticx/
+/apps/android/vendor/reacticx/
+/packages/codex-protocol/src/generated/
+/packages/rendering-core/src/svgbob-wasm.generated.ts

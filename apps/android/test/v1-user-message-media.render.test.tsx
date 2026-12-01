@@ -35,8 +35,8 @@ it("keeps file cards at the left while centering the image inside its cover prev
                 <UserMessageContent
                   content={[
                     { type: "image", url: "data:image/png;base64,iVBORw0KGgo=" },
-                    { type: "mention", name: "plan.md", path: "/tmp/plan.md" },
-                    { type: "text", text: "Проверь картинку и план.", text_elements: [] },
+                    { name: "plan.md", path: "/tmp/plan.md", type: "mention" },
+                    { text: "Проверь картинку и план.", text_elements: [], type: "text" },
                   ]}
                 />
               </DocumentPreviewHost>
@@ -53,12 +53,12 @@ it("keeps file cards at the left while centering the image inside its cover prev
   await waitFor(() => {
     expect(view.getByLabelText("Open Image 1")).toHaveStyle({
       alignItems: "center",
+      height: "100%",
       justifyContent: "center",
       width: "100%",
-      height: "100%",
     });
   });
-  expect(view.getByLabelText("Image 1").props.resizeMode).toBe("cover");
+  expect(view.getByLabelText("Image 1").props["resizeMode"]).toBe("cover");
 });
 
 it("shows an attached SVG in the image gallery", async () => {
@@ -75,7 +75,7 @@ it("shows an attached SVG in the image gallery", async () => {
             <ImagePreviewHost>
               <DocumentPreviewHost>
                 <UserMessageContent
-                  content={[{ type: "mention", name: "drawing.svg", path: "/tmp/drawing.svg" }]}
+                  content={[{ name: "drawing.svg", path: "/tmp/drawing.svg", type: "mention" }]}
                   getTransferAccess={async () => ({
                     authorization: "test",
                     baseUrl: "https://example.test",
@@ -114,7 +114,7 @@ it("opens a trace card in its owning conversation with the original scoped file"
                   attachment={{
                     kind: "file",
                     name: "capture.pftrace",
-                    source: { type: "scoped", rootId: "attachments", path: "uploads/opaque" },
+                    source: { path: "uploads/opaque", rootId: "attachments", type: "scoped" },
                   }}
                   getAccess={access}
                 />
@@ -131,6 +131,6 @@ it("opens a trace card in its owning conversation with the original scoped file"
     kind: "perfetto",
     name: "capture.pftrace",
     path: "uploads/opaque",
-    source: { kind: "scoped", rootId: "attachments", path: "uploads/opaque" },
+    source: { kind: "scoped", path: "uploads/opaque", rootId: "attachments" },
   });
 });

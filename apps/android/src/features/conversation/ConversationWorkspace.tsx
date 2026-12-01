@@ -53,7 +53,7 @@ export function ActiveWorkspaceConversation(props: ActiveWorkspaceConversationPr
   const activePendingRequests = props.pendingRequests.filter(
     (request) =>
       request.connectionId === scope.activeConnectionId &&
-      request.params.threadId === scope.activeRemoteThreadId,
+      request.params["threadId"] === scope.activeRemoteThreadId,
   );
   const { forkCurrentThread, markActiveThreadRead } = useActiveThreadActions(
     {

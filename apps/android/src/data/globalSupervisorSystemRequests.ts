@@ -83,7 +83,7 @@ async function handleClaimedRequest(options: {
   if (
     options.binding === null ||
     options.binding.home.connectionId !== options.connectionId ||
-    params?.threadId !== options.binding.home.threadId
+    params?.["threadId"] !== options.binding.home.threadId
   ) {
     await options.handler.fail(systemRequest, "requestNotAdmitted");
     return;

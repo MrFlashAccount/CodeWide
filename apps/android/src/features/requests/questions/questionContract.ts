@@ -28,11 +28,14 @@ export type QuestionInteraction = {
 
 /** Validates the legacy RPC boundary without treating arbitrary tool payloads as forms. */
 export function rpcQuestions(request: PendingServerRequest): QuestionInteraction | null {
-  if (request.method !== "item/tool/requestUserInput" || !Array.isArray(request.params.questions)) {
+  if (
+    request.method !== "item/tool/requestUserInput" ||
+    !Array.isArray(request.params["questions"])
+  ) {
     return null;
   }
   const questions: Question[] = [];
-  for (const value of request.params.questions) {
+  for (const value of request.params["questions"]) {
     const question = readRpcQuestion(value);
     if (question === null || questions.some((existing) => existing.id === question.id)) {
       return null;
@@ -44,37 +47,37 @@ export function rpcQuestions(request: PendingServerRequest): QuestionInteraction
     : {
         key: JSON.stringify([request.connectionId, request.requestKey, request.createdAt]),
         questions,
-        transport: { blocking: request.params.isBlocking !== false, kind: "rpc", request },
+        transport: { blocking: request.params["isBlocking"] !== false, kind: "rpc", request },
       };
 }
 
 function readRpcQuestion(value: unknown): Question | null {
   const row = unknownRecord(value);
   if (
-    typeof row?.id !== "string" ||
-    typeof row.question !== "string" ||
-    row.question.trim() === ""
+    typeof row?.["id"] !== "string" ||
+    typeof row["question"] !== "string" ||
+    row["question"].trim() === ""
   ) {
     return null;
   }
-  if (row.isSecret !== undefined && typeof row.isSecret !== "boolean") {
+  if (row["isSecret"] !== undefined && typeof row["isSecret"] !== "boolean") {
     return null;
   }
-  const options = readOptions(row.options);
+  const options = readOptions(row["options"]);
   return options === null
     ? null
-    : { id: row.id, options, secret: row.isSecret === true, title: row.question };
+    : { id: row["id"], options, secret: row["isSecret"] === true, title: row["question"] };
 }
 function readOption(value: unknown): Question["options"][number] | null {
   const row = unknownRecord(value);
   if (
-    typeof row?.label !== "string" ||
-    row.label.trim() === "" ||
-    typeof row.description !== "string"
+    typeof row?.["label"] !== "string" ||
+    row["label"].trim() === "" ||
+    typeof row["description"] !== "string"
   ) {
     return null;
   }
-  return { description: row.description, label: row.label };
+  return { description: row["description"], label: row["label"] };
 }
 
 function readOptions(value: unknown): Question["options"] | null {
@@ -101,17 +104,21 @@ export function messageQuestions(
   value: unknown,
 ): QuestionInteraction | null {
   const item = unknownRecord(value);
-  if (item?.type !== "agentMessage" || item.delivery !== "async" || typeof item.id !== "string") {
+  if (
+    item?.["type"] !== "agentMessage" ||
+    item["delivery"] !== "async" ||
+    typeof item["id"] !== "string"
+  ) {
     return null;
   }
-  const questions = readAsyncQuestions(item.questions);
+  const questions = readAsyncQuestions(item["questions"]);
   if (questions === null) {
     return null;
   }
   return {
-    key: JSON.stringify([scope.connectionId, scope.threadId, item.id]),
+    key: JSON.stringify([scope.connectionId, scope.threadId, item["id"]]),
     questions,
-    transport: { itemId: item.id, kind: "message", turnId: scope.turnId },
+    transport: { itemId: item["id"], kind: "message", turnId: scope.turnId },
   };
 }
 function readAsyncQuestions(value: unknown): Question[] | null {
@@ -130,11 +137,11 @@ function readAsyncQuestions(value: unknown): Question[] | null {
 }
 function readAsyncQuestion(value: unknown, id: string): Question | null {
   const row = unknownRecord(value);
-  if (typeof row?.title !== "string" || row.title.trim() === "") {
+  if (typeof row?.["title"] !== "string" || row["title"].trim() === "") {
     return null;
   }
-  const options = readAsyncOptions(row.options);
-  return options === null ? null : { id, options, secret: false, title: row.title };
+  const options = readAsyncOptions(row["options"]);
+  return options === null ? null : { id, options, secret: false, title: row["title"] };
 }
 function readAsyncOptions(value: unknown): Question["options"] | null {
   if (value === null || value === undefined) {

@@ -5,8 +5,9 @@ const openingWindow =
 const upper = require(process.env.CW_UPSTREAM_BABEL);
 const version = crypto.createHash("sha256").update(fs.readFileSync(__filename)).digest("hex");
 function replaceOnce(s, a, b) {
-  if (s.split(a).length !== 2)
+  if (s.split(a).length !== 2) {
     throw new Error("Transcript experiment source differs from the supported viewport");
+  }
   return s.replace(a, b);
 }
 module.exports = {
@@ -25,7 +26,9 @@ module.exports = {
       );
       return upper.transform({ ...args, src });
     }
-    if (!args.filename.endsWith("/timeline/TimelineViewportView.tsx")) return upper.transform(args);
+    if (!args.filename.endsWith("/timeline/TimelineViewportView.tsx")) {
+      return upper.transform(args);
+    }
     let src =
       'import {studyViewport} from "../../../../experiments/native-thread/Study";\n' +
       (openingWindow ? openingWindow.openingWindowSource(args.src, replaceOnce) : args.src);

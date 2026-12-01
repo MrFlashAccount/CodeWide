@@ -89,7 +89,7 @@ export function createFileTree(host: HTMLElement, select: (path: string) => void
       return;
     }
     const row = event.composedPath().find(isRowButton);
-    if (row?.dataset.itemPath === selected.treePath) {
+    if (row?.dataset["itemPath"] === selected.treePath) {
       select(selected.path);
     }
   }

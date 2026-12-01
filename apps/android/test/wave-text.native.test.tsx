@@ -14,14 +14,18 @@ jest.mock("react-native", () => {
   const native = jest.requireActual("react-native");
   return new Proxy(native, {
     get(target, key) {
-      if (key === "Platform") return { ...target.Platform, OS: "android" };
+      if (key === "Platform") {
+        return { ...target.Platform, OS: "android" };
+      }
       return Reflect.get(target, key);
     },
   });
 });
 
 afterEach(() => {
-  act(() => resetPerformanceExperiments());
+  act(() => {
+    resetPerformanceExperiments();
+  });
 });
 
 it.each(["One line", "First line\nSecond line\nThird line"])(
@@ -29,37 +33,41 @@ it.each(["One line", "First line\nSecond line\nThird line"])(
   (text) => {
     const result = render(
       <PerformanceExperimentProvider>
-        <WaveText text={text} style={typeScale.body} numberOfLines={0} />
+        <WaveText numberOfLines={0} style={typeScale.body} text={text} />
       </PerformanceExperimentProvider>,
     );
     expect(result.getAllByText(text, { includeHiddenElements: true })).toHaveLength(1);
-    const shimmering = StyleSheet.flatten(result.getByText(text).props.style);
+    const shimmering = StyleSheet.flatten(result.getByText(text).props["style"]);
     expect(shimmering).toMatchObject({
-      includeFontPadding: false,
       fontSize: typeScale.body.fontSize,
+      includeFontPadding: false,
       lineHeight: typeScale.body.lineHeight,
     });
     expect(shimmering.opacity).toBeUndefined();
-    expect(result.getByText(text).props.numberOfLines).toBe(0);
+    expect(result.getByText(text).props["numberOfLines"]).toBe(0);
     expect(result.getByTestId("active-text-shimmer")).not.toHaveStyle({
       paddingVertical: expect.any(Number),
     });
 
-    act(() => setPerformanceExperiment("disableTextShimmer", true));
+    act(() => {
+      setPerformanceExperiment("disableTextShimmer", true);
+    });
     const still = result.getByText(text);
-    expect(StyleSheet.flatten(still.props.style)).toEqual(shimmering);
-    expect(still.props.numberOfLines).toBe(0);
+    expect(StyleSheet.flatten(still.props["style"])).toEqual(shimmering);
+    expect(still.props["numberOfLines"]).toBe(0);
   },
 );
 
 it("keeps the collapsed line limit when reduced motion stops the shimmer", () => {
   const result = render(
     <PerformanceExperimentProvider>
-      <WaveText text="A long pending message" style={typeScale.body} numberOfLines={6} />
+      <WaveText numberOfLines={6} style={typeScale.body} text="A long pending message" />
     </PerformanceExperimentProvider>,
   );
-  expect(result.getByText("A long pending message").props.numberOfLines).toBe(6);
-  act(() => setPerformanceExperiment("reduceCustomMotion", true));
-  expect(result.getByText("A long pending message").props.numberOfLines).toBe(6);
+  expect(result.getByText("A long pending message").props["numberOfLines"]).toBe(6);
+  act(() => {
+    setPerformanceExperiment("reduceCustomMotion", true);
+  });
+  expect(result.getByText("A long pending message").props["numberOfLines"]).toBe(6);
   expect(result.getByText("A long pending message")).toHaveStyle({ includeFontPadding: false });
 });
