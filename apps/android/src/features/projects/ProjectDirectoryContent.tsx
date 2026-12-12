@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { View } from "react-native";
 import { AppButton as Button } from "../../presentation/controls/AppButton";
 import { joinDirectoryPath } from "../../data/remote-projects";

@@ -81,6 +81,7 @@ const TrayRoot: React.FC<ITray> & React.FunctionComponent<ITray> = ({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
+  onDismissed,
   onViewChange,
   theme = "light",
   palette: paletteProp,
@@ -155,6 +156,7 @@ const TrayRoot: React.FC<ITray> & React.FunctionComponent<ITray> = ({
     if (open || transitionVersion.current !== version) return;
     setMounted(false);
     reset();
+    if (mounted) onDismissed?.();
   });
 
   const requestClose = useEvent(() => {
@@ -396,13 +398,17 @@ const TrayTrigger: React.FC<ITrayTrigger> & React.FunctionComponent<ITrayTrigger
   );
 };
 
-const TrayContent: React.FC<ITrayContent> & React.FunctionComponent<ITrayContent> = ({
+const TrayContent: React.FC<ITrayContent> = (props) => {
+  const { visible } = useTrayContext("Tray.Content");
+  return visible ? <VisibleTrayContent {...props} /> : null;
+};
+
+const VisibleTrayContent: React.FC<ITrayContent> = ({
   backBehavior = "dismiss",
   children,
   style,
 }: ITrayContent): React.JSX.Element | null => {
   const {
-    visible,
     canGoBack,
     goBack,
     close,
@@ -445,8 +451,6 @@ const TrayContent: React.FC<ITrayContent> & React.FunctionComponent<ITrayContent
         Extrapolation.CLAMP,
       ),
   }));
-
-  if (!visible) return null;
 
   return (
     <Modal

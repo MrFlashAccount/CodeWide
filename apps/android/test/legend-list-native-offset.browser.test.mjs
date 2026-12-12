@@ -8,6 +8,9 @@ const requireAndroid = createRequire(new URL("../package.json", import.meta.url)
 const { build } = requireAndroid("esbuild");
 let browser;
 const scripts = new Map();
+const historyRowCount = 40;
+const historyRowHeight = 100;
+const pageRowCount = 10;
 
 async function buildProbe(extension) {
   const nativeEntry = fileURLToPath(
@@ -19,16 +22,30 @@ async function buildProbe(extension) {
       contents: `
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ScrollView, Text, View } from "react-native";
+import { Animated, ScrollView, Text, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
 import { ThreadTimelineList } from "./src/rendering/ThreadTimelineList";
 
-const rows = Array.from({ length: 40 }, (_, index) => ({ id: String(index) }));
+const rows = Array.from({ length: ${historyRowCount} }, (_, index) => ({ id: String(index) }));
+// Android can present an animated native write separately from a Fabric layout.
+// Hold that delivery at the host boundary to make the intermediate layout observable.
+if (window.probeOptions.trimHistory) {
+  const deliver = Animated.Value.prototype.setValue;
+  const pending = [];
+  Animated.Value.prototype.setValue = function(value) {
+    if (window.holdAnimatedWrites) pending.push(() => deliver.call(this, value));
+    else deliver.call(this, value);
+  };
+  window.releaseAnimatedWrites = () => {
+    window.holdAnimatedWrites = false;
+    pending.forEach(deliverWrite => deliverWrite());
+  };
+}
 function ProbeRow({ item }) {
   useLayoutEffect(() => {
     if (item === rows[0]) bridge.mountedOrigin = true;
   }, [item]);
-  return <View style={{ height: 100 }}><Text>{item.id}</Text></View>;
+  return <View testID={"row-" + item.id} style={{ height: ${historyRowHeight} }}><Text>{item.id}</Text></View>;
 }
 
 const bridge = { mountedOrigin: false, currentOffset: null, resets: 0, commits: [], commands: [], performance: [], sizeHintCalls: {} };
@@ -43,6 +60,12 @@ function getItemSizeHint(item) {
 // LegendList supplies the props; DOM layout supplies physical scroll measurements.
 // On Android, null is a reset command, including repeated null -> null commits.
 function NativeOffsetScrollView({ contentOffset, ref, ...props }) {
+  if (window.probeOptions.prepend) {
+    // Android can deliver scroll events queued before Fabric committed a new content origin.
+    window.deliverNativeOffset = y => props.onScroll({
+      nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 420, height: 4000 } },
+    });
+  }
   const scrollRef = useRef(null);
   const previousOffset = useRef(null);
   useLayoutEffect(() => {
@@ -67,10 +90,19 @@ function Probe() {
   const [positioned, setPositioned] = useState(false);
   const [revision, setRevision] = useState(0);
   const [conversation, setConversation] = useState(0);
-  const [data, setData] = useState(window.probeOptions.empty ? [] : rows);
+  const [data, setData] = useState(() => {
+    if (window.probeOptions.empty) return [];
+    return window.probeOptions.prepend ? rows.slice(${pageRowCount}) : rows;
+  });
   const unread = window.probeOptions.unread || conversation > 0;
   window.probe = {
+    readMotion: () => {
+      const { scroll, scrollVelocity, start, startBuffered } = list.current.getState();
+      return { scroll, scrollVelocity, start, startBuffered };
+    },
     hydrate: () => setData(rows),
+    trimWindow: (start, end) => setData(rows.slice(start, end)),
+    trimHistory: () => setData(rows.slice(-${pageRowCount})),
     scrollToOrigin: () => list.current.scrollToOffset({ animated: false, offset: 0 }),
     newConversation: () => {
       setPositioned(false);
@@ -107,6 +139,8 @@ function Probe() {
       getItemSizeHint={window.probeOptions.perItemEstimate ? getItemSizeHint : undefined}
       estimatedListSize={{ height: 360, width: 420 }}
       extraData={revision}
+      maintainVisibleContentPosition={window.probeOptions.trimHistory}
+      maintainScrollAtEnd={window.probeOptions.trimHistory}
       initialScrollAtEnd={!positioned && !unread && (!window.probeOptions.delayedTarget || data.length > 0)}
       onScrollDiagnostic={window.probeOptions.observe === false ? undefined : event => {
         if (window.probeOptions.throwObserver) throw new Error("Diagnostic failure");
@@ -159,7 +193,7 @@ function KeyboardProbe() {
       keyExtractor={item => item.id}
       scrollEventThrottle={16}
       renderScrollComponent={KeyboardProbeScrollView}
-      renderItem={({ item }) => <View style={{ height: 100 }}><Text>{item.id}</Text></View>}
+      renderItem={({ item }) => <View style={{ height: ${historyRowHeight} }}><Text>{item.id}</Text></View>}
     />
   </View>;
 }
@@ -192,7 +226,9 @@ createRoot(document.getElementById("root")).render(window.probeOptions.keyboard 
             "react-native-reanimated": `
               import { View, ScrollView } from "react-native";
               import { useRef } from "react";
-              export default { View, ScrollView, createAnimatedComponent: Component => Component };
+              export const createAnimatedComponent = Component => Component;
+              export const useAnimatedProps = read => read();
+              export default { View, ScrollView, createAnimatedComponent };
               export const useAnimatedStyle = read => read();
               export const useAnimatedRef = () => useRef(null);
               export const useSharedValue = value => useRef({ value }).current;
@@ -208,8 +244,9 @@ createRoot(document.getElementById("root")).render(window.probeOptions.keyboard 
           }));
           builder.onLoad({ filter: /.*/, namespace: "probe" }, () => ({
             contents: `export * from "react-native-web";
-import { Platform as WebPlatform } from "react-native-web";
+import { Platform as WebPlatform, UIManager as WebUIManager } from "react-native-web";
 // The probe supplies its own ScrollView. Mounting an Android-only host would bypass that boundary.
+export const UIManager = { ...WebUIManager, hasViewManagerConfig: () => false };
 export const requireNativeComponent = name => () => { throw new Error("Unexpected native host: " + name); };
 export const Platform = { ...WebPlatform, OS: "android", select: values => values.android ?? values.native ?? values.default };`,
             resolveDir: fileURLToPath(new URL("../", import.meta.url)),
@@ -218,7 +255,12 @@ export const Platform = { ...WebPlatform, OS: "android", select: values => value
       },
     ],
     bundle: true,
-    define: { __DEV__: "false", global: "globalThis", "process.env.NODE_ENV": '"production"' },
+    define: {
+      __DEV__: "false",
+      global: "globalThis",
+      "process.env.EXPO_PUBLIC_PANE_BODY_MODE": "undefined",
+      "process.env.NODE_ENV": '"production"',
+    },
     format: "iife",
     logLevel: "silent",
     platform: "browser",
@@ -239,6 +281,176 @@ after(async () => {
 });
 
 for (const extension of ["js", "mjs"]) {
+  test(`${extension}: prepending during an upward gesture cannot reverse viewport velocity`, async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent('<div id="root"></div>');
+      await page.evaluate(() => {
+        globalThis.probeOptions = { prepend: true, trimHistory: true };
+        globalThis.nativeFabricUIManager = {};
+      });
+      await page.addScriptTag({ content: scripts.get(extension) });
+      await expect.poll(() => page.evaluate(() => globalThis.probe?.snapshot().scroll)).toBeGreaterThan(0);
+      const readingOffset = 500;
+      const anchorOffset = readingOffset + pageRowCount * historyRowHeight;
+      const dragDistance = 40;
+      const nextOffset = anchorOffset - dragDistance;
+      await page.evaluate((offset) => {
+        globalThis.probe.releaseBootstrap();
+        globalThis.document.querySelector('[data-testid="native-offset-probe"]').scrollTop = offset;
+      }, readingOffset);
+      await expect.poll(() => page.evaluate(() => globalThis.probe.readMotion().scroll)).toBe(readingOffset);
+      const motion = await page.evaluate(async ({ anchorOffset, nextOffset, readingOffset }) => {
+        globalThis.probe.hydrate();
+        // Wait inside the browser so the old events arrive during the anchor handoff.
+        const frameLimit = 60;
+        for (let frame = 0; frame < frameLimit && globalThis.probe.readMotion().scroll !== anchorOffset; frame++) {
+          await new Promise((resolve) => { globalThis.requestAnimationFrame(resolve); });
+        }
+        const anchored = globalThis.probe.readMotion().scroll;
+        const queuedDragStep = 30;
+        globalThis.deliverNativeOffset(readingOffset - queuedDragStep);
+        globalThis.deliverNativeOffset(readingOffset - queuedDragStep - queuedDragStep);
+        const eventIntervalMs = 5;
+        await new Promise((resolve) => { globalThis.setTimeout(resolve, eventIntervalMs); });
+        const retained = globalThis.probe.readMotion().scroll;
+        globalThis.deliverNativeOffset(nextOffset);
+        return { anchored, retained, ...globalThis.probe.readMotion() };
+      }, { anchorOffset, nextOffset, readingOffset });
+      assert.equal(motion.anchored, anchorOffset);
+      assert.equal(motion.retained, anchorOffset);
+      assert.equal(motion.scroll, nextOffset);
+      assert.ok(motion.scrollVelocity <= 0, `Velocity reversed to ${motion.scrollVelocity}`);
+      assert.ok(motion.startBuffered < motion.start, "Keep older rows ready ahead of the gesture");
+    } finally {
+      await page.close();
+    }
+  });
+
+  const retainedPageCount = 2;
+  const retainedRows = pageRowCount * retainedPageCount;
+  const readingIndexWithinWindow = 7;
+  for (const [edge, start, end, readingIndex] of [
+    ["older", retainedRows, historyRowCount, retainedRows + readingIndexWithinWindow],
+    ["newer", 0, retainedRows, readingIndexWithinWindow],
+  ]) {
+    test(`${extension}: trimming the ${edge} side of history keeps the reading row in the first visible range`, async () => {
+      const page = await browser.newPage();
+      try {
+        await page.setContent('<div id="root"></div>');
+        await page.evaluate(() => {
+          globalThis.probeOptions = { trimHistory: true };
+          globalThis.nativeFabricUIManager = {};
+        });
+        await page.addScriptTag({ content: scripts.get(extension) });
+        await expect
+          .poll(() => page.evaluate(() => globalThis.probe?.snapshot().scroll))
+          .toBeGreaterThan(0);
+        await page.evaluate(() => globalThis.probe.releaseBootstrap());
+        const insetIntoRow = 5;
+        await page.evaluate((offset) => {
+          globalThis.document.querySelector('[data-testid="native-offset-probe"]').scrollTop = offset;
+        }, readingIndex * historyRowHeight + insetIntoRow);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () =>
+                globalThis.probe.snapshot().performance.findLast((event) => event.phase === "calculate")
+                  ?.visibleStartIndex,
+            ),
+          )
+          .toBe(readingIndex);
+        await page.evaluate(([start, end]) => globalThis.probe.trimWindow(start, end), [start, end]);
+        await expect
+          .poll(() =>
+            page.evaluate(
+              (count) =>
+                globalThis.probe
+                  .snapshot()
+                  .performance.find(
+                    (event) =>
+                      event.phase === "calculate" && event.dataChanged && event.rowCount === count,
+                  )?.visibleStartIndex,
+              retainedRows,
+            ),
+          )
+          .toBe(readingIndex - start);
+      } finally {
+        await page.close();
+      }
+    });
+  }
+
+  test(`${extension}: trimming history at the bottom keeps the last message visible on the first layout`, async () => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent('<div id="root"></div>');
+      await page.evaluate(() => {
+        globalThis.probeOptions = { trimHistory: true };
+        globalThis.nativeFabricUIManager = {};
+      });
+      await page.addScriptTag({ content: scripts.get(extension) });
+      await expect
+        .poll(() => page.evaluate(() => globalThis.probe?.snapshot().scroll))
+        .toBeGreaterThan(0);
+      await expect
+        .poll(() => page.evaluate(() => globalThis.probe.snapshot().distance))
+        .toBeLessThanOrEqual(1);
+      await page.evaluate(() => globalThis.probe.releaseBootstrap());
+      await page.evaluate(() => {
+        globalThis.holdAnimatedWrites = true;
+        globalThis.probe.trimHistory();
+      });
+      // Wait until the retained message has moved into the shortened coordinate
+      // space, then inspect the physical viewport before releasing animated writes.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const last = globalThis.document.querySelector('[data-testid="row-39"]');
+            const view = globalThis.document.querySelector('[data-testid="native-offset-probe"]');
+            if (!last || !view) {
+              return null;
+            }
+            return Math.round(
+              last.getBoundingClientRect().bottom -
+                view.getBoundingClientRect().top +
+                view.scrollTop,
+            );
+          }),
+        )
+        .toBe(pageRowCount * historyRowHeight);
+      const lastMessageOffset = await page.evaluate(() => {
+        const last = globalThis.document.querySelector('[data-testid="row-39"]');
+        const view = globalThis.document.querySelector('[data-testid="native-offset-probe"]');
+        return last.getBoundingClientRect().bottom - view.getBoundingClientRect().bottom;
+      });
+      assert.ok(
+        Math.abs(lastMessageOffset) <= 1,
+        `last message ended ${lastMessageOffset}px from the viewport bottom`,
+      );
+      await page.evaluate(() => globalThis.releaseAnimatedWrites());
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (count) =>
+              globalThis.probe
+                .snapshot()
+                .performance.find(
+                  (event) =>
+                    event.phase === "calculate" && event.dataChanged && event.rowCount === count,
+                )?.visibleEndIndex,
+            pageRowCount,
+          ),
+        )
+        .toBe(pageRowCount - 1);
+      await expect
+        .poll(() => page.evaluate(() => globalThis.probe.snapshot().distance))
+        .toBeLessThanOrEqual(1);
+    } finally {
+      await page.close();
+    }
+  });
+
   test(`${extension}: opening at the tail of delayed history mounts the origin only when visited`, async () => {
     const page = await browser.newPage();
     try {

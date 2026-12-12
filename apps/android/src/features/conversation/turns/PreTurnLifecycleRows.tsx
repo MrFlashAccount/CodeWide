@@ -1,6 +1,6 @@
 /** V1 PreTurnLifecycleRows owner, extracted without changing interaction or resource lifetime. */
 import type { RenderBlock } from "@codewide/renderers";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRecyclingState } from "@legendapp/list/react-native";
 import { View } from "react-native";
 import { colors, iconSize } from "../../../theme";

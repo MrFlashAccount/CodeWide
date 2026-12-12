@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "@legendapp/state/react";
 import { useLayoutEffect, useRef, type ComponentRef } from "react";
 import { Pressable, View, type LayoutChangeEvent } from "react-native";

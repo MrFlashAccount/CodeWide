@@ -22,6 +22,7 @@ const saveOffset = jest.fn(async () => undefined);
 const dismissScope = jest.fn();
 const loadNewer = jest.fn(async () => undefined);
 const loadOlder = jest.fn(async () => undefined);
+const readVisibleTurns = () => ({ firstTurnId: "first-visible", lastTurnId: "last-visible" });
 const trimAfterGesture = jest.fn(async () => undefined);
 const overlayOwnership = createFullscreenScrollOwnership(() => undefined);
 const markThreadReadOnOpen = jest.fn();
@@ -52,6 +53,7 @@ function useTimelineSession(
     timeline: [],
   });
   const trim = usePaginationTrim({
+    composerScope: scope,
     fullscreenScrollOwnership: overlayOwnership,
     historyViewport: selectedHistoryViewport,
     paginationEdgeLockRef: viewport.paginationEdgeLockRef,
@@ -99,7 +101,7 @@ it("flushes the outgoing offset to its own thread and cancels its deferred trim"
   act(() => {
     hook.result.current.actions.persistTimelineOffset(190);
     hook.result.current.viewport.paginationEdgeLockRef.current = "older";
-    hook.result.current.trim.schedulePaginationWindowTrim();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
   });
   hook.rerender("second");
   expect(saveOffset).toHaveBeenCalledWith("server", "first", 190, null, null);
@@ -116,18 +118,43 @@ it("settles a slow drag once, retaining its edge until the next gesture", () => 
   const hook = renderHook(() => useTimelineSession("first"));
   act(() => {
     hook.result.current.viewport.paginationEdgeLockRef.current = "older";
-    hook.result.current.trim.schedulePaginationWindowTrim();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
     jest.runOnlyPendingTimers();
   });
-  expect(trimAfterGesture).toHaveBeenCalledWith("older");
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: readVisibleTurns() }),
+  );
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("older");
   act(() => {
     overlayOwnership.willOpen("overlay");
     hook.result.current.viewport.paginationEdgeLockRef.current = "newer";
-    hook.result.current.trim.trimPaginationWindow();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
   });
   expect(trimAfterGesture).toHaveBeenCalledTimes(1);
   overlayOwnership.didClose("overlay");
+});
+
+it("keeps a pending trim across flings and reads the final visible turns only at rest", () => {
+  const hook = renderHook(() => useTimelineSession("return-from-history"));
+  const stale = jest.fn(readVisibleTurns);
+  const settled = jest.fn(() => ({ firstTurnId: "turn-32", lastTurnId: "turn-35" }));
+  act(() => {
+    hook.result.current.viewport.paginationEdgeLockRef.current = "older";
+    hook.result.current.trim.schedulePaginationWindowTrim(stale);
+    const pauseBetweenFlingsMs = 200;
+    jest.advanceTimersByTime(pauseBetweenFlingsMs);
+    hook.result.current.trim.cancelScheduledPaginationTrim();
+    hook.result.current.viewport.paginationEdgeLockRef.current = null;
+    hook.result.current.trim.schedulePaginationWindowTrim(settled);
+    jest.runOnlyPendingTimers();
+  });
+  expect(stale).not.toHaveBeenCalled();
+  expect(settled).toHaveBeenCalledTimes(1);
+  expect(trimAfterGesture).toHaveBeenCalledTimes(1);
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: { firstTurnId: "turn-32", lastTurnId: "turn-35" } }),
+  );
 });
 
 it("ignores the transient opposite edge while a trimmed window settles", () => {
@@ -139,11 +166,14 @@ it("ignores the transient opposite edge while a trimmed window settles", () => {
   const hook = renderHook(() => useTimelineSession("sliding-window", selectedHistoryViewport));
   act(() => {
     hook.result.current.viewport.paginationEdgeLockRef.current = "newer";
-    hook.result.current.trim.trimPaginationWindow();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
     hook.result.current.pagingActions.loadOlderAtTimelineStart();
   });
 
-  expect(trimAfterGesture).toHaveBeenCalledWith("newer");
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: readVisibleTurns() }),
+  );
   expect(loadOlder).not.toHaveBeenCalled();
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("newer");
 });
@@ -189,9 +219,32 @@ it("does not let a reached beginning block newer history in the same gesture", (
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("newer");
 
   act(() => {
-    hook.result.current.trim.trimPaginationWindow();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
   });
-  expect(trimAfterGesture).toHaveBeenCalledWith("newer");
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: readVisibleTurns() }),
+  );
+});
+
+it("keeps the window intact when a drag pushes past the latest message", () => {
+  const hook = renderHook(() =>
+    useTimelineSession("at-end", { ...historyViewport, containsBeginning: false }),
+  );
+  act(() => {
+    hook.result.current.pagingActions.loadNewerAtTimelineEnd();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
+  });
+  expect(loadNewer).not.toHaveBeenCalled();
+  expect(trimAfterGesture).not.toHaveBeenCalled();
+
+  act(() => {
+    hook.result.current.pagingActions.loadOlderAtTimelineStart();
+  });
+  expect(loadOlder).toHaveBeenCalledTimes(1);
 });
 
 it("publishes the LegendList initial load without overwriting a user scroll", () => {
@@ -228,7 +281,7 @@ it("marks each opened thread read once after its initial list draw", () => {
   expect(markThreadReadOnOpen).toHaveBeenCalledTimes(2);
 });
 
-it("does not probe older history to fill a short viewport after the cursor is exhausted", async () => {
+it("does not load or publish a loading state beyond either known history boundary", async () => {
   const pullRange = jest.fn(async () => false);
   const putState = jest.fn();
   const hook = renderHook(() =>
@@ -249,6 +302,7 @@ it("does not probe older history to fill a short viewport after the cursor is ex
   await act(async () => {
     await hook.result.current.reportViewport(600, 120);
     await hook.result.current.loadOlder();
+    await hook.result.current.loadNewer();
   });
   expect(pullRange).not.toHaveBeenCalled();
   expect(putState).not.toHaveBeenCalled();

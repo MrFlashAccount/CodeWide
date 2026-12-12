@@ -3,7 +3,7 @@ import { observablePrimitive } from "@legendapp/state";
 import { Platform, View, StyleSheet, Text } from "react-native";
 import { MarkdownDocumentView } from "../src/rendering/MarkdownDocumentView";
 import { productFonts } from "../src/ui/product-fonts";
-import { colors, spacing } from "../src/theme";
+import { spacing } from "../src/theme";
 import { NativeMarkup } from "../src/rendering/NativeMarkup";
 import { markdownDocumentBlocks } from "../src/rendering/markdown-document-blocks";
 import { MarkdownWebLinkContext } from "../src/rendering/markdownWebLink";
@@ -27,13 +27,18 @@ import { AppFullscreenOverlayProvider } from "../src/ui/AppFullscreenOverlay";
 import { prepareCompleteMarkdown } from "../src/rendering/prepareCompleteMarkdown";
 import { completeMarkdownLayout } from "../src/rendering/rich-markdown-layout";
 
-// Drive the real table routing and sizing, replacing only the Android view manager.
+// The same suite exercises older shells without the rich manager and the current Android contract.
+const mockAndroidTableView = View;
+let mockNativeTable = false;
 jest.mock("../src/rendering/nativeMarkdownTableHost", () => ({
-  MarkdownTableHost: require("react-native").View,
+  get MarkdownTableHost() {
+    return mockNativeTable ? mockAndroidTableView : null;
+  },
 }));
 
 let consoleErrors: jest.SpyInstance;
 beforeEach(() => {
+  mockNativeTable = false;
   consoleErrors = jest.spyOn(console, "error");
 });
 afterEach(() => {
@@ -391,41 +396,77 @@ it("propagates document viewport and reader width limits into an already mounted
   }
 });
 
-it("switches a completed plain chat table between Android layout and highlighted search results", () => {
-  const [block] = markdownDocumentBlocks([source]);
-  if (!block) {
-    throw new Error("Missing fixture table");
-  }
-  const table = (query: string, completedChat: boolean) => (
-    <SearchHighlightQuery.Provider value={query}>
-      <RichMarkdownDocumentBlockView block={block} completedChat={completedChat} />
-    </SearchHighlightQuery.Provider>
-  );
-  const view = render(table("", false));
-  expect(view.getByText("Alpha")).toBeTruthy();
-  view.rerender(table("", true));
-  const native = view.UNSAFE_getAllByType(View).find((node) => node.props["onTableHeight"]);
-  if (!native) {
-    throw new Error("Completed table did not reach the Android view");
-  }
-  expect(native.props["grid"].cells).toEqual(["Name", "Value", "Alpha", "One"]);
-  fireEvent(native, "tableHeight", { nativeEvent: { height: 123 } });
-  expect(StyleSheet.flatten(native.props["style"]).height).toBe(123);
-  view.rerender(table("alpha", true));
-  expect(view.getByText("Alpha")).toHaveStyle({ backgroundColor: colors.warningContainer });
-  view.rerender(table("", true));
-  expect(view.queryByText("Alpha")).toBeNull();
-});
-
-it("keeps inline formatting in completed chat tables", () => {
-  const [block] = markdownDocumentBlocks([source.replace("Alpha", "**Alpha**")]);
-  if (!block) {
-    throw new Error("Missing formatted table");
-  }
-  const view = render(<RichMarkdownDocumentBlockView block={block} completedChat />);
-  expect(view.getByText("Alpha")).toBeTruthy();
-  expect(view.getByText("Alpha")).toHaveStyle({ fontFamily: productFonts.semibold });
-});
+it.each(["root", "quote", "list"] as const)(
+  "keeps rich %s tables on Android across search, streaming and completion",
+  (kind) => {
+    mockNativeTable = true;
+    const open = jest.fn(() => true);
+    const body = source.replace("Alpha", "**Alpha** [Example](https://example.org) `code`");
+    const table = (query: string, streaming: boolean, extra: string) => {
+      const markdown = body + extra;
+      const nest = {
+        list: () => "- " + markdown.replaceAll("\n", "\n  "),
+        quote: () => "> " + markdown.replaceAll("\n", "\n> "),
+        root: () => markdown,
+      };
+      const nested = nest[kind]();
+      return (
+        <MarkdownWebLinkContext.Provider value={open}>
+          <SearchHighlightQuery.Provider value={query}>
+            <RichMarkdown source={nested} streaming={streaming} />
+          </SearchHighlightQuery.Provider>
+        </MarkdownWebLinkContext.Provider>
+      );
+    };
+    const view = render(table("", true, ""));
+    function host() {
+      const result = view
+        .UNSAFE_getAllByType(View)
+        .find((node) => typeof node.props["onTableLink"] === "function");
+      if (result === undefined) {
+        throw new Error("Missing Android table");
+      }
+      return result;
+    }
+    const native = host();
+    expect(native.props["model"]).toHaveProperty(
+      ["grid", "rows", "1", "0", "text"],
+      expect.stringContaining("Alpha Example"),
+    );
+    expect(native.props["model"]).toHaveProperty(
+      ["grid", "rows", "1", "0", "spans"],
+      expect.arrayContaining([
+        expect.objectContaining({ end: "Alpha".length, font: productFonts.semibold, start: 0 }),
+        expect.objectContaining({ action: { kind: "copy", value: "code" } }),
+        expect.objectContaining({ action: { kind: "link", value: "https://example.org" } }),
+      ]),
+    );
+    fireEvent(native, "tableLink", { nativeEvent: { url: "https://example.org" } });
+    expect(open).toHaveBeenCalledWith("https://example.org");
+    for (const scheme of ["javascript", "data"]) {
+      fireEvent(native, "tableLink", { nativeEvent: { url: `${scheme}:alert(1)` } });
+    }
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(native.props["model"]).toHaveProperty("width", expect.any(Number));
+    const extraRows = 90;
+    const cellLength = 33_000;
+    const largeCell = "字".repeat(cellLength);
+    const extra = "\n| 🌱 | |".repeat(extraRows) + "\n| end | " + largeCell + " |";
+    const finalRowIndex = source.split("\n").length - 1 + extraRows;
+    view.rerender(table("alpha", true, extra));
+    expect(host()).toBe(native);
+    expect(host().props["query"]).toBe("alpha");
+    expect(host().props["model"]).toHaveProperty(
+      ["grid", "rows", String(finalRowIndex), "1", "text"],
+      largeCell,
+    );
+    view.rerender(table("", false, extra));
+    expect(host().props["model"]).toHaveProperty(
+      ["grid", "rows", String(finalRowIndex - 1), "0", "text"],
+      "🌱",
+    );
+  },
+);
 
 it.each(["block", "document"] as const)(
   "lays out recycled %s chat tables at the pane width on their first frame",
@@ -440,7 +481,7 @@ it.each(["block", "document"] as const)(
       <ChatTableWidthContext.Provider value={width$}>
         <View>
           {kind === "block" ? (
-            <RichMarkdownDocumentBlockView block={block} completedChat key={generation} />
+            <RichMarkdownDocumentBlockView block={block} key={generation} />
           ) : (
             <RichMarkdown key={generation} source={markdown} />
           )}
@@ -472,6 +513,7 @@ it.each(["block", "document"] as const)(
 );
 
 it("honors the existing line layout inside a premeasured chat boundary", () => {
+  mockNativeTable = true;
   const [block] = markdownDocumentBlocks([source]);
   if (!block) {
     throw new Error("Missing fixture table");
@@ -479,9 +521,12 @@ it("honors the existing line layout inside a premeasured chat boundary", () => {
   const view = render(
     <RichMarkdownPremeasurementProvider enabled fontScale={1} width={280}>
       <RichMarkdownPremeasurementBoundary>
-        <RichMarkdownDocumentBlockView block={block} completedChat />
+        <RichMarkdownDocumentBlockView block={block} />
       </RichMarkdownPremeasurementBoundary>
     </RichMarkdownPremeasurementProvider>,
   );
-  expect(view.getByText("Alpha")).toBeTruthy();
+  const native = view
+    .UNSAFE_getAllByType(View)
+    .find((node) => typeof node.props["onTableLink"] === "function");
+  expect(native?.props).toHaveProperty(["model", "appearance", "simpleBreaks"], true);
 });

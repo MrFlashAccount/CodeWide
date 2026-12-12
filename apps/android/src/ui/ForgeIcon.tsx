@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { toByteArray } from "base64-js";
 import { Image, View } from "react-native";
 import Svg, { Path, SvgXml } from "react-native-svg";

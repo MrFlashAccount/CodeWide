@@ -51,8 +51,10 @@ export const pullRequestLinkResources = createPullRequestLinkResources({
 
 /** Resolve URLs using the same account directory and attached transport as the catalog. */
 export const forgeLinkAuthority: ForgeLinkAuthority = {
-  directory: async (connectionId) =>
-    forgeResources.queryClient.query(forgeResources.accounts.options({ connectionId })),
+  directory: async (connectionId) => {
+    await forgeResources.restored;
+    return forgeResources.queryClient.query(forgeResources.accounts.options({ connectionId }));
+  },
   resolve: async (connectionId, pluginId, url) => {
     const session = getSession(connectionId);
     if (session === undefined) {

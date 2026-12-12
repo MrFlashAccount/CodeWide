@@ -1,5 +1,5 @@
 /** V1 ConversationHistoryStatus owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "@legendapp/state/react";
 import { ActivityIndicator, View } from "react-native";
 import type { ThreadChatModel } from "../../data/thread-chat-model";

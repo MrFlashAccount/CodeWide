@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type Text as NativeText } from "react-native";
 import type { ThreadHistoryModel } from "../../data/thread-history-model";

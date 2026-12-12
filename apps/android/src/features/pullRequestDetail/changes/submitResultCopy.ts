@@ -1,5 +1,5 @@
 /**
- * Copy of the dock's Submit outcome. Verdict labels come from the plugin; the
+ * Copy for the review publication notice. Verdict labels come from the plugin; the
  * known English imperatives read as what happened ("Approved on github.com"),
  * any other label is reported as published without guessing its grammar.
  */

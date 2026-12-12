@@ -1,27 +1,21 @@
-import { fireEvent, render } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import { Linking, Share } from "react-native";
 
 import { pullRequestMenuItems } from "../src/features/pullRequestDetail/actions/pullRequestMenuItems";
-import { ReviewOutcome } from "../src/features/pullRequestDetail/changes/ReviewOutcome";
+import { reviewPublicationNotice } from "../src/features/pullRequestDetail/changes/reviewPublicationNotice";
 
 // A review URL comes from the provider plugin; the Submit outcome opens it only
 // as an https page on the account's host and otherwise shows no link at all.
 
-function renderDock(reviewUrl: string) {
-  return render(
-    <ReviewOutcome
-      host="github.com"
-      result={{
-        kind: "published",
-        left: 0,
-        published: 2,
-        reviewUrl,
-        toAgent: 0,
-        verdict: "Approve",
-      }}
-    />,
-  );
+function publishedNotice(reviewUrl: string) {
+  return reviewPublicationNotice("github.com", {
+    kind: "published",
+    left: 0,
+    published: 2,
+    reviewUrl,
+    toAgent: 0,
+    verdict: "Approve",
+  });
 }
 
 beforeEach(() => {
@@ -30,8 +24,9 @@ beforeEach(() => {
 });
 
 it("opens an https review page on the account host", () => {
-  const view = renderDock("https://github.com/acme/app/pull/91#pullrequestreview-1");
-  fireEvent.press(view.getByText("View on forge"));
+  const notice = publishedNotice("https://github.com/acme/app/pull/91#pullrequestreview-1");
+  expect(notice.actionLabel).toBe("View on forge");
+  notice.onActionPress?.();
   expect(Linking.openURL).toHaveBeenCalledWith(
     "https://github.com/acme/app/pull/91#pullrequestreview-1",
   );
@@ -106,8 +101,9 @@ it("reports a failed copy with its real error", async () => {
 it.each([...UNSAFE_URLS, "https://github.com.evil.example/acme/app/pull/91"])(
   "shows no forge link for %s",
   (reviewUrl) => {
-    const view = renderDock(reviewUrl);
-    expect(view.queryByText("View on forge")).toBeNull();
+    const notice = publishedNotice(reviewUrl);
+    expect(notice.actionLabel).toBeUndefined();
+    expect(notice.onActionPress).toBeUndefined();
     expect(Linking.openURL).not.toHaveBeenCalled();
   },
 );

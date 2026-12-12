@@ -64,7 +64,8 @@ export type OverviewTabProps = {
   readonly pendingToggles: Readonly<Record<string, boolean>>;
   /** A pull refresh is running; the indicator stays until its reads settle. */
   readonly pullRefreshing: boolean;
-  /** Submit review from Details: the verdict button, its outcome and the Submit sheet. */
+  readonly readingScenarios: boolean;
+  /** Submit review from Details: the verdict button and the Submit sheet. */
   readonly review: DetailsReviewProps;
   readonly slots: ActionSlots;
   readonly writes: ConversationWrites;
@@ -192,9 +193,11 @@ function WorkHeader(props: OverviewTabProps): React.JSX.Element {
       </StatusHeader>
       <ConflictNotice
         actions={props.slots.anchored.conflict}
+        onOpenChat={props.onOpenReviewChat}
         onRun={run}
         overview={props.overview}
         pending={props.pending}
+        readingScenarios={props.readingScenarios}
       />
       <DetailsReview {...props.review} />
       <ActionRow onRun={run} pending={props.pending} slots={props.slots} />

@@ -3,6 +3,7 @@ import { connectionSettingsSections } from "../connections/ConnectionFeature";
 import { useSelector } from "@legendapp/state/react";
 import { useLiveQuery } from "@tanstack/react-db";
 import Constants from "expo-constants";
+import { runtimeVersion } from "expo-updates";
 import { Platform } from "react-native";
 import type { AccountPoolSnapshot, AccountResetCreditConsumption } from "../../data/account-pool";
 import type { AccountRateLimitsRow } from "../../data/account-rate-limits";
@@ -23,6 +24,7 @@ import { SecuritySettings } from "./SecuritySettings";
 import { ChatSettings } from "./ChatSettings";
 import { DownloadSettings } from "./DownloadSettings";
 import { SettingsSection, SettingsSheet } from "./SettingsSheet";
+import { settingsApkBuild } from "./settingsOta";
 import { SettingsVersion } from "./SettingsVersion";
 import { TimelineRowMeasurementSettings } from "./TimelineRowMeasurementSettings";
 import { VoiceAssistantSettings } from "./VoiceAssistantSettings";
@@ -132,7 +134,7 @@ export function ConnectionSettings({
   const voiceAssistantPersonality = useVoiceAssistantPersonality();
   const voiceAssistantModels = useSelector(() => voiceAssistantModelCatalog.snapshot$.value.get());
   const androidRelease = useSelector(() => androidReleaseAvailability.snapshot$.value.get());
-  const applicationVersion = Constants.expoConfig?.version ?? "unknown";
+  const build = settingsApkBuild(runtimeVersion, Constants.expoConfig?.version ?? "unknown");
   const voiceAssistantBackgroundModel = useVoiceAssistantBackgroundModel(voiceAssistantModels);
   const personalVoiceFilter = usePersonalVoiceFilter();
   const openVoiceAssistantSettings = useEvent(() => {
@@ -184,8 +186,9 @@ export function ConnectionSettings({
       })}
       version={
         <SettingsVersion
-          update={availableAndroidRelease(applicationVersion, androidRelease)}
-          version={applicationVersion}
+          buildCode={build.code}
+          update={availableAndroidRelease(build.version, androidRelease)}
+          version={build.version}
         />
       }
       visible={visible}

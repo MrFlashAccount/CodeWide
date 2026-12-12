@@ -2,7 +2,7 @@ import { RpcQuestionCard } from "./QuestionFeature";
 import { RequestFields } from "./RequestFields";
 import { RequestResponseActions } from "./RequestResponseActions";
 /** V1 RequestFeature owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import type { PendingServerRequest } from "../../data/pending-request-types";

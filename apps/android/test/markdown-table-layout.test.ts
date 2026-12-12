@@ -1,5 +1,5 @@
 import { parseRichMarkdown } from "@codewide/rendering-core";
-import { plainMarkdownTable } from "../src/rendering/plainMarkdownTable";
+import { plainMarkdownTable } from "../experiments/native-thread/plainMarkdownTable";
 import { describe, expect, it } from "vitest";
 
 import { markdownTableLayout } from "../src/rendering/markdown-table-layout";
@@ -14,7 +14,7 @@ describe("markdown table layout", () => {
   });
 });
 
-describe("plain chat tables", () => {
+describe("legacy native-thread comparison fixture", () => {
   function readTable(source: string) {
     const node = parseRichMarkdown(source).root.children[0];
     if (node?.type !== "table") {

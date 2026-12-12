@@ -11,8 +11,8 @@ import { colors, iconSize, radii, spacing, typeScale } from "../../src/theme";
 import { productFonts } from "../../src/ui/product-fonts";
 import { APP_MAX_FONT_SIZE_MULTIPLIER } from "../../src/ui/typography-policy";
 import { RichMarkdownDocumentBlockView } from "../../src/rendering/RichMarkdown";
-import { groupChatMarkdownList } from "../../src/rendering/markdownListGroups";
-import { plainMarkdownTable } from "../../src/rendering/plainMarkdownTable";
+import { groupChatMarkdownList, legacySlice } from "./legacyListGroups";
+import { plainMarkdownTable } from "./plainMarkdownTable";
 import { markdownTableLayout } from "../../src/rendering/markdown-table-layout";
 import { richMarkdownGeometry as geometry } from "../../src/rendering/richMarkdownGeometry";
 import { useEvent } from "../../src/react/useEvent";
@@ -128,7 +128,7 @@ function blocksForRange(rows, kind) {
       const blocks =
         kind === "list"
           ? block.listGroup
-            ? [block]
+            ? legacySlice(block)
             : (groupChatMarkdownList(block) ?? [])
           : [block];
       for (const candidate of blocks) {
@@ -238,7 +238,7 @@ function Study({ arm, kind, props, rows }) {
   });
   const render = ({ index, item }) => (
     <View style={index === selected.length - 1 ? undefined : styles.gap}>
-      <RichMarkdownDocumentBlockView block={item.block} completedChat />
+      <RichMarkdownDocumentBlockView block={item.block} />
     </View>
   );
   return (

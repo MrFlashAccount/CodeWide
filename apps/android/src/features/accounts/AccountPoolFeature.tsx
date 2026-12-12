@@ -4,7 +4,7 @@ import { useAccountLogin } from "./accountLogin";
 import { AccountLoginSheet } from "./AccountLoginSheet";
 import { AccountProfileRow } from "./AccountProfileRow";
 /** V1 AccountPoolFeature owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "@legendapp/state/react";
 import { useState } from "react";
 import { accountPoolPresence } from "../../data/agentProviders";

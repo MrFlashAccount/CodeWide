@@ -3,11 +3,23 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 import { useEvent } from "../react/useEvent";
 import { colors, radii, spacing } from "../theme";
 import type { ContentMenuProps } from "./ContentMenu.types";
+import { OverlayPresentation, type OverlayLifetime } from "./OverlayPresentation";
 
 const MIN_MENU_DIMENSION = 1;
 
 /** Centered React Native fallback; Android resolves to the anchored Compose shell. */
 export function ContentMenu(props: ContentMenuProps): React.JSX.Element {
+  return (
+    <View collapsable={false} style={props.anchorStyle}>
+      {props.trigger}
+      <OverlayPresentation value={props.open ? true : null}>
+        {(_, lifetime) => <OpenContentMenu {...props} {...lifetime} />}
+      </OverlayPresentation>
+    </View>
+  );
+}
+
+function OpenContentMenu(props: ContentMenuProps & OverlayLifetime) {
   const window = useWindowDimensions();
   const close = useEvent(() => {
     props.onOpenChange(false);
@@ -17,44 +29,24 @@ export function ContentMenu(props: ContentMenuProps): React.JSX.Element {
     Math.max(MIN_MENU_DIMENSION, window.width - spacing.md - spacing.md),
   );
 
-  return (
-    <View collapsable={false} style={props.anchorStyle}>
-      {props.trigger}
-      <ContentMenuModal
-        close={close}
-        content={props.children}
-        maxHeight={Math.max(
-          MIN_MENU_DIMENSION,
-          Math.min(
-            props.maxHeight ?? Number.POSITIVE_INFINITY,
-            window.height - spacing.md - spacing.md - spacing.xs - spacing.xs,
-          ),
-        )}
-        open={props.open}
-        width={width}
-      />
-    </View>
+  const maxHeight = Math.max(
+    MIN_MENU_DIMENSION,
+    Math.min(
+      props.maxHeight ?? Number.POSITIVE_INFINITY,
+      window.height - spacing.md - spacing.md - spacing.xs - spacing.xs,
+    ),
   );
-}
-
-function ContentMenuModal({
-  close,
-  content,
-  maxHeight,
-  open,
-  width,
-}: {
-  readonly close: () => void;
-  readonly content: React.ReactNode;
-  readonly maxHeight: number;
-  readonly open: boolean;
-  readonly width: number;
-}): React.JSX.Element {
   return (
-    <Modal animationType="fade" onRequestClose={close} transparent visible={open}>
+    <Modal
+      animationType="fade"
+      onDismiss={props.onDismissed}
+      onRequestClose={close}
+      transparent
+      visible={props.isOpen}
+    >
       <View style={styles.modalRoot}>
         <MenuBackdrop close={close} />
-        <MenuContent content={content} maxHeight={maxHeight} width={width} />
+        <MenuContent content={props.children} maxHeight={maxHeight} width={width} />
       </View>
     </Modal>
   );

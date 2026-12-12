@@ -698,6 +698,73 @@ describe("relational thread history", () => {
     await storage.close();
   });
 
+  it("keeps the mounted tail stable while seeking a bookmark across multiple remote pages", async () => {
+    const details = createThreadDetailDatabase();
+    const scope = { connectionId: "server", threadId: "thread" };
+    try {
+      await details.prepare();
+      await details.importThreadSnapshot(
+        "server",
+        { ...thread(), turns: [turn("tail")] },
+        "initial",
+        "middle-page",
+      );
+      await details.loadWindow({ ...scope, anchorTurnId: null });
+      const window = details.chat.window$("server", "thread");
+      const visibleTurns = () =>
+        details.chat.readRows(window.peek().turnRowIds).map((row) => row.remoteTurnId);
+      expect(visibleTurns()).toStrictEqual(["tail"]);
+      const visited: string[] = [];
+      const duringSeek: (string | null)[][] = [];
+      const stop = window.turnRowIds.onChange(() => {
+        duringSeek.push(visibleTurns());
+      });
+      details.setRemoteLoader({
+        ensureInterest: () => undefined,
+        hydrateWindow: vi.fn<ThreadRemoteLoader["hydrateWindow"]>().mockResolvedValue(undefined),
+        loadNewer: vi
+          .fn<ThreadRemoteLoader["loadNewer"]>()
+          .mockResolvedValue({ status: "superseded" }),
+        loadOlder: async ({ connectionId, cursor, historyEpoch, publication, threadId }) => {
+          visited.push(cursor);
+          const isMiddle = cursor === "middle-page";
+          const middlePageSize = 30;
+          const page = isMiddle
+            ? Array.from({ length: middlePageSize }, (_, index) => turn(`middle-${String(index)}`))
+            : [turn("bookmark")];
+          await details.prependTurns(
+            connectionId,
+            threadId,
+            historyEpoch,
+            page,
+            isMiddle ? "bookmark-page" : null,
+            undefined,
+            publication,
+          );
+          expect(visibleTurns()).toStrictEqual(["tail"]);
+          expect(duringSeek.every((ids) => ids.length === 1 && ids[0] === "tail")).toBe(true);
+        },
+        reconcilePending: vi
+          .fn<ThreadRemoteLoader["reconcilePending"]>()
+          .mockResolvedValue(undefined),
+        releaseInterest: () => undefined,
+        repairProjection: vi
+          .fn<ThreadRemoteLoader["repairProjection"]>()
+          .mockResolvedValue(undefined),
+      });
+      try {
+        await details.loadWindow({ ...scope, anchorTurnId: "bookmark" });
+        expect(visited).toStrictEqual(["middle-page", "bookmark-page"]);
+        expect(visibleTurns()).toContain("bookmark");
+        expect(visibleTurns()).not.toContain("tail");
+      } finally {
+        stop();
+      }
+    } finally {
+      await details.close();
+    }
+  });
+
   it("keeps current usage across history paging and reopening, but accepts a live compaction decrease", async () => {
     const usage = (tokens: number): TurnUsageProjection => {
       const counts = {

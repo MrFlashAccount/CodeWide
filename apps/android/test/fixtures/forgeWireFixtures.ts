@@ -265,6 +265,14 @@ export function action(
   };
 }
 
+/** The Companion's built-in action when an open PR has merge conflicts. */
+export const conflictRebase = action("codewide.scenario.rebase", {
+  anchor: { kind: "conflict" },
+  group: "agent",
+  kind: "rebase",
+  label: "Rebase in agent",
+});
+
 /** Overview of PR #91: blocked merge, one failing check, two links, a GitHub catalog. */
 export const overview91 = {
   account: connectedAccount,

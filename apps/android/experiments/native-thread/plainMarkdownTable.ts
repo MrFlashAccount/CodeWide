@@ -18,7 +18,7 @@ function cellText(cell: TableCell): string | null {
   if (cell.children.length === 0) {
     return "";
   }
-  const only = cell.children[0];
+  const only = cell.children.at(0);
   return cell.children.length === 1 && only?.type === "text" ? only.value : null;
 }
 

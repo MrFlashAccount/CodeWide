@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { RefObject } from "react";
 import { ActivityIndicator, findNodeHandle, Pressable, type View } from "react-native";
 import { setNativeVoiceAuraOrigin } from "../../native/native-transport";

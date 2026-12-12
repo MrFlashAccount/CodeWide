@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, Switch, View } from "react-native";
 import { memoryReclamationExperimentAvailable } from "../../native/performance-metrics";
 import { colors, iconSize } from "../../theme";

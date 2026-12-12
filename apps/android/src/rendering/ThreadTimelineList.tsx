@@ -50,6 +50,7 @@ export interface ThreadTimelineListRef {
     source?: TimelineScrollSource,
   ) => Promise<void>;
   subscribeEndThreshold: (listener: (withinThreshold: boolean) => void) => () => void;
+  visibleIndices: () => { readonly first: number; readonly last: number } | null;
 }
 
 export type ThreadTimelineListProps<ItemT> = Omit<
@@ -107,6 +108,13 @@ function ThreadTimelineListInner<ItemT>(
     () => windowLayoutStore.subscribeMeasurementInvalidation(invalidateMeasurements),
     [invalidateMeasurements],
   );
+  const visibleIndices = useEvent(() => {
+    const state = internalRef.current?.getState();
+    if (state === undefined || state.start < 0 || state.end < state.start) {
+      return null;
+    }
+    return { first: state.start, last: state.end };
+  });
   const readingRow = useEvent((inset: number) => timelineReadingRow(internalRef.current, inset));
   const getItemViewportOffset = useEvent((itemKey: string): number | null => {
     const state = internalRef.current?.getState();
@@ -215,6 +223,7 @@ function ThreadTimelineListInner<ItemT>(
       scrollToIndex,
       scrollToOffset,
       subscribeEndThreshold,
+      visibleIndices,
     }),
     [
       getDistanceFromEnd,
@@ -228,6 +237,7 @@ function ThreadTimelineListInner<ItemT>(
       scrollToIndex,
       scrollToOffset,
       subscribeEndThreshold,
+      visibleIndices,
     ],
   );
 

@@ -47,23 +47,31 @@ export function MessageActionMenuProvider({ children }: MessageActionMenuProvide
   );
 }
 
+type MessageMenu = {
+  readonly anchor: {
+    readonly height: number;
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+  };
+  readonly generation: number;
+  readonly request: MessageActionMenuRequest;
+};
+
 const MessageActionMenuHost = forwardRef<MessageActionMenuHandle>(
   function MessageActionMenuHost(_props, ref) {
-    const dialog = useAppDialog();
     const rootRef = useRef<View>(null);
     const generationRef = useRef(0);
-    const [menu, setMenu] = useState<{
-      anchor: { height: number; left: number; top: number; width: number };
-      generation: number;
-      request: MessageActionMenuRequest;
-    } | null>(null);
-
+    const [menu, setMenu] = useState<MessageMenu | null>(null);
     const open = useEvent<OpenMessageActionMenu>((nextRequest, { height, pageX, pageY, width }) => {
+      const generation = ++generationRef.current;
       rootRef.current?.measureInWindow((rootX, rootY) => {
-        generationRef.current += 1;
+        if (generation !== generationRef.current) {
+          return;
+        }
         setMenu({
           anchor: { height, left: pageX - rootX, top: pageY - rootY, width },
-          generation: generationRef.current,
+          generation,
           request: nextRequest,
         });
       });
@@ -71,83 +79,82 @@ const MessageActionMenuHost = forwardRef<MessageActionMenuHandle>(
 
     useImperativeHandle(ref, () => ({ open }), [open]);
 
-    const dismiss = () => {
+    const dismiss = useEvent(() => {
       setMenu(null);
-    };
-    const handleSelect = (id: "copy" | "fork" | "review") => {
-      const selectedRequest = menu?.request;
-      if (selectedRequest === undefined) {
-        return;
-      }
-      dismiss();
-      void Haptics.selectionAsync().catch(() => undefined);
-      if (id === "copy") {
-        if (selectedRequest.copyText !== "") {
-          Clipboard.setStringAsync(selectedRequest.copyText).catch((error: unknown) => {
-            dialog.alert("Copy failed", error instanceof Error ? error.message : "Could not copy");
-          });
-        }
-        return;
-      }
-      if (id === "review") {
-        if (selectedRequest.onReview !== undefined) {
-          void Promise.resolve(selectedRequest.onReview()).catch((error: unknown) => {
-            dialog.alert(
-              "Review failed",
-              error instanceof Error ? error.message : "Could not review response",
-            );
-          });
-        }
-        return;
-      }
-      if (selectedRequest.onFork !== undefined) {
-        void Promise.resolve(selectedRequest.onFork()).catch((error: unknown) => {
-          dialog.alert(
-            "Fork failed",
-            error instanceof Error ? error.message : "Could not fork thread",
-          );
-        });
-      }
-    };
-
-    const request = menu?.request;
-    const canCopy = request !== undefined && request.copyText !== "";
-    const canFork = request?.onFork !== undefined;
-    const canReview = request?.onReview !== undefined;
-    const actions: readonly CodeWideMenuAction[] = [
-      { disabled: !canCopy, icon: "copy-outline", id: "copy", label: "Copy" },
-      { disabled: !canFork, icon: "git-branch-outline", id: "fork", label: "Fork" },
-      {
-        disabled: !canReview,
-        icon: "chatbubble-ellipses-outline",
-        id: "review",
-        label: "Review response",
-      },
-    ];
-
+    });
     return (
       <View collapsable={false} pointerEvents="box-none" ref={rootRef} style={styles.host}>
-        <CodeWideMenu
-          actions={actions}
-          expanded={menu !== null}
-          key={menu?.generation ?? "closed"}
-          onDismiss={dismiss}
-          onSelect={(id) => {
-            if (id === "copy" || id === "fork" || id === "review") {
-              handleSelect(id);
-            }
-          }}
-          style={[styles.anchor, menu?.anchor ?? { height: 1, left: 0, top: 0, width: 1 }]}
-        >
-          <View
-            pointerEvents="none"
-            style={{ height: menu?.anchor.height ?? 1, width: menu?.anchor.width ?? 1 }}
-          />
-        </CodeWideMenu>
+        {menu !== null && <OpenMessageMenu dismiss={dismiss} key={menu.generation} menu={menu} />}
       </View>
     );
   },
 );
+
+type OpenMessageMenuProps = { readonly dismiss: () => void; readonly menu: MessageMenu };
+function OpenMessageMenu(props: OpenMessageMenuProps) {
+  const { dismiss, menu } = props;
+  const dialog = useAppDialog();
+  const selectedRequest = menu.request;
+  const handleSelect = useEvent((id: string) => {
+    if (id !== "copy" && id !== "fork" && id !== "review") {
+      return;
+    }
+    dismiss();
+    void Haptics.selectionAsync().catch(() => undefined);
+    if (id === "copy") {
+      if (selectedRequest.copyText !== "") {
+        Clipboard.setStringAsync(selectedRequest.copyText).catch((error: unknown) => {
+          dialog.alert("Copy failed", error instanceof Error ? error.message : "Could not copy");
+        });
+      }
+      return;
+    }
+    if (id === "review") {
+      if (selectedRequest.onReview !== undefined) {
+        void Promise.resolve(selectedRequest.onReview()).catch((error: unknown) => {
+          dialog.alert(
+            "Review failed",
+            error instanceof Error ? error.message : "Could not review response",
+          );
+        });
+      }
+      return;
+    }
+    if (selectedRequest.onFork !== undefined) {
+      void Promise.resolve(selectedRequest.onFork()).catch((error: unknown) => {
+        dialog.alert(
+          "Fork failed",
+          error instanceof Error ? error.message : "Could not fork thread",
+        );
+      });
+    }
+  });
+  const canCopy = selectedRequest.copyText !== "";
+  const canFork = selectedRequest.onFork !== undefined;
+  const canReview = selectedRequest.onReview !== undefined;
+  const actions: readonly CodeWideMenuAction[] = [
+    { disabled: !canCopy, icon: "copy-outline", id: "copy", label: "Copy" },
+    { disabled: !canFork, icon: "git-branch-outline", id: "fork", label: "Fork" },
+    {
+      disabled: !canReview,
+      icon: "chatbubble-ellipses-outline",
+      id: "review",
+      label: "Review response",
+    },
+  ];
+
+  return (
+    <CodeWideMenu
+      actions={actions}
+      expanded
+      onDismiss={dismiss}
+      onSelect={handleSelect}
+      style={[styles.anchor, menu.anchor]}
+    >
+      <View pointerEvents="none" style={{ height: menu.anchor.height, width: menu.anchor.width }} />
+    </CodeWideMenu>
+  );
+}
 
 const styles = StyleSheet.create({
   anchor: {

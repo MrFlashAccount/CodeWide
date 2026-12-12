@@ -4,7 +4,11 @@ import type { View } from "react-native";
 import type { ThreadTimelineListRef } from "../../../rendering/ThreadTimelineList";
 import { useEvent } from "../../../react/useEvent";
 import { conversationComposerDockMinHeight } from "../../../ui/conversation-chrome-layout";
-import { useConversationRef, useConversationState } from "../../../ui/use-conversation-scope";
+import {
+  useConversationCleanup,
+  useConversationRef,
+  useConversationState,
+} from "../../../ui/use-conversation-scope";
 import { useTimelineJumpVisibility } from "./timelineJumpVisibility";
 
 type BottomChromeMeasurement =
@@ -82,11 +86,15 @@ export function useTimelineViewportState(composerScope: string) {
   };
 }
 
+import type { VisibleHistoryTurns } from "../../../data/thread-pagination";
 import { recordThreadHistoryTelemetry } from "../../../data/thread-history-telemetry";
 import type { ThreadHistoryViewport } from "../../../data/use-thread-history-controller";
 import type { createFullscreenScrollOwnership } from "../../../ui/fullscreen-scroll-ownership";
 import type { TimelineItem } from "./timelineTypes";
+const HISTORY_SCROLL_IDLE_MS = 750;
+
 export function usePaginationTrim({
+  composerScope,
   fullscreenScrollOwnership,
   historyViewport,
   paginationEdgeLockRef,
@@ -95,10 +103,16 @@ export function usePaginationTrim({
   ReturnType<typeof useTimelineViewportState>,
   "paginationTrimTimerRef" | "paginationEdgeLockRef"
 > & {
+  composerScope: string;
   fullscreenScrollOwnership: ReturnType<typeof createFullscreenScrollOwnership>;
   historyViewport: ThreadHistoryViewport;
 }) {
+  const trimPendingRef = useConversationRef(composerScope, () => false);
+  const trimControllerRef = useConversationRef<AbortController | null>(composerScope, () => null);
+  useConversationCleanup(composerScope, () => trimControllerRef.current?.abort());
   const cancelScheduledPaginationTrim = useEvent(() => {
+    trimControllerRef.current?.abort();
+    trimControllerRef.current = null;
     if (paginationTrimTimerRef.current === null) {
       return;
     }
@@ -106,25 +120,38 @@ export function usePaginationTrim({
     paginationTrimTimerRef.current = null;
   });
 
-  const trimPaginationWindow = useEvent(() => {
-    if (fullscreenScrollOwnership.isCovered()) {
+  const schedulePaginationWindowTrim = useEvent((readVisible: () => VisibleHistoryTurns | null) => {
+    cancelScheduledPaginationTrim();
+    if (paginationEdgeLockRef.current !== null) {
+      trimPendingRef.current = true;
+    }
+    if (!trimPendingRef.current) {
       return;
     }
-    cancelScheduledPaginationTrim();
-    const direction = paginationEdgeLockRef.current;
-    if (direction !== null) {
-      historyViewport.trimAfterGesture(direction).catch(() => undefined);
-    }
+    // Consecutive flings form one reading gesture. The direction lock resets per drag,
+    // but the obligation to release the pages survives until the reader settles.
+    paginationTrimTimerRef.current = setTimeout(() => {
+      paginationTrimTimerRef.current = null;
+      if (fullscreenScrollOwnership.isCovered()) {
+        return;
+      }
+      const visible = readVisible();
+      if (visible === null) {
+        return;
+      }
+      const controller = new AbortController();
+      trimControllerRef.current = controller;
+      void historyViewport
+        .trimAfterGesture({ signal: controller.signal, visible })
+        .then(() => {
+          if (!controller.signal.aborted) {
+            trimPendingRef.current = false;
+          }
+        })
+        .catch(() => undefined);
+    }, HISTORY_SCROLL_IDLE_MS);
   });
-
-  const schedulePaginationWindowTrim = useEvent(() => {
-    cancelScheduledPaginationTrim();
-    // Momentum begins immediately after drag end. Give that callback one frame
-    // to cancel the trim; otherwise a slow drag settles without waiting for a
-    // momentum event that will never arrive.
-    paginationTrimTimerRef.current = setTimeout(trimPaginationWindow, 32);
-  });
-  return { cancelScheduledPaginationTrim, schedulePaginationWindowTrim, trimPaginationWindow };
+  return { cancelScheduledPaginationTrim, schedulePaginationWindowTrim };
 }
 
 export function useTimelineViewportActions({
@@ -220,7 +247,7 @@ export function useTimelineViewportActions({
   });
 
   const loadNewerAtTimelineEnd = useEvent(() => {
-    if (fullscreenScrollOwnership.isCovered()) {
+    if (fullscreenScrollOwnership.isCovered() || historyViewport.containsLatest) {
       return;
     }
     const oppositeEdge = paginationEdgeLockRef.current === "older";

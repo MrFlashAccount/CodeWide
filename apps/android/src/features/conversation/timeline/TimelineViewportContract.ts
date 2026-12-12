@@ -1,3 +1,4 @@
+import type { VisibleHistoryTurns } from "../../../data/thread-pagination";
 import type { Observable } from "@legendapp/state";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from "react";
@@ -59,7 +60,7 @@ export type TimelineViewportProps = {
   /** Changes whenever `renderTimelineItem` would render a row differently for the same row data. */
   renderTimelineItemRevision: string;
   reportHistoryViewport: () => void;
-  schedulePaginationWindowTrim: () => void;
+  schedulePaginationWindowTrim: (readVisible: () => VisibleHistoryTurns | null) => void;
   scheduleUnreadAgentVisibilityCheck: () => void;
   scrollGestureStartedAtRef: { current: number | null };
   scrollOffsetRef: { current: number };
@@ -77,7 +78,6 @@ export type TimelineViewportProps = {
   timelineRef: RefObject<ThreadTimelineListRef | null>;
   timelineViewportHeightRef: { current: number };
   timelineViewportRef: RefObject<View | null>;
-  trimPaginationWindow: () => void;
 
   windowLayout: Readonly<{
     desktop: boolean;

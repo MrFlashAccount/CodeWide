@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 
+import { useForgeCacheRestore } from "../../src/data/forgeCacheRestore";
 import { RouteUnavailable } from "../../src/components/navigation/RouteUnavailable";
 import {
   ForgeLinkUnsupportedError,
@@ -67,6 +68,7 @@ function ResolveLink({
   const notice = useAppNotice();
   const router = useRouter();
   const active = useIsFocused();
+  useForgeCacheRestore();
   const result = useQuery(
     {
       ...forgeLinkOptions(list.settingsConnections, url, origin),

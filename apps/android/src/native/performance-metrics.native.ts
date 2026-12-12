@@ -36,6 +36,8 @@ export type CurrentPerformanceMetrics = PerformanceMetricPoint & {
   nativeHeapBytes: number;
   nativeHeapPssBytes: number;
   privateOtherPssBytes: number;
+  /** App-window render durations in draw order, included only for the open chart on supported runtimes. */
+  readonly recentFrameTimesMs?: readonly number[];
   renderedFrames: number;
   rssBytes: number;
   rxSessionBytes: number;
@@ -130,6 +132,7 @@ type PerformanceBridge = {
   purgeNativeAllocator?: (exhaustive: boolean) => Promise<unknown>;
   removeListeners: (count: number) => void;
   saveNavigationProfile?: (report: string) => Promise<unknown>;
+  setHudFrameTimesVisible?: (visible: boolean) => void;
   setPerformanceMonitoringEnabled: (enabled: boolean) => Promise<PerformanceMetricsSnapshot>;
 };
 
@@ -228,6 +231,28 @@ export function subscribePerformanceMetrics(listener: () => void): () => void {
       subscription = null;
     }
   };
+}
+
+let frameTimeSubscribers = 0;
+
+function subscribeHudFrameTimes(notify: () => void): () => void {
+  const unsubscribe = subscribePerformanceMetrics(notify);
+  frameTimeSubscribers += 1;
+  if (frameTimeSubscribers === 1) {
+    bridge?.setHudFrameTimesVisible?.(true);
+  }
+  return () => {
+    unsubscribe();
+    frameTimeSubscribers -= 1;
+    if (frameTimeSubscribers === 0) {
+      bridge?.setHudFrameTimesVisible?.(false);
+    }
+  };
+}
+
+/** Keeps per-frame payloads on the snapshot stream only while a chart is mounted. */
+export function useHudFrameTimes(): readonly number[] | undefined {
+  return useSyncExternalStore(subscribeHudFrameTimes, () => snapshot.current?.recentFrameTimesMs);
 }
 
 export function usePerformanceMetrics(): PerformanceMetricsSnapshot {

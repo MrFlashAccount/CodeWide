@@ -21,6 +21,7 @@ module.exports = {
     "<rootDir>/test/global-search.render.test.tsx",
     "<rootDir>/test/image-preview.native.test.tsx",
     "<rootDir>/test/settings-sheet.native.test.tsx",
+    "<rootDir>/test/settings-version.render.test.tsx",
     "<rootDir>/test/v1-route-sheet-focus.native.test.tsx",
     "<rootDir>/test/v1-*.render.test.tsx",
     "<rootDir>/test/root-keyboard-geometry.render.test.tsx",

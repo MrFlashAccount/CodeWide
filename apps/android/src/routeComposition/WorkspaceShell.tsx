@@ -7,7 +7,6 @@ import { workspaceRuntime } from "../data/workspace-runtime";
 import { BrowserWorkspaceHost } from "../features/browser/BrowserWorkspaceHost";
 import { BrowserTabsNavigationContext } from "../features/browser/BrowserTabsNavigationContext";
 import { BrowserHomePorts } from "../features/ports/BrowserHomePorts";
-import { useNavigationPerformanceHudInset } from "../features/diagnostics/navigationPerformanceHudLayout";
 import { useReducedMotionPreference } from "../rendering/reduced-motion-store";
 import {
   WorkspaceRouteResourcesContext,
@@ -57,7 +56,6 @@ function V1WorkspaceRecovery(props: WorkspaceShellProps): React.JSX.Element {
 
 function V1WorkspaceChrome(props: WorkspaceShellProps): React.JSX.Element {
   const { resources } = props;
-  const diagnosticsInset = useNavigationPerformanceHudInset();
   return (
     <WorkspaceVoiceAura
       controller={workspaceRuntime.voiceController}
@@ -72,13 +70,13 @@ function V1WorkspaceChrome(props: WorkspaceShellProps): React.JSX.Element {
         <V1WorkspaceScenes
           bottomInset={resources.insets.bottom}
           desktop={resources.desktop}
-          topInset={resources.insets.top + diagnosticsInset}
+          topInset={resources.insets.top}
         />
         <BrowserWorkspaceHost
           bottomInset={resources.insets.bottom}
           feedback={resources.browserFeedback}
           renderHome={renderBrowserHome}
-          topInset={resources.insets.top + diagnosticsInset}
+          topInset={resources.insets.top}
         />
         <SystemBarShades />
       </View>

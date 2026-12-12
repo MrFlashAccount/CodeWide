@@ -173,7 +173,6 @@ function timelineViewportProps(
     timelineRef: createRef(),
     timelineViewportHeightRef: { current: 0 },
     timelineViewportRef: { current: null },
-    trimPaginationWindow: () => undefined,
     windowLayout: {
       desktop: false,
       fontScale: 1,

@@ -8,8 +8,10 @@ import dev.codewide.app.rendering.NativeCodeBlockManager
 import dev.codewide.app.rendering.WorkspaceResizeCheckpointManager
 import dev.codewide.app.perfetto.PerfettoTimelineManager
 import dev.codewide.app.rendering.MarkdownTableManager
+import dev.codewide.app.rendering.RichMarkdownTableManager
 import dev.codewide.app.rendering.VideoPosterManager
 import dev.codewide.app.rendering.MarkdownListManager
+import dev.codewide.app.rendering.RichMarkdownListManager
 import dev.codewide.app.rendering.AnimatedNumberManager
 import dev.codewide.app.rendering.CompletedFooterManager
 import dev.codewide.app.rendering.ContentReviewSelectionModule
@@ -51,7 +53,9 @@ class CodeWidePackage : ReactPackage {
       WorkspaceResizeCheckpointManager(),
       PerfettoTimelineManager(),
       MarkdownListManager(),
+      RichMarkdownListManager(),
       MarkdownTableManager(),
+      RichMarkdownTableManager(),
       VideoPosterManager(),
       AnimatedNumberManager(),
       CompletedFooterManager(),

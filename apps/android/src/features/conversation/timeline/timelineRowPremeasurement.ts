@@ -57,6 +57,7 @@ export type TimelineRowMeasurementGeometry = Readonly<{
   beforeDateVisible: boolean;
   density: number;
   fontScale: number;
+  nativeListLayout?: boolean;
   viewportWidth: number;
 }>;
 
@@ -137,6 +138,7 @@ function measureTimelineRow(options: {
   const block = measureRichMarkdownBlock(part.block.node, {
     fontScale,
     hiddenImageReferences: artifactImageReferences(presentation.artifacts),
+    nativeListLayout: geometry.nativeListLayout === true,
     width: contentWidth,
   });
   if (block.status === "dynamic") {
@@ -194,6 +196,7 @@ function timelineRowGeometryKey(
     TIMELINE_ROW_GEOMETRY_VERSION,
     dimensions.contentWidth,
     dimensions.fontScale,
+    Number(geometry.nativeListLayout === true),
     geometry.density,
     Number(geometry.agentDateVisible),
     Number(geometry.beforeDateVisible),

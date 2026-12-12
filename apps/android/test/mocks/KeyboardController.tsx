@@ -1,6 +1,8 @@
 import type { PropsWithChildren } from "react";
 import { View, type ViewProps } from "react-native";
 
+export { Fragment as KeyboardProvider } from "react";
+
 export const KeyboardController = { dismiss: jest.fn(async () => undefined) };
 const DEFAULT_KEYBOARD_STATE = {
   appearance: "dark" as const,

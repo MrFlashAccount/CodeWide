@@ -1,4 +1,4 @@
-import { useNativeListGroups } from "../../../rendering/nativeMarkdownListHost";
+import { MarkdownListHost, useNativeListGroups } from "../../../rendering/nativeMarkdownListHost";
 import {
   ThreadTimelineList,
   type ThreadTimelineListProps,
@@ -438,6 +438,7 @@ function useTimelineRowSizeHint(input: {
       beforeDateVisible: timelineRowStartsTurn(row) && (dateLabels?.before ?? null) !== null,
       density: input.scale,
       fontScale: input.fontScale,
+      nativeListLayout: MarkdownListHost !== null,
       viewportWidth: input.markdownWidth,
     });
     input.diagnostics.fixedSize(performance.now() - startedAt, result, row.kind);

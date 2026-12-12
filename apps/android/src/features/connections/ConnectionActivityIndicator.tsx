@@ -1,5 +1,5 @@
 /** V1 ConnectionActivityIndicator owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, View } from "react-native";
 import { styles } from "./ConnectionActivityIndicator.styles";
 import type { ConnectionHealthStatus } from "../../data/connectionHealth";

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable } from "react-native";
 import { colors, iconSize } from "../../theme";
 import { styles } from "./NewThreadFloatingButton.styles";

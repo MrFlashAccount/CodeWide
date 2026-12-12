@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { startTransition, Suspense, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 

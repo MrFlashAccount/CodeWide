@@ -1,6 +1,7 @@
 import { recordTiming } from "./operational-metrics";
 import type {
   ThreadDetailDatabase,
+  ThreadRemoteLoader,
   ThreadRemoteNewerResult,
   ThreadRemoteOlderResult,
 } from "./thread-detail-database";
@@ -65,12 +66,13 @@ export function createThreadSyncHistory({
     );
   };
 
-  const loadOlderTurns = async (
-    connectionId: string,
-    threadId: string,
-    cursor: string | null,
-    expectedHistoryEpoch: number,
-  ): Promise<ThreadTurnPage> => {
+  const loadOlderTurns = async ({
+    connectionId,
+    cursor,
+    historyEpoch,
+    publication,
+    threadId,
+  }: Parameters<ThreadRemoteLoader["loadOlder"]>[0]): Promise<ThreadTurnPage> => {
     const session = getSession(connectionId);
     if (session === undefined) {
       throw new Error("Connection is not enabled");
@@ -101,10 +103,11 @@ export function createThreadSyncHistory({
     const persisted = await threadDetails.prependTurns(
       connectionId,
       threadId,
-      expectedHistoryEpoch,
+      historyEpoch,
       turns,
       page.nextCursor,
       isCurrent,
+      publication,
     );
     if (!persisted.accepted) {
       throw new Error("Backend history page was not persisted");

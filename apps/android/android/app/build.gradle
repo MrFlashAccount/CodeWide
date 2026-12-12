@@ -24,6 +24,8 @@ def codewideVersionName = project.findProperty("codewideVersionName") ?: "0.2.24
 def nativeCodeAssetsDir = file("$buildDir/generated/nativeCodeAssets")
 def iconFontAssetsDir = file("$buildDir/generated/iconFontAssets")
 def iconFontSourceDir = file("$projectRoot/node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts")
+def textFontSourceDir = file("$projectRoot/assets/fonts")
+def textFontFiles = ["RobotoFlex-Regular.ttf", "RobotoFlex-Medium.ttf", "RobotoFlex-SemiBold.ttf"]
 def textMateGrammarDir = file("$projectRoot/node_modules/tm-grammars/grammars")
 def nativeCodeLanguageManifest = file("$projectRoot/src/rendering/native-code-languages.json")
 def nativeCodeLanguages = new JsonSlurper().parse(nativeCodeLanguageManifest)
@@ -263,11 +265,21 @@ tasks.register("prepareIconFontAssets", Sync) {
         into "fonts"
         rename { name -> name == "Ionicons.ttf" ? "ionicons.ttf" : "material.ttf" }
     }
+    from(textFontSourceDir) {
+        include(textFontFiles)
+        include "OFL.txt"
+        into "fonts"
+    }
     from(new File(iconFontSourceDir.parentFile, "glyphmaps/Ionicons.json")) { into "fonts" }
     doFirst {
         ["Ionicons.ttf", "MaterialIcons.ttf"].each { name ->
             if (!new File(iconFontSourceDir, name).isFile()) {
                 throw new GradleException("Required UI icon font is missing: $name")
+            }
+        }
+        textFontFiles.each { name ->
+            if (!new File(textFontSourceDir, name).isFile()) {
+                throw new GradleException("Required UI text font is missing: $name")
             }
         }
     }
@@ -295,17 +307,18 @@ tasks.named("preBuild").configure {
 
 // Metro names bundled resources from their physical pnpm path. When a peer
 // dependency changes that path, its output task leaves the old resource names
-// behind and Android packages both copies. Clear only Metro's release resource
-// output before rebundling; Gradle and Metro recreate the complete directory.
-def cleanReleaseReactResources = tasks.register("cleanReleaseReactResources") {
-    outputs.upToDateWhen { false }
-    doLast {
-        delete(file("$buildDir/generated/res/react/release"))
+// behind and Android packages both copies. The same applies to removed fonts.
+// Clear only Metro's output for the APK variant being bundled.
+["release", "preview"].each { variant ->
+    def cleanResources = tasks.register("clean${variant.capitalize()}ReactResources") {
+        outputs.upToDateWhen { false }
+        doLast {
+            delete(file("$buildDir/generated/res/react/$variant"))
+        }
     }
-}
-
-tasks.matching { it.name == "createBundleReleaseJsAndAssets" }.configureEach {
-    dependsOn(cleanReleaseReactResources)
+    tasks.matching { it.name == "createBundle${variant.capitalize()}JsAndAssets" }.configureEach {
+        dependsOn(cleanResources)
+    }
 }
 
 gradle.taskGraph.whenReady { graph ->

@@ -1,6 +1,6 @@
 import type { RenderBlock } from "@codewide/renderers";
 import { projectedTurnMetadata } from "@codewide/sync-client";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import type { ReactElement } from "react";
 import { StyleSheet, View } from "react-native";

@@ -259,6 +259,7 @@ var TrayRoot = ({
   open: openProp,
   defaultOpen = false,
   onOpenChange,
+  onDismissed,
   onViewChange,
   theme = "light",
   palette: paletteProp,
@@ -326,6 +327,7 @@ var TrayRoot = ({
     if (open || transitionVersion.current !== version) return;
     setMounted(false);
     reset();
+    if (mounted) onDismissed?.();
   });
   const requestClose = useEvent(() => {
     setOpen(false);
@@ -519,13 +521,16 @@ var TrayTrigger = ({
   const { open, palette } = useTrayContext("Tray.Trigger");
   return /* @__PURE__ */ jsx(Pressable, { accessibilityRole: "button", onPress: () => open(view), style, children: /* @__PURE__ */ jsx(TrayTintContext.Provider, { value: palette.text, children }) });
 };
-var TrayContent = ({
+var TrayContent = (props) => {
+  const { visible } = useTrayContext("Tray.Content");
+  return visible ? /* @__PURE__ */ jsx(VisibleTrayContent, { ...props }) : null;
+};
+var VisibleTrayContent = ({
   backBehavior = "dismiss",
   children,
   style
 }) => {
   const {
-    visible,
     canGoBack,
     goBack,
     close,
@@ -563,7 +568,6 @@ var TrayContent = ({
       Extrapolation.CLAMP
     )
   }));
-  if (!visible) return null;
   return /* @__PURE__ */ jsx(
     Modal,
     {

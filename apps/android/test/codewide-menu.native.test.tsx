@@ -1,10 +1,21 @@
 import { fireEvent, render, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-import { Image, Pressable, Text } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
+import type { AppDialogProvider as DialogProvider } from "../src/ui/AppDialog";
+import { useEvent } from "../src/react/useEvent";
 import { ActionMenu } from "../src/ui/ActionMenu.native";
 import { ComposerDeliveryMenu } from "../src/features/composer/ComposerDeliveryMenu.native";
+import {
+  MessageActionMenuProvider,
+  useMessageActionMenu,
+} from "../src/ui/MessageActionMenu.native";
 import { CodeWideMenu } from "../src/ui/CodeWideMenu.native";
+
+// The shared Jest resolver maps the extensionless provider to a dialog recorder.
+const { AppDialogProvider } = jest.requireActual<{ AppDialogProvider: typeof DialogProvider }>(
+  "../src/ui/AppDialog.tsx",
+);
 
 // WHY: Compose slots cannot mount in Node. Replace only the Expo native host;
 // exercise the real menu's selection updates and action dispatch across renders.
@@ -22,6 +33,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
   width: jest.fn(),
+  fillMaxSize: () => ({}),
 }));
 
 it("keeps closed popup content outside the measured trigger and opens with the current actions", () => {
@@ -38,6 +50,7 @@ it("keeps closed popup content outside the measured trigger and opens with the c
   );
   const view = render(menu(false, "First choice"));
   const trigger = view.getByText("Trigger");
+  expect(view.queryByTestId("rn-bridge")).toBeNull();
   expect(view.queryByText("First choice")).toBeNull();
   view.rerender(menu(true, "First choice"));
   fireEvent.press(view.getByRole("menuitem", { name: "First choice" }));
@@ -70,7 +83,7 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
     const view = render(menu("model-a"));
     const first = view.getByRole("menuitem", { name: /Model A/ });
     const second = view.getByRole("menuitem", { name: /Model B/ });
-    expect(view.getAllByTestId("rn-bridge")).toHaveLength(2);
+
     expect(view.getAllByText("checkmark")).toHaveLength(1);
     expect(first.props["accessibilityState"].selected).toBe(true);
     expect(within(first).getByText("checkmark")).toBeOnTheScreen();
@@ -110,7 +123,7 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
         <Text>Actions</Text>
       </Menu>,
     );
-    expect(view.getAllByTestId("rn-bridge")).toHaveLength(2);
+
     expect(view.getByText("folder-outline")).toBeOnTheScreen();
     const icons = view.UNSAFE_getAllByType(Image);
     expect(icons).toHaveLength(1);
@@ -132,7 +145,7 @@ it.each([{ label: "legacy", Menu: CodeWideMenu }])(
       </Menu>,
     );
     expect(view.getByText("american-football-outline")).toBeOnTheScreen();
-    expect(view.getAllByTestId("rn-bridge")).toHaveLength(2);
+
     expect(view.UNSAFE_queryAllByType(Image)).toHaveLength(0);
   },
 );
@@ -144,7 +157,7 @@ it("mounts the native popup only while the menu is open and retains the trigger"
     <ActionMenu
       accessibilityLabel="Options"
       actions={[
-        { id: "pin", label: "Pin", keepOpen: true },
+        { id: "pin", keepOpen: true, label: "Pin" },
         { id: "apply", label: "Apply" },
       ]}
       onOpenChange={change}
@@ -206,11 +219,52 @@ it("anchors a variable-width popup to the current trigger layout after release a
   const trigger = view.getByRole("button", { name: "Options" });
   fireEvent.press(trigger);
   const anchor = view.UNSAFE_getByProps({ pointerEvents: "box-none" });
-  for (const width of [96, 144]) {
-    fireEvent(anchor, "layout", { nativeEvent: { layout: { height: 40, width, x: 0, y: 0 } } });
-    expect(view.UNSAFE_getByType(CodeWideMenu).props.triggerSize).toEqual({ height: 40, width });
+  const initialWidth = 96;
+  const resizedWidth = 144;
+  const height = 40;
+  for (const width of [initialWidth, resizedWidth]) {
+    fireEvent(anchor, "layout", { nativeEvent: { layout: { height, width, x: 0, y: 0 } } });
+    expect(view.UNSAFE_getByType(CodeWideMenu).props.triggerSize).toEqual({ height, width });
     expect(view.getByRole("button", { name: "Options" })).toBe(trigger);
   }
   fireEvent.press(view.getByRole("menuitem", { name: "Apply" }));
   expect(view.queryByTestId("rn-bridge")).toBeNull();
+});
+
+it("mounts message actions at the first long press and releases the host after selecting an action", () => {
+  const review = jest.fn();
+  const viewport = { height: 480, width: 320 };
+  const anchor = { height: 20, pageX: 35, pageY: 40, width: 20 };
+  const measure = jest.spyOn(View.prototype, "measureInWindow").mockImplementation((callback) => {
+    callback(0, 0, viewport.width, viewport.height);
+  });
+  function Message() {
+    const open = useMessageActionMenu();
+    const handleLongPress = useEvent(() => {
+      open({ copyText: "body", onReview: review }, anchor);
+    });
+    return (
+      <Pressable accessibilityLabel="Message" onLongPress={handleLongPress}>
+        <Text>Body</Text>
+      </Pressable>
+    );
+  }
+  try {
+    const view = render(
+      <AppDialogProvider>
+        <MessageActionMenuProvider>
+          <Message />
+        </MessageActionMenuProvider>
+      </AppDialogProvider>,
+    );
+    const trigger = view.getByLabelText("Message");
+    expect(view.queryByTestId("rn-bridge")).toBeNull();
+    fireEvent(trigger, "longPress");
+    fireEvent.press(view.getByRole("menuitem", { name: "Review response" }));
+    expect(review).toHaveBeenCalledTimes(1);
+    expect(view.queryByTestId("rn-bridge")).toBeNull();
+    expect(view.getByLabelText("Message")).toBe(trigger);
+  } finally {
+    measure.mockRestore();
+  }
 });

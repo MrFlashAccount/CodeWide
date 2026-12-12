@@ -207,7 +207,7 @@ export function ProseStudy({ arm, kind, props, rows }) {
       ) : (
         <View style={{ gap: geometry.blockGap }}>
           {item.blocks.map((block) => (
-            <RichMarkdownDocumentBlockView block={block} completedChat key={block.key} />
+            <RichMarkdownDocumentBlockView block={block} key={block.key} />
           ))}
         </View>
       )}

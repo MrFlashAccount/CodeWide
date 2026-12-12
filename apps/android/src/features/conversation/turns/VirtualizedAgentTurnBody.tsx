@@ -226,7 +226,6 @@ function VirtualizedMarkdownGroup({
           <RichMarkdownDocumentBlockView
             animateStreaming={part.streaming && animateNew}
             block={part.block}
-            completedChat={!part.streaming && presentation.rawTurn.status !== "inProgress"}
             key={part.block.key}
             {...(reviewTarget === null ? {} : { reviewTarget })}
           />

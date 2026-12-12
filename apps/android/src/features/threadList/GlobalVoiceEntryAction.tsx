@@ -1,7 +1,8 @@
 import { useSelector } from "@legendapp/state/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 
+import type { GlobalVoiceOrbStyle } from "../../data/globalVoiceOrbStyle";
 import { globalVoiceOrbStyle$ } from "../../data/globalVoiceOrbStyleState";
 import {
   clearGlobalVoiceOrbLaunchOrigin,
@@ -16,8 +17,9 @@ import { VoiceAssistantOrb } from "../../ui/VoiceAssistantOrb";
 import { SECONDARY_FAB_SIZE } from "./threadListFabGeometry";
 
 const PRESSED_OPACITY = 0.68;
-/** The orb fills its mini action: the orb itself is the button's face. */
-const MINI_FAB_ORB_SIZE = SECONDARY_FAB_SIZE;
+// At this button size the resting particle artwork spans about 65% of its
+// texture. Zoom the whole texture so the dots retain their density.
+const PARTICLES_BUTTON_SCALE = 1.54;
 /** Secondary floating actions sit one step below the primary New thread elevation. */
 const MINI_FAB_ELEVATION = 2;
 const CENTER_DIVISOR = 2;
@@ -30,20 +32,23 @@ export type GlobalVoiceControl = {
 };
 
 function MiniActionSurface({
-  children,
   hidden,
   measureOrigin,
   onPress,
+  orbState,
+  orbStyle,
   registerOrigin,
   state,
 }: {
-  readonly children: ReactNode;
   readonly hidden: boolean;
   readonly measureOrigin: () => void;
   readonly onPress: () => void;
+  readonly orbState: GlobalVoiceOrbState;
+  readonly orbStyle: GlobalVoiceOrbStyle;
   readonly registerOrigin: (node: View | null) => void;
   readonly state: GlobalVoiceControl["state"];
 }): React.JSX.Element {
+  const fillParticles = Platform.OS === "android" && orbStyle === "particles";
   return (
     <Pressable
       accessibilityElementsHidden={hidden}
@@ -66,10 +71,19 @@ function MiniActionSurface({
         onLayout={measureOrigin}
         pointerEvents="none"
         ref={registerOrigin}
-        style={styles.orb}
+        style={fillParticles ? styles.particleAnchor : styles.orb}
         testID="global-voice-orb-anchor"
       >
-        {children}
+        {hidden ? null : (
+          <VoiceAssistantOrb
+            accessibilityElementsHidden
+            orbState={orbState}
+            orbStyle={orbStyle}
+            pointerEvents="none"
+            style={fillParticles ? particleOrbStyle : styles.orb}
+            testID="global-voice-orb"
+          />
+        )}
       </View>
     </Pressable>
   );
@@ -157,20 +171,11 @@ export function GlobalVoiceEntryAction(props: GlobalVoiceControl): React.JSX.Ele
         hidden={orbHandedOff}
         measureOrigin={measureOrigin}
         onPress={toggle}
+        orbState={visibleOrbState}
+        orbStyle={orbStyle}
         registerOrigin={registerOrigin}
         state={props.state}
-      >
-        {orbHandedOff ? null : (
-          <VoiceAssistantOrb
-            accessibilityElementsHidden
-            orbState={visibleOrbState}
-            orbStyle={orbStyle}
-            pointerEvents="none"
-            style={styles.orbFill}
-            testID="global-voice-orb"
-          />
-        )}
-      </MiniActionSurface>
+      />
     </View>
   );
 }
@@ -199,12 +204,17 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   orb: {
-    height: MINI_FAB_ORB_SIZE,
-    width: MINI_FAB_ORB_SIZE,
+    height: SECONDARY_FAB_SIZE,
+    width: SECONDARY_FAB_SIZE,
   },
-  orbFill: {
-    height: "100%",
-    width: "100%",
+  particleAnchor: {
+    alignItems: "center",
+    height: SECONDARY_FAB_SIZE * PARTICLES_BUTTON_SCALE,
+    justifyContent: "center",
+    width: SECONDARY_FAB_SIZE * PARTICLES_BUTTON_SCALE,
+  },
+  particleZoom: {
+    transform: [{ scale: PARTICLES_BUTTON_SCALE }],
   },
   pressed: {
     opacity: PRESSED_OPACITY,
@@ -214,3 +224,5 @@ const styles = StyleSheet.create({
     width: SECONDARY_FAB_SIZE,
   },
 });
+
+const particleOrbStyle = { ...styles.orb, ...styles.particleZoom };

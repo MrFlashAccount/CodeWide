@@ -1,5 +1,5 @@
 /** V1 PairingQrScanner owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { useCameraPermissions } from "expo-camera";
 import { CameraView } from "expo-camera";
 import { useState } from "react";

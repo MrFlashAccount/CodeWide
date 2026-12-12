@@ -27,6 +27,7 @@ module.exports = {
     "<rootDir>/test/skill-picker-row.native.test.tsx",
   ],
   testPathIgnorePatterns: [
+    String.raw`<rootDir>/test/settings-version\.render\.test\.tsx$`,
     String.raw`<rootDir>/test/v1-.*\.render\.test\.tsx$`,
     String.raw`<rootDir>/test/workspace-navigation\.render\.test\.tsx$`,
     String.raw`<rootDir>/test/root-keyboard-geometry\.render\.test\.tsx$`,

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, StyleSheet, View, type TextStyle, type ViewStyle } from "react-native";
 
 import { usePrivateImageUri } from "../../rendering/use-private-image-uri";

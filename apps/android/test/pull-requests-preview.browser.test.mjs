@@ -3,7 +3,9 @@
 // Set PULL_REQUEST_CAPTURE_DIR to also save one screenshot per frame for visual review.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
@@ -11,6 +13,9 @@ import { chromium } from "@playwright/test";
 const requireAndroid = createRequire(new URL("../package.json", import.meta.url));
 const { build } = requireAndroid("esbuild");
 const androidRoot = fileURLToPath(new URL("../", import.meta.url));
+const TABLET_WIDTH = 1024;
+const PHONE_WIDTH = 360;
+const UNFOLDED_WIDTH = 960;
 const captureDir = process.env.PULL_REQUEST_CAPTURE_DIR;
 let browser;
 let script;
@@ -18,9 +23,8 @@ let script;
 before(async () => {
   const bundle = await build({
     absWorkingDir: androidRoot,
-    alias: { "react-native": "react-native-web" },
     bundle: true,
-    conditions: ["browser", "import", "default"],
+    conditions: ["browser"],
     define: {
       __DEV__: "false",
       global: "globalThis",
@@ -38,6 +42,23 @@ before(async () => {
       {
         name: "web-preview-boundaries",
         setup(builder) {
+          const webEntry = requireAndroid.resolve("react-native-web/dist/index.js");
+          const nativeStubs = fileURLToPath(
+            new URL("./fixtures/previewReactNative.mjs", import.meta.url),
+          );
+          builder.onResolve({ filter: /^react-native$/ }, () => ({ path: webEntry }));
+          // Android-only dependencies import two additional APIs even when their views are hidden.
+          builder.onLoad(
+            { filter: /[/\\]react-native-web[/\\]dist[/\\]index\.js$/ },
+            async ({ path }) => ({
+              contents: `${await readFile(path, "utf8")}\nexport { PlatformColor, requireNativeComponent } from ${JSON.stringify(nativeStubs)};`,
+              loader: "js",
+            }),
+          );
+          // esbuild otherwise resolves these model imports to their capitalized .tsx siblings.
+          builder.onResolve({ filter: /\/(?:mergeBox|pullRequestEmptyState)$/ }, (args) => ({
+            path: resolve(args.resolveDir, `${args.path}.ts`),
+          }));
           // Expo Font's server-rendering context is unused in a browser preview.
           builder.onResolve({ filter: /^node:async_hooks$/ }, () => ({
             namespace: "stub",
@@ -232,13 +253,33 @@ test("opening files, the guide and Submit writes nothing to the forge", async ()
   }
 });
 
-for (const scenario of [
-  "offline",
-  "companion-old",
-  "onboarding-failed",
-  "conflict",
-  "checks-unavailable",
-]) {
+for (const width of [PHONE_WIDTH, UNFOLDED_WIDTH]) {
+  test(`the inline conflict action fits the PR pane at ${width}px`, async () => {
+    const { errors, page } = await open("conflict", width);
+    try {
+      const banner = page.getByTestId("pull-request-conflict-notice");
+      const action = banner.getByRole("button", { name: "Resolve" });
+      await action.waitFor();
+      await banner.evaluate((element) => element.ownerDocument.fonts.ready);
+      const label = banner.getByText("Conflicts with main", { exact: true });
+      const [area, message, button] = await Promise.all([
+        banner.boundingBox(),
+        label.boundingBox(),
+        action.boundingBox(),
+      ]);
+      assert.ok(area && message && button);
+      assert.ok(area.x >= 0 && area.x + area.width <= width + 1);
+      assert.ok(message.x + message.width <= button.x);
+      assert.ok(button.x + button.width <= area.x + area.width);
+      assert.deepEqual(errors, []);
+      await capture(page, `conflict-${width}`);
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+for (const scenario of ["offline", "companion-old", "onboarding-failed", "checks-unavailable"]) {
   test(`${scenario} renders its degraded state in place`, async () => {
     const { errors, page } = await open(scenario, 360);
     try {
@@ -246,7 +287,6 @@ for (const scenario of [
       const expected = {
         "checks-unavailable": "No Arc CI token",
         "companion-old": "Update the companion",
-        conflict: "Conflicts with main",
         offline: "Offline · last updated",
         "onboarding-failed": "did not finish",
       }[scenario];
@@ -386,10 +426,34 @@ test("a host login in progress keeps the card in its connecting state", async ()
   }
 });
 
-test("Submit publishes once and the dock reports the outcome", async () => {
+test("publishing from Details keeps the description in place while the notice appears and expires", async () => {
+  const { errors, page } = await open("submit-ok", TABLET_WIDTH);
+  try {
+    const description = page.getByTestId("pull-request-description");
+    const top = () => description.evaluate((element) => element.getBoundingClientRect().top);
+    await description.waitFor();
+    const before = await top();
+    await page.getByTestId("pull-request-verdict-main").click();
+    await page.getByTestId("submit-review-confirm").click();
+    const notice = page.getByTestId("app-notice-stack");
+    await notice.getByText("Approved on github.com", { exact: true }).waitFor();
+    assert.equal(await top(), before);
+    await notice.waitFor({ state: "hidden" });
+    assert.equal(await top(), before);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+test("Submit publishes once and its notice keeps the diff in place", async () => {
   const { errors, page } = await open("submit-ok", 360);
   try {
-    await page.getByTestId("pull-request-tab-changes").click();
+    await page.getByTestId("pull-request-open-changes").click();
+    const diff = page.getByTestId("pull-request-diff");
+    await diff.waitFor();
+    const diffTop = () => diff.evaluate((element) => element.getBoundingClientRect().top);
+    const top = await diffTop();
     await page.getByTestId("review-dock-submit").click();
     await page.getByTestId("submit-review-sheet").waitFor();
     await settle(page);
@@ -397,17 +461,20 @@ test("Submit publishes once and the dock reports the outcome", async () => {
       .getByTestId("submit-review-sheet")
       .getByText("Submit review · Approve", { exact: true })
       .click();
-    await page.getByTestId("review-dock-outcome").waitFor();
-    await settle(page);
+    const notice = page.getByTestId("app-notice-stack");
+    await notice.getByText("Approved on github.com", { exact: true }).waitFor();
+    await page.getByTestId("submit-review-sheet").waitFor({ state: "hidden" });
+    assert.equal(await diffTop(), top);
     const writes = await page.evaluate(() => window.previewWrites);
     assert.equal(
       writes.filter((write) => write.startsWith("companion/pullRequest/review/submit")).length,
       1,
     );
-    await page.getByText("View on forge", { exact: true }).waitFor();
-    await page.getByText("Approved on github.com", { exact: true }).waitFor();
+    await notice.getByText("View on forge", { exact: true }).waitFor();
     assert.deepEqual(errors, []);
     await capture(page, "submit-result-360");
+    await notice.waitFor({ state: "hidden" });
+    assert.equal(await diffTop(), top);
   } finally {
     await page.close();
   }

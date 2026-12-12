@@ -110,6 +110,8 @@ interface ITray {
   readonly defaultView?: string;
   readonly open?: boolean;
   readonly defaultOpen?: boolean;
+  /** Called after the presented tray finishes closing. */
+  readonly onDismissed?: () => void;
   readonly onOpenChange?: (open: boolean) => void;
   readonly onViewChange?: (view: string) => void;
   readonly theme?: TTrayTheme;

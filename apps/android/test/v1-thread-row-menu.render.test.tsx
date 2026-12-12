@@ -68,6 +68,7 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   };
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
+  fillMaxSize: () => ({}),
   width: jest.fn(),
   height: jest.fn(),
   padding: jest.fn(),

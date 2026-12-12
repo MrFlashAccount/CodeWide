@@ -6,7 +6,7 @@ import {
   plainRichMarkdownRootText,
   richMarkdownBlockIndexAtLine,
 } from "@codewide/rendering-core";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
   type ComponentProps,
@@ -34,7 +34,8 @@ import { colors, radii, typeScale, spacing, typeWeight, iconSize } from "../them
 import { usePerformanceExperiment } from "../data/performance-experiments";
 import { useEvent } from "../react/useEvent";
 import { AppText } from "../ui/Typography";
-import { useAppDialog } from "../ui/AppDialog";
+import { markdownLinkKind } from "./markdownLinkKind";
+import { useMarkdownLinkAction } from "./useMarkdownLinkAction";
 import { isRemoteFileHref, remoteFileKind } from "./document-preview";
 import { parseDiagnosticRichMarkdown } from "./diagnostic-markdown";
 import type { ParsedMarkdownSegment } from "./rich-markdown-layout";
@@ -45,27 +46,27 @@ import {
   useImagePreviewGroup,
   useRegisterImagePreviewItem,
 } from "./ImagePreviewHost";
-import { MarkdownWebLinkContext } from "./markdownWebLink";
 import { useMarkdownLocalLinkHandler } from "./MarkdownLinkHandler";
 import { markdownTableLayout } from "./markdown-table-layout";
 import { useTableViewport } from "./useTableViewport";
-import { markdownNodeIdentity } from "./markdownNodeIdentity";
+import { fallbackText, markdownNodeIdentity } from "./markdownNodeIdentity";
 import { collectMarkdownImageOrder, type MarkdownImageNode } from "./markdown-image-order";
 import type { ChatMarkdownBlock } from "./markdownListGroups";
 import { NativeMarkdownTable } from "./NativeMarkdownTable";
 import { NativeMarkdownList } from "./NativeMarkdownList";
+import { MarkdownListHost } from "./nativeMarkdownListHost";
 import { AsciiDiagram, MermaidDiagram } from "./MermaidDiagram";
 import { CodeBlock } from "./CodeBlock";
 import { NativeRevealSurface } from "./NativeRevealSurface";
 import { InlineMediaFrame, INLINE_MEDIA_PREVIEW_HEIGHT } from "./InlineMediaFrame";
 import type { MarkupImageDimensions } from "./markup-image-dimensions";
-import { useContentReview, useContentReviewHighlights } from "./ContentReviewHost";
-import type { ContentReviewTarget } from "./content-review";
+import { useContentReview, useTextReviewAnchors } from "./ContentReviewHost";
+import { contentReviewTextHighlights, type ContentReviewTarget } from "./content-review";
 import type { ReviewSelection } from "./ReviewableText.native";
 import { ReviewableText } from "./ReviewableText";
 import { isExplicitAsciiDiagram } from "./ascii-diagram";
 import { ChatTableWidthContext } from "./chatTableWidth";
-import { RichContentWidthProvider, useRichContentWidth } from "./RichContentLayout";
+import { InsetRichContentWidth, useRichContentWidth } from "./RichContentLayout";
 import { useSelector } from "@legendapp/state/react";
 import { usePrivateImageUri } from "./use-private-image-uri";
 import { NativeMarkup } from "./NativeMarkup";
@@ -162,7 +163,12 @@ function ReviewBlockText({
   target: ContentReviewTarget;
 }) {
   const beginReview = useContentReview();
-  const highlights = useContentReviewHighlights(target.id, blockPath, offset);
+  const highlights = contentReviewTextHighlights(
+    useTextReviewAnchors(),
+    target.id,
+    blockPath,
+    offset,
+  );
   const reviewSelection = useEvent((selection: ReviewSelection) => {
     beginReview({
       blockPath,
@@ -289,12 +295,6 @@ function premeasuredToneStyle(
     return styles.secondary;
   }
   return tone === "code" ? styles.inlineCode : undefined;
-}
-
-function InsetRichContentWidth({ children, inset }: { children: ReactNode; inset: number }) {
-  const availableWidth = useRichContentWidth();
-  const nestedWidth = availableWidth === null ? null : Math.max(1, availableWidth - inset);
-  return <RichContentWidthProvider width={nestedWidth}>{children}</RichContentWidthProvider>;
 }
 
 export type RichExtensionRenderer = (value: string, meta: string | null) => ReactNode;
@@ -456,7 +456,6 @@ export function RichMarkdown({
 type DocumentBlockProps = {
   animateStreaming?: boolean;
   block: ChatMarkdownBlock;
-  completedChat?: boolean;
   reviewTarget?: ContentReviewTarget;
 };
 
@@ -478,19 +477,11 @@ export function RichMarkdownDocumentBlockView(props: DocumentBlockProps) {
       />
     );
   }
-  const content = documentBlockContent(props, plainText);
-  if (block.listGroup === undefined) {
-    return content;
-  }
-  return (
-    <NativeMarkdownList group={block.listGroup} target={reviewTarget}>
-      {content}
-    </NativeMarkdownList>
-  );
+  return documentBlockContent(props, plainText);
 }
 
 function documentBlockContent(
-  { animateStreaming = false, block, completedChat = false, reviewTarget }: DocumentBlockProps,
+  { animateStreaming = false, block, reviewTarget }: DocumentBlockProps,
   plainText: boolean,
 ) {
   return (
@@ -506,8 +497,6 @@ function documentBlockContent(
           <Text reviewBlockPath={block.path} selectable style={styles.paragraph}>
             {plainRichMarkdownRootText(block.node)}
           </Text>
-        ) : completedChat && block.node.type === "table" ? (
-          <MarkdownTable completedChat documentRoot path={block.path} table={block.node} />
         ) : (
           <BlockNode
             documentRoot
@@ -589,6 +578,7 @@ function BlockNode({
 }) {
   const review = useContext(RichMarkdownReviewContext);
   const animateStreaming = useContext(RichMarkdownRevealContext);
+  const textScale = useContext(RichMarkdownTextScaleContext);
   switch (node.type) {
     case "paragraph":
       if (node.children.length === 1 && node.children[0]?.type === "image") {
@@ -682,6 +672,25 @@ function BlockNode({
       );
     }
     case "list": {
+      if (MarkdownListHost !== null) {
+        return (
+          <NativeMarkdownList
+            first={firstListItem}
+            list={node}
+            path={path}
+            renderBlock={(child, childPath) => (
+              <BlockNode
+                extensions={extensions}
+                imageOrder={imageOrder}
+                node={child}
+                path={childPath}
+              />
+            )}
+            review={review}
+            textScale={textScale}
+          />
+        );
+      }
       const occurrences = new Map<string, number>();
       return (
         <View style={styles.list}>
@@ -927,8 +936,13 @@ function CopyableInline({
   );
 }
 
-// WHY: This V1 render boundary owns one existing decision tree and its local state ordering; splitting it would risk changing visible behavior.
-// oxlint-disable-next-line eslint/complexity
+function linkIcon(kind: ReturnType<typeof markdownLinkKind>) {
+  if (kind === "external") {
+    return "open-outline";
+  }
+  return kind === "download" ? "download-outline" : null;
+}
+
 function MarkdownLink({
   appendIcon = true,
   children,
@@ -938,43 +952,28 @@ function MarkdownLink({
   children: ReactNode;
   url: string;
 }) {
-  const dialog = useAppDialog();
-  const openLocalLink = useMarkdownLocalLinkHandler();
-  const openWebLink = useContext(MarkdownWebLinkContext);
-  const external = isSafeLink(url);
-  const openLink = external ? (openWebLink ?? openLocalLink) : openLocalLink;
-  const localKind =
-    !external && openLocalLink !== null && isRemoteFileHref(url) ? remoteFileKind(url, url) : null;
-  const local = localKind !== null;
-  if (!external && !local) {
+  const { localFiles, open } = useMarkdownLinkAction();
+  const localKind = markdownLinkKind(url, localFiles);
+  const icon = !appendIcon ? null : linkIcon(localKind);
+  const press = useEvent(() => {
+    open(url);
+  });
+  if (localKind === null) {
     return <Text style={styles.secondary}>{children}</Text>;
   }
   return (
     <Text
       accessibilityHint="Opens the link"
       accessibilityRole="link"
-      onPress={() => {
-        if (openLink?.(url) === true) {
-          return;
-        }
-        if (external) {
-          Linking.openURL(url).catch((error: unknown) => {
-            dialog.alert(
-              "Could not open link",
-              error instanceof Error ? error.message : "Could not open link",
-            );
-          });
-        }
-      }}
+      onPress={press}
       style={styles.link}
     >
       {children}
-      {appendIcon && (external || localKind === "download") && " "}
-      {appendIcon && external && (
-        <Ionicons color={colors.accent} name="open-outline" size={iconSize.indicator} />
-      )}
-      {appendIcon && localKind === "download" && (
-        <Ionicons color={colors.accent} name="download-outline" size={iconSize.indicator} />
+      {icon !== null && (
+        <>
+          {" "}
+          <Ionicons color={colors.accent} name={icon} size={iconSize.indicator} />
+        </>
       )}
     </Text>
   );
@@ -1110,12 +1109,10 @@ function MarkdownImage({
 }
 
 function MarkdownTable({
-  completedChat = false,
   documentRoot,
   path,
   table,
 }: {
-  completedChat?: boolean;
   documentRoot: boolean;
   path: string;
   table: Table;
@@ -1124,9 +1121,14 @@ function MarkdownTable({
   // A recycled top-level chat table already has its pane allocation before its first onLayout.
   const initialWidth = useSelector(() => (documentRoot ? (chatWidth$?.get() ?? 0) : 0));
   const viewport = useTableViewport(initialWidth);
-  const columnCount = Math.max(1, ...table.children.map((row) => row.children.length));
+  const columnCount = table.children.reduce(
+    (count, row) => Math.max(count, row.children.length),
+    1,
+  );
   const minimumWidth = viewport.contentWidth;
   const { cellWidth, tableWidth } = markdownTableLayout(minimumWidth, columnCount);
+  const textScale = useContext(RichMarkdownTextScaleContext);
+  const animate = useContext(RichMarkdownRevealContext);
   const rows = <MarkdownTableRows cellWidth={cellWidth} path={path} table={table} />;
   return (
     <View onLayout={viewport.onLayout} style={[styles.tableViewport, { width: viewport.width }]}>
@@ -1140,15 +1142,16 @@ function MarkdownTable({
         showsHorizontalScrollIndicator
         style={styles.tableHorizontalScroller}
       >
-        <View style={[styles.table, { width: tableWidth }]}>
-          {completedChat ? (
-            <NativeMarkdownTable table={table} width={tableWidth}>
-              {rows}
-            </NativeMarkdownTable>
-          ) : (
-            rows
-          )}
-        </View>
+        <NativeMarkdownTable
+          animate={animate}
+          columns={columnCount}
+          path={path}
+          table={table}
+          textScale={textScale}
+          width={tableWidth}
+        >
+          <View style={[styles.table, { width: tableWidth }]}>{rows}</View>
+        </NativeMarkdownTable>
       </HorizontalScrollView>
     </View>
   );
@@ -1321,13 +1324,6 @@ const ALERT_CONFIG = {
   TIP: { color: colors.green, icon: "bulb-outline", label: "Tip" },
   WARNING: { color: colors.amber, icon: "warning-outline", label: "Warning" },
 } as const;
-
-function fallbackText(node: Nodes): string {
-  if ("value" in node && typeof node.value === "string") {
-    return node.value;
-  }
-  return `[${node.type}]`;
-}
 
 const styles = StyleSheet.create({
   alert: {

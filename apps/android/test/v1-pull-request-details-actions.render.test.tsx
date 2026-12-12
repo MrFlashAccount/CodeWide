@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Linking, Share } from "react-native";
 
 import { ActionMenu } from "../src/ui/ActionMenu";
-import { action, draftsSnapshot, overview91 } from "./fixtures/forgeWireFixtures";
+import { action, conflictRebase, draftsSnapshot, overview91 } from "./fixtures/forgeWireFixtures";
 import {
   PULL_REQUEST,
   REVIEW_CHAT,
@@ -162,31 +162,27 @@ it("keeps the auto-merge switch and omits the acknowledged success banner", asyn
   expect(view.queryByText("Auto-merge enabled")).toBeNull();
 });
 
+const conflictOverview = withActions(overview91, [conflictRebase], {
+  baseBranch: "release",
+  merge: { reason: null, state: "conflicts" },
+});
+
 it("opens the PR's agent from the conflict with its actual target branch", async () => {
   const startScenario = jest.fn<
     ReturnType<Capabilities["startScenario"]>,
     Parameters<Capabilities["startScenario"]>
   >(async () => ({ created: false, kind: "started", threadId: REVIEW_CHAT }));
-  const openThread = jest.fn();
+  const openThread = jest.fn<undefined, [string]>();
   const view = await renderDetails({
     capabilityOverrides: { startScenario },
     openThread,
-    overview: withActions(
-      overview91,
-      [
-        action("codewide.scenario.rebase", {
-          anchor: { kind: "conflict" },
-          group: "agent",
-          kind: "rebase",
-          label: "Rebase in agent",
-        }),
-      ],
-      { baseBranch: "release", merge: { reason: null, state: "conflicts" } },
-    ),
+    overview: conflictOverview,
   });
   const header = within(view.getByTestId("pull-request-work-header"));
   expect(header.getByText("Conflicts with release")).toBeTruthy();
-  fireEvent.press(header.getByRole("button", { name: "Rebase in agent" }));
+  const resolve = header.getByRole("button", { name: "Resolve" });
+  fireEvent.press(resolve);
+  fireEvent.press(resolve);
   await waitFor(() => {
     expect(openThread).toHaveBeenCalledWith(REVIEW_CHAT);
   });
@@ -194,7 +190,39 @@ it("opens the PR's agent from the conflict with its actual target branch", async
     { headRevision: overview91.headRevision, pullRequest: PULL_REQUEST },
     { scenario: "rebase", target: { kind: "reviewChat", workspace: { kind: "ask" } } },
   ]);
-  expect(view.getAllByRole("button", { name: "Rebase in agent" })).toHaveLength(1);
+  expect(startScenario).toHaveBeenCalledTimes(1);
+});
+
+const runTime = "2026-10-28T12:09:00Z";
+it.each([
+  { queuedAt: runTime, status: "queued" },
+  { startedAt: runTime, status: "running" },
+  { finishedAt: runTime, status: "done" },
+  { finishedAt: runTime, reason: "checkout unavailable", status: "failed" },
+])("opens the existing conflict chat when returning to a $status run", async (state) => {
+  const startScenario = jest.fn();
+  const openReviewChat = jest.fn<undefined, [typeof REVIEW_CHAT | null]>();
+  const view = await renderDetails({
+    capabilityOverrides: { startScenario },
+    openReviewChat,
+    overview: conflictOverview,
+    scenarios: [
+      {
+        checkId: null,
+        reviewThreadId: null,
+        scenario: "rebase",
+        state: {
+          ...state,
+          headRevision: overview91.headRevision,
+          threadId: REVIEW_CHAT,
+        },
+      },
+    ],
+  });
+  const banner = within(view.getByTestId("pull-request-conflict-notice"));
+  fireEvent.press(await banner.findByRole("button", { name: "Open chat" }));
+  expect(openReviewChat).toHaveBeenCalledWith(REVIEW_CHAT);
+  expect(startScenario).not.toHaveBeenCalled();
 });
 
 describe("Checks section actions", () => {
@@ -386,7 +414,9 @@ describe("verdict split button", () => {
       "comment",
     ]);
     expect(view.queryByTestId("submit-review-sheet")).toBeNull();
-    expect(view.getByTestId("review-dock-outcome")).toBeOnTheScreen();
+    const notices = within(await view.findByTestId("app-notice-stack"));
+    expect(notices.getByText("Commented on github.com")).toBeOnTheScreen();
+    expect(notices.getByText(/0 published · 0 to agent · 0 left/u)).toBeOnTheScreen();
   });
 
   it.each(["Ship", "Sticky ship"])(
@@ -456,7 +486,10 @@ describe("verdict split button", () => {
     });
     fireEvent.press(view.getByTestId("pull-request-verdict-menu"));
     fireEvent.press(view.getByLabelText("Verdict: Sticky ship"));
-    expect(await view.findByTestId("review-dock-outcome")).toHaveTextContent(/Sticky ship/u);
+    const label = "Review published on github.com · Sticky ship";
+    const notices = within(await view.findByTestId("app-notice-stack"));
+    expect(notices.getAllByText(label)).toHaveLength(1);
+    expect(within(view.getByTestId("pull-request-overview")).queryByText(label)).toBeNull();
     expect(submitReview).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ verdictActionId: "sticky" }),
@@ -501,12 +534,12 @@ describe("verdict split button", () => {
     const overlay = within(await view.findByTestId("app-notice-stack"));
     expect(overlay.getByText("PR changed since this screen loaded")).toBeOnTheScreen();
     expect(overlay.getByText(/Revision changed/u)).toBeOnTheScreen();
-    expect(view.queryByTestId("review-dock-outcome")).toBeNull();
+    expect(overlay.queryByText("Shipped on github.com")).toBeNull();
     expect(submitReview).toHaveBeenCalledTimes(1);
     expect(view.queryByTestId("submit-review-sheet")).toBeNull();
   });
 
-  it("keeps the last published verdict visible when a later approval fails", async () => {
+  it("reports a later approval failure without issuing another success notice", async () => {
     const submitReview = jest
       .fn<ReturnType<Capabilities["submitReview"]>, Parameters<Capabilities["submitReview"]>>()
       .mockResolvedValueOnce({ drafts: [], reviewUrl: null })
@@ -516,11 +549,12 @@ describe("verdict split button", () => {
       overview: withActions(overview91, VERDICTS),
     });
     fireEvent.press(view.getByTestId("pull-request-verdict-main"));
-    expect(await view.findByTestId("review-dock-outcome")).toHaveTextContent(/Ship/u);
+    const stack = within(await view.findByTestId("app-notice-stack"));
+    expect(stack.getByText("Shipped on github.com")).toBeOnTheScreen();
     fireEvent.press(view.getByTestId("pull-request-verdict-main"));
     const notice = within(await view.findByTestId("app-notice-stack"));
-    expect(notice.getByText("Approval refused")).toBeOnTheScreen();
-    expect(view.getByTestId("review-dock-outcome")).toHaveTextContent(/Ship/u);
+    expect(await notice.findByText("Approval refused")).toBeOnTheScreen();
+    expect(notice.getAllByText("Shipped on github.com")).toHaveLength(1);
   });
 
   it.each([

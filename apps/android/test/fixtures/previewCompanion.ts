@@ -13,6 +13,7 @@ import { defaultPullRequestFilter } from "../../src/features/pullRequests/pullRe
 import {
   arcanumProvider,
   connectedAccount,
+  conflictRebase,
   conversation91,
   conversationComment,
   draftsSnapshot,
@@ -136,7 +137,7 @@ function overviewFor(name: string): unknown {
     );
     return {
       ...overview91,
-      catalog: { ...overview91.catalog, actions },
+      catalog: { ...overview91.catalog, actions: [...actions, conflictRebase] },
       merge: { reason: "3 files · server update not possible", state: "conflicts" },
     };
   }
@@ -251,6 +252,7 @@ function answer(method: string, params: unknown): Answer | null {
     "companion/pullRequest/read": () => ({ result: overviewFor(scenario) }),
     "companion/pullRequest/review/submit": submitAnswer,
     "companion/pullRequest/reviewThread/reply": () => commentAnswer(params),
+    "companion/pullRequest/scenarios/read": () => ({ result: { scenarios: [] } }),
     "companion/pullRequestLinks/read": () => ({ result: threadLinks }),
     "companion/pullRequests/list": listAnswer,
     "companion/pullRequests/search": listAnswer,

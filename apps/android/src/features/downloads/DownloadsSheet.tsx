@@ -9,7 +9,8 @@ import { useConstant } from "../../react/useConstant";
 import { useEvent } from "../../react/useEvent";
 import { colors } from "../../theme";
 import { AppList } from "../../ui/AppList";
-import { AppSheet, AppSheetScrollView } from "../../ui/AppSheet";
+import { PresentedAppSheet, AppSheetScrollView } from "../../ui/AppSheet";
+import type { OverlayLifetime } from "../../ui/OverlayPresentation";
 import { SheetSearchField } from "../../ui/SheetSearchField";
 import { useSheetBackHandler } from "../../ui/sheetNavigation";
 import { AppText as Text } from "../../ui/Typography";
@@ -25,19 +26,21 @@ const EMPTY_ICON_SIZE = 56;
 export function DownloadsSheet({
   onClose,
   openedAt,
-}: {
+  ...lifetime
+}: OverlayLifetime & {
   readonly onClose: () => void;
-  readonly openedAt: number | null;
+  readonly openedAt: number;
 }): React.JSX.Element {
   const manager = useDownloadManager();
-  const count = useSelector(() => (openedAt === null ? 0 : manager.entries$.get(true).length));
+  const count = useSelector(() => manager.entries$.get(true).length);
   const changeOpen = useEvent((open: boolean) => {
     if (!open) {
       onClose();
     }
   });
   return (
-    <AppSheet
+    <PresentedAppSheet
+      {...lifetime}
       contentProps={
         count > 0
           ? {
@@ -48,11 +51,10 @@ export function DownloadsSheet({
             }
           : { dismissLabel: "Close downloads", enableDynamicSizing: true, index: 0 }
       }
-      isOpen={openedAt !== null}
       onOpenChange={changeOpen}
     >
-      {openedAt !== null && <DownloadsList count={count} key={openedAt} openedAt={openedAt} />}
-    </AppSheet>
+      <DownloadsList count={count} key={openedAt} openedAt={openedAt} />
+    </PresentedAppSheet>
   );
 }
 

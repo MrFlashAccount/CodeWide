@@ -69,6 +69,7 @@ export function SubagentConversation({
   const overlayState = useOverlayScrollState();
   const historyViewport = { ...COMPLETE_STATIC_THREAD_HISTORY, ...view.historyBounds };
   const pagination = usePaginationTrim({
+    composerScope: scope,
     fullscreenScrollOwnership: overlayState.fullscreenScrollOwnership,
     historyViewport,
     paginationEdgeLockRef: viewport.paginationEdgeLockRef,

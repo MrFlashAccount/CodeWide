@@ -3,7 +3,7 @@ import { useConnectionEditor } from "./connectionEditor";
 import type { ConnectionEditorProps } from "./connectionEditorContract";
 import { ConnectionStatus } from "./ConnectionStatus";
 /** V1 ConnectionRowEditor owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { createElement, useState } from "react";

@@ -8,7 +8,8 @@ import { useEvent } from "../../react/useEvent";
 import type { ActionMenuItem } from "../../ui/ActionMenu";
 import { AppListRow } from "../../ui/AppListRow";
 import { listRowHeight, listRowPosition } from "../../ui/AppListRow.types";
-import { AppSheet, AppSheetScrollView } from "../../ui/AppSheet";
+import type { OverlayLifetime } from "../../ui/OverlayPresentation";
+import { PresentedAppSheet, AppSheetScrollView } from "../../ui/AppSheet";
 import { OverflowMenu } from "../../ui/OverflowMenu";
 import { AppText as Text } from "../../ui/Typography";
 import { styles } from "./ManageTerminalsSheet.styles";
@@ -35,15 +36,8 @@ export function ManageTerminalsSheet({
   onFocusTerminal,
   servers,
   threads,
-  visible,
-}: {
-  readonly onClose: () => void;
-  readonly onCloseTerminal: (sessionId: string) => void;
-  readonly onFocusTerminal: (session: NativeTerminalSession) => void;
-  readonly servers: readonly ManageTerminalServer[];
-  readonly threads: readonly ManageTerminalThread[];
-  readonly visible: boolean;
-}): React.JSX.Element {
+  ...lifetime
+}: ManageTerminalsProps): React.JSX.Element {
   const inventory = useNativeTerminalInventory();
   const changeOpen = useEvent((open: boolean): void => {
     if (!open) {
@@ -51,13 +45,13 @@ export function ManageTerminalsSheet({
     }
   });
   return (
-    <AppSheet
+    <PresentedAppSheet
+      {...lifetime}
       contentProps={{
         dismissLabel: "Close terminal manager",
         enableDynamicSizing: true,
         index: 0,
       }}
-      isOpen={visible}
       onOpenChange={changeOpen}
     >
       <View style={styles.titleRow}>
@@ -88,9 +82,17 @@ export function ManageTerminalsSheet({
           ))}
         </AppSheetScrollView>
       )}
-    </AppSheet>
+    </PresentedAppSheet>
   );
 }
+
+type ManageTerminalsProps = OverlayLifetime & {
+  readonly onClose: () => void;
+  readonly onCloseTerminal: (sessionId: string) => void;
+  readonly onFocusTerminal: (session: NativeTerminalSession) => void;
+  readonly servers: readonly ManageTerminalServer[];
+  readonly threads: readonly ManageTerminalThread[];
+};
 
 function ManagedTerminalRow({
   onClose,

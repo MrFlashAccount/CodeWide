@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactElement, type ReactNode, useContext } from "react";
 
 const RichContentWidthContext = createContext<number | null>(null);
 
@@ -21,4 +21,14 @@ export function RichContentWidthProvider({
 
 export function useRichContentWidth(): number | null {
   return useContext(RichContentWidthContext);
+}
+
+type InsetProps = { children: ReactNode; inset: number };
+
+/** Applies the space taken by an enclosing Markdown gutter. */
+export function InsetRichContentWidth(props: InsetProps): ReactElement {
+  const { children, inset } = props;
+  const availableWidth = useRichContentWidth();
+  const nestedWidth = availableWidth === null ? null : Math.max(1, availableWidth - inset);
+  return <RichContentWidthProvider width={nestedWidth}>{children}</RichContentWidthProvider>;
 }

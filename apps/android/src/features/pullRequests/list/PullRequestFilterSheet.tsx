@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "@legendapp/state/react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
@@ -8,6 +8,7 @@ import type { AccountState, ForgeProvider } from "../../../data/forgeContract";
 import type { PullRequestSearchFilter, SearchValues } from "../../../data/forgePullRequestSearch";
 import { useEvent } from "../../../react/useEvent";
 import { colors, iconSize } from "../../../theme";
+import { OverlayPresentation, type OverlayLifetime } from "../../../ui/OverlayPresentation";
 import { ForgeIcon } from "../../../ui/ForgeIcon";
 import { AppText as Text } from "../../../ui/Typography";
 import { appTrayPalette, appTrayStyles } from "../../../ui/appTrayAppearance";
@@ -94,16 +95,34 @@ const FACETS: readonly {
 ];
 
 /** Atomic filter editor. Outside-dismiss discards its draft. */
-export function PullRequestFilterSheet({
-  accounts,
-  providers,
-  repositories,
-}: {
+export function PullRequestFilterSheet(props: FilterSources): React.JSX.Element {
+  const state = useSelector(() => pullRequestFilterSheetModel.get());
+  const visibleState = state.status === "open" ? state : state.retained;
+  return (
+    <OverlayPresentation value={state.status === "open" ? state.session : null}>
+      {(session, lifetime) => (
+        <PresentedFilters key={session} {...lifetime} {...props} visibleState={visibleState} />
+      )}
+    </OverlayPresentation>
+  );
+}
+
+type FilterSources = {
   readonly accounts: readonly AccountState[];
   readonly providers: readonly ForgeProvider[];
   readonly repositories: readonly string[];
-}): React.JSX.Element {
-  const state = useSelector(() => pullRequestFilterSheetModel.get());
+};
+
+function PresentedFilters({
+  accounts,
+  isOpen,
+  onDismissed,
+  providers,
+  repositories,
+  visibleState,
+}: FilterSources &
+  OverlayLifetime &
+  Pick<Parameters<typeof FilterTraySurface>[0], "visibleState">) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
@@ -113,8 +132,6 @@ export function PullRequestFilterSheet({
     topInset: insets.top,
     windowHeight: height,
   });
-  const open = state.status === "open";
-  const visibleState = state.status === "open" ? state : state.retained;
   const handleOpenChange = useEvent((next: boolean) => {
     if (!next) {
       dismissPullRequestFilters();
@@ -128,10 +145,10 @@ export function PullRequestFilterSheet({
   return (
     <Tray
       defaultView={FILTERS_VIEW}
-      key={state.session}
+      onDismissed={onDismissed}
       onOpenChange={handleOpenChange}
       onViewChange={handleViewChange}
-      open={open}
+      open={isOpen}
       palette={appTrayPalette}
       theme="dark"
     >

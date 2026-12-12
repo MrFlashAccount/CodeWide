@@ -1,3 +1,4 @@
+import type { VisibleHistoryTurns } from "../../../data/thread-pagination";
 import { recordThreadHistoryTelemetry } from "../../../data/thread-history-telemetry";
 import { useEvent } from "../../../react/useEvent";
 import type { ThreadTimelineListProps } from "../../../rendering/ThreadTimelineList";
@@ -6,7 +7,10 @@ import type { TimelineItem } from "./timelineTypes";
 import type { TimelineViewportProps } from "./TimelineViewportContract";
 
 /** Synchronizes existing viewport lifetime callbacks without owning history state. */
-export function useTimelineGestureBindings(props: TimelineViewportProps) {
+export function useTimelineGestureBindings(
+  props: TimelineViewportProps,
+  readVisibleTurns: () => VisibleHistoryTurns | null,
+) {
   const {
     awayFromLatestRef,
     firstVisibleHistoryAnchorRef,
@@ -100,7 +104,7 @@ export function useTimelineGestureBindings(props: TimelineViewportProps) {
     if (props.threadSearchActive) {
       return;
     }
-    props.schedulePaginationWindowTrim();
+    props.schedulePaginationWindowTrim(readVisibleTurns);
     props.persistTimelineOffset(
       Math.max(
         0,
@@ -155,7 +159,7 @@ export function useTimelineGestureBindings(props: TimelineViewportProps) {
     if (props.threadSearchActive) {
       return;
     }
-    props.trimPaginationWindow();
+    props.schedulePaginationWindowTrim(readVisibleTurns);
     props.persistTimelineOffset(
       Math.max(
         0,

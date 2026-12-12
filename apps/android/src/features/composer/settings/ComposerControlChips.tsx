@@ -8,7 +8,7 @@ import {
 import type { Observable } from "@legendapp/state";
 import { useSelector } from "@legendapp/state/react";
 import { View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ThreadCatalogControls } from "../../../data/threadCatalogControls";
 import { readThreadAgent } from "../../../data/threadAgent";
 import type { LoadTurnControls, TurnControlsValue } from "../../../data/turn-controls-types";

@@ -48,6 +48,9 @@ const access = async () => {
   await Promise.resolve();
   throw new Error("Transfers are faked in this test");
 };
+function onSheetDismiss(): void {
+  // The download tests keep their surrounding route mounted.
+}
 const folder = { name: "Downloads", native: {}, uri: "content://downloads" };
 
 function downloadsHarness(): {
@@ -141,7 +144,12 @@ it("lists downloads with progress, pause and the completed file's actions", asyn
 
   const view = render(
     <Providers manager={manager}>
-      <DownloadsSheet onClose={() => undefined} openedAt={Date.now()} />
+      <DownloadsSheet
+        isOpen
+        onClose={onSheetDismiss}
+        onDismissed={onSheetDismiss}
+        openedAt={Date.now()}
+      />
     </Providers>,
   );
   expect(view.getByText("Today")).toBeTruthy();
@@ -186,7 +194,12 @@ it("windows individual downloads within a day and opens actions only for the req
   try {
     const view = render(
       <Providers manager={manager}>
-        <DownloadsSheet onClose={() => undefined} openedAt={now} />
+        <DownloadsSheet
+          isOpen
+          onClose={onSheetDismiss}
+          onDismissed={onSheetDismiss}
+          openedAt={now}
+        />
       </Providers>,
     );
     expect(view.getByText("sample-0.txt")).toBeTruthy();
@@ -231,7 +244,12 @@ it("filters by filename and deletes only the checked downloads after confirmatio
   }
   const view = render(
     <Providers manager={manager}>
-      <DownloadsSheet onClose={() => undefined} openedAt={Date.now()} />
+      <DownloadsSheet
+        isOpen
+        onClose={onSheetDismiss}
+        onDismissed={onSheetDismiss}
+        openedAt={Date.now()}
+      />
     </Providers>,
   );
   fireEvent.changeText(view.getByLabelText("Search downloads"), "missing");

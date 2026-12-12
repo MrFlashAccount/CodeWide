@@ -1,6 +1,6 @@
 import { observable, type Observable } from "@legendapp/state";
 import { useSelector } from "@legendapp/state/react";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, View } from "react-native";
 import type { ThreadResourcesModel } from "../../data/thread-resources-model";
 import type { ThreadResourcesValue } from "../../data/workspace-resource-database";

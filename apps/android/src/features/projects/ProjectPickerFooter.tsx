@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { colors, iconSize } from "../../theme";
 import { useEvent } from "../../react/useEvent";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppButton as Button } from "../../presentation/controls/AppButton";
 import { AppText as Text } from "../../ui/Typography";
 import type { ScopedProjectPickerProps } from "./projectPickerContract";

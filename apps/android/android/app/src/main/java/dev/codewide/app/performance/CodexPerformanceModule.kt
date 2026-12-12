@@ -41,6 +41,7 @@ private const val EVENT_NAME = "CodexPerformanceSnapshot"
 private const val SAMPLE_PERIOD_MS = 1_000L
 private const val MEMORY_SAMPLE_PERIOD_MS = 60_000L
 private const val HISTORY_CAPACITY = 60
+private const val HUD_FRAME_COUNT = 240
 private const val MAX_HERMES_PROFILE_BYTES = 4 * 1_024 * 1_024L
 private const val HEAP_SNAPSHOT_MIME_TYPE = "application/gzip"
 private const val HEAP_SNAPSHOT_DIRECTORY = "CodeWide"
@@ -119,7 +120,7 @@ class CodexPerformanceModule(
   private val frameHandler = Handler(frameThread.looper)
   private val mainHandler = Handler(Looper.getMainLooper())
   private val timelineScrollMonitor = NativeTimelineScrollMonitor()
-  private val frameAccumulator = FrameWindowAccumulator()
+  private val frameAccumulator = FrameWindowAccumulator(historyCapacity = HUD_FRAME_COUNT)
   private val windowReports = WindowFrameReports()
   private val windowJournal = WindowFrameJournal(context.filesDir, windowReports)
   private val windowMonitor = WindowFrameMonitor(mainHandler, frameHandler, windowReports)
@@ -127,6 +128,7 @@ class CodexPerformanceModule(
   private val navigationTraceLock = Any()
   private val history = ArrayDeque<PerformanceSample>(HISTORY_CAPACITY)
   private val historyLock = Any()
+  @Volatile private var hudFrameTimesVisible = false
   @Volatile private var listenerCount = 0
   private var sampler: ScheduledFuture<*>? = null
   private var attachedWindow: Window? = null
@@ -200,6 +202,12 @@ class CodexPerformanceModule(
         collectorExecutor.execute { promise.resolve(windowJournal.export()) }
       }
     }
+  }
+
+  @ReactMethod
+  fun setHudFrameTimesVisible(visible: Boolean) {
+    hudFrameTimesVisible = visible
+    if (visible && enabled) emitSnapshot()
   }
 
   @ReactMethod
@@ -812,6 +820,9 @@ class CodexPerformanceModule(
     putDouble("txSessionBytes", sample.txSessionBytes.toDouble())
     putInt("renderedFrames", sample.frame.renderedFrames)
     putDouble("renderedFps", sample.frame.renderedFps)
+    if (hudFrameTimesVisible) {
+      putArray("recentFrameTimesMs", Arguments.fromArray(sample.frame.recentFrameTimesMs))
+    }
     putDouble("averageFrameMs", sample.frame.averageFrameMs)
     putDouble("p95FrameMs", sample.frame.p95FrameMs)
     putDouble("maxFrameMs", sample.frame.maxFrameMs)

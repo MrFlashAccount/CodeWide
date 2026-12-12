@@ -1,3 +1,4 @@
+import type { VisibleHistoryTurns } from "../../../data/thread-pagination";
 import { useEvent } from "../../../react/useEvent";
 import type { ThreadTimelineListProps } from "../../../rendering/ThreadTimelineList";
 import type { TimelineViewportProps } from "./TimelineViewportContract";
@@ -16,7 +17,13 @@ export function useTimelineReadingGestures(
   },
 ): ReturnType<typeof useTimelineGestureBindings> {
   const { clearResponseStartRequest, reading } = input;
-  const gestures = useTimelineGestureBindings(props);
+  const readVisibleTurns = useEvent(() => {
+    const range = props.timelineRef.current?.visibleIndices();
+    return range === undefined || range === null
+      ? null
+      : visibleTurnsWithinRows(input.timelineRows, range);
+  });
+  const gestures = useTimelineGestureBindings(props, readVisibleTurns);
   const captureReadingPosition = useEvent(() => {
     if (
       reading === null ||
@@ -53,6 +60,26 @@ export function useTimelineReadingGestures(
     onScrollBeginDrag,
     onScrollEndDrag: onEndDrag,
   };
+}
+
+type VisibleRowIndices = { readonly first: number; readonly last: number };
+
+function visibleTurnsWithinRows(
+  rows: readonly TimelineRow[],
+  range: VisibleRowIndices,
+): VisibleHistoryTurns | null {
+  let visible: { firstTurnId: string; lastTurnId: string } | null = null;
+  for (let index = range.first; index <= range.last; index++) {
+    const item = rows[index]?.item;
+    if (item?.kind === "turn") {
+      if (visible === null) {
+        visible = { firstTurnId: item.id, lastTurnId: item.id };
+      } else {
+        visible.lastTurnId = item.id;
+      }
+    }
+  }
+  return visible;
 }
 
 function captureAtViewport(

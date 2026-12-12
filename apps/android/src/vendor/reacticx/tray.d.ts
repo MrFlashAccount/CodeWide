@@ -54,6 +54,8 @@ export interface ITray {
   readonly initialDetent?: number;
   readonly motion?: Partial<ITrayMotion>;
   readonly onDetentChange?: (index: number) => void;
+  /** Called after the presented tray finishes closing. */
+  readonly onDismissed?: () => void;
   readonly onOpenChange?: (open: boolean) => void;
   readonly onViewChange?: (view: string) => void;
   readonly open?: boolean;

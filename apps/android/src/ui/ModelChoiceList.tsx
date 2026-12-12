@@ -3,7 +3,7 @@
  * the chosen model and the list it expands. Rows of a provider-aware catalog
  * carry their provider's mark and may be grouped under provider headers.
  */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 

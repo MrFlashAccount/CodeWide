@@ -4,6 +4,10 @@
 
 `ui/KeyboardDock` is a layer over its positioned parent that docks its children at the bottom above the keyboard and passes other touches through to the content beneath. It resizes rather than translates, so a child with `flex: 1` fills the room the keyboard leaves. On Android the Activity follows Keyboard Controller's animated height. Inside `AppFullscreenModal`, a Compose spacer measures the dialog's IME. Both subtract the navigation bar already reserved below the pane. The dialog's docked controls stay in the pane's React Native hierarchy. Other platforms use Keyboard Controller's `KeyboardAvoidingView` with `automaticOffset`. A docked child pads itself with `useKeyboardDockBottomInset()` (`ui/keyboardDockInset.ts`): the navigation bar inset while the keyboard is closed outside a fullscreen modal, otherwise none.
 
+## Overlay lifetime
+
+Keep the trigger and the state that accepts an open request mounted. Put the window, its content, geometry observers and feature subscriptions inside the presentation. `AppSheet` owns that lifetime for its children. When the sheet needs feature data to configure the window itself, use `OverlayPresentation` at the caller and pass its lifetime to `PresentedAppSheet`. A null request releases the surface after its dismissal animation. A new request during dismissal opens a fresh presentation and ignores the earlier completion.
+
 ## Overflow menus
 
 `ui/OverflowMenu.tsx` is the single owner of the `⋮` actions menu: it composes `ActionMenu` with `ui/OverflowMenuButton.tsx`, so a caller passes the label, actions and `onSelect` once. The glyph is always vertical dots (`ui/overflowMenuIcon.ts`: `"ellipsis-vertical"`); there is no horizontal variant.

@@ -133,7 +133,6 @@ export function createConversationTimelineContent(props: CreateConversationTimel
         props.timelineState.timelineViewportStateBinding.timelineViewportHeightRef
       }
       timelineViewportRef={props.timelineState.timelineViewportStateBinding.timelineViewportRef}
-      trimPaginationWindow={props.paginationTrimBinding.trimPaginationWindow}
       windowLayout={props.windowLayout}
     />,
   );

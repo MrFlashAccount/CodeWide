@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSelector } from "@legendapp/state/react";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useRef, useState, type RefObject } from "react";

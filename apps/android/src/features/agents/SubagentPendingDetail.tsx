@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { subagentDisplayName } from "../../data/subagent-projection";
 import type { StoredThreadSummary } from "../../data/thread-summary-types";

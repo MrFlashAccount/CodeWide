@@ -1157,6 +1157,7 @@ describe("thread detail ownership races", () => {
   });
 
   it("keeps three pages resident and trims only after the gesture without dropping the mutable head", async () => {
+    const residentTurnLimit = 15;
     harness.loadResolvedWindow.mockResolvedValue(resolvedWindow(38, 47));
     harness.loadAdjacentWindow.mockImplementation(async ({ boundaryOrdinal, direction }) => {
       if (direction === "older" && boundaryOrdinal === 38) {
@@ -1191,14 +1192,14 @@ describe("thread detail ownership races", () => {
 
     const before = details.chat.window$("server", "thread").peek();
     expect(before.turnRowIds).toHaveLength(10);
-    expect(before.liveRowIds).toEqual([pending.id]);
+    expect(before.liveRowIds).toStrictEqual([pending.id]);
     const pulled = await details.pullRange("server", "thread", "older");
     const older = details.chat.window$("server", "thread").peek();
 
     expect(pulled).toBe(true);
     expect(older.status).toBe("ready");
-    expect(older.turnRowIds).toHaveLength(15);
-    expect(older.liveRowIds).toEqual([pending.id]);
+    expect(older.turnRowIds).toHaveLength(residentTurnLimit);
+    expect(older.liveRowIds).toStrictEqual([pending.id]);
     expect(details.chat.residentRowCount()).toBe(16);
     expect(harness.loadAdjacentWindow.mock.calls[0]?.[0]).toMatchObject({
       boundaryOrdinal: 38,
@@ -1209,19 +1210,70 @@ describe("thread detail ownership races", () => {
     expect(await details.pullRange("server", "thread", "older")).toBe(true);
     const expandedOlder = details.chat.window$("server", "thread").peek();
     expect(expandedOlder.turnRowIds).toHaveLength(20);
-    expect(await details.trimRange("server", "thread", "older")).toBe(true);
+    const resumed = new AbortController();
+    const queuedTrim = details.trimRange("server", "thread", {
+      signal: resumed.signal,
+      visible: { firstTurnId: "turn-28", lastTurnId: "turn-30" },
+    });
+    resumed.abort();
+    expect(await queuedTrim).toBe(false);
+    expect(details.chat.window$("server", "thread").peek().turnRowIds).toStrictEqual(
+      expandedOlder.turnRowIds,
+    );
+
+    expect(
+      await details.trimRange("server", "thread", {
+        signal: new AbortController().signal,
+        visible: { firstTurnId: "turn-28", lastTurnId: "turn-43" },
+      }),
+    ).toBe(true);
+    const visible = details.chat.window$("server", "thread").peek();
+    const firstVisibleOrdinal = 28;
+    const lastVisibleOrdinal = 43;
+    const expectedVisibleRows = Array.from(
+      { length: lastVisibleOrdinal - firstVisibleOrdinal + 1 },
+      (_, index) => `turn:server:thread:turn-${String(firstVisibleOrdinal + index)}`,
+    );
+    expect(visible.turnRowIds).toHaveLength(expectedVisibleRows.length);
+    expect(visible.turnRowIds).toStrictEqual(expect.arrayContaining(expectedVisibleRows));
+    expect(
+      await details.trimRange("server", "thread", {
+        signal: new AbortController().signal,
+        visible: { firstTurnId: "turn-28", lastTurnId: "turn-29" },
+      }),
+    ).toBe(true);
     const oldest = details.chat.window$("server", "thread").peek();
-    expect(oldest.turnRowIds).toHaveLength(15);
-    expect(oldest.liveRowIds).toEqual([pending.id]);
+    expect(oldest.turnRowIds).toHaveLength(residentTurnLimit);
+    expect(oldest.liveRowIds).toStrictEqual([pending.id]);
     expect(details.chat.residentRowCount()).toBe(16);
 
     expect(await details.pullRange("server", "thread", "newer")).toBe(true);
     expect(details.chat.window$("server", "thread").peek().turnRowIds).toHaveLength(20);
-    expect(await details.trimRange("server", "thread", "newer")).toBe(true);
+    expect(
+      await details.trimRange("server", "thread", {
+        signal: new AbortController().signal,
+        visible: { firstTurnId: "turn-46", lastTurnId: "turn-47" },
+      }),
+    ).toBe(true);
     const latest = details.chat.window$("server", "thread").peek();
-    expect(latest.turnRowIds).toHaveLength(15);
-    expect(latest.liveRowIds).toEqual([pending.id]);
+    expect(latest.turnRowIds).toHaveLength(residentTurnLimit);
+    expect(latest.liveRowIds).toStrictEqual([pending.id]);
     expect(details.chat.residentRowCount()).toBe(16);
+
+    expect(await details.pullRange("server", "thread", "older")).toBe(true);
+    expect(
+      await details.trimRange("server", "thread", {
+        signal: new AbortController().signal,
+        visible: { firstTurnId: "turn-35", lastTurnId: "turn-42" },
+      }),
+    ).toBe(true);
+    const middle = details.chat.window$("server", "thread").peek();
+    expect(middle.turnRowIds).toHaveLength(residentTurnLimit);
+    expect(middle.turnRowIds).toStrictEqual(
+      expect.arrayContaining(["turn:server:thread:turn-35", "turn:server:thread:turn-42"]),
+    );
+    expect(middle.turnRowIds).not.toContain("turn:server:thread:turn-28");
+    expect(middle.turnRowIds).not.toContain("turn:server:thread:turn-47");
     await details.close();
   });
 

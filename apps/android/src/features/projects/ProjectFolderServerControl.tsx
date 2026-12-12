@@ -1,5 +1,5 @@
 import { ScrollView, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppButton } from "../../presentation/controls/AppButton";
 import { pathCrumbs, type PathCrumb } from "../../data/remote-projects";
 import { useEvent } from "../../react/useEvent";

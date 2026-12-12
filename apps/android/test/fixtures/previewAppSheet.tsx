@@ -5,7 +5,7 @@
  * (`AppSheet.android.tsx`): full width up to 640dp, drag handle, 16dp content
  * inset, capped height with the caller's own scroll view inside.
  */
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { useEffect, type ComponentPropsWithRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   Pressable,
@@ -22,17 +22,15 @@ const SHEET_MAX_WIDTH = 640;
 const SHEET_TOP_RADIUS = 28;
 const MAX_HEIGHT_SHARE = 0.9;
 
-export function AppSheet({
-  children,
-  contentProps,
-  isOpen,
-  onOpenChange,
-}: {
+type PreviewAppSheetProps = {
   readonly children: ReactNode;
   readonly contentProps: { readonly dismissLabel?: string; readonly style?: StyleProp<ViewStyle> };
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
-}): React.JSX.Element | null {
+};
+
+export function AppSheet(props: PreviewAppSheetProps): React.JSX.Element | null {
+  const { children, contentProps, isOpen, onOpenChange } = props;
   if (!isOpen) {
     return null;
   }
@@ -55,6 +53,21 @@ export function AppSheet({
     </View>,
     sheetRoot(),
   );
+}
+
+// The preview portal has no exit animation.
+type PresentedAppSheetProps = PreviewAppSheetProps & { readonly onDismissed: () => void };
+
+export function PresentedAppSheet(props: PresentedAppSheetProps): React.JSX.Element {
+  const { isOpen, onDismissed } = props;
+  // WHY: The browser fixture acknowledges dismissal only after React removes the external DOM portal.
+  // oxlint-disable-next-line hygiene/no-direct-effects
+  useEffect(() => {
+    if (!isOpen) {
+      onDismissed();
+    }
+  }, [isOpen, onDismissed]);
+  return <AppSheet {...props} />;
 }
 
 /** A fixed full-viewport layer appended to the page once. */

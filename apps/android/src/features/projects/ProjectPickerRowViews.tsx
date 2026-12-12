@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppButton as Button } from "../../presentation/controls/AppButton";
 import { View } from "react-native";
 import type { ServerIconId } from "../../data/serverIcons";

@@ -20,8 +20,13 @@ export type ScenarioView =
   | { readonly kind: "idle" }
   /** A queued or running run; `startedAt` is `null` until the run leaves the queue. */
   | { readonly kind: "active"; readonly startedAt: string | null; readonly threadId: ThreadId }
-  | { readonly finishedAt: string; readonly kind: "done" }
-  | { readonly finishedAt: string | null; readonly kind: "failed"; readonly reason: string };
+  | { readonly finishedAt: string; readonly kind: "done"; readonly threadId: ThreadId }
+  | {
+      readonly finishedAt: string | null;
+      readonly kind: "failed";
+      readonly reason: string;
+      readonly threadId: ThreadId;
+    };
 
 /** Views by catalog `actionId`; an action without an entry is idle. */
 export type ScenarioViews = ReadonlyMap<string, ScenarioView>;
@@ -69,8 +74,13 @@ function viewOf(slot: ScenarioSlotState, head: HeadRevision): ScenarioView {
     return IDLE;
   }
   return state.status === "done"
-    ? { finishedAt: state.finishedAt, kind: "done" }
-    : { finishedAt: state.finishedAt, kind: "failed", reason: state.reason };
+    ? { finishedAt: state.finishedAt, kind: "done", threadId: state.threadId }
+    : {
+        finishedAt: state.finishedAt,
+        kind: "failed",
+        reason: state.reason,
+        threadId: state.threadId,
+      };
 }
 
 /** The view of every scenario action in `actions` for the shown `head`. */

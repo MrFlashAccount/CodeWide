@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef } from "react";
 import { Linking, Pressable, StyleSheet, type Text as NativeText, View } from "react-native";
 

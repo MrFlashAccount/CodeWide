@@ -104,7 +104,7 @@ export function useMainConversationHistory({
       chatDatabase.chat.window$(connectionId, threadId).peek().layoutRevision,
     readState: readHistoryState,
     threadId,
-    trimRange: async (direction) => chatDatabase.trimRange(connectionId, threadId, direction),
+    trimRange: async (request) => chatDatabase.trimRange(connectionId, threadId, request),
   });
   return {
     conversationCwd,

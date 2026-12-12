@@ -1,5 +1,5 @@
 /** V1 AccountPoolFeature owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { colors, iconSize } from "../../theme";
 import { AppSheet } from "../../ui/AppSheet";

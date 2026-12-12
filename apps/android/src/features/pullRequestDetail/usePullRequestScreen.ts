@@ -2,6 +2,7 @@ import type { Observable } from "@legendapp/state";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { useForgeCacheRestore } from "../../data/forgeCacheRestore";
 import type { ForgeProvider } from "../../data/forgeContract";
 import type { ProviderIcon } from "../../data/forgeProviderIcon";
 import type {
@@ -13,7 +14,7 @@ import { useLoadedListRow } from "../../data/forgeListPages";
 import type { OverviewParams } from "../../data/forgeOverview";
 import { useMinuteClock } from "../../data/minuteClock";
 import { forgeQueryRemoteValue, useForgeQuery } from "../../data/forgeQueryResource";
-import { remoteValue } from "../../data/forgeRemoteValue";
+import { remoteValue, type RemoteValue } from "../../data/forgeRemoteValue";
 import { notePullRequestAttentionDisplayed } from "../../data/pullRequestAttention";
 import type { ThreadId } from "../../data/reviewContract";
 import type { DraftComment } from "../../data/reviewDraftContract";
@@ -70,6 +71,7 @@ export type PullRequestScreenData = {
   readonly providerIcon: ProviderIcon | null;
   /** The forge name the PR account's plugin declares (`Arcanum`); `null` until it loads. */
   readonly providerName: string | null;
+  readonly readingScenarios: boolean;
   /** Run states of the scenario actions on this PR. */
   readonly scenarioViews: ScenarioViews;
   readonly setRowWidth: (width: number) => void;
@@ -78,6 +80,11 @@ export type PullRequestScreenData = {
   readonly verdictChoice: VerdictChoice;
   readonly writes: ConversationWrites;
 };
+
+// A revisited PR can still hold an idle slot while the acknowledged start is being re-read.
+function readingScenarioSnapshot(query: RemoteValue<unknown>): boolean {
+  return query.status === "loading" || (query.status === "ready" && query.refreshing);
+}
 
 /**
  * Reads the PR screen's data: the Suspense-owned overview and its live refresh
@@ -121,9 +128,10 @@ export function usePullRequestScreen(props: PullRequestScreenProps): PullRequest
     params,
   });
   const agentLink = overview.reviewThread;
+  const scenarioQuery = useForgeQuery(props.forge.scenarios, params);
   const scenarios = scenarioViews(
     overview.catalog.actions,
-    remoteValue(useForgeQuery(props.forge.scenarios, params)),
+    remoteValue(scenarioQuery),
     overview.headRevision,
   );
   const outsideAgentRows = withoutAgentRows(overview.catalog.actions, scenarios);
@@ -156,6 +164,7 @@ export function usePullRequestScreen(props: PullRequestScreenProps): PullRequest
     providerCapabilities: capabilitiesOf(provider),
     providerIcon: provider?.icon ?? null,
     providerName: forgeNameOf(provider),
+    readingScenarios: readingScenarioSnapshot(scenarioQuery),
     scenarioViews: scenarios,
     setRowWidth,
     slots,
@@ -168,6 +177,7 @@ function useOverview(
   props: PullRequestScreenProps,
   params: OverviewParams,
 ): { readonly offline: boolean; readonly overview: PullRequestOverview } {
+  useForgeCacheRestore();
   const query = useSuspenseQuery(
     props.forge.overviews.options(params),
     props.forge.overviews.client,

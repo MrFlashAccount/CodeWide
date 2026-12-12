@@ -34,6 +34,19 @@ const ANCHOR_MODIFIERS = [fillMaxSize()];
  * popup. The menu opens once that height is known.
  */
 export function ContentMenu(props: ContentMenuProps): React.JSX.Element {
+  return (
+    <View
+      collapsable={false}
+      style={[styles.anchor, props.anchorStyle]}
+      testID="content-menu-anchor"
+    >
+      {props.open && <OpenContentMenu {...props} />}
+      {props.trigger}
+    </View>
+  );
+}
+
+function OpenContentMenu(props: ContentMenuProps) {
   const dismiss = useEvent(() => {
     props.onOpenChange(false);
   });
@@ -52,26 +65,15 @@ export function ContentMenu(props: ContentMenuProps): React.JSX.Element {
           Math.max(props.minHeight ?? 0, contentHeight),
         );
   return (
-    <View
-      collapsable={false}
-      style={[styles.anchor, props.anchorStyle]}
-      testID="content-menu-anchor"
+    <NativeMenuHost
+      align={props.align ?? "start"}
+      dismiss={dismiss}
+      height={height}
+      measureContent={measureContent}
+      width={props.width}
     >
-      {(props.open || contentHeight !== null) && (
-        <NativeMenuHost
-          align={props.align ?? "start"}
-          dismiss={dismiss}
-          height={height}
-          measureContent={measureContent}
-          open={props.open}
-          revealed={props.open && height !== null}
-          width={props.width}
-        >
-          {props.children}
-        </NativeMenuHost>
-      )}
-      {props.trigger}
-    </View>
+      {props.children}
+    </NativeMenuHost>
   );
 }
 
@@ -85,8 +87,6 @@ function NativeMenuHost({
   dismiss,
   height,
   measureContent,
-  open,
-  revealed,
   width,
 }: {
   readonly align: "start" | "center" | "end";
@@ -94,47 +94,28 @@ function NativeMenuHost({
   readonly dismiss: () => void;
   readonly height: number | null;
   readonly measureContent: (width: number, height: number) => void;
-  readonly open: boolean;
-  /** The popup is shown: open, and its body's height is known. */
-  readonly revealed: boolean;
   readonly width: number;
 }): React.JSX.Element {
+  const body = (
+    <NativeMenuBody height={height} onContentSizeChange={measureContent} width={width}>
+      {children}
+    </NativeMenuBody>
+  );
   return (
     <Host colorScheme="dark" pointerEvents="box-none" style={styles.host}>
       <DropdownMenu
         color={colors.menuSurface}
         cornerRadius={radii.menu}
-        expanded={revealed}
+        expanded={height !== null}
         horizontalAlignment={align}
         modifiers={ANCHOR_MODIFIERS}
         offsetY={MENU_GAP}
         onDismissRequest={dismiss}
       >
-        <NativeMenuItems
-          height={height}
-          onContentSizeChange={measureContent}
-          open={open}
-          width={width}
-        >
-          {children}
-        </NativeMenuItems>
+        <DropdownMenu.Items>{body}</DropdownMenu.Items>
       </DropdownMenu>
     </Host>
   );
-}
-
-/** The popup's slot: the body while the menu is open, nothing otherwise. */
-function NativeMenuItems({
-  open,
-  ...body
-}: {
-  readonly children: React.ReactNode;
-  readonly height: number | null;
-  readonly onContentSizeChange: (width: number, height: number) => void;
-  readonly open: boolean;
-  readonly width: number;
-}): React.JSX.Element {
-  return <DropdownMenu.Items>{open ? <NativeMenuBody {...body} /> : null}</DropdownMenu.Items>;
 }
 
 /**

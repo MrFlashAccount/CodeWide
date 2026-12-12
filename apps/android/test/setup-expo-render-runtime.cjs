@@ -10,6 +10,13 @@ jest.mock("@react-native-community/netinfo", () =>
 global.__DEV__ = false;
 installExpoGlobalPolyfill();
 
+// Render tests do not have an Android update service.
+globalThis.expo.modules.ExpoUpdates = {
+  addListener: () => ({ remove() {} }),
+  initialContext: { sequenceNumber: 0 },
+  isEnabled: false,
+};
+
 class RenderFileSystemValue {}
 
 globalThis.expo.modules.FileSystem = {

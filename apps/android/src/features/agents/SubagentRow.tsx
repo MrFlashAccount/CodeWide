@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Ref } from "react";
 import { Pressable, View } from "react-native";
 import { formatDeviceTime } from "../../data/device-time";

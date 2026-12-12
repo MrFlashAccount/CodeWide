@@ -53,9 +53,10 @@ export function OverviewPane({
   readonly state: PullRequestScreenState;
 }): React.JSX.Element {
   const { overview } = data;
-  const { pending, result, submit, submitVerdict } = useSubmitReview({
+  const { pending, submit, submitVerdict } = useSubmitReview({
     capabilities,
     drafts: data.drafts,
+    host: overview.account.host,
     onStale,
     target: {
       connectionId: data.params.connectionId,
@@ -106,6 +107,7 @@ export function OverviewPane({
           pending={state.pending}
           pendingToggles={state.pendingToggles}
           pullRefreshing={pullRefreshing}
+          readingScenarios={data.readingScenarios}
           review={{
             bothTargetTitle: data.agentThread?.title ?? null,
             choice: data.verdictChoice,
@@ -116,7 +118,6 @@ export function OverviewPane({
             onSelect: selectVerdict,
             openVerdictId: state.reviewVerdict,
             pending,
-            result,
             submit,
             verdicts: data.slots.verdicts,
           }}

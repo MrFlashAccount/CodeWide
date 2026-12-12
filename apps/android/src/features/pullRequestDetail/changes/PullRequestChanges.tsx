@@ -22,7 +22,6 @@ import { overviewStyles } from "../overview/overview.styles";
 import { ChangesToolbar } from "./ChangesToolbar";
 import { FilesView } from "./FilesView";
 import { PullRequestGuide } from "./PullRequestGuide";
-import { ReviewOutcome } from "./ReviewOutcome";
 import { ReviewSubmitControl } from "./ReviewSubmitControl";
 import type { PullRequestChangesProps } from "./changesContract";
 import {
@@ -69,9 +68,10 @@ export function PullRequestChanges(props: PullRequestChangesProps): React.JSX.El
         dialog.error("Could not send to the agent", error);
       });
   });
-  const { result, retry, submit } = useSubmitReview({
+  const { retry, submit } = useSubmitReview({
     capabilities: props.capabilities,
     drafts: data.drafts,
+    host: props.host,
     onStale: props.onStale,
     target: data.target,
   });
@@ -150,7 +150,6 @@ export function PullRequestChanges(props: PullRequestChangesProps): React.JSX.El
             tablet={besideDiff}
           />
         ) : null}
-        {result === null ? null : <ReviewOutcome host={props.host} result={result} />}
         {reading.sourceFile === null ? (
           <ChangesBody
             besideDiff={besideDiff}

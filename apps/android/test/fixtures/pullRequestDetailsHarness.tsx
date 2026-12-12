@@ -14,7 +14,7 @@ import { AppNoticeProvider } from "../../src/ui/AppNotice";
 import { parsePullRequestKeyParam } from "../../src/data/forgeContract";
 import { createForgeResources } from "../../src/data/forgeResources";
 import { createReviewResources } from "../../src/data/reviewResources";
-import { threadId } from "../../src/data/reviewContract";
+import { threadId, type ThreadId } from "../../src/data/reviewContract";
 import { PullRequestScreen } from "../../src/features/pullRequestDetail/PullRequestScreen";
 import type { PullRequestDetailWorkspaceCapabilities } from "../../src/features/pullRequestDetail/workspaceCapabilities";
 import type { ReviewTargetCapabilities } from "../../src/features/review/reviewTargetCapabilities";
@@ -44,6 +44,7 @@ export function companion({
   extraCapabilities,
   olderConversation,
   overview = overview91,
+  scenarios = [],
 }: {
   readonly conversation: unknown;
   readonly conversationDeclared: boolean;
@@ -54,6 +55,7 @@ export function companion({
   readonly olderConversation: unknown;
   /** The overview wire answer; #91 unless a test changes its catalog or checks. */
   readonly overview?: WireOverview;
+  readonly scenarios?: readonly unknown[];
 }) {
   const reads: string[] = [];
   let reachable = true;
@@ -76,6 +78,7 @@ export function companion({
     "companion/pullRequest/conversation/read": conversation,
     "companion/pullRequest/files/read": { files: [], headRevision: "head-1", nextCursor: null },
     "companion/pullRequest/read": overview,
+    "companion/pullRequest/scenarios/read": { scenarios },
     "companion/review/drafts/read": { drafts, revision: overview["headRevision"] },
   };
   const cursors: unknown[] = [];
@@ -163,8 +166,10 @@ export function renderScreen({
   extraCapabilities = [],
   olderConversation = null,
   openChanges = jest.fn(),
+  openReviewChat = jest.fn(),
   openThread = jest.fn(),
   overview = overview91,
+  scenarios = [],
 }: {
   readonly capabilityOverrides?: Partial<Capabilities>;
   readonly conversation?: unknown;
@@ -173,8 +178,10 @@ export function renderScreen({
   readonly extraCapabilities?: readonly string[];
   readonly olderConversation?: unknown;
   readonly openChanges?: (view: "files" | "guide") => void;
+  readonly openReviewChat?: (id: ThreadId | null) => void;
   readonly openThread?: (id: string) => void;
   readonly overview?: WireOverview;
+  readonly scenarios?: readonly unknown[];
 }) {
   if (PULL_REQUEST === null) {
     throw new Error("the pull request key fixture must parse");
@@ -186,6 +193,7 @@ export function renderScreen({
     extraCapabilities,
     olderConversation,
     overview,
+    scenarios,
   });
   const wrap = (children: ReactNode) => (
     <SafeAreaProvider
@@ -213,7 +221,7 @@ export function renderScreen({
           closeChanges: () => undefined,
           deferReviewChatScenario: async () => null,
           openChanges,
-          openReviewChat: () => undefined,
+          openReviewChat,
           openThread,
         }}
         pullRequest={PULL_REQUEST}
@@ -233,12 +241,16 @@ export function renderScreen({
     },
     unmount: view.unmount,
   });
-  return { server, view };
+  return { params: { connectionId: "server", pullRequest: PULL_REQUEST }, server, view };
 }
 
 /** Supplies the two native layout events for tests that interact with a visible discussion. */
 export async function renderVisibleDiscussion(options: Parameters<typeof renderScreen>[0]) {
   const screen = renderScreen(options);
+  // Flush the actual overview promise through React's Suspense boundary before measuring the discussion.
+  await act(async () => {
+    await screen.server.forge.overviews.preload(screen.params);
+  });
   await screen.view.findByTestId("pull-request-discussion-heading-count");
   const section = screen.view.getByTestId("pull-request-conversation");
   const page = screen.view.getByTestId("pull-request-overview");

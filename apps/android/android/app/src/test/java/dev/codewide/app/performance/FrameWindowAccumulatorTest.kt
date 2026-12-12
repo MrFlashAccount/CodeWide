@@ -1,10 +1,33 @@
 package dev.codewide.app.performance
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FrameWindowAccumulatorTest {
+  @Test
+  fun keepsLatestDrawnFramesInOrderAcrossSamplesUntilReset() {
+    val accumulator = FrameWindowAccumulator(historyCapacity = 4)
+    val budget = 16_666_667L
+    fun frame(ms: Int) = accumulator.record(ms * 1_000_000L, budget, budget)
+
+    frame(6)
+    frame(52)
+    frame(7)
+    val first = accumulator.drain(1000)
+    frame(5)
+    frame(8)
+    val next = accumulator.drain(1000)
+    assertArrayEquals(doubleArrayOf(6.0, 52.0, 7.0), first.recentFrameTimesMs, 0.0)
+    assertArrayEquals(doubleArrayOf(52.0, 7.0, 5.0, 8.0), next.recentFrameTimesMs, 0.0)
+    assertArrayEquals(next.recentFrameTimesMs, accumulator.drain(1000).recentFrameTimesMs, 0.0)
+    for (ms in 1..6) frame(ms)
+    assertArrayEquals(doubleArrayOf(3.0, 4.0, 5.0, 6.0), accumulator.drain(1000).recentFrameTimesMs, 0.0)
+    accumulator.reset()
+    assertEquals(0, accumulator.drain(1000).recentFrameTimesMs.size)
+  }
+
   @Test
   fun drainsFramePacingWindowAndResetsIt() {
     val accumulator = FrameWindowAccumulator()

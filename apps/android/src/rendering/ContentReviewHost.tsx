@@ -1,8 +1,7 @@
 import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
-  type ReactElement,
   type ReactNode,
   useContext,
   useEffect,
@@ -29,7 +28,6 @@ import { useMicrophoneAccess } from "../ui/use-microphone-access";
 import { useScopedVoiceInputResource } from "../ui/VoiceInputRuntime";
 import { AppText as Text, AppTextInput as TextInput } from "../ui/Typography";
 import {
-  contentReviewTextHighlights,
   serializeContentReviewAttachment,
   type ContentReviewAnchor,
   type ContentReviewComment,
@@ -327,46 +325,17 @@ export function useContentReview(): (anchor: ContentReviewAnchor) => void {
   });
 }
 
-/** Uses the ordinary paragraph renderer when an active or saved text anchor needs highlighting. */
-export function ContentReviewTextFallback({
-  children,
-  fallback,
-  paragraphs,
-  targetId,
-}: {
-  children: ReactElement;
-  fallback: ReactElement;
-  paragraphs: readonly { readonly path: string }[];
-  targetId: string | undefined;
-}): ReactElement {
-  const controller = useContext(ContentReviewContext);
-  if (controller === null || targetId === undefined) {
-    return children;
-  }
-  const matches = (anchor: ContentReviewAnchor) =>
-    anchor.kind === "text" &&
-    anchor.target.id === targetId &&
-    paragraphs.some((paragraph) => paragraph.path === anchor.blockPath);
-  const highlighted =
-    (controller.active !== null && matches(controller.active.anchor)) ||
-    controller.comments.some((comment) => matches(comment.anchor));
-  return highlighted ? fallback : children;
-}
-
-export function useContentReviewHighlights(
-  targetId: string,
-  blockPath: string,
-  offset = 0,
-): readonly ContentReviewHighlight[] {
+/** Reads the anchors used to highlight selections in paragraphs and native list rows. */
+export function useTextReviewAnchors(): readonly ContentReviewAnchor[] {
   const controller = useContext(ContentReviewContext);
   if (controller === null) {
     return [];
   }
-  const anchors = [
-    ...controller.comments.map((comment) => comment.anchor),
-    ...(controller.active === null ? [] : [controller.active.anchor]),
-  ];
-  return contentReviewTextHighlights(anchors, targetId, blockPath, offset);
+  const anchors = controller.comments.map((comment) => comment.anchor);
+  if (controller.active !== null) {
+    anchors.push(controller.active.anchor);
+  }
+  return anchors;
 }
 
 function useContentReviewComments(

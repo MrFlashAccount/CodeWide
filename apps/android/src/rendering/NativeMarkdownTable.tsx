@@ -1,76 +1,82 @@
 import type { Table } from "mdast";
-import { useContext, useState, type ReactElement } from "react";
+import { useContext, type ReactElement } from "react";
 import { useWindowDimensions } from "react-native";
 
 import { useEvent } from "../react/useEvent";
-import { colors, typeScale } from "../theme";
+import { colors, radii, typeScale } from "../theme";
 import { productFonts } from "../ui/product-fonts";
 import { APP_MAX_FONT_SIZE_MULTIPLIER } from "../ui/typography-policy";
-import { MarkdownTableHost, type TableHeightEvent } from "./nativeMarkdownTableHost";
-import { plainMarkdownTable, type PlainMarkdownTable } from "./plainMarkdownTable";
+import { markdownTableContent } from "./markdownTableContent";
+import { MarkdownTableHost, type TableLinkEvent } from "./nativeMarkdownTableHost";
+import { useReducedMotionPreference } from "./reduced-motion-store";
 import { richMarkdownGeometry } from "./richMarkdownGeometry";
 import { useRichMarkdownPremeasurement } from "./richMarkdownLayoutPolicy";
 import { SearchHighlightQuery } from "./SearchMessageFocus";
+import { useStreamingRevealKey } from "./streaming-reveal-context";
+import { useMarkdownLinkAction } from "./useMarkdownLinkAction";
 
-/** Draws a completed chat table with one Fabric host when its cell semantics can be preserved. */
-export function NativeMarkdownTable({
-  children,
-  table,
-  width,
-}: {
-  children: ReactElement;
+type GridProps = Readonly<{
+  animate: boolean;
+  columns: number;
+  path: string;
   table: Table;
+  textScale: number;
   width: number;
-}): ReactElement {
-  const query = useContext(SearchHighlightQuery);
-  const policy = useRichMarkdownPremeasurement();
-  if (MarkdownTableHost === null || query !== "" || policy !== null) {
-    return children;
-  }
-  const grid = plainMarkdownTable(table);
-  return grid === null ? (
-    children
+}>;
+
+type NativeProps = GridProps & { readonly children: ReactElement };
+type MeasuredProps = GridProps & { readonly host: NonNullable<typeof MarkdownTableHost> };
+
+/** Uses the shared Android table host wherever Markdown is rendered. */
+export function NativeMarkdownTable(props: NativeProps): ReactElement {
+  return MarkdownTableHost === null ? (
+    props.children
   ) : (
-    <MeasuredGrid grid={grid} host={MarkdownTableHost} width={width} />
+    <MeasuredGrid {...props} host={MarkdownTableHost} />
   );
 }
 
-function MeasuredGrid({
-  grid,
-  host: Host,
-  width,
-}: {
-  grid: PlainMarkdownTable;
-  host: NonNullable<typeof MarkdownTableHost>;
-  width: number;
-}): ReactElement {
+function MeasuredGrid(props: MeasuredProps): ReactElement {
+  const { animate, columns, host: Host, path, table, textScale, width } = props;
   const { fontScale, scale } = useWindowDimensions();
-  const multiplier = Math.min(fontScale, APP_MAX_FONT_SIZE_MULTIPLIER);
-  const [measured, setMeasured] = useState<number | null>(null);
-  const content = {
-    ...grid,
+  const { localFiles, open } = useMarkdownLinkAction();
+  const query = useContext(SearchHighlightQuery);
+  const reduceMotion = useReducedMotionPreference();
+  const stream = useStreamingRevealKey();
+  const policy = useRichMarkdownPremeasurement();
+  const multiplier = Math.min(fontScale, APP_MAX_FONT_SIZE_MULTIPLIER) * textScale;
+  const grid = markdownTableContent(table, columns, localFiles);
+  const appearance = {
+    border: colors.border,
+    borderWidth: richMarkdownGeometry.tableBorderWidth,
+    code: colors.code,
+    copied: colors.green,
     font: productFonts.medium,
     fontSize: typeScale.label.fontSize * multiplier,
     headerColor: colors.surfaceHover,
     headerFont: productFonts.semibold,
+    highlight: colors.warningContainer,
     lineHeight: typeScale.label.lineHeight * multiplier,
+    link: colors.accent,
+    multiplier,
+    muted: colors.textMuted,
     paddingX: richMarkdownGeometry.tableCellPaddingHorizontal,
     paddingY: richMarkdownGeometry.tableCellPaddingVertical,
+    radius: radii.small,
     ruleColor: colors.borderSoft,
+    simpleBreaks: policy !== null,
     stroke: richMarkdownGeometry.tableRowBorderWidth,
     textColor: colors.text,
   };
-  const verticalPadding = Math.round(content.paddingY * scale);
-  const rowPixels =
-    Math.round(content.lineHeight * scale) +
-    verticalPadding +
-    verticalPadding +
-    Math.round(content.stroke * scale);
-  const estimate = (grid.rowCount * rowPixels) / scale;
-  const resize = useEvent(({ nativeEvent }: TableHeightEvent) => {
-    setMeasured(nativeEvent.height);
+  const link = useEvent(({ nativeEvent }: TableLinkEvent) => {
+    open(nativeEvent.url);
   });
   return (
-    <Host grid={content} onTableHeight={resize} style={{ height: measured ?? estimate, width }} />
+    <Host
+      model={{ appearance, density: scale, grid, width }}
+      onTableLink={link}
+      query={query}
+      reveal={animate && !reduceMotion ? `${stream ?? "static"}:${path}` : ""}
+    />
   );
 }

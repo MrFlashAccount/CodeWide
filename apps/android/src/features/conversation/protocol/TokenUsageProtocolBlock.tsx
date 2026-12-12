@@ -1,6 +1,6 @@
 /** V1 TokenUsageProtocolBlock owner, extracted without changing interaction or resource lifetime. */
 import type { RenderBlock } from "@codewide/renderers";
-import type { Ionicons } from "@expo/vector-icons";
+import type Ionicons from "@expo/vector-icons/Ionicons";
 import { View } from "react-native";
 import { useInsideBubbleSurface } from "../../../rendering/Bubble";
 import { colors } from "../../../theme";

@@ -72,6 +72,7 @@ export function useConversationScopeFeatures(props: {
   });
   const overlayScrollStateBinding = useOverlayScrollState();
   const paginationTrimBinding = usePaginationTrim({
+    composerScope: activation.composerScope,
     fullscreenScrollOwnership: overlayScrollStateBinding.fullscreenScrollOwnership,
     historyViewport: props.readInputs.historyViewport,
     paginationEdgeLockRef: timelineState.timelineViewportStateBinding.paginationEdgeLockRef,

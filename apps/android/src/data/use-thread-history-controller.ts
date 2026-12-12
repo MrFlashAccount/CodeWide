@@ -3,7 +3,7 @@ import { useConversationCleanup, useConversationRef } from "../ui/use-conversati
 import { useEvent } from "../react/useEvent";
 import { useLatest } from "../react/useLatest";
 import type { ThreadWindowHistoryBounds } from "./threadWindowHistoryBounds";
-import type { ThreadHistoryState } from "./thread-pagination";
+import type { ThreadHistoryState, HistoryTrimRequest } from "./thread-pagination";
 import {
   recordThreadHistoryTelemetry,
   reportThreadHistoryLoadFailure,
@@ -21,7 +21,7 @@ export type ThreadHistoryViewport = ThreadWindowHistoryBounds & {
   loadOlder: () => Promise<void>;
   readStatus: () => ThreadHistoryState["status"];
   reportViewport: (viewportHeight: number, contentHeight: number) => Promise<void>;
-  trimAfterGesture: (direction: "older" | "newer") => Promise<void>;
+  trimAfterGesture: (request: HistoryTrimRequest) => Promise<void>;
 };
 
 type ThreadHistoryControllerOptions = {
@@ -35,8 +35,18 @@ type ThreadHistoryControllerOptions = {
   readRangeRevision: () => number;
   readState: () => ThreadHistoryState | null;
   threadId: string | null;
-  trimRange: (direction: "older" | "newer") => Promise<boolean>;
+  trimRange: (request: HistoryTrimRequest) => Promise<boolean>;
 };
+
+function reachedHistoryEdge(
+  bounds: ThreadWindowHistoryBounds,
+  direction: ThreadHistoryLoadDirection,
+): boolean {
+  if (direction === "older") {
+    return bounds.containsBeginning;
+  }
+  return direction === "newer" && bounds.containsLatest;
+}
 
 async function loadRange(
   context: ThreadHistoryControllerOptions,
@@ -129,7 +139,7 @@ export function useThreadHistoryController(
       return existing;
     }
     const context = contextRef.current;
-    if (direction === "older" && context.bounds.containsBeginning) {
+    if (reachedHistoryEdge(context.bounds, direction)) {
       return false;
     }
     if (runtime.coordinator.begin(direction)) {
@@ -212,13 +222,13 @@ export function useThreadHistoryController(
       await viewportFillRef.current.reportViewport(viewportHeight, contentHeight);
     },
   );
-  const trimAfterGesture = useEvent(async (direction: "older" | "newer"): Promise<void> => {
+  const trimAfterGesture = useEvent(async (request: HistoryTrimRequest): Promise<void> => {
     const context = contextRef.current;
     const threadId = context.threadId;
     if (!context.enabled || context.connectionId === "" || threadId === null) {
       return;
     }
-    await context.trimRange(direction);
+    await context.trimRange(request);
   });
 
   return {

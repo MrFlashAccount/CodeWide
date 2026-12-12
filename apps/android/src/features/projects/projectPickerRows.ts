@@ -1,6 +1,6 @@
 import type { ServerIconId } from "../../data/serverIcons";
 import { normalizeDirectoryPath } from "../../data/remote-projects";
-import type { Ionicons } from "@expo/vector-icons";
+import type Ionicons from "@expo/vector-icons/Ionicons";
 import { listRowPosition, type AppListRowProps } from "../../ui/AppListRow.types";
 import type { ProjectPickerChoice } from "./projectPickerContract";
 

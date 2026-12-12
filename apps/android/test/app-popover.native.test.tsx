@@ -80,7 +80,10 @@ it("keeps its anchor mounted and forwards open, dismissal, live data and body ac
   expect(result.getByText("20 tokens")).toBeVisible();
   fireEvent(result.getByTestId("compose-menu"), "dismissRequest");
   expect(result.queryByText("20 tokens")).toBeNull();
+  expect(result.queryByTestId("compose-menu")).toBeNull();
   fireEvent.press(result.getByLabelText("Open usage"));
+  layOutContentMenus(result);
+  expect(result.getByTestId("compose-menu").props["expanded"]).toBe(true);
   expect(result.getByText("20 tokens")).toBeVisible();
   expect(mounted).toHaveBeenCalledTimes(1);
 });

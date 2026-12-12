@@ -1,7 +1,7 @@
 import { isProtocolRecord } from "../protocol/protocolValue";
 import { UserImageTile } from "./UserImageTile";
 /** V1 UserMessageContent owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useContext } from "react";
 import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import type { StoredDraftAttachment } from "../../../data/thread-ui-state-types";

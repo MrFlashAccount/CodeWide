@@ -14,7 +14,7 @@ use agent_core::usage::{
 };
 use serde_json::Value;
 
-pub const PRICING_VERSION: &str = "openai-api-2026-11-17";
+pub const PRICING_VERSION: &str = "openai-api-2026-12-11";
 const LONG_CONTEXT_INPUT_TOKENS: u64 = 272_000;
 
 /// `OpenAI` standard API rates (<https://developers.openai.com/api/docs/pricing>).
@@ -87,6 +87,7 @@ pub fn parse_rollout_usage(payload: &Value) -> Option<(TokenCounts, TokenCounts,
 /// is billed at 1.25× input; a request above 272K input tokens at 2× input
 /// and 1.5× output.
 const OPENAI_RATES: &[(&str, f64, f64, f64)] = &[
+    ("gpt-6.3-astra", 8.0, 0.4, 40.0),
     ("gpt-6.2-astra", 8.0, 0.4, 40.0),
     ("gpt-6.2-sol", 2.0, 0.1, 10.0),
     ("gpt-6-astra", 10.0, 1.0, 50.0),
@@ -246,12 +247,15 @@ mod tests {
     }
 
     #[test]
-    fn gpt_6_1_sol_projection_prices_cache_writes_and_long_context() -> Result<(), &'static str> {
+    fn projection_prices_cache_writes_and_long_context() -> Result<(), &'static str> {
         // Standard API rates: https://developers.openai.com/api/docs/pricing
         // Long-context rates apply only when an individual request exceeds 272K input tokens.
-        for (input_tokens, expected_turn_cost, expected_thread_cost) in
-            [(272_000, 0.519, 0.519), (273_000, 1.037, 0.521)]
-        {
+        for (model, input_tokens, expected_turn_cost, expected_thread_cost) in [
+            ("gpt-6.1-sol", 272_000, 0.519, 0.519),
+            ("gpt-6.1-sol", 273_000, 1.037, 0.521),
+            ("gpt-6.3-astra", 272_000, 2.076, 2.076),
+            ("gpt-6.3-astra", 273_000, 4.148, 2.084),
+        ] {
             let usage = TokenCounts {
                 total_tokens: input_tokens + 1_000,
                 input_tokens,
@@ -261,7 +265,7 @@ mod tests {
                 ..TokenCounts::default()
             };
             let projection = projection_from_rollout(
-                Some("gpt-6.1-sol"),
+                Some(model),
                 TokenCounts::default(),
                 usage,
                 usage,
@@ -271,7 +275,7 @@ mod tests {
             );
             let turn = projection.turn.cost.ok_or("turn cost missing")?;
             let thread = projection.thread.cost.ok_or("thread cost missing")?;
-            assert_eq!(turn.model, "gpt-6.1-sol");
+            assert_eq!(turn.model, model);
             assert_eq!(turn.basis, "apiEquivalent");
             assert_eq!(turn.uncached_input_tokens, input_tokens - 26_000);
             assert_eq!(turn.cached_input_tokens, 20_000);

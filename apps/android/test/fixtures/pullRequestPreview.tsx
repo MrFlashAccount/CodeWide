@@ -4,6 +4,7 @@
  * adapters and components; only the transport is fake. Used by
  * `pull-requests-preview.browser.test.mjs` for layout checks and captures.
  */
+import { NavigationContainer } from "expo-router/react-navigation";
 import { Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { StyleSheet, View } from "react-native";
@@ -280,7 +281,9 @@ if (root !== null) {
                 width: "100%",
               }}
             >
-              <Preview />
+              <NavigationContainer>
+                <Preview />
+              </NavigationContainer>
             </View>
           </AppDialogProvider>
         </AppNoticeProvider>

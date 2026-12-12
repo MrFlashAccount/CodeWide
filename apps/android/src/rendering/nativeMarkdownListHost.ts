@@ -1,94 +1,54 @@
-import { useSyncExternalStore } from "react";
 import {
-  AccessibilityInfo,
   Platform,
   requireNativeComponent,
   UIManager,
   type NativeSyntheticEvent,
   type ViewProps,
 } from "react-native";
-
 import { usePerformanceExperiment } from "../data/performance-experiments";
-import type { MarkdownListLine } from "./markdownListGroups";
+import type { InlineContent } from "./markdownInlineContent";
+import type { ContentReviewHighlight } from "./ContentReviewHost";
 
-/** Paragraph-relative UTF-16 offsets from the Android selection toolbar. */
-export type ListSelection = Readonly<{ end: number; index: number; start: number }>;
-type ListProps = ViewProps & {
-  content: {
-    checkedColor: string;
-    font: string;
-    fontSize: number;
-    gap: number;
-    iconSize: number;
-    inset: number;
-    lineHeight: number;
-    lines: readonly MarkdownListLine[];
-    markerColor: string;
-    markerGap: number;
-    nestedGap: number;
-    review: boolean;
-    textColor: string;
-  };
-  onListHeight: (event: NativeSyntheticEvent<{ height: number }>) => void;
-  onListSelection: (event: NativeSyntheticEvent<ListSelection>) => void;
+export type ListSelection = NativeSyntheticEvent<{ end: number; index: number; start: number }>;
+export type ListLink = NativeSyntheticEvent<{ url: string }>;
+type Row = {
+  content: InlineContent;
+  depth: number;
+  gap: number;
+  highlights: readonly ContentReviewHighlight[];
+  marker: string;
 };
-
-const hostName = "CodeWideMarkdownList";
-/** Absent on older Android shells and web. */
+type Appearance = {
+  checkedGlyph: string;
+  code: string;
+  copied: string;
+  font: string;
+  fontSize: number;
+  gap: number;
+  highlight: string;
+  icon: number;
+  inset: number;
+  lineHeight: number;
+  link: string;
+  multiplier: number;
+  muted: string;
+  simpleBreaks: boolean;
+  textColor: string;
+  uncheckedGlyph: string;
+};
+type Props = ViewProps & {
+  model: { appearance: Appearance; query: string; review: boolean; rows: readonly Row[] };
+  onListLink: (event: ListLink) => void;
+  onListSelection: (event: ListSelection) => void;
+};
+const name = "CodeWideRichMarkdownList";
+/** Android's measured, selectable list host. Older shells use the RN list. */
 export const MarkdownListHost =
-  Platform.OS === "android" && UIManager.hasViewManagerConfig(hostName)
-    ? requireNativeComponent<ListProps>(hostName)
+  Platform.OS === "android" && UIManager.hasViewManagerConfig(name)
+    ? requireNativeComponent<Props>(name)
     : null;
-const listeners = new Set<() => void>();
-let screenReader = true;
 
-function publishScreenReader(enabled: boolean): void {
-  if (enabled === screenReader) {
-    return;
-  }
-  screenReader = enabled;
-  for (const listener of listeners) {
-    listener();
-  }
-}
-
-// Read before navigating into history. TalkBack keeps the existing individually accessible items.
-function observeScreenReader(): void {
-  let changed = false;
-  AccessibilityInfo.addEventListener("screenReaderChanged", (enabled) => {
-    changed = true;
-    publishScreenReader(enabled);
-  });
-  void AccessibilityInfo.isScreenReaderEnabled()
-    .then((enabled) => {
-      if (!changed) {
-        publishScreenReader(enabled);
-      }
-    })
-    .catch(() => undefined);
-}
-
-if (MarkdownListHost !== null) {
-  observeScreenReader();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function getScreenReader(): boolean {
-  return screenReader;
-}
-
-/** Reading order and individual task labels belong to the standard rich list with TalkBack. */
-export function useListScreenReader(): boolean {
-  return useSyncExternalStore(subscribe, getScreenReader, getScreenReader);
-}
-
-/** Enables grouped projection only when the viewport supports native list text layout. */
+/** Allows long lists to occupy several independently virtualized timeline slices. */
 export function useNativeListGroups(exactRowMeasurement: boolean): boolean {
   const plainText = usePerformanceExperiment("plainTextMarkdown");
   return MarkdownListHost !== null && !exactRowMeasurement && !plainText;

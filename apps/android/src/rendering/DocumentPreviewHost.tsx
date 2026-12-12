@@ -1,5 +1,5 @@
 import { projectCompleteMarkdown } from "@codewide/rendering-core";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
   createElement,

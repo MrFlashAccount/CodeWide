@@ -6,6 +6,7 @@
  */
 import { type QueryClient, type QueryKey, useQuery } from "@tanstack/react-query";
 
+import { useForgeCacheRestore } from "./forgeCacheRestore";
 import { classifyForgeError } from "./forgeErrors";
 import type { RemoteValue } from "./forgeRemoteValue";
 
@@ -185,5 +186,6 @@ export function useForgeQuery<Params, Value>(
   resource: ForgeQueryResource<Params, Value>,
   params: Params,
 ): RemoteValue<Value> {
+  useForgeCacheRestore();
   return forgeQueryRemoteValue(useQuery(resource.options(params), resource.client));
 }

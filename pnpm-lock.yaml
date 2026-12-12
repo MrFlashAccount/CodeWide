@@ -32,7 +32,7 @@ patchedDependencies:
     hash: 21364302609f1a7e07ecda331478ecf45fba107e4ddd63b03035c6647a041693
     path: patches/@expo__ui@57.0.9.patch
   '@legendapp/list@3.4.0':
-    hash: 2569709acacef6c73a62f8f17de1a3ec3385c220b116c9cca45a4872c58e6c23
+    hash: e3776dbaf90ef0295643a7efafa211d7fe0da6cc5773d88082b33c5d71291796
     path: patches/@legendapp__list@3.4.0.patch
   '@pierre/trees@1.0.0':
     hash: 13cd028a3c5df279c3d567cc67c142eaa0cbb8b75cb90a92415ccd38bfffe8bc
@@ -152,7 +152,7 @@ importers:
         version: 15.1.1(expo-font@57.0.1)(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
       '@legendapp/list':
         specifier: 3.4.0
-        version: 3.4.0(patch_hash=2569709acacef6c73a62f8f17de1a3ec3385c220b116c9cca45a4872c58e6c23)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
+        version: 3.4.0(patch_hash=e3776dbaf90ef0295643a7efafa211d7fe0da6cc5773d88082b33c5d71291796)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
       '@legendapp/state':
         specifier: 2.1.15
         version: 2.1.15(react@19.2.3)
@@ -10376,7 +10376,7 @@ snapshots:
       react: 19.2.3
       react-native: 0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3)
 
-  '@legendapp/list@3.4.0(patch_hash=2569709acacef6c73a62f8f17de1a3ec3385c220b116c9cca45a4872c58e6c23)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)':
+  '@legendapp/list@3.4.0(patch_hash=e3776dbaf90ef0295643a7efafa211d7fe0da6cc5773d88082b33c5d71291796)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)':
     dependencies:
       react: 19.2.3
       use-sync-external-store: 1.6.0(react@19.2.3)

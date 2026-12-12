@@ -6,30 +6,49 @@ import {
   type ViewProps,
 } from "react-native";
 
-import type { PlainMarkdownTable } from "./plainMarkdownTable";
+import type { markdownTableContent } from "./markdownTableContent";
 
-/** Natural height after Android wraps the cells at the allocated column width. */
-export type TableHeightEvent = NativeSyntheticEvent<{ height: number }>;
+/** A link tap is routed by the Markdown surface that owns this table. */
+export type TableLinkEvent = NativeSyntheticEvent<{ url: string }>;
 
-type TableProps = ViewProps & {
-  grid: PlainMarkdownTable & {
+type Model = {
+  appearance: {
+    border: string;
+    borderWidth: number;
+    code: string;
+    copied: string;
     font: string;
     fontSize: number;
     headerColor: string;
     headerFont: string;
+    highlight: string;
     lineHeight: number;
+    link: string;
+    multiplier: number;
+    muted: string;
     paddingX: number;
     paddingY: number;
+    radius: number;
     ruleColor: string;
+    simpleBreaks: boolean;
     stroke: number;
     textColor: string;
   };
-  onTableHeight: (event: TableHeightEvent) => void;
+  density: number;
+  grid: ReturnType<typeof markdownTableContent>;
+  width: number;
 };
 
-const hostName = "CodeWideMarkdownTable";
+type TableProps = ViewProps & {
+  model: Model;
+  onTableLink: (event: TableLinkEvent) => void;
+  query: string;
+  reveal: string;
+};
 
-/** Older Android shells and web continue to use the rich table renderer. */
+const hostName = "CodeWideMeasuredMarkdownTable";
+
+/** Older Android binaries fall back to Markdown rows until Fabric can measure this host. */
 export const MarkdownTableHost =
   Platform.OS === "android" && UIManager.hasViewManagerConfig(hostName)
     ? requireNativeComponent<TableProps>(hostName)

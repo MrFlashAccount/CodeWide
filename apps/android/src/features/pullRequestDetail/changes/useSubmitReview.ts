@@ -9,6 +9,7 @@ import type { SubmitOutcome } from "../../../data/forgeMutationContract";
 import type { DraftComment } from "../../../data/reviewDraftContract";
 import { useConstant } from "../../../react/useConstant";
 import { useEvent } from "../../../react/useEvent";
+import { useAppNotice } from "../../../ui/useAppNotice";
 import { usePullRequestFeedback } from "../actions/usePullRequestFeedback";
 import { createIdempotencyKeys } from "../actions/idempotencyKeys";
 import type {
@@ -16,7 +17,16 @@ import type {
   PullRequestTarget,
 } from "../workspaceCapabilities";
 import { submittableDraftIds } from "./dockCounts";
-import type { SubmitResult } from "./ReviewOutcome";
+import { reviewPublicationNotice, type PublishedReview } from "./reviewPublicationNotice";
+
+interface SubmitReviewOptions {
+  readonly capabilities: PullRequestDetailWorkspaceCapabilities;
+  readonly drafts: readonly DraftComment[];
+  readonly host: string;
+  /** Refresh when the head moved or the outcome of an earlier attempt is unknown. */
+  readonly onStale: () => void;
+  readonly target: PullRequestTarget;
+}
 
 type Submission =
   | { readonly kind: "verdict" }
@@ -27,12 +37,15 @@ type Submission =
       readonly kind: "review";
     };
 
-/** Dock outcome of an acknowledged Submit; nothing published at all is a failure. */
+/** Map a confirmed write to the verdict or the acknowledged per-draft counts. */
 function submitResult(
   outcome: SubmitOutcome,
   verdict: string,
-  draftCount: number,
-): SubmitResult | { readonly kind: "failed"; readonly reason: string } {
+  submission: Submission,
+): PublishedReview | { readonly kind: "failed"; readonly reason: string } {
+  if (submission.kind === "verdict") {
+    return { kind: "verdict", reviewUrl: outcome.reviewUrl, verdict };
+  }
   const published = outcome.drafts.filter((draft) => draft.pr === "published").length;
   if (published === 0 && outcome.drafts.length > 0) {
     return {
@@ -42,7 +55,7 @@ function submitResult(
   }
   return {
     kind: "published",
-    left: draftCount - published,
+    left: submission.draftCount - published,
     published,
     reviewUrl: outcome.reviewUrl,
     toAgent: outcome.drafts.filter((draft) => draft.agent === "sent").length,
@@ -54,23 +67,17 @@ function submitResult(
  * Submit review with acknowledged per-draft results. Only a transport failure
  * keeps the idempotency key, so a retry cannot publish twice; every companion
  * answer retires it. A moved head or an unknown outcome asks the screen to
- * refresh before the next attempt. The returned Promise never rejects: its
- * outcome is the dock result.
+ * refresh before the next attempt. The returned Promise never rejects: the
+ * acknowledgement or failure is delivered as an app notice.
  */
 export function useSubmitReview({
   capabilities,
   drafts,
+  host,
   onStale,
   target,
-}: {
-  readonly capabilities: PullRequestDetailWorkspaceCapabilities;
-  readonly drafts: readonly DraftComment[];
-  /** The head moved, or the earlier attempt's outcome is unknown: refresh the PR. */
-  readonly onStale: () => void;
-  readonly target: PullRequestTarget;
-}): {
+}: SubmitReviewOptions): {
   readonly pending: boolean;
-  readonly result: SubmitResult | null;
   readonly retry: boolean;
   readonly submit: (
     verdict: ActionDescriptor,
@@ -81,7 +88,7 @@ export function useSubmitReview({
 } {
   const feedback = usePullRequestFeedback();
   const keys = useConstant(() => createIdempotencyKeys(randomUUID));
-  const [result, setResult] = useState<SubmitResult | null>(null);
+  const { show } = useAppNotice();
   const [retry, setRetry] = useState(false);
   const sending = useConstant(() => observable(false));
   const pending = useSelector(() => sending.get());
@@ -94,22 +101,6 @@ export function useSubmitReview({
     feedback.writeFailure(verdict.label, failure);
     setRetry(true);
   });
-  const acknowledge = useEvent(
-    (outcome: SubmitOutcome, label: string, submission: Submission): void => {
-      if (submission.kind === "verdict") {
-        setRetry(false);
-        setResult({ kind: "verdict", reviewUrl: outcome.reviewUrl, verdict: label });
-        return;
-      }
-      const review = submitResult(outcome, label, submission.draftCount);
-      setRetry(review.kind === "failed");
-      if (review.kind === "failed") {
-        feedback.error(`${label} failed`, review.reason);
-      } else {
-        setResult(review);
-      }
-    },
-  );
   const publish = useEvent(async (verdict: ActionDescriptor, submission: Submission) => {
     if (sending.peek() || verdict.availability.state !== "enabled") {
       return;
@@ -136,7 +127,13 @@ export function useSubmitReview({
         verdictActionId: verdict.actionId,
       });
       keys.settle(intent, null);
-      acknowledge(outcome, verdict.label, submission);
+      const result = submitResult(outcome, verdict.label, submission);
+      setRetry(result.kind === "failed");
+      if (result.kind === "failed") {
+        feedback.error(`${verdict.label} failed`, result.reason);
+      } else {
+        show(reviewPublicationNotice(host, result));
+      }
     } catch (error) {
       fail(intent, verdict, error);
     }
@@ -149,5 +146,5 @@ export function useSubmitReview({
     async (verdict: ActionDescriptor, body: string | null, forwardBothToAgent: boolean) =>
       publish(verdict, { body, draftCount: drafts.length, forwardBothToAgent, kind: "review" }),
   );
-  return { pending, result, retry, submit, submitVerdict };
+  return { pending, retry, submit, submitVerdict };
 }

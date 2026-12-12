@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, View } from "react-native";
 import { useEvent } from "../../react/useEvent";
 import { occurrenceKey } from "../../rendering/listKey";

@@ -54,6 +54,6 @@ it("opens an anchored icon grid, exposes selection and chooses directly in the p
   ).toEqual({ checked: true, selected: true });
 
   fireEvent.press(view.getByRole("radio", { name: "Server icon: Server" }));
-  expect(view.getByTestId("server-icon-menu").props["expanded"]).toBe(false);
+  expect(view.queryByTestId("server-icon-menu")).toBeNull();
   expect(view.getByText("server-outline")).toBeTruthy();
 });

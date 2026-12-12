@@ -1,0 +1,17 @@
+gradle.beforeProject { p ->
+    if (p.path == ':app' && p.rootProject.name == 'CodeWide') {
+        p.layout.buildDirectory.set(new File(System.getenv('CW_SCROLL_BUILD'), 'app-build'))
+        p.plugins.withId('com.android.application') {
+            p.dependencies.add('implementation', 'androidx.recyclerview:recyclerview:1.3.0')
+            p.extensions.getByName('androidComponents').finalizeDsl { android ->
+                def java = new File(System.getenv('CW_SCROLL_BUILD'), 'java')
+                android.sourceSets.main.java.setSrcDirs([java])
+                android.sourceSets.main.kotlin.setSrcDirs([java])
+                android.buildTypes.preview.applicationIdSuffix = '.richscroll'
+                android.buildTypes.preview.signingConfig = android.signingConfigs.debug
+                android.defaultConfig.manifestPlaceholders['expoUpdatesEnabled'] = 'false'
+                p.extensions.getByName('react').entryFile.set(new File(System.getenv('CW_SCROLL_ENTRY')))
+            }
+        }
+    }
+}

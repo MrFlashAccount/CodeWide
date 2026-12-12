@@ -25,6 +25,7 @@ import { globalVoiceOrbStateForPhase } from "../features/globalSupervisor/global
 import { useBrowserFeedbackSubmission } from "../features/browser/feedbackSubmission";
 import { usePendingRequests } from "../features/requests/pendingRequests";
 import { GlobalSearchScreen } from "../features/search/GlobalSearchScreen";
+import { OverlayPresentation, type OverlayLifetime } from "../ui/OverlayPresentation";
 import { DownloadsSheet } from "../features/downloads/DownloadsSheet";
 import { ManageTerminalsSheet } from "../features/terminal/ManageTerminalsSheet";
 import { useThreadListActions } from "../features/threadList/threadListActions";
@@ -469,7 +470,7 @@ export function WorkspaceRouteComposition(): React.JSX.Element {
         onLayout={onWorkspaceLayout}
         resources={resources}
       />
-      <ManageTerminalsSheet
+      <WorkspaceTerminalSheet
         onClose={closeTerminals}
         onCloseTerminal={closeTerminal}
         onFocusTerminal={selectTerminal}
@@ -477,7 +478,32 @@ export function WorkspaceRouteComposition(): React.JSX.Element {
         threads={list.scopedThreads}
         visible={terminalsVisible}
       />
-      <DownloadsSheet onClose={closeDownloads} openedAt={downloadsOpenedAt} />
+      <WorkspaceDownloadsSheet onClose={closeDownloads} openedAt={downloadsOpenedAt} />
     </OpenForgeLinkContext.Provider>
+  );
+}
+
+type WorkspaceTerminalProps = Omit<
+  Parameters<typeof ManageTerminalsSheet>[0],
+  keyof OverlayLifetime
+> & { readonly visible: boolean };
+function WorkspaceTerminalSheet(props: WorkspaceTerminalProps) {
+  const { visible, ...content } = props;
+  return (
+    <OverlayPresentation value={visible ? true : null}>
+      {(_, lifetime) => <ManageTerminalsSheet {...content} {...lifetime} />}
+    </OverlayPresentation>
+  );
+}
+
+type WorkspaceDownloadsProps = { readonly onClose: () => void; readonly openedAt: number | null };
+
+function WorkspaceDownloadsSheet(props: WorkspaceDownloadsProps) {
+  return (
+    <OverlayPresentation value={props.openedAt}>
+      {(openedAt, lifetime) => (
+        <DownloadsSheet {...lifetime} onClose={props.onClose} openedAt={openedAt} />
+      )}
+    </OverlayPresentation>
   );
 }
