@@ -269,9 +269,11 @@ export function WorkspaceRouteComposition(): React.JSX.Element {
     }
   };
   const openSidebarProject = useEvent((selectedProject: SidebarProject): void => {
+    if (!projectSelection.openSidebarProject(selectedProject)) {
+      return;
+    }
     list.listState.setMobileThreadQuery("");
     list.projectListState.setProjectListMode("active");
-    projectSelection.openSidebarProject(selectedProject);
   });
   const openTerminals = useEvent((): void => {
     setTerminalsVisible(true);

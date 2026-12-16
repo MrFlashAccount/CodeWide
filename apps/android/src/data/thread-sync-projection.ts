@@ -59,6 +59,7 @@ export function createThreadSyncProjection({
       const receiptThreadIds = new Set<string>();
       const deliveredReceiptThreads = new Set<string>();
       const subagentRoots = new Set<string>();
+      const changedGoals = new Set<string>();
       for (const event of events) {
         const params = asRecord(event.payload["params"]);
         const patch = threadProjectionPatchFromEvent(event.payload);
@@ -86,6 +87,15 @@ export function createThreadSyncProjection({
           !agentProviders.applyChanged(connectionId, event.payload["params"])
         ) {
           appLogger.warn({ event: "agent_providers.changed.invalid" });
+        }
+        // Replay can include older goals. Read the current value only for observed threads.
+        if (
+          (event.payload["method"] === "thread/goal/updated" ||
+            event.payload["method"] === "thread/goal/cleared") &&
+          typeof params?.["threadId"] === "string" &&
+          params["threadId"] !== ""
+        ) {
+          changedGoals.add(params["threadId"]);
         }
         // Content-free forge/review invalidations; resource owners re-read their own data.
         forgeInvalidationBus.publish(
@@ -170,6 +180,9 @@ export function createThreadSyncProjection({
             }
           }
         }
+      }
+      for (const id of changedGoals) {
+        resources.threadGoals.refreshThread(connectionId, id);
       }
       const receiptThreads: Thread[] = [];
       for (const threadId of receiptThreadIds) {

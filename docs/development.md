@@ -25,6 +25,7 @@ features a thread's provider does not declare. See [docs/agent-providers.md](age
 ```sh
 pnpm install
 pnpm typecheck
+pnpm lint
 pnpm test
 pnpm bench:fixtures
 pnpm test:e2e
@@ -73,6 +74,21 @@ Production Android releases are native APKs only: there is no production OTA
 publishing. Any production change reaches phones through a new APK published by CI.
 The separate Preview package is the sole exception: its local release-candidate
 one-shot publishes a signed OTA baseline beside its APK on the candidate origin.
+
+### Product lint scope
+
+`pnpm lint` checks the application, the WebView sources and the runtime libraries.
+Oxlint, Oxfmt and Fallow share `ignorePatterns` in [the Fallow config](../.fallowrc.json).
+Use `**/` for exclusions common to every package and workspace-relative paths for
+specific files. The [scope helper](../scripts/hygieneScope.mts) makes the same
+patterns relative to the Android and agent protocol Oxlint configs.
+
+Tests, fixtures, experiments, docs, build tooling, generated output and vendored
+sources are outside that scope. Run `pnpm test` and `pnpm typecheck` separately.
+Android Knip still follows test imports to identify consumers of application APIs.
+Fallow uses production mode, so an export used only by tests can be reported as
+unused in the product. Register separately bundled application entry points in
+`entry` so they remain reachable when their build scripts are excluded.
 
 ## Update and Metro endpoints
 

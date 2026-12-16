@@ -7,6 +7,10 @@ import { Slot } from "expo-router/build/views/Navigator";
 import { useContext } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useOpenForgeLink } from "../../src/routeComposition/useOpenForgeLink";
+import {
+  useWorkspaceProjectNavigation,
+  useWorkspaceProjectSessionId,
+} from "../../src/routeComposition/workspaceProjectNavigation";
 import { SelectedPullRequestContext } from "../../src/features/pullRequests/list/selectedPullRequest";
 
 import SharedPullRequest from "../../app/(workspace)/openpr";
@@ -30,11 +34,33 @@ function StackLayout(): React.JSX.Element {
 }
 
 function ThreadsCatalog(): React.JSX.Element {
+  const { openSidebarProject } = useWorkspaceProjectNavigation(useWorkspaceProjectSessionId());
   return (
     <WorkspaceCatalogMaster mode="threads">
-      <Text testID="production-threads-catalog">Threads catalog</Text>
+      <Pressable
+        onPress={() =>
+          openSidebarProject({
+            connectionId: "server",
+            key: "sample",
+            lastUsedAt: 1,
+            name: "Sample",
+            path: "/sample",
+            pinned: true,
+            serverLabel: null,
+            subtitle: "/sample",
+            unread: false,
+          })
+        }
+      >
+        <Text testID="production-threads-catalog">Threads catalog</Text>
+      </Pressable>
     </WorkspaceCatalogMaster>
   );
+}
+
+function ProjectCatalog(): React.JSX.Element {
+  const { sidebarProject } = useWorkspaceProjectNavigation(useWorkspaceProjectSessionId());
+  return <Text>{sidebarProject?.name}</Text>;
 }
 
 function PullRequestsCatalog(): React.JSX.Element {
@@ -99,6 +125,7 @@ const routeOverrides = {
     unstable_settings: { initialRouteName: "index" },
   },
   "(workspace)/(tabs)/(threads)/(lists)/index": ThreadsCatalog,
+  "(workspace)/(tabs)/(threads)/(lists)/project/[sessionId]": ProjectCatalog,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/_layout": StackLayout,
   "(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/index": CanonicalThread,
   "(workspace)/openpr": SharedPullRequest,

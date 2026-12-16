@@ -286,7 +286,7 @@ describe("background task output", () => {
   });
 
   it("allows an end time and exit code only on the states that ended", () => {
-    const background = (state: Record<string, unknown>): string[] =>
+    const background = (state: Record<string, unknown>): readonly string[] =>
       checkMessage(
         command({ background: { description: null, startedAt: 1, taskId: "b1", ...state } }),
       );

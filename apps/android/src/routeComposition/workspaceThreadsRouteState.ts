@@ -16,8 +16,6 @@ export type WorkspaceThreadsRouteStateResult =
   | { readonly state: WorkspaceRouteState; readonly status: "ready" };
 
 type WorkspaceThreadsUnavailableReason =
-  | "duplicate-lists"
-  | "duplicate-tabs"
   | "duplicate-threads"
   | "duplicate-workspace"
   | "lists-state-unavailable"
@@ -41,11 +39,18 @@ export function workspaceThreadsRouteState(
   if (workspace.status === "unavailable") {
     return workspace;
   }
-  const tabs = requiredRouteState(findUniqueDirectRoute(workspace.state, "(tabs)"), {
-    duplicate: "duplicate-tabs",
-    missing: "missing-tabs",
-    stateUnavailable: "tabs-state-unavailable",
-  });
+  // A prior link can leave older tab stacks in history. An overlay belongs to the
+  // nearest tabs below it, even while that navigator is still mounting.
+  const { index, routes } = workspace.state;
+  const tabs = stackEntryState(
+    routes.findLast(
+      (route, position) => route.name === "(tabs)" && (index === undefined || position <= index),
+    ),
+    {
+      missing: "missing-tabs",
+      stateUnavailable: "tabs-state-unavailable",
+    },
+  );
   if (tabs.status === "unavailable") {
     return tabs;
   }
@@ -56,6 +61,13 @@ export function workspaceThreadsRouteState(
   });
 }
 
+/** Uses the same anchored list descriptor for pane rendering and project commands. */
+export function threadsCatalogAnchor<Routes extends WorkspaceRouteState["routes"]>(
+  routes: Routes,
+): Routes[number] | undefined {
+  return routes.find((route) => route.name === "(lists)");
+}
+
 /** Resolves the retained Threads catalog stack for project commands. */
 export function workspaceThreadsCatalogState(
   root: NavigationState | undefined,
@@ -64,8 +76,7 @@ export function workspaceThreadsCatalogState(
   if (threads.status === "unavailable") {
     return threads;
   }
-  return requiredRouteState(findUniqueDirectRoute(threads.state, "(lists)"), {
-    duplicate: "duplicate-lists",
+  return stackEntryState(threadsCatalogAnchor(threads.state.routes), {
     missing: "missing-lists",
     stateUnavailable: "lists-state-unavailable",
   });
@@ -116,24 +127,34 @@ function searchSessionIdParam(
   return parsed.status === "valid" ? parsed.value.value : null;
 }
 
-type RequiredRouteReasons = {
-  readonly duplicate: WorkspaceThreadsUnavailableReason;
+type RouteStateReasons = {
   readonly missing: WorkspaceThreadsUnavailableReason;
   readonly stateUnavailable: WorkspaceThreadsUnavailableReason;
 };
 
+type UniqueRouteReasons = RouteStateReasons & {
+  readonly duplicate: WorkspaceThreadsUnavailableReason;
+};
+
 function requiredRouteState(
   lookup: WorkspaceRouteLookup,
-  reasons: RequiredRouteReasons,
+  reasons: UniqueRouteReasons,
 ): WorkspaceThreadsRouteStateResult {
   if (lookup.status === "duplicate") {
     return { reason: reasons.duplicate, status: "unavailable" };
   }
-  if (lookup.status === "missing") {
+  return stackEntryState(lookup.status === "ready" ? lookup.route : undefined, reasons);
+}
+
+function stackEntryState(
+  route: WorkspaceRouteState["routes"][number] | undefined,
+  reasons: RouteStateReasons,
+): WorkspaceThreadsRouteStateResult {
+  if (route === undefined) {
     return { reason: reasons.missing, status: "unavailable" };
   }
-  if (lookup.route.state === undefined) {
+  if (route.state === undefined) {
     return { reason: reasons.stateUnavailable, status: "unavailable" };
   }
-  return { state: lookup.route.state, status: "ready" };
+  return { state: route.state, status: "ready" };
 }

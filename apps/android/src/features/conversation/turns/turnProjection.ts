@@ -357,7 +357,7 @@ function prepareTurnPresentation(turn: TurnRow) {
       : [];
   const liveMarkdownProjections = new Map<string, LiveMarkdownProjection>();
   const visibleLiveActivitySequence = liveActivitySequence.map((part) => {
-    if (part.kind !== "agent") {
+    if (part.kind !== "agent" || part.block.content?.fields["/text"] !== undefined) {
       return part;
     }
     const itemId = typeof part.block.raw["id"] === "string" ? part.block.raw["id"] : null;
@@ -369,19 +369,21 @@ function prepareTurnPresentation(turn: TurnRow) {
     liveMarkdownProjections.set(part.block.key, projection);
     return visibleAgentPart(part, projection.visibleSource);
   });
+  const latestAgentTextReference = latestAgentBlock?.content?.fields["/text"];
   const latestAgentProjection =
-    rawTurn.status === "inProgress" && latestAgentBlock !== null
+    rawTurn.status === "inProgress" &&
+    latestAgentBlock !== null &&
+    latestAgentTextReference === undefined
       ? (liveMarkdownProjections.get(latestAgentBlock.key) ??
         projectCachedLiveMarkdown(latestAgentBlock.key, latestAgentBlock.body ?? ""))
       : null;
   if (latestAgentProjection !== null && latestAgentBlock !== null) {
     liveMarkdownProjections.set(latestAgentBlock.key, latestAgentProjection);
   }
-  const latestAgentTextReference = latestAgentBlock?.content?.fields["/text"];
   const hasGeneratedAgentResponse =
     (latestAgentBlock?.body ?? "").trim().length > 0 ||
     (latestAgentTextReference?.byteLength ?? 0) > 0;
-  const copyText = latestAgentBlock?.body ?? "";
+  const copyText = latestAgentTextReference === undefined ? (latestAgentBlock?.body ?? "") : "";
   const agentReviewTarget: ContentReviewTarget | null =
     latestAgentBlock === null || !hasGeneratedAgentResponse
       ? null
@@ -480,6 +482,7 @@ function prepareTurnPresentation(turn: TurnRow) {
     isCompactionOnly,
     isEmptyWake,
     latestAgentBlock,
+    latestAgentTextReference,
     leadCompactionBlocks,
     liveMarkdownProjections,
     preTurnBlocks,

@@ -1,5 +1,6 @@
 import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
 import { describe, expect, it } from "vitest";
+import wireReference from "../../codex-protocol/test/content-reference.json";
 import { commandOutputReferences } from "../src/command-output";
 
 import {
@@ -43,7 +44,10 @@ describe("thread event projection", () => {
       id: "a".repeat(64),
     };
     const delta = event("item/commandExecution/outputDelta", {
-      codewideContent: { fields: { "/delta": reference }, version: 1 },
+      codewideContent: {
+        fields: { "/delta": { ...reference, encoding: wireReference.encoding } },
+        version: 1,
+      },
       delta: "",
       itemId: "command",
     });

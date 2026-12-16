@@ -1,16 +1,15 @@
+import type { RenderContentProjection } from "@codewide/renderers";
+import { ReferencedMessageText } from "../content/ReferencedMessageText";
 import { isProtocolRecord } from "../protocol/protocolValue";
 import { UserImageTile } from "./UserImageTile";
-/** V1 UserMessageContent owner, extracted without changing interaction or resource lifetime. */
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useContext } from "react";
-import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import { View, type StyleProp, type ViewStyle } from "react-native";
 import type { StoredDraftAttachment } from "../../../data/thread-ui-state-types";
 import { MessageAttachmentCard } from "../../../rendering/MessageAttachmentCard";
 import { MessageAttachmentGrid } from "../../../rendering/MessageAttachmentTile";
 import { MessageVideoGallery } from "../../../rendering/MessageVideoGallery";
 import { isAttachmentVideo } from "../../../rendering/videoPreview";
 import { RichMarkdown } from "../../../rendering/RichMarkdown";
-import { SearchHighlightQuery } from "../../../rendering/SearchMessageFocus";
 import { TwoRowHorizontalScroller } from "../../../rendering/TwoRowHorizontalScroller";
 import {
   attachmentRenderKey,
@@ -21,14 +20,12 @@ import { occurrenceKey, textFingerprint } from "../../../rendering/listKey";
 import { colors, iconSize } from "../../../theme";
 import { AppText as Text } from "../../../ui/Typography";
 import { WaveText } from "../../../ui/WaveText";
-import { usePersistentExpansion } from "./Card";
 import { styles } from "./UserMessageContent.styles";
 import type { TransferAccess } from "../../../data/private-transfer";
 
-import { isShortUserMessage, USER_MESSAGE_COLLAPSED_LINES } from "./userMessageBubbleText";
-
 export interface UserMessageContentProps {
   content: unknown[];
+  readonly fields?: RenderContentProjection["fields"] | undefined;
   getTransferAccess?: () => Promise<TransferAccess>;
   localAttachments?: readonly StoredDraftAttachment[];
   pendingText?: boolean;
@@ -38,12 +35,41 @@ export interface UserMessageContentProps {
 export function UserMessageContent(props: UserMessageContentProps) {
   const {
     content,
+    fields,
     getTransferAccess,
     localAttachments = [],
     pendingText = false,
     projectedAttachments,
   } = props;
-  const parts = content.flatMap((raw) => (isProtocolRecord(raw) ? [raw] : []));
+  function renderText(text: string, index: number, key: string) {
+    const reference = fields?.[`/content/${String(index)}/text`];
+    if (reference !== undefined) {
+      return (
+        <ReferencedMessageText
+          getTransferAccess={getTransferAccess}
+          key={key}
+          reference={reference}
+        >
+          {(source) => <RichMarkdown source={source} />}
+        </ReferencedMessageText>
+      );
+    }
+    if (text.trim() === "") {
+      return null;
+    }
+    return pendingText ? (
+      <WaveText
+        containerStyle={styles.pendingUserMessageShimmer}
+        key={key}
+        numberOfLines={0}
+        style={styles.userBubbleText}
+        testID="pending-user-message-shimmer"
+        text={text}
+      />
+    ) : (
+      <RichMarkdown key={key} source={text} />
+    );
+  }
   const attachments = projectUserMessageAttachments(
     content,
     projectedAttachments,
@@ -54,17 +80,19 @@ export function UserMessageContent(props: UserMessageContentProps) {
   const otherAttachments = attachments.filter(
     (attachment) => attachment.kind !== "image" && !isAttachmentVideo(attachment.name),
   );
-  const bodyParts = parts.filter(
-    (part) =>
-      !["image", "localImage", "audio", "localAudio", "mention"].includes(
-        typeof part["type"] === "string" ? part["type"] : "",
-      ),
-  );
+  // JSON pointers use the original index, including attachments omitted from the text layout.
+  const bodyParts = content.flatMap((part, index) => {
+    if (!isProtocolRecord(part)) {
+      return [];
+    }
+    const type = typeof part["type"] === "string" ? part["type"] : "unknown";
+    return ["image", "localImage", "audio", "localAudio", "mention"].includes(type)
+      ? []
+      : [{ index, part, type }];
+  });
   const only = bodyParts.length === 1 ? bodyParts[0] : undefined;
-  if (attachments.length === 0 && only?.["type"] === "text" && typeof only["text"] === "string") {
-    return only["text"].trim() === "" ? null : (
-      <CollapsibleUserMessage partIndex={0} pending={pendingText} text={only["text"]} />
-    );
+  if (attachments.length === 0 && only?.type === "text" && typeof only.part["text"] === "string") {
+    return renderText(only.part["text"], only.index, "text");
   }
   const bodyPartOccurrences = new Map<string, number>();
   return (
@@ -76,18 +104,10 @@ export function UserMessageContent(props: UserMessageContentProps) {
           {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
         />
       )}
-      {bodyParts.map((part, index) => {
-        const type = typeof part["type"] === "string" ? part["type"] : "unknown";
+      {bodyParts.map(({ index, part, type }) => {
         const key = occurrenceKey(bodyPartOccurrences, userMessagePartIdentity(part, type));
         if (type === "text" && typeof part["text"] === "string") {
-          return part["text"].trim() === "" ? null : (
-            <CollapsibleUserMessage
-              key={key}
-              partIndex={index}
-              pending={pendingText}
-              text={part["text"]}
-            />
-          );
+          return renderText(part["text"], index, key);
         }
         const label =
           type === "skill" && typeof part["name"] === "string"
@@ -139,87 +159,6 @@ function userMessagePartIdentity(part: Record<string, unknown>, type: string): s
     }
   }
   return type;
-}
-
-interface CollapsibleUserMessageProps {
-  partIndex: number;
-  pending?: boolean;
-  text: string;
-}
-
-function CollapsibleUserMessage(props: CollapsibleUserMessageProps) {
-  const { partIndex, pending = false, text } = props;
-  const highlighted = useContext(SearchHighlightQuery) !== "";
-  const canCollapse = !highlighted && !isShortUserMessage(text);
-  if (!canCollapse) {
-    return pending ? (
-      <WaveText
-        containerStyle={styles.pendingUserMessageShimmer}
-        numberOfLines={0}
-        style={styles.userBubbleText}
-        testID="pending-user-message-shimmer"
-        text={text}
-      />
-    ) : (
-      <RichMarkdown source={text} />
-    );
-  }
-  const expansionKey = `user-message:${String(partIndex)}:${textFingerprint(text)}`;
-  return (
-    <ExpandableUserMessage
-      expansionKey={expansionKey}
-      key={expansionKey}
-      pending={pending}
-      text={text}
-    />
-  );
-}
-
-function ExpandableUserMessage({
-  expansionKey,
-  pending,
-  text,
-}: {
-  expansionKey: string;
-  pending: boolean;
-  text: string;
-}) {
-  const [expanded, setExpanded] = usePersistentExpansion(expansionKey, false);
-  const maxLines = !expanded ? USER_MESSAGE_COLLAPSED_LINES : 0;
-  return (
-    <View style={styles.userMessageTextBlock}>
-      {pending ? (
-        <WaveText
-          containerStyle={styles.pendingUserMessageShimmer}
-          numberOfLines={maxLines}
-          style={styles.userBubbleText}
-          testID="pending-user-message-shimmer"
-          text={text}
-        />
-      ) : (
-        <RichMarkdown
-          source={text}
-          {...(!expanded ? { maxLines: USER_MESSAGE_COLLAPSED_LINES } : {})}
-        />
-      )}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => {
-          setExpanded((current) => !current);
-        }}
-        style={styles.userMessageExpandButton}
-      >
-        <Text style={styles.userMessageExpandText}>
-          {expanded ? "Collapse" : "Show full message"}
-        </Text>
-        <Ionicons
-          color={colors.textMuted}
-          name={expanded ? "chevron-up" : "chevron-down"}
-          size={iconSize.inline}
-        />
-      </Pressable>
-    </View>
-  );
 }
 
 export function userMessageAttachmentReference(attachment: UserMessageAttachment): string {

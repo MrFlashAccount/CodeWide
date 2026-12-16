@@ -26,6 +26,7 @@ jest.mock("expo-router", () => {
     Stack: RealStack,
     useIsFocused: useRealIsFocused,
     useLocalSearchParams: hooks.useLocalSearchParams,
+    useNavigationContainerRef: hooks.useNavigationContainerRef,
     usePathname: hooks.usePathname,
     useRouter: hooks.useRouter,
   };

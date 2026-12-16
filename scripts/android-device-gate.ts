@@ -487,6 +487,7 @@ function hasDescription(description: string): boolean {
 async function inputDescriptionWhenReady(description: string, value: string): Promise<void> {
   await tapDescriptionWhenReady(description, 10_000);
   adb(["shell", "input", "text", value.replaceAll("%", "%25").replaceAll(" ", "%s")]);
+  // Hide the keyboard so the next accessibility target receives the tap.
   adb(["shell", "input", "keyevent", "KEYCODE_BACK"]);
 }
 
@@ -543,15 +544,6 @@ function tapNode(node: {
   const x = Math.floor((node.bounds.left + node.bounds.right) / 2);
   const y = Math.floor((node.bounds.top + node.bounds.bottom) / 2);
   adb(["shell", "input", "tap", String(x), String(y)]);
-}
-
-function inputDescription(description: string, value: string): void {
-  tapDescription(description);
-  adb(["shell", "input", "text", value.replaceAll("%", "%25").replaceAll(" ", "%s")]);
-  // Keep the next accessibility target out from under the soft keyboard. Without
-  // this, ADB taps can land on the IME and all subsequent values stay in the
-  // first focused TextInput.
-  adb(["shell", "input", "keyevent", "KEYCODE_BACK"]);
 }
 
 function captureUiXml(): string {

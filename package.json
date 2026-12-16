@@ -42,7 +42,7 @@
     "lint": "sh scripts/lint.sh",
     "lint:source": "oxlint --type-aware --type-check --deny-warnings --report-unused-disable-directives .",
     "lint:structure": "hygiene-fallow check --min-score 100",
-    "lint:format": "oxfmt --config node_modules/@sergeigarin/hygene/oxfmt.json --check --ignore-path .gitignore --ignore-path .hygieneignore '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'"
+    "lint:format": "oxfmt --config oxfmt.config.mjs --check --ignore-path .gitignore '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'"
   },
   "devDependencies": {
     "@nx/expo": "23.2.1",
@@ -95,6 +95,7 @@
       "react-native-keyboard-controller@1.21.9": "patches/react-native-keyboard-controller@1.21.9.patch",
       "@legendapp/list@3.4.0": "patches/@legendapp__list@3.4.0.patch",
       "@pierre/trees@1.0.0": "patches/@pierre__trees@1.0.0.patch",
+      "@sergeigarin/hygene": "patches/@sergeigarin__hygene.patch",
       "react-native-screens@4.26.0": "patches/react-native-screens@4.26.0.patch"
     }
   }

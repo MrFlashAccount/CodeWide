@@ -23,9 +23,9 @@ export default {
     // plugin is disabled.
     "metro-cache",
   ],
-  // Reacticx Tray is vendored unchanged; its compound API intentionally exports
-  // more primitives than this first consumer uses.
-  ignore: ["src/vendor/reacticx/**"],
+  // Tests are consumers of public APIs, outside the set of files checked for dead code.
+  // Reacticx Tray is vendored unchanged.
+  ignore: ["src/vendor/reacticx/**", "test/**"],
   // WHY: Metro resolves these exact module names to native, Android, or web files before
   // the unsuffixed fallback. Knip does not model React Native platform resolution.
   ignoreUnresolved: [
@@ -41,10 +41,5 @@ export default {
     "src/**/*.android.{ts,tsx}",
     "src/**/*.web.{ts,tsx}",
   ],
-  project: [
-    "app/legacy.tsx",
-    "app/(workspace)/**/*.{ts,tsx}",
-    "src/**/*.{ts,tsx}",
-    "test/**/*.{ts,tsx}",
-  ],
+  project: ["app/legacy.tsx", "app/(workspace)/**/*.{ts,tsx}", "src/**/*.{ts,tsx}"],
 };

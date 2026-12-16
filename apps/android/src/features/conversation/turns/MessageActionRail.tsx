@@ -1,4 +1,7 @@
-/** V1 MessageActionRail owner, extracted without changing interaction or resource lifetime. */
+import type { RenderContentReference } from "@codewide/renderers";
+import type { GetTransferAccess } from "../../../data/private-transfer";
+import { useEvent } from "../../../react/useEvent";
+import { useMessageText, type MessageSource } from "../content/useMessageText";
 import * as Clipboard from "expo-clipboard";
 import { useRef } from "react";
 import { Pressable, View } from "react-native";
@@ -31,17 +34,47 @@ export function CopyButton({
 }
 
 export interface MessageActionRailProps {
+  readonly getTransferAccess: GetTransferAccess | undefined;
+  readonly reference: RenderContentReference | undefined;
   readonly request: MessageActionMenuRequest;
 }
 
+/** Copy never receives a transport preview, even while the message is loading. */
 export function MessageActionRail(props: MessageActionRailProps) {
+  const { getTransferAccess, reference, request } = props;
+  return reference === undefined ? (
+    <MessageActions request={request} />
+  ) : (
+    <ReferencedActions
+      getTransferAccess={getTransferAccess}
+      reference={reference}
+      request={request}
+    />
+  );
+}
+
+function ReferencedActions(props: MessageActionRailProps & MessageSource) {
+  const { data } = useMessageText(props);
+  return <MessageActions copyText={data ?? ""} request={props.request} />;
+}
+
+interface MessageActionsProps {
+  readonly copyText?: string;
+  readonly request: MessageActionMenuRequest;
+}
+
+function MessageActions(props: MessageActionsProps) {
   const openMessageActions = useMessageActionMenu();
   const actionButtonRef = useRef<View>(null);
-  const openActions = () => {
+  const openActions = useEvent(() => {
     actionButtonRef.current?.measureInWindow((pageX, pageY, width, height) => {
-      openMessageActions(props.request, { height, pageX, pageY, width });
+      const request =
+        props.copyText === undefined
+          ? props.request
+          : { ...props.request, copyText: props.copyText };
+      openMessageActions(request, { height, pageX, pageY, width });
     });
-  };
+  });
   return (
     <View style={styles.messageActionRail}>
       <OverflowMenuButton

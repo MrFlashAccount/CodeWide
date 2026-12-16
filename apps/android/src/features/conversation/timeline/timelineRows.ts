@@ -388,7 +388,7 @@ function projectTurnParts(
   if (presentation.rawTurn.status === "inProgress") {
     for (const sequencePart of presentation.visibleLiveActivitySequence) {
       if (sequencePart.kind === "agent") {
-        parts.push(...markdownParts(sequencePart.block, true));
+        parts.push(...responseParts(sequencePart.block, true));
       } else {
         parts.push({ kind: "activity", part: sequencePart });
       }
@@ -406,11 +406,12 @@ function projectTurnParts(
 
 function responseParts(
   response: NonNullable<ReturnType<typeof projectTurnPresentation>["latestAgentBlock"]>,
+  streaming = false,
 ): VirtualizedTurnPart[] {
   if (response.content?.fields["/text"] !== undefined) {
     return [{ kind: "externalMarkdown", response }];
   }
-  return markdownParts(response, false);
+  return markdownParts(response, streaming);
 }
 
 function markdownParts(

@@ -33,8 +33,9 @@ jest.mock("expo-router", () => {
   const { useIsFocused: useRealIsFocused } = jest.requireActual("expo-router/build/useIsFocused");
   return {
     Stack: RealStack,
-    Redirect: jest.requireActual("expo-router/build/link/Redirect").Redirect,
+    useFocusEffect: jest.requireActual("expo-router/build/useFocusEffect").useFocusEffect,
     useIsFocused: useRealIsFocused,
+    useNavigationContainerRef: hooks.useNavigationContainerRef,
     useLocalSearchParams: hooks.useLocalSearchParams,
     usePathname: hooks.usePathname,
     useRouter: () => {
@@ -222,18 +223,49 @@ function cacheResolvedLink(count: number, origin: string | null): void {
   );
 }
 
-it("retains the source chat when a compact in-app link opens a PR and the window unfolds", async () => {
-  cacheResolvedLink(1, "server");
-  const view = renderProductionPullRequestRouter("/threads/server/source-chat");
-  fireEvent.press(view.getByTestId("chat-pr-link"));
-  await waitFor(() => {
-    expect(view.getPathname()).toBe("/pulls/server/fpr1.alice");
-  });
-  resizeWorkspace(true, 860);
-  expect(view.getByTestId("production-pull-requests-catalog")).toBeSelected();
-  fireEvent(view.getByRole("tab", { name: "Threads" }), "accessibilityTap");
-  expect(view.getPathname()).toBe("/threads/server/source-chat");
-});
+it.each([1, 2])(
+  "retains the source chat when a compact in-app link matches %i accounts and the window unfolds",
+  async (count) => {
+    cacheResolvedLink(count, "server");
+    const view = renderProductionPullRequestRouter("/threads/server/source-chat");
+    fireEvent.press(view.getByTestId("chat-pr-link"));
+    if (count === 2) {
+      fireEvent.press(await view.findByRole("button", { name: "@alice · Fixture Forge" }));
+    }
+    await waitFor(() => {
+      expect(view.getPathname()).toBe("/pulls/server/fpr1.alice");
+    });
+    resizeWorkspace(true, 860);
+    expect(view.getByTestId("production-pull-requests-catalog")).toBeSelected();
+    fireEvent(view.getByRole("tab", { name: "Threads" }), "accessibilityTap");
+    expect(view.getPathname()).toBe("/threads/server/source-chat");
+  },
+);
+
+it.each([1, 2])(
+  "opens a project after sharing a PR into running Threads with %i accounts",
+  async (count) => {
+    cacheResolvedLink(count, null);
+    const view = renderProductionPullRequestRouter("/");
+    const original = view.getByTestId("production-threads-catalog");
+    act(() => router.push(`/openpr?url=${encodeURIComponent(prLink)}`));
+    if (count === 2) {
+      fireEvent.press(await view.findByRole("button", { name: "@bob · Fixture Forge" }));
+    }
+    await waitFor(() => {
+      expect(view.getPathname()).toBe(
+        count === 2 ? "/pulls/server/fpr1.bob" : "/pulls/server/fpr1.alice",
+      );
+    });
+    resizeWorkspace(true, 860);
+    fireEvent(view.getByRole("tab", { name: "Threads" }), "accessibilityTap");
+    const catalog = view.getByTestId("production-threads-catalog");
+    fireEvent.press(catalog);
+    expect(view.getByText("Sample")).toBeVisible();
+    testRouter.back();
+    expect(view.getByTestId("production-threads-catalog")).toBe(original);
+  },
+);
 
 it.each([1, 2])(
   "shows the catalog after unfolding a shared PR with %i matching accounts",

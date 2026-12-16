@@ -5,7 +5,7 @@ import { reconcileActiveThreadCommands } from "./command-delivery";
 import { isThreadNotFound, reportMissingThread } from "./missingThread";
 import { recordTiming } from "./operational-metrics";
 import { refreshThreadQueue } from "./refreshThreadQueue";
-import { readPrivateAssetText } from "./private-transfer";
+import { readMessageText } from "./messageText";
 import {
   type IndexedSubagent,
   parseThreadSyncSubagents,
@@ -136,20 +136,10 @@ export function createThreadSyncRuntime({
             });
             response = await hydrateThreadSyncActiveText(
               parseThreadSyncResponse(rawResponse),
-              async (reference) => {
-                const loaded = await readPrivateAssetText(
-                  { id: reference.id, kind: "content" },
-                  async (forceRefresh) => transferAccess(connectionId, forceRefresh),
-                  { accept: reference.contentType },
-                );
-                if (
-                  loaded.truncated ||
-                  new TextEncoder().encode(loaded.text).byteLength !== reference.byteLength
-                ) {
-                  throw new Error("Active response content did not match its durable reference");
-                }
-                return loaded.text;
-              },
+              async (reference) =>
+                readMessageText(reference, async (forceRefresh) =>
+                  transferAccess(connectionId, forceRefresh),
+                ),
             );
             if (!isCurrent()) {
               throw new Error("History read was superseded");

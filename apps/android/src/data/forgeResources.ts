@@ -51,6 +51,7 @@ import type { createWorkspaceSession } from "./workspace-session";
 export type ForgeReadAuthority = {
   readonly getSession: (connectionId: string) => RpcClient | undefined;
   readonly persister: Persister;
+  readonly queryClient?: QueryClient;
   readonly reportDroppedAction: (actionId: string) => void;
   readonly rpcAfterAttach: ReturnType<typeof createWorkspaceSession>["rpcAfterAttach"];
 };
@@ -119,7 +120,7 @@ async function appendPage<Params, Value extends { readonly nextCursor: string | 
 
 /** Builds the forge read model over the existing session authority. */
 export function createForgeResources(authority: ForgeReadAuthority): ForgeResources {
-  const queryClient = new QueryClient();
+  const queryClient = authority.queryClient ?? new QueryClient();
   registerForgeMutationDefaults({
     authority: {
       getSession: authority.getSession,

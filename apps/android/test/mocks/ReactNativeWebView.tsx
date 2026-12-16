@@ -3,6 +3,7 @@ import { View } from "react-native";
 
 interface WebViewMockProps {
   nestedScrollEnabled?: boolean;
+  readonly onLoad?: () => void;
   onMessage?(event: { nativeEvent: { data: string } }): void;
   renderLoading?(): ReactNode;
   startInLoadingState?: boolean;

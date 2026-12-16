@@ -1,0 +1,11 @@
+diff --git a/bin/hygieneFallow.mjs b/bin/hygieneFallow.mjs
+--- a/bin/hygieneFallow.mjs
++++ b/bin/hygieneFallow.mjs
+@@ -86,5 +86,7 @@ const runFallowJson = (label, arguments_) => {
+     {
+       cwd: process.cwd(),
+       encoding: "utf8",
++      // Type-aware JSON for the product graph exceeds Node's default 1 MiB buffer.
++      maxBuffer: 64 * 1024 * 1024,
+     },
+   );

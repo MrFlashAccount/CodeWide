@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
@@ -179,6 +180,9 @@ class WorkspaceRuntime {
   }
 }
 
+/** One client for process-owned workspace queries, mounted by the application provider. */
+export const workspaceQueryClient = new QueryClient();
+
 async function ensureWorkspaceRuntimeStarted(): Promise<void> {
   if (!workspaceRuntime.native) {
     return;
@@ -219,7 +223,7 @@ async function startWorkspaceRuntime(): Promise<void> {
     createdThreadDetails = details;
     const pendingRequests = createPendingRequestDatabase();
     const threadUiState = createThreadUiStateDatabase();
-    const resources = createWorkspaceResourceDatabase();
+    const resources = createWorkspaceResourceDatabase(workspaceQueryClient);
     const accountRateLimits = createAccountRateLimitsDatabase();
     workspaceRuntime.voiceController = new VoiceInputController(resources, v1MicrophoneLeases);
     workspaceRuntime.fileTransferController = new FileTransferController(resources);
@@ -402,6 +406,7 @@ async function startWorkspaceRuntime(): Promise<void> {
         connectionState.rows$.peek().find((row) => row.connectionId === connectionId),
       refreshAccountRateLimits,
       refreshAgentProviders: async (connectionId) => agentProviders.refresh(connectionId),
+      refreshGoals: resources.threadGoals.refreshConnection,
       sync: workspaceThreadSync,
     });
     reconnect = reconnectOwner;

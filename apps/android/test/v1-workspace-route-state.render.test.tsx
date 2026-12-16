@@ -79,6 +79,43 @@ it("resolves retained Threads and Search by names while Pull requests is active"
   expect(workspaceThreadsSearchSessionId(root)).toBe("search-session");
 });
 
+it("routes project commands to the visible anchor when older tab and list entries remain", () => {
+  const anchor = navigationState("visible", 0, [{ key: "all", name: "index" }]);
+  const threads = navigationState("threads", 2, [
+    { key: "anchor", name: "(lists)", state: anchor },
+    { key: "replacement", name: "(lists)", state: navigationState("hidden", 0, []) },
+    { key: "chat", name: "threads/[connectionId]/[threadId]" },
+  ]);
+  const tabs = navigationState(
+    "tabs",
+    0,
+    [{ key: "threads-tab", name: "(threads)", state: threads }],
+    "tab",
+  );
+  const stack = (top: NavigationRoute) =>
+    navigationState("root", 0, [
+      {
+        key: "workspace",
+        name: "(workspace)",
+        state: navigationState("workspace-stack", 2, [
+          { key: "previous", name: "(tabs)", state: navigationState("previous-tabs", 0, []) },
+          top,
+          { key: "settings", name: "settings/index" },
+        ]),
+      },
+    ]);
+
+  const top = { key: "current", name: "(tabs)" };
+  expect(workspaceThreadsCatalogState(stack({ ...top, state: tabs }))).toEqual({
+    state: anchor,
+    status: "ready",
+  });
+  expect(workspaceThreadsCatalogState(stack(top))).toEqual({
+    reason: "tabs-state-unavailable",
+    status: "unavailable",
+  });
+});
+
 it("returns deterministic unavailable results for missing and duplicate topology", () => {
   expect(workspaceThreadsRouteState(navigationState("root", 0, []))).toEqual({
     reason: "missing-workspace",

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Redirect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 
 import { useForgeCacheRestore } from "../../src/data/forgeCacheRestore";
 import { RouteUnavailable } from "../../src/components/navigation/RouteUnavailable";
@@ -83,7 +83,8 @@ function ResolveLink({
     if (origin !== null && target.connectionId !== origin) {
       notice.show({ label: `Opened via ${target.server}`, variant: "info" });
     }
-    router.replace(forgeTargetHref(target, url, fromChat), { withAnchor: true });
+    // Replace would stack a second (tabs) above the existing chat on a warm share.
+    router.dismissTo(forgeTargetHref(target, url, fromChat), { withAnchor: true });
   });
   if (result.error instanceof ForgeLinkUnsupportedError) {
     return (
@@ -116,30 +117,31 @@ function ResolveLink({
     );
   }
   return (
-    <ResolvedAccounts
-      choose={choose}
-      close={close}
-      fromChat={fromChat}
-      targets={result.data ?? []}
-      url={url}
-    />
+    <ResolvedAccounts choose={choose} close={close} targets={active ? result.data : undefined} />
   );
 }
 
-function ResolvedAccounts({
-  choose,
-  close,
-  fromChat,
-  targets,
-  url,
-}: {
+type ResolvedTargetProps = {
+  readonly choose: (target: ForgeLinkTarget) => void;
+  readonly target: ForgeLinkTarget;
+};
+
+function OpenResolvedTarget(props: ResolvedTargetProps): null {
+  const open = useEvent(() => {
+    props.choose(props.target);
+  });
+  useFocusEffect(open);
+  return null;
+}
+
+type ResolvedAccountsProps = {
   readonly choose: (target: ForgeLinkTarget) => void;
   readonly close: () => void;
-  readonly fromChat: boolean;
-  readonly targets: readonly ForgeLinkTarget[];
-  readonly url: URL;
-}): React.JSX.Element {
-  const groups = groupForgeLinkTargets(targets);
+  readonly targets: readonly ForgeLinkTarget[] | undefined;
+};
+
+function ResolvedAccounts(props: ResolvedAccountsProps): React.JSX.Element {
+  const groups = groupForgeLinkTargets(props.targets ?? []);
   const firstTarget = groups[0]?.[0];
   if (firstTarget === undefined) {
     return (
@@ -149,10 +151,10 @@ function ResolvedAccounts({
     );
   }
   if (groups.length === 1) {
-    return <Redirect href={forgeTargetHref(firstTarget, url, fromChat)} withAnchor />;
+    return <OpenResolvedTarget choose={props.choose} target={firstTarget} />;
   }
   return (
-    <ForgeLinkPicker close={close} target={firstTarget} title="Choose account">
+    <ForgeLinkPicker close={props.close} target={firstTarget} title="Choose account">
       {groups.map((group, index) => {
         const first = group[0];
         return (
@@ -166,7 +168,7 @@ function ResolvedAccounts({
             key={first.pullRequest}
             leadingIcon={{ name: "person-circle-outline" }}
             onPress={() => {
-              choose(first);
+              props.choose(first);
             }}
             position={listRowPosition(index, groups.length)}
             title={`@${first.login} · ${first.provider}`}

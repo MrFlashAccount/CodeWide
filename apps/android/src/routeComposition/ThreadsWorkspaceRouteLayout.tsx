@@ -16,6 +16,7 @@ import {
   v1SheetScreenOptions,
 } from "./WorkspaceShell.styles";
 import type { WorkspaceFramePresentation } from "./workspacePanes";
+import { threadsCatalogAnchor } from "./workspaceThreadsRouteState";
 
 type PaneLayoutProps = Parameters<NonNullable<ComponentProps<typeof Stack>["layout"]>>[0];
 type ScreenLayoutProps = Parameters<NonNullable<ComponentProps<typeof Stack>["screenLayout"]>>[0];
@@ -105,7 +106,7 @@ function ThreadsCatalogPlacement({
 }
 
 function threadsCatalogPresentation(props: PaneLayoutProps) {
-  const catalog = props.state.routes.find((route) => route.name === "(lists)");
+  const catalog = threadsCatalogAnchor(props.state.routes);
   if (catalog === undefined) {
     return { content: null, status: "missing-route" as const };
   }

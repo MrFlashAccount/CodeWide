@@ -28,7 +28,7 @@ module.exports = {
   ],
   testPathIgnorePatterns: [
     String.raw`<rootDir>/test/settings-version\.render\.test\.tsx$`,
-    String.raw`<rootDir>/test/v1-.*\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/v1(?:-|[A-Z]).*\.render\.test\.tsx$`,
     String.raw`<rootDir>/test/workspace-navigation\.render\.test\.tsx$`,
     String.raw`<rootDir>/test/root-keyboard-geometry\.render\.test\.tsx$`,
     String.raw`<rootDir>/test/global-search\.render\.test\.tsx$`,

@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import {
@@ -22,7 +22,11 @@ import {
   layoutSize,
   radii,
 } from "../theme";
-import { privateAssetCacheKey, readPrivateAssetText } from "../data/private-transfer";
+import {
+  privateAssetCacheKey,
+  readCompletePrivateAssetText,
+  readPrivateAssetText,
+} from "../data/private-transfer";
 import { documentReadingWidth, type DocumentLayoutMode } from "../data/user-preferences";
 import { useDownloadManager } from "../data/downloadManagerContext";
 import type { DownloadSettlement } from "../data/downloadManager";
@@ -613,7 +617,51 @@ export function useDocumentDownload(): (request: DocumentPreviewRequest) => Prom
 
 type HtmlDocumentPreviewProps = { source: string; testID?: string };
 
+// Large loadDataWithBaseURL navigations can silently leave Android on about:blank.
+// Send plain strings to the empty page and parse only once the final part arrives.
+const HTML_MESSAGE_CHARS = 512_000;
+const HTML_RECEIVER = {
+  baseUrl: "about:blank",
+  html: `<!doctype html><script>
+    (() => {
+      const parts = [];
+      document.addEventListener("message", function receive(event) {
+        if (event.data !== "") {
+          parts.push(event.data);
+          return;
+        }
+        document.removeEventListener("message", receive);
+        document.open();
+        document.write(parts.join(""));
+        document.close();
+      });
+    })();
+  </script>`,
+};
+
 export function HtmlDocumentPreview(props: HtmlDocumentPreviewProps) {
+  const view = useRef<WebView>(null);
+  const sent = useRef(false);
+  const html = interactiveHtmlDocument(props.source);
+  const chunked = Platform.OS === "android" && html.length > HTML_MESSAGE_CHARS;
+  const sendDocument = useEvent(() => {
+    const target = view.current;
+    if (!chunked || sent.current || target === null) {
+      return;
+    }
+    sent.current = true;
+    let start = 0;
+    while (start < html.length) {
+      let end = Math.min(start + HTML_MESSAGE_CHARS, html.length);
+      // Each message crosses the native boundary as an independent UTF-8 string.
+      if (end < html.length && /[\uD800-\uDBFF]/u.test(html.charAt(end - 1))) {
+        end -= 1;
+      }
+      target.postMessage(html.slice(start, end));
+      start = end;
+    }
+    target.postMessage("");
+  });
   return (
     <WebView
       allowFileAccess
@@ -624,9 +672,11 @@ export function HtmlDocumentPreview(props: HtmlDocumentPreviewProps) {
       javaScriptEnabled
       mixedContentMode="always"
       nestedScrollEnabled
+      onLoad={sendDocument}
       originWhitelist={["*"]}
+      ref={view}
       setSupportMultipleWindows
-      source={{ baseUrl: "about:blank", html: interactiveHtmlDocument(props.source) }}
+      source={chunked ? HTML_RECEIVER : { baseUrl: "about:blank", html }}
       style={styles.webView}
       testID={props.testID ?? "html-document-preview"}
     />
@@ -660,22 +710,25 @@ export async function loadDocumentPreview(
   request: DocumentPreviewRequest,
   signal: AbortSignal,
 ): Promise<{ source: string; truncated: boolean }> {
-  const loaded = await readPrivateAssetText(
-    request.source ?? { kind: "path", path: request.path },
-    request.getTransferAccess,
-    {
-      accept:
-        request.kind === "csv"
-          ? "text/csv, text/plain;q=0.9, */*;q=0.1"
-          : request.kind === "markdown"
-            ? "text/markdown, text/plain;q=0.9, */*;q=0.1"
-            : request.kind === "text"
-              ? "text/plain, application/json;q=0.9, application/xml;q=0.8, */*;q=0.1"
-              : "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.5, */*;q=0.1",
-      limit: MAX_DOCUMENT_PREVIEW_BYTES,
+  const asset = request.source ?? { kind: "path" as const, path: request.path };
+  if (request.kind === "html") {
+    // The WebView must never execute a partial document.
+    const source = await readCompletePrivateAssetText(asset, request.getTransferAccess, {
+      accept: "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.5, */*;q=0.1",
       signal,
-    },
-  );
+    });
+    return { source, truncated: false };
+  }
+  const loaded = await readPrivateAssetText(asset, request.getTransferAccess, {
+    accept:
+      request.kind === "csv"
+        ? "text/csv, text/plain;q=0.9, */*;q=0.1"
+        : request.kind === "markdown"
+          ? "text/markdown, text/plain;q=0.9, */*;q=0.1"
+          : "text/plain, application/json;q=0.9, application/xml;q=0.8, */*;q=0.1",
+    limit: MAX_DOCUMENT_PREVIEW_BYTES,
+    signal,
+  });
   return { source: loaded.text, truncated: loaded.truncated };
 }
 

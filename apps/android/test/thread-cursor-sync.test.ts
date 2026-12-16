@@ -595,11 +595,20 @@ describe("thread cursor sync", () => {
     });
 
     const hydrated = await hydrateThreadSyncActiveText(response, async (received) => {
-      expect(received).toEqual(reference);
+      expect(received).toEqual({ ...reference, encoding: "utf8" });
       return "complete active response";
     });
 
     expect(hydrated.activeTurn?.items).toMatchObject([{ text: "complete active response" }]);
+    expect(hydrated.activeTurn?.items[0]).not.toHaveProperty([
+      "codewideContent",
+      "fields",
+      "/text",
+    ]);
+    expect(response.activeTurn?.items[0]).toHaveProperty(
+      ["codewideContent", "fields", "/text"],
+      reference,
+    );
   });
 
   it("repairs an empty cached active turn from sync without clearing sealed history", () => {

@@ -1,3 +1,4 @@
+import { parseContentReference, type ContentReference } from "@codewide/codex-protocol";
 import type { NormalizedItem } from "@codewide/domain";
 
 export type RenderTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -15,12 +16,7 @@ export type RenderBlock = {
   tone: RenderTone;
 };
 
-export type RenderContentReference = {
-  byteLength: number;
-  contentType: string;
-  encoding: "utf8";
-  id: string;
-};
+export type RenderContentReference = ContentReference;
 
 export type RenderContentProjection = {
   fields: Record<string, RenderContentReference>;
@@ -281,34 +277,12 @@ function contentProjection(payload: Payload): RenderContentProjection | null {
   }
   const fields = Object.fromEntries(
     Object.entries(fieldsValue).flatMap(([pointer, value]) => {
-      const reference = contentReference(value);
+      const reference = parseContentReference(value);
       return reference === null ? [] : [[pointer, reference]];
     }),
   );
-  const whole = contentReference(metadata["whole"]);
+  const whole = parseContentReference(metadata["whole"]);
   return Object.keys(fields).length === 0 && whole === null ? null : { fields, whole };
-}
-
-function contentReference(value: unknown): RenderContentReference | null {
-  const reference = objectValue(value);
-  if (
-    reference === null ||
-    typeof reference["id"] !== "string" ||
-    !/^[a-f0-9]{64}$/.test(reference["id"]) ||
-    typeof reference["byteLength"] !== "number" ||
-    !Number.isSafeInteger(reference["byteLength"]) ||
-    reference["byteLength"] < 0 ||
-    typeof reference["contentType"] !== "string" ||
-    reference["encoding"] !== "utf8"
-  ) {
-    return null;
-  }
-  return {
-    byteLength: reference["byteLength"],
-    contentType: reference["contentType"],
-    encoding: "utf8",
-    id: reference["id"],
-  };
 }
 
 function boundedJson(value: unknown, maxChars: number): string {

@@ -223,3 +223,25 @@ it("does not retain a response node across a genuinely different turn", () => {
   expect(view.getByText("Rendered Markdown block") === firstDisplayedText).toBe(false);
   expect(view.getByText("Rendered Markdown block")).toBeVisible();
 });
+
+it("keeps a referenced answer out of the inline Markdown and Copy paths through completion", () => {
+  const live = liveTurn("start … [24779 bytes; full content available] end");
+  const byteLength = 24_779;
+  const digestLength = 64;
+  const reference = {
+    byteLength,
+    contentType: "text/markdown; charset=utf-8",
+    encoding: "utf8",
+    id: "d".repeat(digestLength),
+  };
+  live.turn.items = live.turn.items.map((item) =>
+    item.type === "agentMessage"
+      ? { ...item, codewideContent: { fields: { "/text": reference }, version: 1 } }
+      : item,
+  );
+  for (const turn of [live, completedTurn(live)]) {
+    const parts = responseRows(turn).flatMap((row) => row.parts);
+    expect(parts.map((part) => part.kind)).toEqual(["externalMarkdown"]);
+    expect(projectTurnPresentation(turn, null, false, false).copyText).toBe("");
+  }
+});

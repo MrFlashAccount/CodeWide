@@ -1,13 +1,41 @@
 import { performance } from "node:perf_hooks";
 
-import { connectionId, KNOWN_ITEM_TYPES, normalizeThread } from "@codewide/domain";
+import {
+  connectionId,
+  KNOWN_ITEM_TYPES,
+  normalizeThread,
+  normalizeThreadItem,
+} from "@codewide/domain";
 import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
 import { createLargeFixtureThread } from "@codewide/fixtures";
 import { describe, expect, it } from "vitest";
 
+import wireReference from "../../codex-protocol/test/content-reference.json";
 import { renderRegistry, toRenderBlock } from "../src/index.js";
 
 describe("renderer registry", () => {
+  it.each([wireReference.encoding, "utf8", "utf16"])(
+    "validates the message reference encoding %s",
+    (encoding) => {
+      const reference = { ...wireReference, encoding };
+      const item = normalizeThreadItem(
+        connectionId("server"),
+        "thread",
+        "turn",
+        {
+          codewideContent: { fields: { "/text": reference }, version: 1 },
+          id: "answer",
+          text: "prefix",
+          type: "agentMessage",
+        },
+        0,
+      );
+      expect(toRenderBlock(item).content?.fields["/text"]).toStrictEqual(
+        encoding === "utf16" ? undefined : { ...reference, encoding: "utf8" },
+      );
+    },
+  );
+
   it("has an explicit renderer for every known App Server item", () => {
     expect(new Set(Object.keys(renderRegistry))).toEqual(KNOWN_ITEM_TYPES);
   });

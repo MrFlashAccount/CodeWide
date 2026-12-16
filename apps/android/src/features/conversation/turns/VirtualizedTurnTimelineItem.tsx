@@ -229,6 +229,7 @@ function VirtualizedAgentMessage({
         {body}
       </AgentBubbleSurface>
       <VirtualizedMessageActions
+        getTransferAccess={props.getTransferAccess}
         onForkThroughTurn={props.onForkThroughTurn}
         placement={props.placement}
         presentation={presentation}
@@ -267,11 +268,13 @@ function renderAgentBoundary(
 }
 
 function VirtualizedMessageActions({
+  getTransferAccess,
   onForkThroughTurn,
   placement,
   presentation,
   turn,
 }: {
+  getTransferAccess: TurnTimelineItemProps["getTransferAccess"];
   onForkThroughTurn: ((turnId: string) => void) | undefined;
   placement: VirtualizedTurnPlacement;
   presentation: TurnPresentation;
@@ -303,7 +306,13 @@ function VirtualizedMessageActions({
       ? { onReview: review }
       : {}),
   };
-  return <MessageActionRail request={request} />;
+  return (
+    <MessageActionRail
+      getTransferAccess={getTransferAccess}
+      reference={presentation.latestAgentTextReference}
+      request={request}
+    />
+  );
 }
 
 function renderVirtualizedTurnFooter({

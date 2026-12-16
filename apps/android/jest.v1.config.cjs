@@ -24,6 +24,7 @@ module.exports = {
     "<rootDir>/test/settings-version.render.test.tsx",
     "<rootDir>/test/v1-route-sheet-focus.native.test.tsx",
     "<rootDir>/test/v1-*.render.test.tsx",
+    "<rootDir>/test/v1[A-Z]*.render.test.tsx",
     "<rootDir>/test/root-keyboard-geometry.render.test.tsx",
     "<rootDir>/test/workspace-navigation.render.test.tsx",
   ],

@@ -1,45 +1,20 @@
-/** Immutable private-content segments, in command output order. */
-export interface CommandOutputReference {
-  readonly byteLength: number;
-  readonly contentType: string;
-  readonly encoding: "utf8";
-  readonly id: string;
+import { parseContentReference, type ContentReference } from "@codewide/codex-protocol";
+
+export type CommandOutputReference = ContentReference;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function record(value: unknown): Record<string, unknown> | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return null;
-  }
-  // WHY: runtime object validation above is the boundary from unknown JSON;
-  // indexed field validation below cannot use the unindexed object type.
-  return value as Record<string, unknown>;
-}
-
-function reference(value: unknown): CommandOutputReference | null {
-  const data = record(value);
-  if (
-    data === null ||
-    typeof data["id"] !== "string" ||
-    !/^[a-f0-9]{64}$/.test(data["id"]) ||
-    typeof data["byteLength"] !== "number" ||
-    !Number.isSafeInteger(data["byteLength"]) ||
-    data["byteLength"] < 0 ||
-    typeof data["contentType"] !== "string" ||
-    data["encoding"] !== "utf8"
-  ) {
-    return null;
-  }
-  return {
-    byteLength: data["byteLength"],
-    contentType: data["contentType"],
-    encoding: "utf8",
-    id: data["id"],
-  };
+  return isRecord(value) ? value : null;
 }
 
 export function commandOutputField(value: unknown, field: string): CommandOutputReference | null {
   const metadata = record(record(value)?.["codewideContent"]);
-  return metadata?.["version"] === 1 ? reference(record(metadata["fields"])?.[field]) : null;
+  return metadata?.["version"] === 1
+    ? parseContentReference(record(metadata["fields"])?.[field])
+    : null;
 }
 
 export function commandOutputReferences(value: unknown): CommandOutputReference[] {
@@ -48,7 +23,7 @@ export function commandOutputReferences(value: unknown): CommandOutputReference[
   const deltas = record(value)?.["codewideOutputDeltas"];
   if (Array.isArray(deltas)) {
     for (const delta of deltas) {
-      const parsed = reference(delta);
+      const parsed = parseContentReference(delta);
       if (parsed !== null) {
         result.push(parsed);
       }

@@ -1,3 +1,4 @@
+import { parseContentReference, type ContentReference } from "@codewide/codex-protocol";
 import type { Turn, Thread } from "@codewide/codex-protocol/v0.155.1/v2";
 import {
   projectedTurnMetadata,
@@ -84,12 +85,6 @@ export class ThreadSyncCatchUp {
     return next;
   }
 }
-
-export type ThreadContentReference = {
-  readonly byteLength: number;
-  readonly contentType: string;
-  readonly id: string;
-};
 
 // Recovery and bounded projections can retain turn metadata after the item
 // payload was evicted. This compatibility shape is valid only inside
@@ -292,30 +287,36 @@ function readThreadExecutionSettingsNullableString(
 /** Resolves only the active agent text externalized by the bounded wire view. */
 export async function hydrateThreadSyncActiveText(
   response: ThreadSyncResponse,
-  read: (reference: ThreadContentReference) => Promise<string>,
+  read: (reference: ContentReference) => Promise<string>,
 ): Promise<ThreadSyncResponse> {
   const activeTurn = response.activeTurn;
   if (activeTurn === null) {
     return response;
   }
-  let changed = false;
   const items = await Promise.all(
     activeTurn.items.map(async (item) => {
       if (item.type !== "agentMessage") {
         return item;
       }
-      const reference = projectedContentField(item, "/text");
+      const metadata = "codewideContent" in item ? item.codewideContent : null;
+      if (!isRecord(metadata) || !isRecord(metadata["fields"])) {
+        return item;
+      }
+      const fields = metadata["fields"];
+      const reference = projectedContentField(fields["/text"]);
       if (reference === null) {
         return item;
       }
       const text = await read(reference);
-      changed = changed || text !== item.text;
-      return text === item.text ? item : { ...item, text };
+      // Further live deltas append to this text. A stale reference would hide them on render.
+      const remaining = { ...fields };
+      delete remaining["/text"];
+      return { ...item, codewideContent: { ...metadata, fields: remaining }, text };
     }),
   );
-  // WHY: Each async item projection may flip this flag after an awaited content read; TypeScript keeps its pre-callback literal narrowing.
-  // oxlint-disable-next-line typescript/no-unnecessary-condition
-  return changed ? { ...response, activeTurn: { ...activeTurn, items } } : response;
+  return items.some((item, index) => item !== activeTurn.items[index])
+    ? { ...response, activeTurn: { ...activeTurn, items } }
+    : response;
 }
 
 /**
@@ -408,23 +409,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function projectedContentField(value: unknown, pointer: string): ThreadContentReference | null {
-  const object = isRecord(value) ? value : null;
-  const content = isRecord(object?.["codewideContent"]) ? object["codewideContent"] : null;
-  const fields = isRecord(content?.["fields"]) ? content["fields"] : null;
-  const reference = isRecord(fields?.[pointer]) ? fields[pointer] : null;
-  return typeof reference?.["id"] === "string" &&
-    /^[a-f0-9]{64}$/u.test(reference["id"]) &&
-    typeof reference["byteLength"] === "number" &&
-    Number.isSafeInteger(reference["byteLength"]) &&
-    reference["byteLength"] >= 0 &&
-    typeof reference["contentType"] === "string"
-    ? {
-        byteLength: reference["byteLength"],
-        contentType: reference["contentType"],
-        id: reference["id"],
-      }
-    : null;
+function projectedContentField(value: unknown): ContentReference | null {
+  // Early active-turn checkpoints predate the encoding field and always used UTF-8.
+  return parseContentReference(
+    isRecord(value) && !("encoding" in value) ? { ...value, encoding: "utf8" } : value,
+  );
 }
 
 export function isThread(value: unknown): value is Thread {

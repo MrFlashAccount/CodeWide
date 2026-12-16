@@ -40,6 +40,9 @@ patchedDependencies:
   '@quickdrawjs/react-native@0.2.0':
     hash: 8a0c443b275b3c773c55fe75aa8dce968443bc88844ba665f3c0f2c8b9c7aa16
     path: patches/@quickdrawjs__react-native@0.2.0.patch
+  '@sergeigarin/hygene':
+    hash: 13da85b427c0d9743d22b34e95a48351d4ff0033080ccb0ae2ccd74e1d3cd30f
+    path: patches/@sergeigarin__hygene.patch
   expo-asset@57.0.9:
     hash: f0f4b034e3b70087751ff1f6e82df4b99f2dfc8232b34735e68a2f2b7160bcd0
     path: patches/expo-asset@57.0.9.patch
@@ -83,7 +86,7 @@ importers:
         version: 1.62.1
       '@sergeigarin/hygene':
         specifier: 'catalog:'
-        version: https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)
+        version: https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(patch_hash=13da85b427c0d9743d22b34e95a48351d4ff0033080ccb0ae2ccd74e1d3cd30f)(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
@@ -339,7 +342,7 @@ importers:
         version: 0.86.2(@babel/core@7.29.7)(react@19.2.3)
       '@sergeigarin/hygene':
         specifier: 'catalog:'
-        version: https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)
+        version: https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(patch_hash=13da85b427c0d9743d22b34e95a48351d4ff0033080ccb0ae2ccd74e1d3cd30f)(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)
       '@testing-library/react-native':
         specifier: 13.3.3
         version: 13.3.3(jest@29.7.0(@types/node@24.13.3)(babel-plugin-macros@3.1.0))(react-native@0.86.2(@babel/core@7.29.7)(@react-native/jest-preset@0.86.2(@babel/core@7.29.7)(react@19.2.3))(@react-native/metro-config@0.86.2(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react-test-renderer@19.2.3(react@19.2.3))(react@19.2.3)
@@ -417,7 +420,7 @@ importers:
     devDependencies:
       '@sergeigarin/hygene':
         specifier: 'catalog:'
-        version: https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)
+        version: https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(patch_hash=13da85b427c0d9743d22b34e95a48351d4ff0033080ccb0ae2ccd74e1d3cd30f)(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
@@ -11686,7 +11689,7 @@ snapshots:
       picomatch: 4.0.5
     optional: true
 
-  '@sergeigarin/hygene@https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)':
+  '@sergeigarin/hygene@https://codeload.github.com/MrFlashAccount/hygiene/tar.gz/fbab1d2ee864541305697ee938ee7c8d22db54bc(patch_hash=13da85b427c0d9743d22b34e95a48351d4ff0033080ccb0ae2ccd74e1d3cd30f)(@types/node@24.13.3)(fallow@3.38.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2001)(oxlint@1.79.0(oxlint-tsgolint@7.0.2001))(typescript@7.0.2)':
     dependencies:
       '@nkzw/eslint-plugin': 2.0.0(eslint@10.8.1(jiti@2.7.0))
       eslint: 10.8.1(jiti@2.7.0)

@@ -168,6 +168,7 @@ async function setup(
     readConnection: () => model.rows$.peek()[0],
     refreshAccountRateLimits: async () => undefined,
     refreshAgentProviders,
+    refreshGoals: () => undefined,
     sync,
   });
   const subscription = model.subscribeChanges(reconnect.accept);

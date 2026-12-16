@@ -12,8 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/tsconfig.json",
     "test": "vitest run --root ../.. packages/agent-protocol",
     "lint": "oxlint --config oxlint.config.mjs --type-aware --type-check --deny-warnings --report-unused-disable-directives .",
-    "format": "oxfmt --config oxfmt.json --write .",
-    "format:check": "oxfmt --config oxfmt.json --check ."
+    "format": "oxfmt --config ../../oxfmt.config.mjs --write src",
+    "format:check": "oxfmt --config ../../oxfmt.config.mjs --check src"
   },
   "devDependencies": {
     "@sergeigarin/hygene": "catalog:",

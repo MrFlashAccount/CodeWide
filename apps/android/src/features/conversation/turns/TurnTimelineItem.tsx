@@ -119,6 +119,8 @@ export function TurnTimelineItem({
                     </Bubble>
                     {presentation.showMessageActions && (
                       <MessageActionRail
+                        getTransferAccess={getTransferAccess}
+                        reference={presentation.latestAgentTextReference}
                         request={{
                           copyText: presentation.copyText,
                           ...(presentation.canForkThrough && onForkThroughTurn !== undefined

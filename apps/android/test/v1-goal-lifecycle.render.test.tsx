@@ -79,15 +79,7 @@ it("keeps terminal and limit statuses read-only", () => {
 });
 
 function goalRow(status: ThreadGoalStatus): ThreadGoalRow {
-  return {
-    connectionId: "connection",
-    error: null,
-    goal: goal(status),
-    id: "connection\u0000thread",
-    status: "ready",
-    threadId: "thread",
-    updatedAt: 2,
-  };
+  return { error: null, goal: goal(status) };
 }
 
 function goal(status: ThreadGoalStatus): ThreadGoal {

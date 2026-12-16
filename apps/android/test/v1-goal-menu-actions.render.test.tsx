@@ -128,12 +128,16 @@ it("captures qualified lifecycle commands independently of later connection and 
     setThreadGoal: jest.fn(async () => goal()),
     setThreadGoalStatus: jest.fn(async () => goal("paused")),
   };
+  type Selection = { readonly connectionId: string; readonly threadId: string };
   const hook = renderHook(
-    ({ connectionId, threadId }) => useGoalCommands(remote, connectionId, threadId),
+    ({ connectionId, threadId }: Selection) => useGoalCommands(remote, connectionId, threadId),
     { initialProps: { connectionId: "old-server", threadId: "old-thread" } },
   );
+  const read = hook.result.current.onGetGoal;
   const captured = hook.result.current.captureGoalLifecycle();
   hook.rerender({ connectionId: "new-server", threadId: "new-thread" });
+  await read();
+  expect(remote.getThreadGoal).toHaveBeenCalledWith("old-server", "old-thread");
   await captured.setStatus("paused");
   await captured.clear();
   expect(remote.setThreadGoalStatus).toHaveBeenCalledWith("old-server", "old-thread", "paused");

@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -8,8 +8,39 @@ import { describe, expect, it } from "vitest";
 import { lintV1Source } from "./oxlint-fixture";
 
 const androidRoot = fileURLToPath(new URL("..", import.meta.url));
+const workspaceRoot = join(androidRoot, "../..");
 
 describe("V1 feature gate coverage", () => {
+  it("checks shipped code including WebView entries and excludes non-product files", () => {
+    const run = (binary: string, args: string[]) =>
+      execFileSync(join(workspaceRoot, "node_modules/.bin", binary), args, {
+        cwd: workspaceRoot,
+        encoding: "utf8",
+      });
+    const linted = run("oxlint", ["--debug", "files", "."]).trim().split(/\r?\n/u);
+    const graph = JSON.parse(run("fallow", ["list", "--files", "--format", "json", "--quiet"]));
+    for (const files of [linted, graph.files]) {
+      expect(files).toEqual(
+        expect.arrayContaining([
+          "apps/android/index.js",
+          "apps/android/app/(workspace)/_layout.tsx",
+          "apps/android/assets/diagram-preview.js",
+          "apps/android/src/features/review/editor/webview/entry.web.ts",
+          "packages/agent-protocol/src/index.ts",
+          "packages/domain/src/index.ts",
+        ]),
+      );
+      for (const pattern of [
+        /(^|\/)(?:test|tests|fixtures|experiments|scripts|e2e|docs|build|dist|coverage)\//u,
+        /\.(?:config|spec|test|bench|stories)\./u,
+        /^apps\/android\/android\/app\/src\/main\/assets\//u,
+        /^packages\/codex-protocol\/src\/generated\//u,
+      ]) {
+        expect(files).not.toContainEqual(expect.stringMatching(pattern));
+      }
+    }
+  });
+
   it("routes the required V1 gate through every quality owner", async () => {
     const hygiene = (await import(new URL("../oxlint.v1.config.mjs", import.meta.url))).default;
     expect(hygiene.rules["hygiene/require-type-assertion-justification"]).toBe("error");
@@ -30,6 +61,8 @@ describe("V1 feature gate coverage", () => {
     expect(hygiene.ignorePatterns).not.toContain("src/presentation/**");
 
     const knip = (await import(new URL("../knip.v1.config.mjs", import.meta.url))).default;
+    expect(knip.project).not.toContain("test/**/*.{ts,tsx}");
+    expect(knip.ignore).toContain("test/**");
     expect(knip.entry).toEqual(
       expect.arrayContaining([
         "app/legacy.tsx",

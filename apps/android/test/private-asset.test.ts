@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchPrivateAsset,
   fetchScopedUpload,
+  readCompletePrivateAssetText,
   readPrivateAssetText,
   resolvePrivateAssetRequest,
   UnsupportedPrivateTextFormatError,
@@ -13,6 +14,18 @@ import { urlTransport } from "../src/native/urlTransport";
 describe("private asset transport", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("requests a direct document without splitting its UTF-8 bytes into HTTP ranges", async () => {
+    const source = { kind: "direct" as const, uri: "https://example.test/report.html" };
+    const options = { accept: "text/html", signal: new AbortController().signal };
+    const html = "<main>Готово 📄</main>";
+    const fetch = vi.spyOn(urlTransport, "fetch").mockResolvedValueOnce(new Response(html));
+
+    await expect(readCompletePrivateAssetText(source, null, options)).resolves.toBe(html);
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).has("range")).toBe(false);
+    expect(init?.signal).toBe(options.signal);
   });
 
   it("uses the compressed text path without attachment-cache HEAD and refreshes once", async () => {

@@ -1,6 +1,7 @@
 import type { ThreadGoal, ThreadGoalStatus } from "@codewide/codex-protocol/v0.155.1/v2";
 import type { ThreadGoalInput } from "../../data/workspace-resource-database";
 import { useEvent } from "../../react/useEvent";
+import type { ConversationGoalCapabilities } from "./conversationGoalCapabilities";
 import type { GoalLifecycleCommands } from "./goalLifecycleCommands";
 
 /** Remote commands available to the thread-goal feature. */
@@ -18,20 +19,28 @@ export type GoalCommands = {
     status: ThreadGoalStatus,
   ) => Promise<ThreadGoal>;
 };
+
+type BoundGoalCommands = {
+  [K in Exclude<keyof ConversationGoalCapabilities, "goalResourceId">]: NonNullable<
+    ConversationGoalCapabilities[K]
+  >;
+};
+
+/** Binds query reads to their original thread and UI actions to the current selection. */
 export function useGoalCommands(
   remote: GoalCommands,
   activeConnectionId: string,
   activeRemoteThreadId: string | null,
-) {
-  const requireThreadId = useEvent(() => {
+): BoundGoalCommands {
+  function requireThreadId(): string {
     if (activeRemoteThreadId === null) {
       throw new Error("No thread selected");
     }
     return activeRemoteThreadId;
-  });
-  const onGetGoal = useEvent(async () =>
-    remote.getThreadGoal(activeConnectionId, requireThreadId()),
-  );
+  }
+  // Query retries belong to this selection, even after the UI switches to another thread.
+  const onGetGoal = async (): Promise<ThreadGoal | null> =>
+    remote.getThreadGoal(activeConnectionId, requireThreadId());
   const onSetGoal = useEvent(async (input: ThreadGoalInput) =>
     remote.setThreadGoal(activeConnectionId, requireThreadId(), input),
   );

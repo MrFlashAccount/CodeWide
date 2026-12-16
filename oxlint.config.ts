@@ -1,6 +1,6 @@
 import { defineHygieneConfig } from "@sergeigarin/hygene";
 
-import { workspaceVitestFiles, scopeVitestOverrides } from "./scripts/vitestScope.mts";
+import { hygieneIgnorePatterns } from "./scripts/hygieneScope.mts";
 
 const base = defineHygieneConfig({
   architecture: { domainFiles: ["packages/domain/src/**/*.ts"] },
@@ -11,12 +11,9 @@ const base = defineHygieneConfig({
 
 export default {
   ...base,
-  ignorePatterns: [
-    "packages/codex-protocol/src/generated/**",
-    "packages/rendering-core/src/svgbob-wasm.generated.ts",
-  ],
+  ignorePatterns: hygieneIgnorePatterns(""),
   overrides: [
-    ...scopeVitestOverrides(base.overrides, workspaceVitestFiles),
+    ...(base.overrides ?? []),
     {
       files: ["packages/**/*.ts", "packages/**/*.tsx"],
       rules: {
@@ -24,10 +21,5 @@ export default {
         "typescript/explicit-member-accessibility": "error",
       },
     },
-    {
-      env: { node: true },
-      files: ["*.{ts,mjs}", "scripts/**", "e2e/**", "packages/release-tools/**", "**/*.test.*"],
-    },
-    { env: { browser: true }, files: ["docs/design/**"] },
   ],
 };

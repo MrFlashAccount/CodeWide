@@ -12,7 +12,7 @@ import { configureForgeQueryConnectivity } from "./forgeQueryConnectivity";
 import { createForgeResources } from "./forgeResources";
 import { createPullRequestLinkResources } from "./pullRequestLinkResources";
 import { createReviewResources } from "./reviewResources";
-import { rpcAfterAttach, workspaceRuntime } from "./workspace-runtime";
+import { rpcAfterAttach, workspaceQueryClient, workspaceRuntime } from "./workspace-runtime";
 
 const QUERY_CACHE_WRITE_THROTTLE_MS = 1000;
 const getSession = (connectionId: string) => workspaceRuntime.supervisor?.session(connectionId);
@@ -32,6 +32,7 @@ export const forgeResources = createForgeResources({
     storage: AsyncStorage,
     throttleTime: QUERY_CACHE_WRITE_THROTTLE_MS,
   }),
+  queryClient: workspaceQueryClient,
   reportDroppedAction: reportDroppedForgeAction,
   rpcAfterAttach,
 });

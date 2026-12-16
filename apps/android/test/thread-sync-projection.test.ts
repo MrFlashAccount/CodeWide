@@ -30,27 +30,29 @@ function harness(initial = summary("worker", { status: { activeFlags: [], type: 
   // catalog port has no page or metadata read: a call to one would throw here.
   const applyChanged = vi.fn(() => true);
   const mergeProject = vi.fn();
+  const refreshThread = vi.fn();
   const ports = {
     accountRateLimits: {},
     agentProviders: { applyChanged },
     catalog,
     details: { applyEvents: async () => ({ checkpoint: Promise.resolve(), threads: new Map() }) },
     projects: { mergeProject },
-    resources: { threadResources: new Map() },
+    resources: { threadGoals: { refreshThread }, threadResources: new Map() },
     summaries: { applyEvents },
     sync: {},
   } as unknown as Ports;
   return {
-    store: createThreadSyncProjection(ports),
     applyChanged,
     applyEvents,
     catalog,
     mergeProject,
-    refreshSubagents: catalog.refreshSubagents,
     read: () => current,
+    refreshSubagents: catalog.refreshSubagents,
+    refreshThread,
     remove: () => {
       current = null;
     },
+    store: createThreadSyncProjection(ports),
   };
 }
 function progress(cursor: number, method = "companion/thread/progress"): SyncEvent {
@@ -206,4 +208,20 @@ it("delivers qualified terminal output alongside the normalized thread projectio
   }
   await test.store.applyEvents("server", [delta]);
   expect(receive).toHaveBeenCalledTimes(1);
+});
+
+it("coalesces replayed goal changes and routes clears to the matching server and thread", async () => {
+  const test = harness();
+  const events = [
+    { method: "thread/goal/updated", params: { threadId: "a" } },
+    { method: "thread/goal/updated", params: { threadId: "a" } },
+    { method: "thread/goal/cleared", params: { threadId: "b" } },
+    { method: "thread/goal/updated", params: { threadId: null } },
+    { method: "thread/name/updated", params: { threadId: "c" } },
+  ].map((payload, index) => ({ cursor: index + 1, payload }));
+  await test.store.applyEvents("server", events);
+  expect(test.refreshThread.mock.calls).toStrictEqual([
+    ["server", "a"],
+    ["server", "b"],
+  ]);
 });

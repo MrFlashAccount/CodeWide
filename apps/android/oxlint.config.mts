@@ -1,6 +1,6 @@
 import { defineHygieneConfig } from "@sergeigarin/hygene";
 
-import { androidVitestFiles, scopeVitestOverrides } from "../../scripts/vitestScope.mts";
+import { hygieneIgnorePatterns } from "../../scripts/hygieneScope.mts";
 
 const base = defineHygieneConfig({
   architecture: {
@@ -32,15 +32,7 @@ export default {
     sessionStorage: "readonly",
     WebSocket: "readonly",
   },
-  ignorePatterns: [
-    ".expo/**",
-    "android/app/src/main/assets/**",
-    "vendor/reacticx/**",
-    "coverage/**",
-    "dist/**",
-    "node_modules/**",
-    "src/vendor/reacticx/**",
-  ],
+  ignorePatterns: hygieneIgnorePatterns("apps/android/"),
   jsPlugins: [
     ...(base.jsPlugins ?? []),
     { name: "codewide-v1", specifier: "./oxlint-v1-quality.cjs" },
@@ -49,7 +41,7 @@ export default {
   // Oxlint only accepts type-analysis options on the root config.
   options: {},
   overrides: [
-    ...scopeVitestOverrides(base.overrides, androidVitestFiles),
+    ...(base.overrides ?? []),
     {
       files: ["app/**", "src/**"],
       rules: {
@@ -79,7 +71,7 @@ export default {
     },
     {
       env: { node: true },
-      files: ["*.{js,cjs,mjs}", "scripts/**", "test/**"],
+      files: ["index.js"],
     },
     {
       env: { browser: true },

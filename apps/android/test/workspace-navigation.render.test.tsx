@@ -6,7 +6,7 @@ import { MobileThreads } from "../src/features/threadList/MobileThreads";
 import { ThreadSidebar } from "../src/features/threadList/ThreadSidebar";
 import { NewThreadFloatingButton } from "../src/features/projects/NewThreadFloatingButton";
 import { useSelector } from "@legendapp/state/react";
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useNavigationContainerRef } from "expo-router";
 import {
   act,
   fireEvent,
@@ -1926,6 +1926,26 @@ function ProjectLaunchRoot(): React.JSX.Element {
     </>
   );
 }
+
+it("keeps the catalog usable when a project tap arrives before navigation is ready", () => {
+  holdInitialDeepLink();
+  setWindowSize(400, 800);
+  resetMockRouter("/");
+  registerMockRoute("/", ProjectLaunchRoot);
+  const { result } = renderHook(useNavigationContainerRef);
+  const view = render(<V1RouteTree />);
+  const open = jest.spyOn(projectListRouteSessions, "open");
+  const ready = jest.spyOn(result.current, "isReady").mockReturnValue(false);
+  fireEvent.press(view.getByText("Open example project"));
+  ready.mockRestore();
+  expect(testNotice.show).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+  expect(open).not.toHaveBeenCalled();
+  expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual(["/"]);
+  fireEvent.press(view.getByText("Open example project"));
+  expect(view.getByLabelText("Project Example project")).toBeVisible();
+  expect(open).toHaveBeenCalledTimes(1);
+  view.unmount();
+});
 
 it("opens a project through native-stack history without changing the root sidebar scope", () => {
   holdInitialDeepLink();

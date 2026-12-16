@@ -76,6 +76,7 @@ function UserTurnBubble({
             >
               <UserMessageContent
                 content={Array.isArray(block.raw["content"]) ? block.raw["content"] : []}
+                fields={block.content?.fields}
                 projectedAttachments={block.raw["codewideAttachments"]}
                 {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
               />

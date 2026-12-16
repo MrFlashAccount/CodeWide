@@ -51,6 +51,7 @@ export function ProtocolBlock({
         >
           <UserMessageContent
             content={content}
+            fields={block.content?.fields}
             projectedAttachments={block.raw["codewideAttachments"]}
             {...(getTransferAccess === undefined ? {} : { getTransferAccess })}
           />

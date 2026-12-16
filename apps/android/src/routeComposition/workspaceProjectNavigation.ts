@@ -6,6 +6,7 @@ import type { SidebarProject } from "../features/projects/sidebarProjects";
 import { useEvent } from "../react/useEvent";
 import { projectListRouteSessions } from "../services/projects/projectListRouteSession";
 import { routeSessionIdParam } from "../services/threads/threadRouteParams";
+import { useAppNotice } from "../ui/useAppNotice";
 import { workspaceThreadsCatalogState } from "./workspaceThreadsRouteState";
 
 /** Reads catalog history independently of the workspace's focused conversation or overlay. */
@@ -35,26 +36,33 @@ function projectSessionParam(params: NavigationState["routes"][number]["params"]
   return parsed.status === "valid" ? parsed.value.value : null;
 }
 
+function currentRootState(
+  navigation: ReturnType<typeof useNavigationContainerRef>,
+): NavigationState | undefined {
+  return navigation.isReady() ? navigation.getRootState() : undefined;
+}
+
 /** Subscribes to catalog changes even when a different workspace destination stays focused. */
 export function useWorkspaceProjectSessionId(): string | null {
   const navigation = useNavigationContainerRef();
   const subscribe = useEvent((onChange: () => void) => navigation.addListener("state", onChange));
-  const snapshot = () =>
-    navigation.isReady() ? workspaceProjectSessionId(navigation.getRootState()) : null;
+  const snapshot = () => workspaceProjectSessionId(currentRootState(navigation));
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
 /** Dispatches to the existing catalog stack without focusing or replacing the selected chat. */
 export function useWorkspaceProjectNavigation(sessionId: string | null): {
   readonly closeSidebarProject: () => void;
-  readonly openSidebarProject: (project: SidebarProject) => void;
+  readonly openSidebarProject: (project: SidebarProject) => boolean;
   readonly sidebarProject: SidebarProject | null;
 } {
   const navigation = useNavigationContainerRef();
-  const openSidebarProject = useEvent((project: SidebarProject): void => {
-    const catalog = workspaceCatalogState(navigation.getRootState());
+  const notice = useAppNotice();
+  const openSidebarProject = useEvent((project: SidebarProject): boolean => {
+    const catalog = workspaceCatalogState(currentRootState(navigation));
     if (catalog?.key === undefined) {
-      throw new Error("Workspace catalog navigator is unavailable");
+      notice.show({ label: "Couldn’t open the project. Try again.", variant: "error" });
+      return false;
     }
     const session = projectListRouteSessions.open(project);
     navigation.dispatch({
@@ -62,9 +70,10 @@ export function useWorkspaceProjectNavigation(sessionId: string | null): {
       target: catalog.key,
       type: (catalog.index ?? 0) === 0 ? "PUSH" : "REPLACE",
     });
+    return true;
   });
   const closeSidebarProject = useEvent((): void => {
-    const catalog = workspaceCatalogState(navigation.getRootState());
+    const catalog = workspaceCatalogState(currentRootState(navigation));
     if (catalog?.key === undefined) {
       return;
     }

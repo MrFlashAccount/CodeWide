@@ -1,3 +1,4 @@
+import { threadGoalKey } from "../src/data/threadGoalQueries";
 import { act, fireEvent, render, waitFor, within } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
@@ -101,14 +102,7 @@ function controlsFixture() {
     updatedAt: 2,
   };
   const publish = (goal: ThreadGoal | null) => {
-    resources.putThreadGoal({
-      connectionId: "connection",
-      error: null,
-      goal,
-      id: goalResourceId,
-      status: "ready",
-      threadId: "thread",
-    });
+    resources.threadGoals.publish("connection", "thread", goal);
   };
   publish(current);
   const request: GoalRequest = {
@@ -348,7 +342,10 @@ it("keeps the editor and goal intact when a lifecycle command fails", async () =
   });
   expect(screen.getByTestId("thread-goal-menu")).toBeVisible();
   expect(interrupt).not.toHaveBeenCalled();
-  expect(resources.threadGoals.get(goalResourceId)?.goal?.status).toBe("active");
+  expect(
+    resources.threadGoals.client.getQueryData<ThreadGoal | null>(threadGoalKey(goalResourceId))
+      ?.status,
+  ).toBe("active");
   screen.unmount();
   await resources.deleteConnection("connection");
 });
@@ -367,7 +364,10 @@ it("keeps a paused goal and shows the real error when Stop cannot interrupt its 
     expect(screen.getByRole("alert")).toHaveTextContent("Response interruption rejected");
   });
   expect(request.clearGoal).not.toHaveBeenCalled();
-  expect(resources.threadGoals.get(goalResourceId)?.goal?.status).toBe("paused");
+  expect(
+    resources.threadGoals.client.getQueryData<ThreadGoal | null>(threadGoalKey(goalResourceId))
+      ?.status,
+  ).toBe("paused");
   expect(screen.getByTestId("thread-goal-menu")).toBeVisible();
   screen.unmount();
   await resources.deleteConnection("connection");
@@ -390,7 +390,10 @@ it("keeps Stop available for retry when clearing the paused goal fails", async (
     expect(screen.getByRole("alert")).toHaveTextContent("Goal removal rejected");
   });
   expect(interrupt).toHaveBeenCalledWith("turn");
-  expect(resources.threadGoals.get(goalResourceId)?.goal?.status).toBe("paused");
+  expect(
+    resources.threadGoals.client.getQueryData<ThreadGoal | null>(threadGoalKey(goalResourceId))
+      ?.status,
+  ).toBe("paused");
   expect(screen.getByRole("button", { name: "Stop goal" })).toBeEnabled();
   screen.unmount();
   await resources.deleteConnection("connection");

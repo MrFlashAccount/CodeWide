@@ -3,48 +3,59 @@
   "extends": ["npm:@sergeigarin/hygene/fallow.react-architecture.config.json"],
   "typeAware": {
     "projects": [
-      "apps/android/test/tsconfig.json",
       "apps/android/tsconfig.compatibility.json",
       "apps/android/tsconfig.json",
       "apps/android/tsconfig.web.json",
-      "packages/agent-protocol/test/tsconfig.json",
       "packages/agent-protocol/tsconfig.json",
       "packages/app-server-client/tsconfig.json",
       "packages/codex-protocol/tsconfig.json",
       "packages/domain/tsconfig.json",
       "packages/file-types/tsconfig.json",
-      "packages/fixtures/tsconfig.json",
       "packages/renderers/tsconfig.json",
       "packages/rendering-core/tsconfig.json",
       "packages/rendering-core/tsconfig.web.json",
       "packages/sync-client/tsconfig.json",
-      "packages/tanstack-db-sqlite/tsconfig.json",
-      "scripts/tsconfig.json",
-      "tsconfig.json"
+      "packages/tanstack-db-sqlite/tsconfig.json"
     ]
   },
   "failOnParseError": true,
+  "production": true,
   "entry": [
     "apps/android/assets/diagram-preview.js",
-    "docs/design/pr-onboarding-fold-prototype-v3.js"
+    "apps/android/src/features/review/editor/webview/entry.web.ts"
   ],
   "ignorePatterns": [
-    "apps/companion-linux",
-    "apps/companion-macos",
-    "apps/relay",
-    "packages/release-tools",
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/__mocks__/**",
+    "**/fixtures/**",
+    "**/e2e/**",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*.stories.*",
+    "**/*.bench.*",
+    "**/build/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.expo/**",
+    "**/scripts/**",
+    "**/experiments/**",
+    "**/*.config.*",
+    "docs/**",
+    "apps/android/oxlint-*.cjs",
     "apps/android/android/app/src/main/assets/**",
     "apps/android/src/vendor/reacticx/**",
     "apps/android/vendor/reacticx/**",
+    "apps/companion-linux",
+    "apps/companion-macos",
+    "apps/relay",
+    "packages/release-tools/**",
     "packages/codex-protocol/src/generated/**",
     "packages/rendering-core/src/svgbob-wasm.generated.ts"
   ],
   "boundaries": {
     "zones": [
-      {
-        "name": "test",
-        "patterns": ["**/test/**", "**/*.test.*", "e2e/**", "apps/android/experiments/**"]
-      },
       {
         "name": "app",
         "patterns": [
@@ -85,36 +96,15 @@
           "apps/android/src/*.*",
           "apps/android/types/**"
         ]
-      },
-      {
-        "name": "tooling",
-        "patterns": [
-          "scripts/**",
-          "*.config.*",
-          "packages/release-tools/**",
-          "packages/*/scripts/**",
-          "packages/*/*.config.*",
-          "apps/android/*.{js,mjs,cjs,ts,mts,cts}",
-          "apps/android/scripts/**",
-          "docs/**"
-        ]
       }
     ],
     "rules": [
-      {
-        "from": "test",
-        "allow": ["app", "features", "ui", "infrastructure", "domain", "shared", "tooling"]
-      },
       { "from": "app", "allow": ["features", "ui", "infrastructure", "domain", "shared"] },
       { "from": "features", "allow": ["ui", "infrastructure", "domain", "shared"] },
       { "from": "ui", "allow": ["domain", "shared"] },
       { "from": "infrastructure", "allow": ["domain", "shared"] },
       { "from": "domain", "allow": ["shared"] },
-      { "from": "shared", "allow": ["domain"] },
-      {
-        "from": "tooling",
-        "allow": ["app", "features", "ui", "infrastructure", "domain", "shared"]
-      }
+      { "from": "shared", "allow": ["domain"] }
     ],
     "coverage": { "requireAllFiles": true, "allowUnmatched": [] }
   }

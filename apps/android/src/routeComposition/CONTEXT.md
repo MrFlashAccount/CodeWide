@@ -35,7 +35,11 @@ route keys and nested state while inactive.
   register their scroll with the shared `ThreadListFabProvider` model; they never render a FAB.
 - `workspaceThreadsRouteState` is the only topology adapter for
   `(workspace) -> (tabs) -> (threads)`. It returns an `unavailable | ready` result that references
-  the existing Threads navigation state; it is not a cache or copied navigation model.
+  the existing Threads navigation state. Stack history can contain multiple entries with the same
+  name. Resolve the nearest `(tabs)` at or below the focused entry. Inside Threads, pane rendering
+  and project commands share the first anchored `(lists)` descriptor.
+- A resolved `openpr` link dismisses to the PR with its catalog anchor. Both automatic resolution
+  and account selection reuse the mounted tabs so returning to Threads preserves the source chat.
 - `workspaceProjectNavigation` targets the real `(lists)` navigator through that adapter, including
   while Pull requests is active. `WorkspaceRouteComposition` derives Search-session retention from
   the retained active route chain inside Threads rather than from the globally focused pathname.

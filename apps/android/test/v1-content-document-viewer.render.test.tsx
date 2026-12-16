@@ -1,3 +1,7 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { View } from "react-native";
+import type { OpenMessageActionMenu } from "../src/ui/MessageActionMenu.types";
+import { MessageActionRail } from "../src/features/conversation/turns/MessageActionRail";
 import type { RenderBlock, RenderContentReference } from "@codewide/renderers";
 import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { useState, type ReactNode } from "react";
@@ -20,8 +24,16 @@ jest.mock("@expo/ui/community/bottom-sheet", () => {
   };
 });
 
-type ChunkRequest = { readonly limit: number | undefined; readonly offset: number | undefined };
-type ChunkResult = { readonly nextOffset: number; readonly text: string };
+type ChunkRequest = {
+  readonly limit: number | undefined;
+  readonly offset: number | undefined;
+  readonly signal?: AbortSignal;
+};
+type ChunkResult = {
+  readonly nextOffset: number;
+  readonly text: string;
+  readonly totalBytes?: number;
+};
 
 const mockReadPrivateAssetText = jest.fn<Promise<ChunkResult>, [unknown, unknown, ChunkRequest]>();
 
@@ -233,31 +245,62 @@ it("reads nothing more once the last chunk arrived", async () => {
   expect(requestedOffsets()).toEqual([0]);
 });
 
-it("opens a shortened user message in the viewer from its bubble", () => {
-  const opened: LargeContentRouteRequest[] = [];
-  const text = reference(40_000);
-  const block: RenderBlock = {
+function userBlock(source: string, text: RenderContentReference | null): RenderBlock {
+  return {
     body: null,
     collapsible: false,
-    content: { fields: { "/content/0/text": text }, whole: null },
+    content: text === null ? null : { fields: { "/content/1/text": text }, whole: null },
     durationMs: null,
     key: "user:item",
     kind: "userMessage",
-    raw: { content: [{ text: "A long prompt…", type: "text" }], id: "item" },
+    raw: {
+      content: [
+        { name: "Example", type: "mention" },
+        { text: source, type: "text" },
+      ],
+      id: "item",
+    },
     status: null,
     title: "",
     tone: "neutral",
   };
+}
+
+it("keeps all lines in a long inline user message without fetching or collapsing it", () => {
+  const lines = 40;
+  const source = "A long message\n".repeat(lines) + "last";
+  const block = userBlock(source, null);
+  const view = render(<ProtocolBlock block={block} getTransferAccess={getTransferAccess} />);
+  expect(view.getByText(/last$/u).props["numberOfLines"]).toBeUndefined();
+  expect(view.queryByText("Show full message")).toBeNull();
+  expect(mockReadPrivateAssetText).not.toHaveBeenCalled();
+});
+
+it("shows a complete user message in its bubble and retains the document action", async () => {
+  const opened: LargeContentRouteRequest[] = [];
+  const source = "A long prompt with its missing middle and end";
+  const text = reference(source.length);
+  mockReadPrivateAssetText.mockResolvedValueOnce({
+    nextOffset: source.length,
+    text: source,
+    totalBytes: source.length,
+  });
+  const block = userBlock("A long prompt…", text);
+  const client = new QueryClient();
   const view = render(
-    <LargeContentViewerContext.Provider
-      value={(request) => {
-        opened.push(request);
-      }}
-    >
-      <ProtocolBlock block={block} getTransferAccess={getTransferAccess} />
-    </LargeContentViewerContext.Provider>,
+    <QueryClientProvider client={client}>
+      <LargeContentViewerContext.Provider
+        value={(request) => {
+          opened.push(request);
+        }}
+      >
+        <ProtocolBlock block={block} getTransferAccess={getTransferAccess} />
+      </LargeContentViewerContext.Provider>
+    </QueryClientProvider>,
   );
 
+  expect(await view.findByText(source)).toBeOnTheScreen();
+  expect(view.queryByText("A long prompt…")).toBeNull();
   expect(view.queryByText(/Open full content/u)).toBeNull();
   fireEvent.press(view.getByRole("button", { name: "Open full message" }));
 
@@ -268,7 +311,7 @@ it("opens a shortened user message in the viewer from its bubble", () => {
       parts: [
         {
           kind: "reference",
-          label: "content › 0 › text",
+          label: "content › 1 › text",
           presentation: "text",
           reference: text,
         },
@@ -276,4 +319,132 @@ it("opens a shortened user message in the viewer from its bubble", () => {
       title: "Message",
     },
   ]);
+});
+
+const transportPreview = "start … [24779 bytes; full content available] end";
+
+const previewRequest = { copyText: transportPreview };
+
+function agentBlock(text: RenderContentReference): RenderBlock {
+  return {
+    body: transportPreview,
+    collapsible: false,
+    content: { fields: { "/text": text }, whole: null },
+    durationMs: null,
+    key: "agent:item",
+    kind: "agentMessage",
+    raw: { id: "agent", text: transportPreview },
+    status: null,
+    title: "",
+    tone: "neutral",
+  };
+}
+
+it("joins UTF-8 ranges for display and Copy without ever showing the cached splice", async () => {
+  const start = "начало ";
+  const end = "середина 🦀 конец";
+  const offset = new TextEncoder().encode(start).length;
+  const totalBytes = new TextEncoder().encode(start + end).length;
+  const text = reference(totalBytes);
+  const last = deferred();
+  mockReadPrivateAssetText
+    .mockResolvedValueOnce({ nextOffset: offset, text: start, totalBytes })
+    .mockReturnValueOnce(last.promise);
+  const open = jest.fn<ReturnType<OpenMessageActionMenu>, Parameters<OpenMessageActionMenu>>();
+  const menu = jest
+    .spyOn(
+      jest.requireActual<{ useMessageActionMenu: () => OpenMessageActionMenu }>(
+        "../src/ui/MessageActionMenu",
+      ),
+      "useMessageActionMenu",
+    )
+    .mockReturnValue(open);
+  const measure = jest.spyOn(View.prototype, "measureInWindow").mockImplementation((receive) => {
+    receive(0, 0, 1, 1);
+  });
+  const client = new QueryClient();
+  const block = agentBlock(text);
+  const bubble = (
+    <QueryClientProvider client={client}>
+      <ProtocolBlock block={block} getTransferAccess={getTransferAccess} />
+      <MessageActionRail
+        getTransferAccess={getTransferAccess}
+        reference={text}
+        request={previewRequest}
+      />
+    </QueryClientProvider>
+  );
+  const view = render(bubble, { createNodeMock: () => ({ measureInWindow: measure }) });
+  try {
+    await waitFor(() => {
+      expect(requestedOffsets()).toEqual([0, offset]);
+    });
+    expect(view.queryByText(transportPreview)).toBeNull();
+    expect(view.queryByText(start.trim())).toBeNull();
+    fireEvent.press(view.getByLabelText("Message actions"));
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ copyText: "" }),
+      expect.anything(),
+    );
+    await act(async () => {
+      last.resolve({ nextOffset: totalBytes, text: end, totalBytes });
+      await last.promise;
+    });
+    expect(await view.findByText(start + end)).toBeOnTheScreen();
+    fireEvent.press(view.getByLabelText("Message actions"));
+    expect(menu).toHaveBeenCalled();
+    expect(measure).toHaveBeenCalled();
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ copyText: start + end }),
+      expect.anything(),
+    );
+    view.unmount();
+    const reopened = render(bubble);
+    expect(reopened.getByText(start + end)).toBeOnTheScreen();
+    expect(requestedOffsets()).toEqual([0, offset]);
+  } finally {
+    menu.mockRestore();
+    measure.mockRestore();
+  }
+});
+
+it("offers retry for invalid ranges without displaying the abbreviated body", async () => {
+  const source = "start middle end";
+  const text = reference(source.length);
+  mockReadPrivateAssetText
+    .mockResolvedValueOnce({ nextOffset: 0, text: "", totalBytes: source.length })
+    .mockResolvedValueOnce({ nextOffset: source.length, text: source, totalBytes: source.length });
+  const client = new QueryClient();
+  const block = agentBlock(text);
+  const view = render(
+    <QueryClientProvider client={client}>
+      <ProtocolBlock block={block} getTransferAccess={getTransferAccess} />
+    </QueryClientProvider>,
+  );
+  fireEvent.press(await view.findByText(/Retry/u));
+  expect(view.queryByText(transportPreview)).toBeNull();
+  expect(await view.findByText(source)).toBeOnTheScreen();
+  expect(requestedOffsets()).toEqual([0, 0]);
+});
+
+it("stops paging when the last bubble leaves the window", async () => {
+  const page = deferred();
+  mockReadPrivateAssetText.mockReturnValueOnce(page.promise);
+  const client = new QueryClient();
+  const totalBytes = transportPreview.length;
+  const block = agentBlock(reference(totalBytes));
+  const view = render(
+    <QueryClientProvider client={client}>
+      <ProtocolBlock block={block} getTransferAccess={getTransferAccess} />
+    </QueryClientProvider>,
+  );
+  const signal = mockReadPrivateAssetText.mock.calls[0]?.[2].signal;
+  expect(signal?.aborted).toBe(false);
+  view.unmount();
+  expect(signal?.aborted).toBe(true);
+  await act(async () => {
+    page.resolve({ nextOffset: 1, text: "a", totalBytes });
+    await page.promise;
+  });
+  expect(requestedOffsets()).toEqual([0]);
 });

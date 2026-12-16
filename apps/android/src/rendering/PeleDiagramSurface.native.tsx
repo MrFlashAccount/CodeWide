@@ -1,18 +1,15 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useEffect, useState, type ReactElement } from "react";
+import { type LayoutChangeEvent, Pressable, StyleSheet, View } from "react-native";
+import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
-  type SharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import Svg, { SvgXml } from "react-native-svg";
-import {
-  ResumableZoom,
-  type ResumableZoomRefType,
-  type TapGestureEvent,
-} from "react-native-zoom-toolkit";
+import { scheduleOnUI } from "react-native-worklets";
 
 import { useEvent } from "../react/useEvent";
 import { colors, iconSize, radii, spacing, typeScale, typeWeight } from "../theme";
@@ -21,6 +18,7 @@ import { useAsyncResource, type AsyncResourceSnapshot } from "./async-resource-s
 import type { ContentReviewPoint } from "./ContentReviewHost";
 import { DiagramPreviewVisibility } from "./DiagramPreviewViewport";
 import { InlineMediaFrame } from "./InlineMediaFrame";
+import { usePeleDiagramGesture, type DiagramTransform } from "./peleDiagramGesture";
 import { peleDiagramKey, renderPeleDiagram } from "./peleDiagramWorker.native";
 import type { PeleDiagramRenderResult } from "./peleDiagramRenderer";
 import { PELE_DIAGRAM_MAX_ZOOM, supersampling } from "./peleDiagramSupersampling";
@@ -37,15 +35,8 @@ interface Size {
   readonly width: number;
 }
 
-interface DiagramTransform {
-  readonly scale: SharedValue<number>;
-  readonly translateX: SharedValue<number>;
-  readonly translateY: SharedValue<number>;
-}
-
 const ERROR_LINE_LIMIT = 5;
 const HALF = 0.5;
-const MAX_ZOOM = PELE_DIAGRAM_MAX_ZOOM;
 const PENDING_REVIEW_OPACITY = 0.65;
 const REVIEW_POINT_SIZE = 24;
 const STATUS_MAX_WIDTH = 520;
@@ -167,15 +158,33 @@ export function PeleDiagramFullscreenSurface({
   );
 }
 
-function ZoomablePeleDiagram({
-  annotationEnabled,
-  height,
-  onReviewPoint,
-  reviewPoints,
-  svg,
-  width,
-  zoomCommand,
-}: {
+function useDiagramTransform(command: PeleDiagramZoomCommand): DiagramTransform {
+  const { id, kind } = command;
+  const centerX = useSharedValue(HALF);
+  const centerY = useSharedValue(HALF);
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    if (id === 0) {
+      return;
+    }
+    scheduleOnUI(() => {
+      "worklet";
+      if (kind === "reset") {
+        centerX.set(withTiming(HALF));
+        centerY.set(withTiming(HALF));
+        scale.set(withTiming(1));
+        return;
+      }
+      cancelAnimation(centerX);
+      cancelAnimation(centerY);
+      const factor = kind === "in" ? ZOOM_IN_FACTOR : ZOOM_OUT_FACTOR;
+      scale.set(withTiming(Math.max(1, Math.min(PELE_DIAGRAM_MAX_ZOOM, scale.get() * factor))));
+    });
+  }, [centerX, centerY, id, kind, scale]);
+  return { centerX, centerY, scale };
+}
+
+interface ZoomablePeleDiagramProps {
   readonly annotationEnabled: boolean;
   readonly height: number;
   readonly onReviewPoint?: (x: number, y: number) => void;
@@ -183,87 +192,57 @@ function ZoomablePeleDiagram({
   readonly svg: string;
   readonly width: number;
   readonly zoomCommand: PeleDiagramZoomCommand;
-}): ReactElement {
+}
+
+function ZoomablePeleDiagram(props: ZoomablePeleDiagramProps): ReactElement {
+  const { annotationEnabled, height, onReviewPoint, reviewPoints, svg, width, zoomCommand } = props;
   const [viewport, setViewport] = useState({ height: 0, width: 0 });
   const fit = containSize({ height, width }, viewport);
-  const zoom = useRef<ResumableZoomRefType>(null);
-  const transform: DiagramTransform = {
-    scale: useSharedValue(1),
-    translateX: useSharedValue(0),
-    translateY: useSharedValue(0),
-  };
-  const placeReviewPoint = useEvent((event: TapGestureEvent) => {
-    if (fit.width <= 0 || fit.height <= 0) {
-      return;
-    }
-    // The tap lands on the gesture area in its unscaled frame: the whole
-    // viewport (`extendGestures`), with the fitted diagram centred in it.
-    const x = (event.x - (viewport.width - fit.width) * HALF) / fit.width;
-    const y = (event.y - (viewport.height - fit.height) * HALF) / fit.height;
-    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
-      onReviewPoint?.(x, y);
-    }
+  const transform = useDiagramTransform(zoomCommand);
+  const gesture = usePeleDiagramGesture({
+    annotationEnabled,
+    fit,
+    onReviewPoint,
+    transform,
+    viewport,
+  });
+  const measureViewport = useEvent(({ nativeEvent }: LayoutChangeEvent) => {
+    const next = {
+      height: Math.max(0, nativeEvent.layout.height),
+      width: Math.max(0, nativeEvent.layout.width),
+    };
+    setViewport((current) =>
+      current.height === next.height && current.width === next.width ? current : next,
+    );
   });
 
-  useEffect(() => {
-    const controller = zoom.current;
-    if (zoomCommand.id === 0 || controller === null) {
-      return;
-    }
-    if (zoomCommand.kind === "reset") {
-      controller.reset(true);
-      return;
-    }
-    const factor = zoomCommand.kind === "in" ? ZOOM_IN_FACTOR : ZOOM_OUT_FACTOR;
-    controller.zoom(controller.getState().scale * factor);
-  }, [zoomCommand]);
-
-  const zoomed = (
-    <ResumableZoom
-      // Pinch and drag anywhere in the viewport, not only over the fitted diagram.
-      extendGestures
-      maxScale={MAX_ZOOM}
-      onUpdate={(state) => {
-        "worklet";
-        transform.scale.set(state.scale);
-        transform.translateX.set(state.translateX);
-        transform.translateY.set(state.translateY);
-      }}
-      panEnabled={!annotationEnabled}
-      pinchEnabled={!annotationEnabled}
-      ref={zoom}
-      {...(annotationEnabled ? { onTap: placeReviewPoint } : {})}
-    >
-      <SupersampledDiagram fit={fit} svg={svg} />
-    </ResumableZoom>
+  const gestures = (
+    <GestureDetector gesture={gesture}>
+      <View style={StyleSheet.absoluteFill} />
+    </GestureDetector>
   );
+  const measured = fit.width > 0 && fit.height > 0;
   return (
-    <GestureHandlerRootView style={styles.gestureRoot}>
-      <View
-        onLayout={({ nativeEvent }) => {
-          const next = {
-            height: Math.max(0, nativeEvent.layout.height),
-            width: Math.max(0, nativeEvent.layout.width),
-          };
-          setViewport((current) =>
-            current.height === next.height && current.width === next.width ? current : next,
-          );
-        }}
-        style={styles.fullscreenViewport}
-      >
-        {fit.width > 0 && fit.height > 0 ? zoomed : null}
-        {reviewPoints.map((point) => (
-          <DiagramReviewPoint
-            fit={fit}
-            key={point.id}
-            point={point}
-            transform={transform}
-            viewport={viewport}
-          />
-        ))}
-      </View>
+    <GestureHandlerRootView onLayout={measureViewport} style={styles.fullscreenViewport}>
+      {measured && <SupersampledDiagram fit={fit} svg={svg} transform={transform} />}
+      {reviewPoints.map((point) => (
+        <DiagramReviewPoint
+          fit={fit}
+          key={point.id}
+          point={point}
+          transform={transform}
+          viewport={viewport}
+        />
+      ))}
+      {measured && gestures}
     </GestureHandlerRootView>
   );
+}
+
+interface SupersampledDiagramProps {
+  readonly fit: Size;
+  readonly svg: string;
+  readonly transform: DiagramTransform;
 }
 
 /**
@@ -272,18 +251,20 @@ function ZoomablePeleDiagram({
  * zoom up to that factor stays sharp as a plain transform, with no redraw
  * while or after the gesture.
  */
-function SupersampledDiagram({
-  fit,
-  svg,
-}: {
-  readonly fit: Size;
-  readonly svg: string;
-}): ReactElement {
+function SupersampledDiagram(props: SupersampledDiagramProps): ReactElement {
+  const { fit, svg, transform } = props;
+  const position = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: (HALF - transform.centerX.get()) * fit.width * transform.scale.get() },
+      { translateY: (HALF - transform.centerY.get()) * fit.height * transform.scale.get() },
+      { scale: transform.scale.get() },
+    ],
+  }));
   const content = parsePeleDiagramSvg(svg);
   const factor = supersampling(fit);
   const drawn = { height: fit.height * factor, width: fit.width * factor };
   return (
-    <View pointerEvents="none" style={[styles.supersampledFrame, fit]}>
+    <Animated.View pointerEvents="none" style={[styles.supersampledFrame, fit, position]}>
       <Svg
         fill={content.fill}
         fontFamily={content.fontFamily}
@@ -301,7 +282,7 @@ function SupersampledDiagram({
       >
         {content.children}
       </Svg>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -352,12 +333,10 @@ function DiagramReviewPoint({
   const position = useAnimatedStyle(() => ({
     left:
       viewport.width * HALF +
-      transform.translateX.get() +
-      (point.x - HALF) * fit.width * transform.scale.get(),
+      (point.x - transform.centerX.get()) * fit.width * transform.scale.get(),
     top:
       viewport.height * HALF +
-      transform.translateY.get() +
-      (point.y - HALF) * fit.height * transform.scale.get(),
+      (point.y - transform.centerY.get()) * fit.height * transform.scale.get(),
   }));
   return (
     <Animated.View
@@ -411,11 +390,12 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   fullscreenViewport: {
+    alignItems: "center",
     backgroundColor: colors.background,
     flex: 1,
+    justifyContent: "center",
     overflow: "hidden",
   },
-  gestureRoot: { flex: 1 },
   preview: {
     backgroundColor: colors.surfaceRaised,
     flex: 1,

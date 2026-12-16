@@ -4,16 +4,7 @@ import { projectUserMessageAttachments } from "../../../rendering/user-message-a
 import { hasContentReferences } from "../content/blockContentDocument";
 import { isProtocolRecord } from "../protocol/protocolValue";
 
-export const USER_MESSAGE_COLLAPSED_LINES = 25;
-const USER_MESSAGE_COLLAPSED_CHARS = 1800;
-
-/** Text that fits the ordinary, uncollapsed bubble. */
-export function isShortUserMessage(text: string): boolean {
-  return (
-    text.length <= USER_MESSAGE_COLLAPSED_CHARS &&
-    text.split("\n").length <= USER_MESSAGE_COLLAPSED_LINES
-  );
-}
+const MAX_PLAIN_BUBBLE_CHARS = 1800;
 
 /** Only verbatim Markdown text with no document or attachment action can own a native text surface. */
 export function plainBubbleText(block: RenderBlock): string | null {
@@ -50,5 +41,5 @@ function singleLineText(content: unknown): string | null {
     return null;
   }
   const text = part["text"];
-  return text.length <= USER_MESSAGE_COLLAPSED_CHARS && !text.includes("\n") ? text : null;
+  return text.length <= MAX_PLAIN_BUBBLE_CHARS && !text.includes("\n") ? text : null;
 }
