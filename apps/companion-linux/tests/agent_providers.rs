@@ -579,6 +579,12 @@ fn default_answer(request: &Value) -> Value {
     }
 }
 
+#[derive(Default)]
+struct HarnessOptions {
+    stored: Option<Arc<FakeStored>>,
+    account_pool: bool,
+}
+
 struct Harness {
     client: ClientSocket,
     fake: Arc<FakeNeutral>,
@@ -596,13 +602,13 @@ impl Harness {
         answer: fn(&Value) -> Value,
         prepare: impl FnOnce(&Arc<IndexStore>) -> Vec<(AppThreadId, ProviderId)>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
-        Self::start_with(answer, prepare, None).await
+        Self::start_with(answer, prepare, HarnessOptions::default()).await
     }
 
     async fn start_with(
         answer: fn(&Value) -> Value,
         prepare: impl FnOnce(&Arc<IndexStore>) -> Vec<(AppThreadId, ProviderId)>,
-        stored: Option<Arc<FakeStored>>,
+        options: HarnessOptions,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let directory = tempfile::tempdir()?;
         let socket_path = directory.path().join("app-server.sock");
@@ -626,15 +632,24 @@ impl Harness {
             Arc::new(RolloutStore::attach(store.database(), store.clone())?),
         );
         let (fake, events) = FakeNeutral::new();
-        if let Some(stored) = stored {
+        if let Some(stored) = options.stored {
             let _ = fake.stored.set(stored);
         }
+        let pool = if options.account_pool {
+            Some(account_pool::open(upstream.clone(), directory.path()).await?)
+        } else {
+            None
+        };
         let registry = ProviderRegistry::new(vec![
             Arc::new(CodexProvider::new(upstream).with_storage(CodexStorage::new(history)))
                 as Arc<dyn AgentProvider>,
             fake.clone() as Arc<dyn AgentProvider>,
         ])?;
         let sync = SyncHub::with_registry(Arc::new(registry), store.clone(), true);
+        let sync = match pool {
+            Some(pool) => sync.with_account_pool(&pool),
+            None => sync,
+        };
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let address = listener.local_addr()?;
         let app = server::router(store.clone(), Arc::from(TOKEN), sync);
@@ -726,6 +741,8 @@ impl Harness {
     }
 }
 
+#[path = "agent_providers/account_pool.rs"]
+mod account_pool;
 #[path = "agent_providers/background_commands.rs"]
 mod background_commands;
 #[path = "agent_providers/cross_provider.rs"]

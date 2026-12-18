@@ -36,7 +36,7 @@ Codex-owned storage:
 - `catalog.rs`, `catalog_visibility.rs`, `catalog_summary.rs` — the session catalog over `CODEX_HOME` rollouts and `state_5.sqlite`.
 - `resources.rs` — thread resources of Codex threads: the shared `agent-resources` reads over projections built from rollout records (compact redb store), plus `companion/threadChangeOutput/read` from the rollout.
 - `message_search/` — full-text search over stored messages: incremental rollout indexing into the shared `agent-search` schema, read through its `query` and `context`.
-- `account_pool.rs` — the `OpenAI` account pool.
+- `account_pool.rs` — the `OpenAI` account pool. Usage snapshots guide account selection and the `allExhausted` indicator. When all included allowances are depleted, keep the active enabled account or select the highest-priority enabled one. App Server decides whether `turn/start` can use credits. Only a confirmed pre-acceptance usage-limit rejection permits retry on a different profile. A new message gets a fresh attempt.
 - `pricing.rs` — the `OpenAI` API-equivalent rates (data for the shared `CatalogPricing`, published as `catalog.models` `prices` and served as `OpenAiPricing`) and the usage projection of turns read back from rollouts.
 - `user_text.rs` — `CodexUserText`, Codex's own formats in user text: model-only context the App Server sends as user input and Codex Desktop's envelopes (request heading, browser context, image tags, realtime delegation, question replies). Declared through `AgentProvider::user_text_cleaner` and used by thread-list previews.
 

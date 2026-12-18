@@ -309,8 +309,15 @@ async fn missing_capability_answers_32072_without_contacting_the_provider() -> T
 #[tokio::test]
 async fn a_provider_index_serves_its_threads_resources_and_joins_search() -> TestResult {
     let stored = Arc::new(FakeStored::default());
-    let mut harness =
-        Harness::start_with(default_answer, |_| Vec::new(), Some(stored.clone())).await?;
+    let mut harness = Harness::start_with(
+        default_answer,
+        |_| Vec::new(),
+        HarnessOptions {
+            stored: Some(stored.clone()),
+            ..HarnessOptions::default()
+        },
+    )
+    .await?;
     let thread_id = harness.new_fake_thread().await?;
 
     let resources = harness
