@@ -7,29 +7,29 @@ describe("thread projection store", () => {
     const projectedTurnLengths: number[] = [];
     const store = createThreadProjectionStore({
       details: {
-        async applySnapshot(_connectionId, snapshots) {
-          projectedTurnLengths.push(snapshots[0]!.thread.turns.length);
-        },
         async applyEvents() {
           return { checkpoint: Promise.resolve(), threads: new Map() };
         },
-      },
-      summaries: {
         async applySnapshot(_connectionId, snapshots) {
           projectedTurnLengths.push(snapshots[0]!.thread.turns.length);
         },
+      },
+      summaries: {
         async applyEvents() {},
+        async applySnapshot(_connectionId, snapshots) {
+          projectedTurnLengths.push(snapshots[0]!.thread.turns.length);
+        },
       },
     });
     const persistedSnapshot = {
       archived: false,
       thread: {
+        cwd: "/repo",
         id: "thread",
         name: "Thread",
         preview: "",
-        cwd: "/repo",
-        updatedAt: 1,
         status: { type: "idle" },
+        updatedAt: 1,
       },
     } as never;
 
@@ -43,22 +43,33 @@ describe("thread projection store", () => {
     const threads = new Map();
     const store = createThreadProjectionStore({
       details: {
-        async applySnapshot() { order.push("detail-snapshot"); },
         async applyEvents() {
           order.push("detail-events");
           return { checkpoint: Promise.resolve(), threads };
         },
+        async applySnapshot() {
+          order.push("detail-snapshot");
+        },
       },
       summaries: {
-        async applySnapshot() { order.push("summary-snapshot"); },
-        async applyEvents() { order.push("summary-events"); },
+        async applyEvents() {
+          order.push("summary-events");
+        },
+        async applySnapshot() {
+          order.push("summary-snapshot");
+        },
       },
     });
 
     const projected = await store.applyEvents("server", []);
     await store.applySnapshot("server", [], 0);
 
-    expect(order).toEqual(["detail-events", "summary-events", "detail-snapshot", "summary-snapshot"]);
+    expect(order).toEqual([
+      "detail-events",
+      "summary-events",
+      "detail-snapshot",
+      "summary-snapshot",
+    ]);
     expect(projected.threads).toBe(threads);
   });
 
@@ -66,12 +77,20 @@ describe("thread projection store", () => {
     let summaryApplied = false;
     const store = createThreadProjectionStore({
       details: {
-        async applySnapshot() { throw new Error("detail persistence failed"); },
-        async applyEvents() { throw new Error("detail persistence failed"); },
+        async applyEvents() {
+          throw new Error("detail persistence failed");
+        },
+        async applySnapshot() {
+          throw new Error("detail persistence failed");
+        },
       },
       summaries: {
-        async applySnapshot() { summaryApplied = true; },
-        async applyEvents() { summaryApplied = true; },
+        async applyEvents() {
+          summaryApplied = true;
+        },
+        async applySnapshot() {
+          summaryApplied = true;
+        },
       },
     });
 
@@ -81,16 +100,22 @@ describe("thread projection store", () => {
 
   it("does not publish terminal summary state before the detail checkpoint resolves", async () => {
     let resolveCheckpoint!: () => void;
-    const checkpoint = new Promise<void>((resolve) => { resolveCheckpoint = resolve; });
+    const checkpoint = new Promise<void>((resolve) => {
+      resolveCheckpoint = resolve;
+    });
     let summaryApplied = false;
     const store = createThreadProjectionStore({
       details: {
+        async applyEvents() {
+          return { checkpoint, threads: new Map() };
+        },
         async applySnapshot() {},
-        async applyEvents() { return { checkpoint, threads: new Map() }; },
       },
       summaries: {
+        async applyEvents() {
+          summaryApplied = true;
+        },
         async applySnapshot() {},
-        async applyEvents() { summaryApplied = true; },
       },
     });
 
@@ -106,15 +131,22 @@ describe("thread projection store", () => {
     const order: string[] = [];
     const store = createThreadProjectionStore({
       details: {
-        async applySnapshot() {},
         async applyEvents() {
           order.push("detail");
-          return { checkpoint: Promise.resolve().then(() => { order.push("checkpoint"); }), threads: new Map() };
+          return {
+            checkpoint: Promise.resolve().then(() => {
+              order.push("checkpoint");
+            }),
+            threads: new Map(),
+          };
         },
+        async applySnapshot() {},
       },
       summaries: {
+        async applyEvents() {
+          order.push("summary");
+        },
         async applySnapshot() {},
-        async applyEvents() { order.push("summary"); },
       },
     });
 

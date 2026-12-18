@@ -17,8 +17,6 @@ jest.mock("@expo/ui/jetpack-compose", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   const Slot = ({ children }: { children?: ReactNode }) => <View>{children}</View>;
   return {
-    Host: Slot,
-    RNHostView: Slot,
     BasicAlertDialog: ({
       children,
       onDismissRequest,
@@ -26,10 +24,12 @@ jest.mock("@expo/ui/jetpack-compose", () => {
       children?: ReactNode;
       onDismissRequest: () => void;
     }) => (
-      <View testID="fullscreen-window" onDismissRequest={onDismissRequest}>
+      <View onDismissRequest={onDismissRequest} testID="fullscreen-window">
         {children}
       </View>
     ),
+    Host: Slot,
+    RNHostView: Slot,
   };
 });
 
@@ -125,7 +125,9 @@ afterEach(() => jest.restoreAllMocks());
 
 function pressSystemBack(): boolean {
   for (let index = backListeners.length - 1; index >= 0; index -= 1) {
-    if (backListeners[index]?.()) return true;
+    if (backListeners[index]?.()) {
+      return true;
+    }
   }
   return false;
 }

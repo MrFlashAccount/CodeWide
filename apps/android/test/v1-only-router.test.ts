@@ -17,25 +17,41 @@ describe("Unversioned application entry", () => {
       ignoreRequireErrors: true,
       platform: "android",
     });
-    if (tree === null) throw new Error("Application route tree is empty");
+    if (tree === null) {
+      throw new Error("Application route tree is empty");
+    }
     const paths: string[] = [];
     function collect(node: RouteNode, parent: string): void {
       const path = [parent, node.route].filter(Boolean).join("/");
       if (node.type === "route" && !node.internal) {
         paths.push(`/${stripInvisibleSegmentsFromPath(path)}`);
       }
-      for (const child of node.children) collect(child, path);
+      for (const child of node.children) {
+        collect(child, path);
+      }
     }
     collect(tree, "");
-    expect(paths).toEqual(expect.arrayContaining([
-      "/", "/new", "/search", "/settings", "/projects",
-      "/browser/[sessionId]", "/drawing/[sessionId]",
-      "/threads/[connectionId]/[threadId]",
-      "/threads/[connectionId]/[threadId]/terminal",
-      "/threads/[connectionId]/[threadId]/agents/[agentThreadId]",
-    ]));
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "/",
+        "/new",
+        "/search",
+        "/settings",
+        "/projects",
+        "/pulls",
+        "/browser/[sessionId]",
+        "/drawing/[sessionId]",
+        "/pulls/[connectionId]/[pullRequestKey]",
+        "/pulls/[connectionId]/[pullRequestKey]/changes",
+        "/threads/[connectionId]/[threadId]",
+        "/threads/[connectionId]/[threadId]/terminal",
+        "/threads/[connectionId]/[threadId]/agents/[agentThreadId]",
+      ]),
+    );
     expect(paths.filter((path) => /^\/v[12]/iu.test(path))).toEqual([]);
-    expect(paths.filter((path) => /Workspace|RouteSession|RouteNavigation/u.test(path))).toEqual([]);
+    expect(paths.filter((path) => /Workspace|RouteSession|RouteNavigation/u.test(path))).toEqual(
+      [],
+    );
     expect(paths.filter((path) => path === "/")).toHaveLength(1);
   });
 });

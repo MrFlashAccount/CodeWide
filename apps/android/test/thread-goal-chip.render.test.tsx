@@ -22,7 +22,7 @@ describe("thread goal chip", () => {
     expect(within(chips[0]!).queryByText("Ship goal UI")).toBeNull();
     expect(within(chips[0]!).getByText("Active")).toBeTruthy();
     expect(within(chips[0]!).queryByText("1m 30s")).toBeNull();
-    expect(chips[0]!.props.accessibilityLabel).toBe("Goal, Active, Ship goal UI");
+    expect(chips[0]!.props["accessibilityLabel"]).toBe("Goal, Active, Ship goal UI");
   });
 });
 
@@ -34,7 +34,7 @@ function legacyGoal(): ThreadGoal {
     threadId: "thread-1",
     timeUsedSeconds: 90,
     tokenBudget: 20_000,
-    tokensUsed: 5_000,
+    tokensUsed: 5000,
     updatedAt: 2,
   };
 }

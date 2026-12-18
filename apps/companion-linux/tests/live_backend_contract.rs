@@ -10,6 +10,7 @@ use std::{
 
 use codewide_companion::{
     catalog::SessionCatalog,
+    content::{ContentProjector, PrivateContentService},
     history_service::HistoryService,
     rollout_store::RolloutStore,
     server,
@@ -36,6 +37,86 @@ const TOKEN: &str = "live-contract-token-that-is-long-enough";
 const LIVE_TIMEOUT: Duration = Duration::from_mins(2);
 type ClientSocket = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
+
+/// Sample real read RPCs through an isolated Companion and the managed Codex
+/// backend. Supply `CODEWIDE_TIMING_THREAD_ID` and use
+/// `--release` with `--ignored --nocapture`. Only timings, wire sizes and numeric IDs are printed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "requires an existing thread and the managed Codex App Server"]
+async fn measure_existing_thread_rpc_durations() -> TestResult {
+    let thread_id = std::env::var("CODEWIDE_TIMING_THREAD_ID")?;
+    let socket = managed_app_server_socket()?;
+    let codex_home = socket
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("missing Codex home")?;
+    let temporary = tempfile::tempdir()?;
+    tracing_subscriber::fmt()
+        .with_env_filter("off,companion_core::sync::rpc_timing=info")
+        .with_ansi(false)
+        .try_init()
+        .map_err(|_| "timing subscriber unavailable")?;
+    let upstream = UpstreamHandle::spawn(socket.clone());
+    wait_for_live(&upstream).await?;
+    let store = Arc::new(IndexStore::open(temporary.path().join("state.redb"))?);
+    let history = HistoryService::new(
+        Arc::new(SessionCatalog::empty(codex_home)),
+        Arc::new(RolloutStore::attach(store.database(), store.clone())?),
+    );
+    let content = PrivateContentService::open(temporary.path().join("content"));
+    let sync = SyncHub::with_mutations(upstream, store.clone(), history)
+        .with_content_projector(Arc::new(ContentProjector::new(content)));
+    let token = format!("{:032x}", rand::random::<u128>());
+    let (address, task) = start_server_with_token(store, sync, &token).await?;
+    let mut client =
+        SyncClient::connect_with_token(&format!("ws://{address}/v1/sync"), &token).await?;
+    client
+        .send(&json!({"type": "interest", "add": [&thread_id]}))
+        .await?;
+    for round in 0..21 {
+        for (index, (method, params)) in [
+            (
+                "companion/thread/sync",
+                json!({"threadId": thread_id, "limit": 15, "afterTurnId": null}),
+            ),
+            (
+                "thread/read",
+                json!({"threadId": thread_id, "includeTurns": false}),
+            ),
+            (
+                "thread/turns/list",
+                json!({"threadId": thread_id, "limit": 15, "itemsView": "summary"}),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = round * 3 + index;
+            let started = std::time::Instant::now();
+            let response = client.rpc(&format!("native:{id}"), method, params).await?;
+            let round_trip_ms = started.elapsed().as_secs_f64() * 1000.0;
+            if response.pointer("/response/result").is_none() {
+                let code = response
+                    .pointer("/response/error/code")
+                    .and_then(Value::as_i64);
+                return Err(format!("{method} failed with code {code:?}").into());
+            }
+            let turn_count = match method {
+                "companion/thread/sync" => response.pointer("/response/result/history/turns"),
+                "thread/turns/list" => response.pointer("/response/result/data"),
+                _ => None,
+            }
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+            println!(
+                "client_sample id={id} method={method} round_trip_ms={round_trip_ms} turns={turn_count}"
+            );
+        }
+    }
+    client.close().await?;
+    task.abort();
+    Ok(())
+}
 
 /// Exercises the real managed Codex App Server and a temporary Companion.
 ///
@@ -735,10 +816,14 @@ struct SyncClient {
 
 impl SyncClient {
     async fn connect(url: &str) -> TestResult<Self> {
+        Self::connect_with_token(url, TOKEN).await
+    }
+
+    async fn connect_with_token(url: &str, token: &str) -> TestResult<Self> {
         let mut request = url.into_client_request()?;
         request.headers_mut().insert(
             "authorization",
-            HeaderValue::from_str(&format!("Bearer {TOKEN}"))?,
+            HeaderValue::from_str(&format!("Bearer {token}"))?,
         );
         let (socket, _) = connect_async(request).await?;
         let mut client = Self {
@@ -855,9 +940,17 @@ async fn start_server(
     store: Arc<IndexStore>,
     sync: SyncHub,
 ) -> TestResult<(std::net::SocketAddr, JoinHandle<()>)> {
+    start_server_with_token(store, sync, TOKEN).await
+}
+
+async fn start_server_with_token(
+    store: Arc<IndexStore>,
+    sync: SyncHub,
+    token: &str,
+) -> TestResult<(std::net::SocketAddr, JoinHandle<()>)> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
-    let app = server::router(store, Arc::from(TOKEN), sync);
+    let app = server::router(store, Arc::from(token), sync);
     let task = tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });

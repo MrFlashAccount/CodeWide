@@ -2,14 +2,14 @@ import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
-  persisted: [] as Array<{ type: string; key?: string; value?: { id: string } }>,
+  persisted: [] as Array<{ key?: string; type: string; value?: { id: string } }>,
 }));
 
 // WHY: OP-SQLite needs a native JSI runtime. The fake records committed durable
 // writes so the test can prove that releasing residency keeps SQLite rows.
 vi.mock("../src/data/thread-detail-sqlite.native", () => ({
   createThreadDetailSqlite: (onCommit: (changes: readonly unknown[]) => void) => {
-    let transaction: Array<{ type: string; key?: string; value?: { id: string } }> | null = null;
+    let transaction: Array<{ key?: string; type: string; value?: { id: string } }> | null = null;
     return {
       begin: () => {
         transaction = [];
@@ -47,7 +47,7 @@ vi.mock("../src/data/thread-detail-sqlite.native", () => ({
       rollback: () => {
         transaction = null;
       },
-      write: (change: { type: string; key?: string; value?: { id: string } }) => {
+      write: (change: { key?: string; type: string; value?: { id: string } }) => {
         transaction?.push(change);
       },
     };

@@ -5,7 +5,7 @@ import { ATTACHMENT_ROOT_ID, attachmentUploadPath } from "../src/data/attachment
 describe("attachment upload", () => {
   it("uses the companion-owned attachment root and preserves a safe basename", () => {
     expect(ATTACHMENT_ROOT_ID).toBe("attachments");
-    expect(attachmentUploadPath("thread-123", "report final.md", 1_000, "abc123")).toBe(
+    expect(attachmentUploadPath("thread-123", "report final.md", 1000, "abc123")).toBe(
       "sessions/thread-123/files/rs-abc123-report final.md",
     );
   });

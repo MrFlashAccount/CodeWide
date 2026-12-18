@@ -7,35 +7,35 @@ import { TurnFooter } from "../src/features/conversation/turns/TurnFooter";
 import type { TokenCostEstimate } from "../src/turn-cost";
 
 const counts = {
-  totalTokens: 1_420,
-  inputTokens: 1_400,
-  cachedInputTokens: 1_000,
+  cachedInputTokens: 1000,
   cacheWriteInputTokens: 300,
+  inputTokens: 1400,
   outputTokens: 20,
   reasoningOutputTokens: 0,
+  totalTokens: 1420,
 };
 
 const reported: TokenCostEstimate = {
   basis: "providerReported",
-  model: "claude-sonnet-4-6",
-  pricingVersion: "list",
-  currency: "USD",
-  uncachedInputTokens: 100,
-  cachedInputTokens: 1_000,
-  cacheWriteInputTokens: 300,
-  outputTokens: 20,
+  cachedInputTokens: 1000,
   cacheHitPercent: 71.4,
+  cacheWriteInputTokens: 300,
+  currency: "USD",
+  model: "claude-sonnet-4-6",
+  outputTokens: 20,
+  pricingVersion: "list",
   totalCostUsd: 0.0123,
+  uncachedInputTokens: 100,
 };
 
 function usage(cost: TokenCostEstimate | null): TurnUsageProjection {
   return {
-    version: 1,
-    status: "final",
-    modelContextWindow: 200_000,
     latestRequest: counts,
-    turn: { tokens: counts, cost },
-    thread: { tokens: counts, cost },
+    modelContextWindow: 200_000,
+    status: "final",
+    thread: { cost, tokens: counts },
+    turn: { cost, tokens: counts },
+    version: 1,
   };
 }
 
@@ -63,7 +63,7 @@ describe("usage cost presentation", () => {
     const view = render(
       <TurnFooter
         completedAt={null}
-        durationMs={1_000}
+        durationMs={1000}
         model="claude-sonnet-4-6"
         status="completed"
         usage={usage(null)}
@@ -72,7 +72,7 @@ describe("usage cost presentation", () => {
     expect(view.getByLabelText("Cost not available for claude-sonnet-4-6")).toBeTruthy();
     expect(view.getByText("cost n/a")).toBeTruthy();
     view.rerender(
-      <TurnFooter completedAt={null} durationMs={1_000} status="completed" usage={null} />,
+      <TurnFooter completedAt={null} durationMs={1000} status="completed" usage={null} />,
     );
     expect(view.queryByText("cost n/a")).toBeNull();
   });

@@ -12,7 +12,11 @@ type ContinuationRequest = {
   readonly sourceTurnId: string;
 };
 
-/** Starts a new turn from existing history without manufacturing a user message. */
+/**
+ * Asks the thread's provider to continue its interrupted or failed last turn
+ * (`turn/continue`). The provider owns how its agent resumes; the client
+ * manufactures no user message.
+ */
 export function createComposerContinuationAdapter(
   transport: ContinuationTransport,
 ): (connectionId: string, threadId: string, sourceTurnId: string) => Promise<void> {
@@ -65,8 +69,7 @@ async function continueTurn({
   });
   verifySourceTurn(page, sourceTurnId);
   try {
-    const response = await transport.rpcAfterAttach<unknown>(session, "turn/start", {
-      input: [],
+    const response = await transport.rpcAfterAttach<unknown>(session, "turn/continue", {
       threadId,
     });
     verifyStartedTurn(response);
@@ -82,13 +85,13 @@ async function continueTurn({
 
 function verifySourceTurn(value: unknown, sourceTurnId: string): void {
   const page = unknownRecord(value);
-  if (!Array.isArray(page?.data)) {
+  if (!Array.isArray(page?.["data"])) {
     throw new Error("Could not verify the latest turn");
   }
-  const latest = unknownRecord(page.data[0]);
+  const latest = unknownRecord(page["data"][0]);
   if (
-    latest?.id !== sourceTurnId ||
-    (latest.status !== "interrupted" && latest.status !== "failed")
+    latest?.["id"] !== sourceTurnId ||
+    (latest["status"] !== "interrupted" && latest["status"] !== "failed")
   ) {
     throw new Error("This response is no longer available to continue");
   }
@@ -96,8 +99,8 @@ function verifySourceTurn(value: unknown, sourceTurnId: string): void {
 
 function verifyStartedTurn(value: unknown): void {
   const response = unknownRecord(value);
-  const turn = unknownRecord(response?.turn);
-  if (typeof turn?.id !== "string" || turn.id === "" || turn.status !== "inProgress") {
+  const turn = unknownRecord(response?.["turn"]);
+  if (typeof turn?.["id"] !== "string" || turn["id"] === "" || turn["status"] !== "inProgress") {
     throw new Error("Invalid turn/start confirmation");
   }
 }

@@ -10,15 +10,15 @@ it("opens a centered width-bounded dialog with the current name selected and exp
   const close = jest.fn();
   const rename = jest.fn(async () => undefined);
   const screen = render(
-    <ThreadRenameDialog visible title="Original title" onClose={close} onRename={rename} />,
+    <ThreadRenameDialog onClose={close} onRename={rename} title="Original title" visible />,
     { wrapper: Provider },
   );
   expect(screen.getByTestId("thread-rename-dialog")).toHaveStyle({ maxWidth: 420, width: "100%" });
   expect(screen.getByTestId("thread-rename-keyboard-layout")).toHaveStyle({ width: "100%" });
   const input = screen.getByLabelText("Thread name");
-  expect(input.props.value).toBe("Original title");
-  expect(input.props.autoFocus).toBe(true);
-  expect(input.props.selectTextOnFocus).toBe(true);
+  expect(input.props["value"]).toBe("Original title");
+  expect(input.props["autoFocus"]).toBe(true);
+  expect(input.props["selectTextOnFocus"]).toBe(true);
   fireEvent.press(screen.getByRole("button", { name: "Cancel" }));
   expect(close).toHaveBeenCalledTimes(1);
   expect(rename).not.toHaveBeenCalled();
@@ -32,7 +32,7 @@ it("saves the trimmed name on Enter once and closes only after success", async (
   const rename = jest.fn(() => response);
   const close = jest.fn();
   const screen = render(
-    <ThreadRenameDialog visible title="Original" onClose={close} onRename={rename} />,
+    <ThreadRenameDialog onClose={close} onRename={rename} title="Original" visible />,
     { wrapper: Provider },
   );
   fireEvent.changeText(screen.getByLabelText("Thread name"), "  New title  ");
@@ -42,8 +42,12 @@ it("saves the trimmed name on Enter once and closes only after success", async (
   expect(rename).toHaveBeenCalledWith("New title");
   expect(close).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-  await act(async () => finish());
-  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    finish();
+  });
+  await waitFor(() => {
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
 
 it("rejects blank names and retains the edited name after failure for retry", async () => {
@@ -52,7 +56,7 @@ it("rejects blank names and retains the edited name after failure for retry", as
     .mockRejectedValueOnce(new Error("Server unavailable"));
   const close = jest.fn();
   const screen = render(
-    <ThreadRenameDialog visible title="Original" onClose={close} onRename={rename} />,
+    <ThreadRenameDialog onClose={close} onRename={rename} title="Original" visible />,
     { wrapper: Provider },
   );
   fireEvent.changeText(screen.getByLabelText("Thread name"), "   ");
@@ -61,12 +65,16 @@ it("rejects blank names and retains the edited name after failure for retry", as
   expect(rename).not.toHaveBeenCalled();
   fireEvent.changeText(screen.getByLabelText("Thread name"), "Retry title");
   fireEvent.press(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Server unavailable"));
-  expect(screen.getByLabelText("Thread name").props.value).toBe("Retry title");
+  await waitFor(() => {
+    expect(screen.getByRole("alert")).toHaveTextContent("Server unavailable");
+  });
+  expect(screen.getByLabelText("Thread name").props["value"]).toBe("Retry title");
   expect(screen.getByRole("button", { name: "Save" })).not.toBeDisabled();
   expect(close).not.toHaveBeenCalled();
   fireEvent.press(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  await waitFor(() => {
+    expect(close).toHaveBeenCalledTimes(1);
+  });
   expect(rename).toHaveBeenCalledTimes(2);
   expect(rename).toHaveBeenLastCalledWith("Retry title");
 });

@@ -48,8 +48,8 @@ function scrollEvent(offsetY: number) {
   return {
     nativeEvent: {
       contentOffset: { x: 0, y: offsetY },
-      contentSize: { width: 400, height: 5000 },
-      layoutMeasurement: { width: 400, height: 600 },
+      contentSize: { height: 5000, width: 400 },
+      layoutMeasurement: { height: 600, width: 400 },
     },
   };
 }
@@ -89,9 +89,9 @@ it("forwards original command options once and records each semantic source with
     { phase: "resolved", source: "search-restore", target: "offset" },
   ]);
   expect(commands[0]?.values).toMatchObject({
+    contentHeightPx: 480,
     listAvailable: 1,
     offsetY: 100,
-    contentHeightPx: 480,
     viewportHeightPx: 600,
   });
   expect(JSON.stringify(journal.snapshot())).not.toContain(listProps.data[0]?.text);
@@ -107,6 +107,7 @@ it("links native tags and records library dispatches without issuing a scroll or
   fireEvent(target, "scrollDiagnostic", {
     animated: false,
     contentHeightPx: 5000,
+    data: listProps.data,
     initial: true,
     initialPending: true,
     logicalOffsetPx: 400,
@@ -115,9 +116,8 @@ it("links native tags and records library dispatches without issuing a scroll or
     offsetPx: 4400,
     phase: "dispatch",
     rowCount: 26,
-    viewportHeightPx: 600,
     text: "PRIVATE",
-    data: listProps.data,
+    viewportHeightPx: 600,
   });
   fireEvent(target, "scrollDiagnostic", { phase: "PRIVATE" });
   expect(journal.snapshot().samples).toEqual(
@@ -146,18 +146,18 @@ it("records MVCP commit calculations separately and rejects invalid or private f
   const view = render(<ThreadTimelineList {...listProps} diagnostics={diagnostics} />);
   const target = view.getByTestId("timeline");
   const adjustment = {
-    phase: "adjustment",
     clampCompensationPx: 300,
     contentHeightPx: 4400,
+    data: listProps.data,
     lastNativeOffsetPx: 4100,
     logicalOffsetPx: 3500,
     pendingDataAppliedPx: null,
+    phase: "adjustment",
     requestedDeltaPx: -600,
     rowCount: 97,
     sentinelDeltaPx: -300,
-    viewportHeightPx: 600,
     text: "PRIVATE",
-    data: listProps.data,
+    viewportHeightPx: 600,
   };
   fireEvent(target, "scrollDiagnostic", adjustment);
   for (const invalid of [
@@ -213,6 +213,7 @@ it("validates LegendList performance timings and omits arbitrary dependency payl
   const view = render(<ThreadTimelineList {...listProps} diagnostics={diagnostics} />);
   const target = view.getByTestId("timeline");
   const calculation = {
+    data: listProps.data,
     dataChanged: false,
     doMVCP: true,
     durationMs: 8,
@@ -221,10 +222,9 @@ it("validates LegendList performance timings and omits arbitrary dependency payl
     positionDurationMs: 3,
     positionStartIndex: 10,
     rowCount: 50,
+    text: "PRIVATE",
     visibleEndIndex: 18,
     visibleStartIndex: 12,
-    data: listProps.data,
-    text: "PRIVATE",
   };
   fireEvent(target, "scrollDiagnostic", calculation);
   fireEvent(target, "scrollDiagnostic", { ...calculation, durationMs: -1 });
@@ -250,7 +250,7 @@ it("validates LegendList performance timings and omits arbitrary dependency payl
     .snapshot()
     .samples.filter((event) => event.name === "chat.scroll.library-performance");
   expect(events).toHaveLength(2);
-  expect(events.map((event) => event.tags.phase)).toEqual(["calculate", "size-batch"]);
+  expect(events.map((event) => event.tags["phase"])).toEqual(["calculate", "size-batch"]);
   expect(JSON.stringify(events)).not.toContain("PRIVATE");
   view.unmount();
 });
@@ -283,13 +283,13 @@ it("observes one-frame native rebounds and forwards gestures without issuing cor
   const onLayout = jest.fn();
   const onContentSizeChange = jest.fn();
   const callbacks = {
+    onContentSizeChange,
+    onLayout,
+    onMomentumScrollBegin,
+    onMomentumScrollEnd,
     onScroll,
     onScrollBeginDrag,
     onScrollEndDrag,
-    onMomentumScrollBegin,
-    onMomentumScrollEnd,
-    onLayout,
-    onContentSizeChange,
   };
   const view = render(
     <ThreadTimelineList {...listProps} {...callbacks} diagnostics={diagnostics} ref={ref} />,
@@ -299,7 +299,9 @@ it("observes one-frame native rebounds and forwards gestures without issuing cor
   });
   const list = view.getByTestId("timeline");
   fireEvent.scroll(list, scrollEvent(4400));
-  act(() => jest.advanceTimersByTime(16));
+  act(() => {
+    jest.advanceTimersByTime(16);
+  });
   fireEvent.scroll(list, scrollEvent(0));
   expect(journal.snapshot().lastRebound.at(-1)).toMatchObject({
     name: "chat.scroll.rebound",
@@ -309,7 +311,7 @@ it("observes one-frame native rebounds and forwards gestures without issuing cor
   fireEvent(list, "scrollEndDrag", scrollEvent(200));
   fireEvent(list, "momentumScrollBegin", scrollEvent(200));
   fireEvent(list, "momentumScrollEnd", scrollEvent(350));
-  fireEvent(list, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 600 } } });
+  fireEvent(list, "layout", { nativeEvent: { layout: { height: 600, width: 400, x: 0, y: 0 } } });
   fireEvent(list, "contentSizeChange", 400, 5000);
   expect(onScroll).toHaveBeenCalledTimes(2);
   for (const callback of [
@@ -319,8 +321,9 @@ it("observes one-frame native rebounds and forwards gestures without issuing cor
     onMomentumScrollEnd,
     onLayout,
     onContentSizeChange,
-  ])
+  ]) {
     expect(callback).toHaveBeenCalledTimes(1);
+  }
   expect(legendListScrollToEnd).toHaveBeenCalledTimes(1);
   expect(legendListScrollToIndex).not.toHaveBeenCalled();
   expect(legendListScrollToOffset).not.toHaveBeenCalled();
@@ -328,7 +331,7 @@ it("observes one-frame native rebounds and forwards gestures without issuing cor
     journal
       .snapshot()
       .samples.filter((event) => event.name === "chat.scroll.layout")
-      .map((event) => event.tags.source),
+      .map((event) => event.tags["source"]),
   ).toEqual(["viewport", "content"]);
   view.unmount();
 });
@@ -338,7 +341,9 @@ it("keeps a pending command attributed to its original conversation when the lis
   legendListScrollToEnd.mockImplementationOnce(
     () =>
       new Promise<undefined>((resolve) => {
-        resolveCommand = () => resolve(undefined);
+        resolveCommand = () => {
+          resolve(undefined);
+        };
       }),
   );
   const journal = new TimelineScrollJournal();
@@ -346,10 +351,10 @@ it("keeps a pending command attributed to its original conversation when the lis
   const second = new TimelineScrollDiagnostics("server", "second-thread", journal);
   const ref = createRef<ThreadTimelineListRef>();
   const view = render(
-    <ThreadTimelineList {...listProps} diagnostics={first} ref={ref} key="first" />,
+    <ThreadTimelineList {...listProps} diagnostics={first} key="first" ref={ref} />,
   );
   const pending = ref.current?.scrollToEnd({ animated: false }, "jump-end");
-  view.rerender(<ThreadTimelineList {...listProps} diagnostics={second} ref={ref} key="second" />);
+  view.rerender(<ThreadTimelineList {...listProps} diagnostics={second} key="second" ref={ref} />);
   await act(async () => {
     resolveCommand();
     await pending;
@@ -359,7 +364,7 @@ it("keeps a pending command attributed to its original conversation when the lis
     .samples.filter((event) => event.name === "chat.scroll.command");
   expect(commands).toHaveLength(2);
   expect(commands.every((event) => event.threadId === "first-thread")).toBe(true);
-  expect(commands[1]?.values.listAvailable).toBe(0);
+  expect(commands[1]?.values["listAvailable"]).toBe(0);
   view.unmount();
 });
 
@@ -375,7 +380,9 @@ it("exports the retained timeline and metrics through Copy scroll report after l
     await ref.current?.scrollToEnd({ animated: false }, "jump-end");
   });
   fireEvent.scroll(view.getByTestId("timeline"), scrollEvent(4400));
-  act(() => jest.advanceTimersByTime(16));
+  act(() => {
+    jest.advanceTimersByTime(16);
+  });
   fireEvent.scroll(view.getByTestId("timeline"), scrollEvent(0));
   view.unmount();
   const setError = jest.fn();

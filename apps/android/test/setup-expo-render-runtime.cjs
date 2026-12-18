@@ -1,20 +1,34 @@
 const { installExpoGlobalPolyfill } = require("expo-modules-core/src/polyfill/dangerous-internal");
 
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+jest.mock("@react-native-community/netinfo", () =>
+  require("@react-native-community/netinfo/jest/netinfo-mock"),
+);
+
 global.__DEV__ = false;
 installExpoGlobalPolyfill();
+
+// Render tests do not have an Android update service.
+globalThis.expo.modules.ExpoUpdates = {
+  addListener: () => ({ remove() {} }),
+  initialContext: { sequenceNumber: 0 },
+  isEnabled: false,
+};
 
 class RenderFileSystemValue {}
 
 globalThis.expo.modules.FileSystem = {
+  availableDiskSpace: 0,
+  bundleDirectory: "file:///bundle/",
+  cacheDirectory: "file:///cache/",
+  documentDirectory: "file:///documents/",
   FileSystemDirectory: RenderFileSystemValue,
   FileSystemDownloadTask: RenderFileSystemValue,
   FileSystemFile: RenderFileSystemValue,
   FileSystemUploadTask: RenderFileSystemValue,
   FileSystemWatcher: RenderFileSystemValue,
-  availableDiskSpace: 0,
-  bundleDirectory: "file:///bundle/",
-  cacheDirectory: "file:///cache/",
-  documentDirectory: "file:///documents/",
   info: () => ({ exists: false }),
   totalDiskSpace: 0,
 };
@@ -23,12 +37,12 @@ globalThis.expo.modules.ExpoSecureStore = {
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 2,
   ALWAYS: 3,
   ALWAYS_THIS_DEVICE_ONLY: 4,
-  WHEN_PASSCODE_SET_THIS_DEVICE_ONLY: 5,
-  WHEN_UNLOCKED: 6,
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 7,
   deleteValueWithKeyAsync: async () => undefined,
   getValueWithKeyAsync: async () => null,
   setValueWithKeyAsync: async () => undefined,
+  WHEN_PASSCODE_SET_THIS_DEVICE_ONLY: 5,
+  WHEN_UNLOCKED: 6,
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 7,
 };
 globalThis.expo.modules.ExponentConstants = {
   appOwnership: null,
@@ -36,34 +50,44 @@ globalThis.expo.modules.ExponentConstants = {
   manifest: null,
   sessionId: "render-test",
 };
+globalThis.expo.modules.ExpoLinking = {
+  addListener: () => ({ remove: () => undefined }),
+  clearInitialURL: () => undefined,
+  getLinkingURL: () => null,
+};
 globalThis.expo.modules.ExpoFetchModule = {};
+globalThis.expo.modules.ExpoFontLoader = {
+  getLoadedFonts: () => [],
+  isLoaded: () => false,
+  loadAsync: async () => undefined,
+};
 globalThis.expo.modules.ExpoAsset = {
   downloadAsync: async (url) => url,
 };
 globalThis.expo.modules.ExpoSQLite = {
-  NativeDatabase: class RenderSQLiteDatabase {},
-  NativeSession: class RenderSQLiteSession {},
-  NativeStatement: class RenderSQLiteStatement {},
   bundledExtensions: {},
   defaultDatabaseDirectory: "file:///databases/",
   ensureDatabasePathExistsAsync: async () => undefined,
   ensureDatabasePathExistsSync: () => undefined,
+  NativeDatabase: class RenderSQLiteDatabase {},
+  NativeSession: class RenderSQLiteSession {},
+  NativeStatement: class RenderSQLiteStatement {},
 };
 globalThis.expo.modules.ExpoUI = {
+  getMaterialColors: () => ({}),
+  isDynamicColorAvailable: false,
   SwitchDefaultIconSize: 0,
   ToggleButtonIconSize: 0,
   ToggleButtonIconSpacing: 0,
   ViewPrototypes: {},
-  getMaterialColors: () => ({}),
-  isDynamicColorAvailable: false,
 };
 globalThis.expo.modules.ExpoVideo = {
-  VideoPlayer: class RenderVideoPlayer {},
-  VideoThumbnail: class RenderVideoThumbnail {},
   clearVideoCacheAsync: async () => undefined,
   getCurrentVideoCacheSize: () => 0,
   isPictureInPictureSupported: () => false,
   setVideoCacheSizeAsync: async () => undefined,
+  VideoPlayer: class RenderVideoPlayer {},
+  VideoThumbnail: class RenderVideoThumbnail {},
 };
 globalThis.expo.modules.ExpoLibghostty = {
   releasePersistentSession: async () => undefined,

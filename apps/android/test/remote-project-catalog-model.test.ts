@@ -17,14 +17,16 @@ afterEach(() => {
 
 describe("Legend remote project catalog", () => {
   it("publishes a new catalog map for each change, so memoized project lists see it", async () => {
-    const model = createRemoteProjectCatalogModel({ cache: { read: async () => [], write: async () => undefined } });
+    const model = createRemoteProjectCatalogModel({
+      cache: { read: async () => [], write: async () => undefined },
+    });
     const pinned = { ...project("/repo"), pinned: true };
     await model.resource("server", "live", async () => [pinned]).peek();
     const before = model.snapshot$.projectsByConnection.peek();
     model.mergeProject("server", { ...pinned, pinned: false });
     const after = model.snapshot$.projectsByConnection.peek();
     expect(after).not.toBe(before);
-    expect(after.server?.map((entry) => entry.pinned)).toEqual([false]);
+    expect(after["server"]?.map((entry) => entry.pinned)).toEqual([false]);
     model.clear();
   });
 
@@ -38,7 +40,7 @@ describe("Legend remote project catalog", () => {
     const pinned = { ...project("/repo"), pinned: true };
     model.mergeProject("server", pinned);
     await model.resource("server", "connecting", null).peek();
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([pinned]);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([pinned]);
     model.clear();
   });
 
@@ -49,37 +51,37 @@ describe("Legend remote project catalog", () => {
       const model = createRemoteProjectCatalogModel({ cache: { read: async () => [], write } });
       const stale = { ...project("/repo"), pinned: !pinned };
       await model.resource("server", "live", async () => [stale]).peek();
-      const acknowledged = { ...stale, pinned, lastUsedAt: 2 };
+      const acknowledged = { ...stale, lastUsedAt: 2, pinned };
       model.mergeProject("server", acknowledged);
       for (const revision of ["syncing", "live"]) {
         const writesBeforeRefresh = write.mock.calls.length;
         const refresh = Promise.withResolvers<RemoteProject[]>();
-        model.resource("server", revision, async () => await refresh.promise);
+        model.resource("server", revision, async () => refresh.promise);
         refresh.resolve([stale, project("/other")]);
-        await vi.waitFor(() =>
-          expect(write.mock.calls.length).toBeGreaterThan(writesBeforeRefresh),
-        );
-        await vi.waitFor(() =>
-          expect(model.snapshot$.projectsByConnection.peek().server).toEqual([
+        await vi.waitFor(() => {
+          expect(write.mock.calls.length).toBeGreaterThan(writesBeforeRefresh);
+        });
+        await vi.waitFor(() => {
+          expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([
             acknowledged,
             project("/other"),
-          ]),
-        );
+          ]);
+        });
       }
       model.resource("server", "confirmed", async () => [acknowledged]);
-      await vi.waitFor(() =>
-        expect(model.snapshot$.projectsByConnection.peek().server).toEqual([acknowledged]),
-      );
+      await vi.waitFor(() => {
+        expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([acknowledged]);
+      });
       const external = {
         ...acknowledged,
+        lastUsedAt: 3,
         name: "Renamed elsewhere",
         pinned: !pinned,
-        lastUsedAt: 3,
       };
       model.resource("server", "external", async () => [external]);
-      await vi.waitFor(() =>
-        expect(model.snapshot$.projectsByConnection.peek().server).toEqual([external]),
-      );
+      await vi.waitFor(() => {
+        expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([external]);
+      });
       model.clear();
     },
   );
@@ -90,18 +92,20 @@ describe("Legend remote project catalog", () => {
     const initial = project("/repo");
     await model.resource("server", "live", async () => [initial]).peek();
     const pending = Promise.withResolvers<RemoteProject[]>();
-    model.resource("server", "syncing", async () => await pending.promise);
+    model.resource("server", "syncing", async () => pending.promise);
     const pinned = { ...initial, pinned: true };
     model.mergeProject("server", pinned);
     model.mergeProject("server", initial);
     const writesBeforeRefresh = write.mock.calls.length;
     pending.resolve([initial]);
-    await vi.waitFor(() => expect(write.mock.calls.length).toBeGreaterThan(writesBeforeRefresh));
+    await vi.waitFor(() => {
+      expect(write.mock.calls.length).toBeGreaterThan(writesBeforeRefresh);
+    });
     model.resource("server", "live", async () => [pinned]);
-    await vi.waitFor(() =>
-      expect(write.mock.calls.length).toBeGreaterThan(writesBeforeRefresh + 1),
-    );
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([initial]);
+    await vi.waitFor(() => {
+      expect(write.mock.calls.length).toBeGreaterThan(writesBeforeRefresh + 1);
+    });
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([initial]);
     model.clear();
   });
 
@@ -119,7 +123,7 @@ describe("Legend remote project catalog", () => {
       model.resource("removed", "connecting", null).peek(),
       model.resource("kept", "connecting", null).peek(),
     ]);
-    model.resource("removed", "live", async () => await refresh.promise);
+    model.resource("removed", "live", async () => refresh.promise);
     await model.forgetConnection("removed");
     refresh.resolve([project("/late")]);
     await Promise.resolve();
@@ -139,17 +143,19 @@ describe("Legend remote project catalog", () => {
     });
 
     await model.resource("server", "connecting", null).peek();
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([cached]);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([cached]);
 
     const refresh = Promise.withResolvers<RemoteProject[]>();
-    model.resource("server", "live", async () => await refresh.promise);
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([cached]);
+    model.resource("server", "live", async () => refresh.promise);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([cached]);
     refresh.resolve([project("/fresh")]);
 
-    await vi.waitFor(() =>
-      expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/fresh")]),
-    );
-    await vi.waitFor(() => expect(write).toHaveBeenCalledWith("server", [project("/fresh")]));
+    await vi.waitFor(() => {
+      expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/fresh")]);
+    });
+    await vi.waitFor(() => {
+      expect(write).toHaveBeenCalledWith("server", [project("/fresh")]);
+    });
     model.clear();
   });
 
@@ -157,7 +163,7 @@ describe("Legend remote project catalog", () => {
     const cache = Promise.withResolvers<RemoteProject[]>();
     const model = createRemoteProjectCatalogModel({
       cache: {
-        read: async () => await cache.promise,
+        read: async () => cache.promise,
         write: async () => undefined,
       },
     });
@@ -168,7 +174,7 @@ describe("Legend remote project catalog", () => {
 
     await resource.peek();
 
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([pinned]);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([pinned]);
     model.clear();
   });
 
@@ -178,7 +184,7 @@ describe("Legend remote project catalog", () => {
     let loads = 0;
     const model = createRemoteProjectCatalogModel({
       cache: {
-        read: async () => await cache.promise,
+        read: async () => cache.promise,
         write: async () => undefined,
       },
     });
@@ -187,15 +193,17 @@ describe("Legend remote project catalog", () => {
       return refresh.promise;
     });
 
-    await vi.waitFor(() => expect(loads).toBe(1));
+    await vi.waitFor(() => {
+      expect(loads).toBe(1);
+    });
     refresh.resolve([project("/fresh")]);
-    await vi.waitFor(() =>
-      expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/fresh")]),
-    );
+    await vi.waitFor(() => {
+      expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/fresh")]);
+    });
 
     cache.resolve([{ ...project("/stale"), pinned: true }]);
     await resource.peek();
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/fresh")]);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/fresh")]);
     model.clear();
   });
 
@@ -205,14 +213,14 @@ describe("Legend remote project catalog", () => {
     const pending = new Promise<RemoteProject[]>((done) => {
       resolve = done;
     });
-    const resource = model.resource("server", "live", async () => await pending);
-    const pinned = { ...project("/repo"), pinned: true, name: "Custom label" };
+    const resource = model.resource("server", "live", async () => pending);
+    const pinned = { ...project("/repo"), name: "Custom label", pinned: true };
     const added = { ...project("/new"), pinned: true };
     model.mergeProject("server", pinned);
     model.mergeProject("server", added);
     resolve([project("/repo"), project("/other")]);
     await resource.peek();
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([
       pinned,
       project("/other"),
       added,
@@ -235,7 +243,7 @@ describe("Legend remote project catalog", () => {
 
     expect(duplicate).toBe(first);
     expect(loads).toBe(1);
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/repo")]);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/repo")]);
   });
 
   it("keeps stale data while a reconnect refresh is pending", async () => {
@@ -246,13 +254,13 @@ describe("Legend remote project catalog", () => {
       resolveRefresh = resolve;
     });
 
-    model.resource("server", "live", async () => await refresh);
+    model.resource("server", "live", async () => refresh);
 
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/old")]);
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/old")]);
     resolveRefresh([project("/new")]);
-    await vi.waitFor(() =>
-      expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/new")]),
-    );
+    await vi.waitFor(() => {
+      expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/new")]);
+    });
   });
 
   it("retries a failed demanded catalog without requiring a connection revision", async () => {
@@ -261,18 +269,20 @@ describe("Legend remote project catalog", () => {
     let attempts = 0;
     model.resource("server", "live", async () => {
       attempts += 1;
-      if (attempts === 1) throw new Error("offline");
+      if (attempts === 1) {
+        throw new Error("offline");
+      }
       return [project("/repo")];
     });
     const release = model.retain("server");
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(model.snapshot$.errorsByConnection.peek().server).toBe("offline");
+    expect(model.snapshot$.errorsByConnection.peek()["server"]).toBe("offline");
 
     await vi.advanceTimersByTimeAsync(250);
     expect(attempts).toBe(2);
-    expect(model.snapshot$.projectsByConnection.peek().server).toEqual([project("/repo")]);
-    expect(model.snapshot$.errorsByConnection.peek().server).toBeNull();
+    expect(model.snapshot$.projectsByConnection.peek()["server"]).toEqual([project("/repo")]);
+    expect(model.snapshot$.errorsByConnection.peek()["server"]).toBeNull();
 
     release();
     model.clear();

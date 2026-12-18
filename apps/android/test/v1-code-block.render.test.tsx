@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { CodeBlock } from "../src/rendering/CodeBlock";
 import {
@@ -42,7 +42,9 @@ it("keeps copy and fullscreen actions outside the scrollable code viewport", asy
   const view = render(<Harness />);
 
   fireEvent.press(view.getByLabelText("Copy typescript code block"));
-  await waitFor(() => expect(view.getByLabelText("Copied typescript code block")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByLabelText("Copied typescript code block")).toBeVisible();
+  });
 
   fireEvent.press(view.getByLabelText("Open code block fullscreen"));
   expect(view.getByTestId("fullscreen-code-block")).toBeVisible();

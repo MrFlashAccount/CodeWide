@@ -1,3 +1,4 @@
+import type { composerTextKind } from "./composerSession";
 import type { StoredDraftAttachment } from "../../data/thread-ui-state-types";
 import type { VoiceInputRow } from "../../data/workspace-resource-database";
 import type { QueuedComposerEdit } from "./composerTypes";
@@ -15,7 +16,7 @@ export type ComposerDeliveryCapabilities = {
   } | null;
   currentTurnId: string | null;
   discardVoice: () => Promise<void>;
-  draft: string;
+  draftKind: ReturnType<typeof composerTextKind>;
   finishVoice: (sendAfter: boolean, preference?: ComposerSendPreference) => Promise<void>;
   goalSubmissionActive: boolean;
   onEditQueued:
@@ -28,6 +29,8 @@ export type ComposerDeliveryCapabilities = {
   queuedComposerEditBusy: boolean;
   saveQueuedComposerEdit: () => void;
   send: (textOverride?: string, preference?: ComposerSendPreference) => Promise<void>;
+  /** Whether the scope can send at all; a hosted draft cannot until its project is chosen. */
+  sendAvailable: boolean;
   threadLifecycleActive: boolean;
   uploadsBlockSend: boolean;
   voiceError: string | null;

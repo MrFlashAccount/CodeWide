@@ -30,8 +30,8 @@ export function markupTableGrid(table: TNode): MarkupTableGrid {
       if (node.tagName !== "td" && node.tagName !== "th") {
         continue;
       }
-      const rawRowSpan = span(node.attributes.rowspan, 0, 65_534);
-      const colSpan = span(node.attributes.colspan, 1, 1000);
+      const rawRowSpan = span(node.attributes["rowspan"], 0, 65_534);
+      const colSpan = span(node.attributes["colspan"], 1, 1000);
       column = availableColumn(occupiedUntil, row, column, colSpan);
       const rowSpan = Math.min(
         rawRowSpan === 0 ? element.remaining : rawRowSpan,

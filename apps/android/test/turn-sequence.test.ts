@@ -9,15 +9,15 @@ import {
 
 function block(key: string, kind: RenderBlock["kind"], body: string | null = null): RenderBlock {
   return {
+    body,
+    collapsible: true,
+    durationMs: null,
     key,
     kind,
-    body,
     raw: {},
-    title: key,
     status: null,
-    durationMs: null,
+    title: key,
     tone: "neutral",
-    collapsible: true,
   } as RenderBlock;
 }
 
@@ -25,9 +25,9 @@ describe("chronological turn sequence", () => {
   it("keeps collapsed activity ranges between visible progress messages", () => {
     const sequence = activeTurnSequence(
       [
-        { index: 2, block: block("progress-1", "agentMessage", "First update") },
-        { index: 4, block: block("tool-live", "commandExecution") },
-        { index: 5, block: block("progress-2", "agentMessage", "Second update") },
+        { block: block("progress-1", "agentMessage", "First update"), index: 2 },
+        { block: block("tool-live", "commandExecution"), index: 4 },
+        { block: block("progress-2", "agentMessage", "Second update"), index: 5 },
       ],
       [1, 3],
       "turn-1",
@@ -159,13 +159,13 @@ describe("chronological turn sequence", () => {
   it("keeps only the explicit final answer outside completed history", () => {
     const commentary = {
       ...block("commentary", "agentMessage", "Still working"),
-      status: "commentary",
       raw: { phase: "commentary" },
+      status: "commentary",
     } as RenderBlock;
     const final = {
       ...block("final", "agentMessage", "Done"),
-      status: "final_answer",
       raw: { phase: "final_answer" },
+      status: "final_answer",
     } as RenderBlock;
     const content = completedTurnContent([
       block("user", "userMessage"),
@@ -173,7 +173,7 @@ describe("chronological turn sequence", () => {
       commentary,
       block("tool-2", "mcpToolCall"),
       final,
-      block("metadata", "turnDiff"),
+      block("metadata", "turnPlan"),
     ]);
 
     expect(content.finalAnswer?.key).toBe("final");

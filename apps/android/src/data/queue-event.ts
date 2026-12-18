@@ -21,48 +21,54 @@ export function parseHostQueueSnapshot(value: unknown): HostQueuedPrompt[] | nul
   const commands: HostQueuedPrompt[] = [];
   for (const entry of value) {
     const command = asRecord(entry);
-    const params = asRecord(command?.params);
+    if (command?.["presentation"] === "notice") {
+      // A model-only notice (a child agent's result for its parent) is never
+      // user input: it has no queued or pending bubble, so it cannot affect
+      // the rest of the snapshot either.
+      continue;
+    }
+    const params = asRecord(command?.["params"]);
     if (
       command === null ||
       params === null ||
-      typeof command.commandId !== "string" ||
-      typeof command.remoteThreadId !== "string" ||
-      typeof command.order !== "number" ||
-      !Number.isSafeInteger(command.order) ||
-      typeof command.createdAt !== "number" ||
-      !Number.isSafeInteger(command.createdAt) ||
+      typeof command["commandId"] !== "string" ||
+      typeof command["remoteThreadId"] !== "string" ||
+      typeof command["order"] !== "number" ||
+      !Number.isSafeInteger(command["order"]) ||
+      typeof command["createdAt"] !== "number" ||
+      !Number.isSafeInteger(command["createdAt"]) ||
       !(
-        command.updatedAt === undefined ||
-        (typeof command.updatedAt === "number" && Number.isSafeInteger(command.updatedAt))
+        command["updatedAt"] === undefined ||
+        (typeof command["updatedAt"] === "number" && Number.isSafeInteger(command["updatedAt"]))
       ) ||
-      (command.presentation !== undefined &&
-        command.presentation !== "delivery" &&
-        command.presentation !== "queue") ||
+      (command["presentation"] !== undefined &&
+        command["presentation"] !== "delivery" &&
+        command["presentation"] !== "queue") ||
       !(
-        command.workspaceRequestId === undefined ||
-        command.workspaceRequestId === null ||
-        typeof command.workspaceRequestId === "string"
+        command["workspaceRequestId"] === undefined ||
+        command["workspaceRequestId"] === null ||
+        typeof command["workspaceRequestId"] === "string"
       ) ||
-      (command.state !== "queued" &&
-        command.state !== "uncertain" &&
-        command.state !== "failed" &&
-        command.state !== "delivered") ||
-      (command.lastError !== null && typeof command.lastError !== "string")
+      (command["state"] !== "queued" &&
+        command["state"] !== "uncertain" &&
+        command["state"] !== "failed" &&
+        command["state"] !== "delivered") ||
+      (command["lastError"] !== null && typeof command["lastError"] !== "string")
     ) {
       return null;
     }
     commands.push({
-      commandId: command.commandId,
-      createdAt: command.createdAt,
-      lastError: command.lastError,
-      order: command.order,
+      commandId: command["commandId"],
+      createdAt: command["createdAt"],
+      lastError: command["lastError"],
+      order: command["order"],
       params,
-      presentation: command.presentation === "delivery" ? "delivery" : "queue",
-      remoteThreadId: command.remoteThreadId,
-      state: command.state,
-      updatedAt: command.updatedAt ?? command.createdAt,
+      presentation: command["presentation"] === "delivery" ? "delivery" : "queue",
+      remoteThreadId: command["remoteThreadId"],
+      state: command["state"],
+      updatedAt: command["updatedAt"] ?? command["createdAt"],
       workspaceRequestId:
-        typeof command.workspaceRequestId === "string" ? command.workspaceRequestId : null,
+        typeof command["workspaceRequestId"] === "string" ? command["workspaceRequestId"] : null,
     });
   }
   return commands;

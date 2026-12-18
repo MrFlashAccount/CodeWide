@@ -12,18 +12,20 @@ const source = readFileSync(sourceUrl, "utf8");
 function compileResolver(input: string): unknown {
   // Exercise Expo's actual Android Worklets transform rather than the render-test mock.
   const result = transformSync(input, {
-    filename: sourceUrl.pathname,
     babelrc: false,
+    caller: { isDev: false, name: "metro", platform: "android" },
     configFile: false,
-    caller: { name: "metro", platform: "android", isDev: false },
+    filename: sourceUrl.pathname,
     presets: [appRequire.resolve("babel-preset-expo")],
   });
-  if (typeof result?.code !== "string") throw new Error("Android transform produced no code");
+  if (typeof result?.code !== "string") {
+    throw new Error("Android transform produced no code");
+  }
   const exports: Record<string, unknown> = {};
-  const context = createContext({ exports, __DEV__: false });
+  const context = createContext({ __DEV__: false, exports });
   runInContext("globalThis.global = globalThis", context);
   runInContext(result.code, context);
-  return exports.resolveNoticeSwipeExit;
+  return exports["resolveNoticeSwipeExit"];
 }
 
 function transferToUi(value: unknown): unknown {
@@ -46,26 +48,32 @@ function transferToUi(value: unknown): unknown {
     throw new Error("Remote Function cannot be called synchronously on the UI Runtime");
   }
   const code: unknown = Reflect.get(data, "code");
-  if (typeof code !== "string") throw new Error("Missing UI executable code");
+  if (typeof code !== "string") {
+    throw new Error("Missing UI executable code");
+  }
   const closure: Record<string, unknown> = {};
   for (const [key, dependency] of Object.entries(captured)) {
     closure[key] = transferToUi(dependency);
   }
   const executable: unknown = runInContext(`(${code})`, createContext({}));
-  if (typeof executable !== "function") throw new Error("Invalid UI executable code");
+  if (typeof executable !== "function") {
+    throw new Error("Invalid UI executable code");
+  }
   return executable.bind({ __closure: closure });
 }
 
 function invokeUi(
   resolver: unknown,
   motion: {
-    x: number;
-    y: number;
     velocityX: number;
     velocityY: number;
+    x: number;
+    y: number;
   },
 ): unknown {
-  if (typeof resolver !== "function") throw new Error("Missing UI resolver");
+  if (typeof resolver !== "function") {
+    throw new Error("Missing UI resolver");
+  }
   return Reflect.apply(resolver, undefined, [motion]);
 }
 
@@ -73,23 +81,23 @@ describe("notice dismissal on the isolated UI runtime", () => {
   const resolver = transferToUi(compileResolver(source));
   it.each([
     [
-      { x: 70, y: 0, velocityX: 0, velocityY: 0 },
-      { kind: "horizontal", direction: 1 },
+      { velocityX: 0, velocityY: 0, x: 70, y: 0 },
+      { direction: 1, kind: "horizontal" },
     ],
     [
-      { x: -70, y: 0, velocityX: 0, velocityY: 0 },
-      { kind: "horizontal", direction: -1 },
+      { velocityX: 0, velocityY: 0, x: -70, y: 0 },
+      { direction: -1, kind: "horizontal" },
     ],
     [
-      { x: 10, y: 0, velocityX: 400, velocityY: 0 },
-      { kind: "horizontal", direction: 1 },
+      { velocityX: 400, velocityY: 0, x: 10, y: 0 },
+      { direction: 1, kind: "horizontal" },
     ],
-    [{ x: 0, y: -70, velocityX: 0, velocityY: 0 }, { kind: "up" }],
-    [{ x: 0, y: -10, velocityX: 0, velocityY: -400 }, { kind: "up" }],
-    [{ x: 0, y: 70, velocityX: 0, velocityY: 400 }, { kind: "none" }],
-    [{ x: 10, y: 0, velocityX: 0, velocityY: 0 }, { kind: "none" }],
-    [{ x: 0, y: -10, velocityX: 0, velocityY: 0 }, { kind: "none" }],
-    [{ x: 0, y: 0, velocityX: 0, velocityY: 0 }, { kind: "none" }],
+    [{ velocityX: 0, velocityY: 0, x: 0, y: -70 }, { kind: "up" }],
+    [{ velocityX: 0, velocityY: -400, x: 0, y: -10 }, { kind: "up" }],
+    [{ velocityX: 0, velocityY: 400, x: 0, y: 70 }, { kind: "none" }],
+    [{ velocityX: 0, velocityY: 0, x: 10, y: 0 }, { kind: "none" }],
+    [{ velocityX: 0, velocityY: 0, x: 0, y: -10 }, { kind: "none" }],
+    [{ velocityX: 0, velocityY: 0, x: 0, y: 0 }, { kind: "none" }],
   ])("resolves motion %j without an RN callback", (motion, expected) => {
     expect(invokeUi(resolver, motion)).toEqual(expected);
   });

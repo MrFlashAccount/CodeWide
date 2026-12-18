@@ -30,11 +30,11 @@ describe("server-owned search membership", () => {
     });
     const page = await adapter.searchMessages("server", {
       from: null,
-      until: null,
       offset: 0,
       project: null,
       query: "text",
       threadId: null,
+      until: null,
     });
     expect(page.data).toEqual(data);
     expect(page.nextOffset).toBe(30);

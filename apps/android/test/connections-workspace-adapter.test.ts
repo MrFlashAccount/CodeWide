@@ -42,10 +42,13 @@ describe.each(["ready", "creating", "otherHome"] as const)(
         const revoke = remote.revoke;
         const pendingRevocation = Promise.withResolvers<void>();
         revoke.mockReset();
-        if (availability === "offline")
+        if (availability === "offline") {
           revoke.mockRejectedValue(new Error("Companion unavailable"));
-        else if (availability === "unreachable") revoke.mockReturnValue(pendingRevocation.promise);
-        else revoke.mockResolvedValue(undefined);
+        } else if (availability === "unreachable") {
+          revoke.mockReturnValue(pendingRevocation.promise);
+        } else {
+          revoke.mockResolvedValue(undefined);
+        }
         const profiles = createConnectionProfileDatabase();
         let saved: StoredConnection[] = ["removed", "kept"].map((id) => ({
           displayName: id,
@@ -83,8 +86,8 @@ describe.each(["ready", "creating", "otherHome"] as const)(
         const initialBinding = parseGlobalSupervisorBinding(
           bindingStatus === "creating"
             ? {
-                homeConnectionId: bindingConnectionId,
                 creationToken: "token",
+                homeConnectionId: bindingConnectionId,
                 schemaVersion: 1,
                 status: "creating",
               }
@@ -94,7 +97,9 @@ describe.each(["ready", "creating", "otherHome"] as const)(
                 status: "ready",
               },
         );
-        if (initialBinding === null) throw new Error("Invalid assistant fixture");
+        if (initialBinding === null) {
+          throw new Error("Invalid assistant fixture");
+        }
         await bindingDatabase.write(initialBinding);
         const bindingRemote = {
           findThreadsBySource: vi.fn(async () => []),
@@ -129,8 +134,9 @@ describe.each(["ready", "creating", "otherHome"] as const)(
         expect(native.deleteNativeConnection).toHaveBeenCalledWith("removed");
         // Native credentials must still exist when the revocation request starts.
         const deletionOrder = vi.mocked(native.deleteNativeConnection).mock.invocationCallOrder[0];
-        if (deletionOrder === undefined)
+        if (deletionOrder === undefined) {
           throw new Error("Local credential deletion was not called");
+        }
         expect(revoke.mock.invocationCallOrder[0]).toBeLessThan(deletionOrder);
         expect(saved.map((profile) => profile.id)).toEqual(["kept"]);
         expect(state.rows$.peek().map((row) => row.connectionId)).toEqual(["kept"]);
@@ -156,7 +162,9 @@ describe.each(["ready", "creating", "otherHome"] as const)(
                 status: "invalid",
               },
         );
-        for (const rpc of Object.values(bindingRemote)) expect(rpc).not.toHaveBeenCalled();
+        for (const rpc of Object.values(bindingRemote)) {
+          expect(rpc).not.toHaveBeenCalled();
+        }
         if (availability === "unreachable") {
           // A delayed remote failure cannot fail or undo completed local deletion.
           pendingRevocation.reject(new Error("Companion request timed out"));

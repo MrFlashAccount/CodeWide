@@ -1,9 +1,8 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import Constants from "expo-constants";
 import * as Updates from "expo-updates";
 import { type ComponentProps, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { serializeNavigationSpeedscopeProfile } from "../data/navigation-speedscope-profile";
 import {
@@ -17,33 +16,31 @@ import {
   captureHermesHeapSnapshot,
   saveNavigationProfile,
   usePerformanceMetrics,
+  usePerformanceMonitoringEnabled,
   type HermesHeapSnapshot,
   type SavedNavigationProfile,
 } from "../native/performance-metrics";
+import { LivePerformancePanel } from "../features/diagnostics/LivePerformancePanel";
 import { useEvent } from "../react/useEvent";
-import {
-  colors,
-  spacing,
-  typeScale,
-  typeWeight,
-  iconSize,
-  radii,
-  layoutSize,
-  controlSize,
-} from "../theme";
+import { colors, spacing, typeScale, typeWeight, iconSize, controlSize } from "../theme";
+import { PerformanceHudWindow, type PerformanceHudMode } from "./PerformanceHudWindow";
 import { useAppFullscreenOverlay } from "./AppFullscreenOverlay";
 import { useAppDialog } from "./AppDialog";
 import { SpeedscopeProfileViewer } from "./SpeedscopeProfileViewer";
 import { AppText as Text } from "./Typography";
 
+/** Release diagnostics mounted only while Data for geeks is enabled. */
 export function NavigationPerformanceHud() {
+  return usePerformanceMonitoringEnabled() ? <EnabledNavigationPerformanceHud /> : null;
+}
+
+function EnabledNavigationPerformanceHud() {
   const metrics = usePerformanceMetrics();
   const profiles = useSyncExternalStore(
     subscribeThreadNavigationProfiles,
     getThreadNavigationProfileSnapshot,
     getThreadNavigationProfileSnapshot,
   );
-  const insets = useSafeAreaInsets();
   const fullscreenOverlay = useAppFullscreenOverlay({
     lifecycle: null,
     scope: "navigation-performance",
@@ -51,16 +48,18 @@ export function NavigationPerformanceHud() {
   const dialog = useAppDialog();
   const profileExportRunning = useRef(false);
   const [profileExport, setProfileExport] = useState<ProfileExportState>({ status: "idle" });
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [panel, setPanel] = useState<PerformanceHudMode>("monitor");
+  const toggleMonitor = useEvent(() => {
+    setPanel((open) => (open === "closed" ? "monitor" : "closed"));
+  });
+  const toggleTools = useEvent(() => {
+    setPanel((open) => (open === "tools" ? "monitor" : "tools"));
+  });
   const [heapCaptureRunning, setHeapCaptureRunning] = useState(false);
   const [heapSnapshot, setHeapSnapshot] = useState<HermesHeapSnapshot | null>(null);
   const [heapError, setHeapError] = useState<string | null>(null);
   const current = metrics.current;
   const profile = profiles.active ?? profiles.last;
-  const frameText =
-    current === null
-      ? "collecting frames"
-      : `${integer(current.renderedFps)} fps · CPU ${decimal(current.cpuPercent)}% · RSS ${bytes(current.rssBytes)}`;
   const saveReport = useEvent(async () => {
     if (profile === null) {
       return;
@@ -84,7 +83,7 @@ export function NavigationPerformanceHud() {
     }
   });
   const requestSaveReport = useEvent(() => {
-    setMenuOpen(false);
+    setPanel("closed");
     void saveReport().catch((error: unknown) => {
       dialog.alert(
         "Save failed",
@@ -93,7 +92,7 @@ export function NavigationPerformanceHud() {
     });
   });
   const requestHermesProfile = useEvent(() => {
-    setMenuOpen(false);
+    setPanel("closed");
     void armNextNavigationHermesProfile()
       .then(() => {
         armNextThreadNavigationProfile();
@@ -105,11 +104,8 @@ export function NavigationPerformanceHud() {
         );
       });
   });
-  if (!metrics.enabled) {
-    return null;
-  }
   const openViewer = (title: string, fileName: string, content: string) => {
-    setMenuOpen(false);
+    setPanel("closed");
     fullscreenOverlay.present(
       ({ close }) => (
         <SpeedscopeProfileViewer
@@ -144,40 +140,18 @@ export function NavigationPerformanceHud() {
       : (heapError ?? "Full retained object graph · saves to Downloads/CodeWide");
 
   return (
-    <>
-      <Pressable
-        accessibilityLabel="Open navigation performance tools"
-        accessibilityRole="button"
-        accessibilityState={{ expanded: menuOpen }}
-        onLongPress={requestSaveReport}
-        onPress={() => {
-          setMenuOpen((open) => !open);
-        }}
-        style={[styles.root, { left: insets.left, right: insets.right, top: insets.top }]}
-        testID="navigation-performance-hud"
-      >
-        <View
-          style={[
-            styles.status,
-            profile?.status === "active" ? styles.statusActive : styles.statusReady,
-          ]}
-        />
-        <Text numberOfLines={1} style={styles.text}>
-          {profileExport.status === "saved"
-            ? `Full profile saved · ${profileExport.artifact.location}`
-            : frameText}
-        </Text>
-        <Ionicons
-          color={colors.textMuted}
-          name={menuOpen ? "chevron-up" : "chevron-down"}
-          size={iconSize.indicator}
-        />
-      </Pressable>
-      {menuOpen && (
-        <View
-          style={[styles.menu, { right: insets.right + 8, top: insets.top + 28 }]}
-          testID="navigation-performance-menu"
-        >
+    <PerformanceHudWindow
+      fps={current === null ? "—" : integer(current.renderedFps)}
+      mode={panel}
+      onSave={requestSaveReport}
+      onToggleMonitor={toggleMonitor}
+      onToggleTools={toggleTools}
+      profiling={profile?.status === "active"}
+      savedLocation={profileExport.status === "saved" ? profileExport.artifact.location : null}
+    >
+      {panel === "monitor" && <LivePerformancePanel metrics={metrics} />}
+      {panel === "tools" && (
+        <View style={styles.menu} testID="navigation-performance-menu">
           {profile === null ? (
             <Text style={styles.menuEmpty}>
               A completed navigation profile has not been captured yet.
@@ -234,7 +208,7 @@ export function NavigationPerformanceHud() {
           )}
         </View>
       )}
-    </>
+    </PerformanceHudWindow>
   );
 }
 
@@ -351,17 +325,7 @@ function bytes(value: number): string {
 }
 
 const styles = StyleSheet.create({
-  menu: {
-    backgroundColor: colors.surfaceRaised,
-    borderColor: colors.border,
-    borderRadius: radii.medium,
-    borderWidth: StyleSheet.hairlineWidth,
-    elevation: 21,
-    overflow: "hidden",
-    position: "absolute",
-    width: 280,
-    zIndex: 20_001,
-  },
+  menu: { paddingBottom: spacing.xxs },
   menuAction: {
     alignItems: "center",
     flexDirection: "row",
@@ -389,31 +353,5 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     ...typeScale.label,
     padding: spacing.md,
-  },
-  root: {
-    alignItems: "center",
-    backgroundColor: "rgba(10, 10, 10, 0.92)",
-    borderBottomColor: colors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    elevation: 20,
-    flexDirection: "row",
-    gap: spacing.xs,
-    height: layoutSize.metadataRow,
-    paddingHorizontal: spacing.inputInset,
-    position: "absolute",
-    zIndex: 20_000,
-  },
-  status: {
-    borderRadius: radii.pill,
-    flexShrink: 0,
-    height: 6,
-    width: 6,
-  },
-  statusActive: { backgroundColor: colors.amber },
-  statusReady: { backgroundColor: colors.green },
-  text: {
-    color: colors.textMuted,
-    ...typeScale.caption,
-    flexShrink: 1,
   },
 });

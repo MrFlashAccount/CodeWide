@@ -15,10 +15,12 @@ import { useContext } from "react";
 import { Linking, Pressable } from "react-native";
 import { useEvent } from "../../../react/useEvent";
 import { boundedJsonStringify } from "../../../rendering/bounded-json";
+import { useMarkdownLocalLinkHandler } from "../../../rendering/MarkdownLinkHandler";
 import { isSafeHttpUrl } from "../../../rendering/http-link";
 import { collapsedCodePreview } from "../../../rendering/native-code-block";
 import { formatDuration } from "../../../ui/number-format";
 import { AppText as Text } from "../../../ui/Typography";
+import { blockContentDocument } from "../content/blockContentDocument";
 import { EXPANDED_BODY_CHARS } from "../content/contentLimits";
 import { LargeContentViewerContext } from "../content/contentViewerContext";
 import { Card, usePersistentExpansion } from "../turns/Card";
@@ -32,15 +34,15 @@ export const TOOL_RESULT_MAX_HEIGHT = 400;
 
 export function ToolCallProtocolBlock({ block, getTransferAccess }: ToolCallProtocolBlockInput) {
   const openContent = useContext(LargeContentViewerContext);
-  const content = protocolCopyText(block);
+  const document = blockContentDocument({
+    block,
+    getTransferAccess: getTransferAccess ?? null,
+    inline: { presentation: "text", text: protocolCopyText(block) },
+    title: block.title,
+  });
   const openResult = useEvent(() => {
-    if (openContent !== null && content !== "") {
-      openContent({
-        kind: "inline",
-        presentation: "text",
-        text: content,
-        title: block.title,
-      });
+    if (openContent !== null && document !== null) {
+      openContent(document);
     }
   });
   return (
@@ -48,10 +50,8 @@ export function ToolCallProtocolBlock({ block, getTransferAccess }: ToolCallProt
       icon="extension-puzzle-outline"
       title={block.title}
       {...(block.status === null ? {} : { status: block.status })}
-      collapsible
       copyText={() => protocolCopyText(block)}
-      initiallyExpanded={false}
-      {...(openContent !== null && content !== ""
+      {...(openContent !== null && document !== null
         ? { onOpen: openResult, openLabel: `Open ${block.title} output` }
         : {})}
     >
@@ -64,9 +64,9 @@ export function ToolCallProtocolBlock({ block, getTransferAccess }: ToolCallProt
 }
 
 function ToolCallProtocolDetails(props: ToolCallProtocolDetailsInput) {
-  const argumentsText = boundedJsonStringify(props.block.raw.arguments ?? null);
-  const progress = Array.isArray(props.block.raw.progress)
-    ? props.block.raw.progress.filter((entry): entry is string => typeof entry === "string")
+  const argumentsText = boundedJsonStringify(props.block.raw["arguments"] ?? null);
+  const progress = Array.isArray(props.block.raw["progress"])
+    ? props.block.raw["progress"].filter((entry): entry is string => typeof entry === "string")
     : [];
   return (
     <>
@@ -88,9 +88,14 @@ function ToolCallProtocolDetails(props: ToolCallProtocolDetailsInput) {
 
 function ToolCallResultContent(props: ToolCallResultContentInput) {
   if (props.block.kind === "dynamicToolCall") {
-    const items = Array.isArray(props.block.raw.contentItems) ? props.block.raw.contentItems : [];
+    const items = Array.isArray(props.block.raw["contentItems"])
+      ? props.block.raw["contentItems"]
+      : [];
     return items.length === 0 ? (
-      <LazyJsonProtocolBody section={props.section} value={{ success: props.block.raw.success }} />
+      <LazyJsonProtocolBody
+        section={props.section}
+        value={{ success: props.block.raw["success"] }}
+      />
     ) : (
       <ToolRichContent
         items={items}
@@ -101,18 +106,21 @@ function ToolCallResultContent(props: ToolCallResultContentInput) {
       />
     );
   }
-  if (props.block.raw.error !== null && props.block.raw.error !== undefined) {
-    return <LazyJsonProtocolBody section={props.section} value={props.block.raw.error} />;
+  if (props.block.raw["error"] !== null && props.block.raw["error"] !== undefined) {
+    return <LazyJsonProtocolBody section={props.section} value={props.block.raw["error"]} />;
   }
-  const result = recordValue(props.block.raw.result);
-  const items = Array.isArray(result.content) ? result.content : [];
-  const appContext = recordValue(props.block.raw.appContext);
-  const resourceUri = typeof appContext.resourceUri === "string" ? appContext.resourceUri : null;
+  const result = recordValue(props.block.raw["result"]);
+  const items = Array.isArray(result["content"]) ? result["content"] : [];
+  const appContext = recordValue(props.block.raw["appContext"]);
+  const resourceUri =
+    typeof appContext["resourceUri"] === "string" ? appContext["resourceUri"] : null;
   return (
     <>
       {resourceUri !== null && (
         <ToolResourceLink
-          label={typeof appContext.appName === "string" ? appContext.appName : "MCP App resource"}
+          label={
+            typeof appContext["appName"] === "string" ? appContext["appName"] : "MCP App resource"
+          }
           uri={resourceUri}
         />
       )}
@@ -124,14 +132,14 @@ function ToolCallResultContent(props: ToolCallResultContentInput) {
             ? {}
             : { getTransferAccess: props.getTransferAccess })}
         />
-      ) : result.structuredContent === undefined ? (
-        <LazyJsonProtocolBody section={props.section} value={props.block.raw.result ?? null} />
+      ) : result["structuredContent"] === undefined ? (
+        <LazyJsonProtocolBody section={props.section} value={props.block.raw["result"] ?? null} />
       ) : null}
-      {result.structuredContent !== null && result.structuredContent !== undefined && (
+      {result["structuredContent"] !== null && result["structuredContent"] !== undefined && (
         <>
           <Text style={styles.controlSectionLabel}>Structured result</Text>
           <ProtocolBody
-            body={boundedJsonStringify(result.structuredContent)}
+            body={boundedJsonStringify(result["structuredContent"])}
             code
             collapsible
             expandedMaxHeight={TOOL_RESULT_MAX_HEIGHT}
@@ -172,13 +180,15 @@ function containsTerminalControlSequences(value: string): boolean {
 }
 
 function ToolResourceLink({ label, uri }: ToolResourceLinkInput) {
+  const openThreadLink = useMarkdownLocalLinkHandler();
   const canOpen = isSafeHttpUrl(uri);
+  const open = useEvent(() => {
+    if (openThreadLink?.(uri) !== true) {
+      Linking.openURL(uri).catch(() => undefined);
+    }
+  });
   return (
-    <Pressable
-      disabled={!canOpen}
-      onPress={canOpen ? () => void Linking.openURL(uri) : undefined}
-      style={styles.searchResult}
-    >
+    <Pressable disabled={!canOpen} onPress={canOpen ? open : undefined} style={styles.searchResult}>
       <Text numberOfLines={1} style={styles.menuActionTitle}>
         {label}
       </Text>

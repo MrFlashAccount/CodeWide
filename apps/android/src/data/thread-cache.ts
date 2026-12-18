@@ -18,7 +18,7 @@ export function latestThreadMessagePreview(thread: Thread): string | null {
     // generated protocol type requires `items`. Summary projection is a
     // Conversation-derived view, so an incomplete envelope contributes no
     // preview text and must not broaden the runtime protocol contract.
-    const items = Array.isArray(unknownRecord(turn)?.items) ? turn.items : [];
+    const items = Array.isArray(unknownRecord(turn)?.["items"]) ? turn.items : [];
     if (turn.status !== "inProgress") {
       for (let itemIndex = items.length - 1; itemIndex >= 0; itemIndex -= 1) {
         const item = items[itemIndex];

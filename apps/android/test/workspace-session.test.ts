@@ -4,21 +4,21 @@ import { createWorkspaceSession } from "../src/data/workspace-session";
 
 function connection(endpoint: string): StoredConnection {
   return {
-    id: "server",
-    endpoint,
-    token: "test-profile-token",
-    enabled: true,
     displayName: "Test",
+    enabled: true,
+    endpoint,
     iconId: "desktop",
-    sortOrder: 0,
-    state: "live",
+    id: "server",
     lastError: null,
     lastErrorAt: null,
+    sortOrder: 0,
+    state: "live",
+    token: "test-profile-token",
   };
 }
 
 function mint() {
-  return Promise.withResolvers<{ sessionToken: string; expiresAt: number }>();
+  return Promise.withResolvers<{ expiresAt: number; sessionToken: string }>();
 }
 
 describe("V1 workspace session ownership", () => {
@@ -27,18 +27,18 @@ describe("V1 workspace session ownership", () => {
     const saved = connection("https://one.example");
     let calls = 0;
     const sessions = createWorkspaceSession({
-      projectConnections: () => [],
       mintNativeSession: () =>
         ++calls === 1
           ? pending.promise
-          : Promise.resolve({ sessionToken: "new-test-token", expiresAt: Date.now() + 60_000 }),
+          : Promise.resolve({ expiresAt: Date.now() + 60_000, sessionToken: "new-test-token" }),
+      projectConnections: () => [],
       randomUUID: () => "unused",
     });
     const first = sessions.scopedHttpAuthorization(saved);
     const duplicate = sessions.scopedHttpAuthorization(saved);
     const settled = Promise.allSettled([first, duplicate]);
     sessions.forgetHttpAuthorization(saved.id);
-    pending.resolve({ sessionToken: "removed-test-token", expiresAt: Date.now() + 60_000 });
+    pending.resolve({ expiresAt: Date.now() + 60_000, sessionToken: "removed-test-token" });
     expect((await settled).map((result) => result.status)).toEqual(["rejected", "rejected"]);
     expect(await sessions.scopedHttpAuthorization(saved)).toBe("Bearer new-test-token");
   });
@@ -48,18 +48,18 @@ describe("V1 workspace session ownership", () => {
     const profiles = [saved];
     let calls = 0;
     const sessions = createWorkspaceSession({
-      projectConnections: () => profiles,
       mintNativeSession: () => {
         calls += 1;
         return pending.promise;
       },
+      projectConnections: () => profiles,
       randomUUID: () => "test-request",
     });
     expect(sessions.currentConnections()).toBe(profiles);
     const first = sessions.scopedHttpAuthorization(saved);
     const second = sessions.scopedHttpAuthorization(saved);
     expect(calls).toBe(1);
-    pending.resolve({ sessionToken: "minted-test-token", expiresAt: Date.now() + 60_000 });
+    pending.resolve({ expiresAt: Date.now() + 60_000, sessionToken: "minted-test-token" });
     expect(await first).toBe("Bearer minted-test-token");
     expect(await second).toBe("Bearer minted-test-token");
     expect(await sessions.scopedHttpAuthorization(saved)).toBe("Bearer minted-test-token");
@@ -69,11 +69,11 @@ describe("V1 workspace session ownership", () => {
   it("invalidates authorization when the endpoint or explicit profile authority changes", async () => {
     let calls = 0;
     const sessions = createWorkspaceSession({
-      projectConnections: () => [],
       mintNativeSession: async () => ({
         sessionToken: `mint-${++calls}`,
         expiresAt: Date.now() + 60_000,
       }),
+      projectConnections: () => [],
       randomUUID: () => "test-request",
     });
     const original = connection("https://one.example");
@@ -90,17 +90,17 @@ describe("V1 workspace session ownership", () => {
     const saved = connection("https://one.example");
     let calls = 0;
     const sessions = createWorkspaceSession({
-      projectConnections: () => [saved],
       mintNativeSession: () => (++calls === 1 ? previous.promise : replacement.promise),
+      projectConnections: () => [saved],
       randomUUID: () => "test-request",
     });
     const first = sessions.scopedHttpAuthorization(saved);
     const second = sessions.scopedHttpAuthorization(saved, true);
-    previous.resolve({ sessionToken: "expired-test-token", expiresAt: 0 });
+    previous.resolve({ expiresAt: 0, sessionToken: "expired-test-token" });
     await first;
     const third = sessions.scopedHttpAuthorization(saved);
     expect(calls).toBe(2);
-    replacement.resolve({ sessionToken: "replacement-test-token", expiresAt: Date.now() + 60_000 });
+    replacement.resolve({ expiresAt: Date.now() + 60_000, sessionToken: "replacement-test-token" });
     expect(await second).toBe("Bearer replacement-test-token");
     expect(await third).toBe("Bearer replacement-test-token");
   });
@@ -109,11 +109,13 @@ describe("V1 workspace session ownership", () => {
     const failure = new Error("native proof failed");
     let calls = 0;
     const sessions = createWorkspaceSession({
-      projectConnections: () => [],
       mintNativeSession: async () => {
-        if (++calls === 1) throw failure;
-        return { sessionToken: "recovered-test-token", expiresAt: Date.now() + 60_000 };
+        if (++calls === 1) {
+          throw failure;
+        }
+        return { expiresAt: Date.now() + 60_000, sessionToken: "recovered-test-token" };
       },
+      projectConnections: () => [],
       randomUUID: () => "test-request",
     });
     const saved = connection("https://one.example");

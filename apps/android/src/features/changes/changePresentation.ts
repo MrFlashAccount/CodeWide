@@ -5,6 +5,7 @@ import type {
   ThreadChangeResource,
   ThreadChangeScope,
   ThreadResourcesValue,
+  ThreadResourcesRow,
 } from "../../data/workspace-resource-database";
 import type { TurnChangedFile } from "../../rendering/turn-changes";
 import type { TurnChangesTarget } from "../../rendering/TurnChangesContext";
@@ -135,7 +136,6 @@ export function recordedTurnResourcesValue(
 }
 
 import type { ThreadResourcesModel } from "../../data/thread-resources-model";
-import type { ThreadResourcesRow } from "../../data/workspace-resource-database";
 import { useConversationState } from "../../ui/use-conversation-scope";
 
 export function useChangesPreferences(composerScope: string) {
@@ -172,9 +172,13 @@ export function useChangeResourcePresentation(
       : (threadResourcesModel.get(threadResourceId) ?? null),
   );
 
-  const currentChangePresentation = useEvent(() =>
-    selectChangePresentation(currentThreadResources()?.value ?? null, changesPreferences.scope),
-  );
+  const currentChangePresentation = useEvent(() => {
+    const row = currentThreadResources();
+    const selected = selectChangePresentation(row?.value ?? null, changesPreferences.scope);
+    return row?.readyKinds?.includes("changes") === false
+      ? { ...selected, resource: null }
+      : selected;
+  });
   return { currentChangePresentation, currentThreadResources };
 }
 

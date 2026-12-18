@@ -1,7 +1,10 @@
 const path = require("node:path");
 
 function getModuleStem(filename) {
-  return path.basename(filename).replace(/\.(?:native|android|web)?\.[^.]+$/u, "").replace(/\.[^.]+$/u, "");
+  return path
+    .basename(filename)
+    .replace(/\.(?:native|android|web)?\.[^.]+$/u, "")
+    .replace(/\.[^.]+$/u, "");
 }
 
 function hasAdjacentJsDoc(sourceCode, node) {
@@ -26,7 +29,10 @@ function getDeclaredNames(declaration) {
     );
   }
 
-  if (declaration.type === "TSTypeAliasDeclaration" || declaration.type === "TSInterfaceDeclaration") {
+  if (
+    declaration.type === "TSTypeAliasDeclaration" ||
+    declaration.type === "TSInterfaceDeclaration"
+  ) {
     return [declaration.id.name];
   }
 
@@ -102,21 +108,12 @@ function isInsideStyleSheetDefinition(node) {
 }
 
 const importsSeparatedFromCode = {
-  meta: {
-    type: "layout",
-    docs: {
-      description: "Require a blank line between the import block and module body",
-    },
-    fixable: "whitespace",
-    schema: [],
-    messages: {
-      missingBlankLine: "Separate the import block from the module body with a blank line.",
-    },
-  },
   create(context) {
     return {
       Program(node) {
-        const firstImportIndex = node.body.findIndex((statement) => statement.type === "ImportDeclaration");
+        const firstImportIndex = node.body.findIndex(
+          (statement) => statement.type === "ImportDeclaration",
+        );
 
         if (firstImportIndex === -1) {
           return;
@@ -129,34 +126,37 @@ const importsSeparatedFromCode = {
 
         const lastImport = node.body[lastImportIndex];
         const nextStatement = node.body[lastImportIndex + 1];
-        if (nextStatement === undefined || nextStatement.loc.start.line > lastImport.loc.end.line + 1) {
+        if (
+          nextStatement === undefined ||
+          nextStatement.loc.start.line > lastImport.loc.end.line + 1
+        ) {
           return;
         }
 
         context.report({
-          node: nextStatement,
-          messageId: "missingBlankLine",
           fix(fixer) {
             return fixer.insertTextAfter(lastImport, "\n");
           },
+          messageId: "missingBlankLine",
+          node: nextStatement,
         });
       },
     };
   },
+  meta: {
+    docs: {
+      description: "Require a blank line between the import block and module body",
+    },
+    fixable: "whitespace",
+    messages: {
+      missingBlankLine: "Separate the import block from the module body with a blank line.",
+    },
+    schema: [],
+    type: "layout",
+  },
 };
 
 const noManualReactMemoization = {
-  meta: {
-    type: "problem",
-    docs: {
-      description: "Reserve render memoization for React Compiler",
-    },
-    schema: [],
-    messages: {
-      manualMemoization:
-        "Do not use React.{{hook}} in V1. React Compiler owns render memoization; use useEvent or an explicit state/ref/model owner when identity has runtime meaning.",
-    },
-  },
   create(context) {
     const reactNamespaces = new Set();
     const forbiddenHooks = new Set(["useCallback", "useMemo"]);
@@ -204,20 +204,20 @@ const noManualReactMemoization = {
       },
     };
   },
+  meta: {
+    docs: {
+      description: "Reserve render memoization for React Compiler",
+    },
+    messages: {
+      manualMemoization:
+        "Do not use React.{{hook}} in V1. React Compiler owns render memoization; use useEvent or an explicit state/ref/model owner when identity has runtime meaning.",
+    },
+    schema: [],
+    type: "problem",
+  },
 };
 
 const styleSheetPropertiesMultiline = {
-  meta: {
-    type: "layout",
-    docs: {
-      description: "Keep StyleSheet definitions readable with one property per line",
-    },
-    fixable: "whitespace",
-    schema: [],
-    messages: {
-      collapsedStyle: "Put StyleSheet object properties and braces on separate lines.",
-    },
-  },
   create(context) {
     return {
       ObjectExpression(node) {
@@ -239,8 +239,6 @@ const styleSheetPropertiesMultiline = {
         }
 
         context.report({
-          node,
-          messageId: "collapsedStyle",
           fix(fixer) {
             const fixes = [];
             if (needsOpeningLine) {
@@ -254,23 +252,26 @@ const styleSheetPropertiesMultiline = {
             }
             return fixes;
           },
+          messageId: "collapsedStyle",
+          node,
         });
       },
     };
   },
+  meta: {
+    docs: {
+      description: "Keep StyleSheet definitions readable with one property per line",
+    },
+    fixable: "whitespace",
+    messages: {
+      collapsedStyle: "Put StyleSheet object properties and braces on separate lines.",
+    },
+    schema: [],
+    type: "layout",
+  },
 };
 
 const requirePublicExportJsDoc = {
-  meta: {
-    type: "suggestion",
-    docs: {
-      description: "Require JSDoc on a module's primary export and exported public contracts",
-    },
-    schema: [],
-    messages: {
-      missingJsDoc: "Document this public export with adjacent JSDoc.",
-    },
-  },
   create(context) {
     const sourceCode = context.sourceCode;
     const moduleStem = getModuleStem(context.filename);
@@ -282,7 +283,7 @@ const requirePublicExportJsDoc = {
             node.declaration.type === "ClassDeclaration") &&
           !hasAdjacentJsDoc(sourceCode, node)
         ) {
-          context.report({ node, messageId: "missingJsDoc" });
+          context.report({ messageId: "missingJsDoc", node });
         }
       },
       ExportNamedDeclaration(node) {
@@ -291,10 +292,50 @@ const requirePublicExportJsDoc = {
           requiresJsDoc(node.declaration, moduleStem) &&
           !hasAdjacentJsDoc(sourceCode, node)
         ) {
-          context.report({ node, messageId: "missingJsDoc" });
+          context.report({ messageId: "missingJsDoc", node });
         }
       },
     };
+  },
+  meta: {
+    docs: {
+      description: "Require JSDoc on a module's primary export and exported public contracts",
+    },
+    messages: {
+      missingJsDoc: "Document this public export with adjacent JSDoc.",
+    },
+    schema: [],
+    type: "suggestion",
+  },
+};
+
+const OVERFLOW_GLYPHS = new Set(["ellipsis-horizontal", "ellipsis-vertical"]);
+
+/** Overflow-menu triggers come from ui/OverflowMenuButton; a hand-rolled dots glyph drifts. */
+const overflowMenuTrigger = {
+  create(context) {
+    return {
+      Literal(node) {
+        if (!OVERFLOW_GLYPHS.has(node.value)) {
+          return;
+        }
+        if (node.parent?.type === "Property" && node.parent.key === node) {
+          return;
+        }
+        context.report({ messageId: "handRolled", node });
+      },
+    };
+  },
+  meta: {
+    docs: {
+      description: "Use ui/OverflowMenu or ui/OverflowMenuButton instead of an ellipsis glyph",
+    },
+    messages: {
+      handRolled:
+        "Overflow menus use ui/OverflowMenu (or ui/OverflowMenuButton / overflowMenuIcon); do not hand-roll an ellipsis glyph.",
+    },
+    schema: [],
+    type: "problem",
   },
 };
 
@@ -302,6 +343,7 @@ module.exports = {
   rules: {
     "imports-separated-from-code": importsSeparatedFromCode,
     "no-manual-react-memoization": noManualReactMemoization,
+    "overflow-menu-trigger": overflowMenuTrigger,
     "require-public-export-jsdoc": requirePublicExportJsDoc,
     "stylesheet-properties-multiline": styleSheetPropertiesMultiline,
   },

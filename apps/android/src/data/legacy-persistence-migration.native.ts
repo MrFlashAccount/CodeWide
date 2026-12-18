@@ -22,17 +22,17 @@ export async function readLegacyPersistedRows<T extends Record<string, unknown>>
     "SELECT table_name FROM collection_registry WHERE collection_id = ? LIMIT 1",
     [collectionId],
   );
-  const tableName = sqliteRows(mapping)[0]?.table_name;
+  const tableName = sqliteRows(mapping)[0]?.["table_name"];
   if (typeof tableName !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(tableName)) {
     return [];
   }
   const rows = await executor.execute(`SELECT value FROM "${tableName}"`);
   return sqliteRows(rows).flatMap((row) => {
-    if (typeof row.value !== "string") {
+    if (typeof row["value"] !== "string") {
       return [];
     }
     try {
-      const decoded = decodePersistedJsonValue(JSON.parse(row.value));
+      const decoded = decodePersistedJsonValue(JSON.parse(row["value"]));
       const record = unknownRecord(decoded);
       if (record === null) {
         return [];

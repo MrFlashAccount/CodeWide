@@ -19,7 +19,8 @@ export function projectThreadHotStates(
     ]),
   );
   for (const request of pendingRequests) {
-    const threadId = typeof request.params.threadId === "string" ? request.params.threadId : null;
+    const threadId =
+      typeof request.params["threadId"] === "string" ? request.params["threadId"] : null;
     if (threadId === null) {
       continue;
     }
@@ -65,7 +66,7 @@ function addRequestAttention(
   }
   const answered =
     request.state === "resolving" ||
-    (typeof request.params.turnId === "string" && request.params.turnId === closedTurnId);
+    (typeof request.params["turnId"] === "string" && request.params["turnId"] === closedTurnId);
   if (!answered) {
     head.count += 1;
     head.input = "pending";

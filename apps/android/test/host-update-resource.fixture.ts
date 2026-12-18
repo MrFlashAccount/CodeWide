@@ -51,7 +51,9 @@ export function createHarness() {
     transport,
     view(connectionId: string) {
       const view = resource.snapshot$.byConnection[connectionId]?.peek();
-      if (view === undefined) throw new Error(`Missing view for ${connectionId}`);
+      if (view === undefined) {
+        throw new Error(`Missing view for ${connectionId}`);
+      }
       return view;
     },
   };
@@ -105,11 +107,11 @@ export function operation(
     errorMessage,
     operationId: id,
     phase,
+    progress: null,
     startedAt: 1,
     targetFingerprint: TARGET_FINGERPRINT,
     targetVersion: "1.1.0",
     updatedAt: 2,
-    progress: null,
   };
 }
 
@@ -119,7 +121,9 @@ export function operationId(suffix: string): string {
 
 function requireValue<T>(values: ReadonlyMap<string, T>, key: string): T {
   const value = values.get(key);
-  if (value === undefined) throw new Error(`Missing fake value for ${key}`);
+  if (value === undefined) {
+    throw new Error(`Missing fake value for ${key}`);
+  }
   return value;
 }
 

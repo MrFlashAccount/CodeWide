@@ -212,7 +212,7 @@ internal class NativeCommandStore(context: Context) {
   fun retryFailed(connectionId: String, commandId: String): NativeCommand {
     val command = read(connectionId, commandId)
       ?: throw IllegalArgumentException("Native command was not found")
-    require(command.method == "turn/start" || command.method == "turn/steer") {
+    require(command.method == "turn/start" || command.method == "turn/steer" || command.method == "companion/queue/put") {
       "Only failed message commands can be retried"
     }
     if (command.state != "failed") return command

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TerminalView, type TerminalViewRef } from "expo-libghostty";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";

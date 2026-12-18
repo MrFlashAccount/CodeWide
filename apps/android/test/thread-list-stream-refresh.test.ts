@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const platform = vi.hoisted(() => ({
   appState: {
-    currentState: "active" as string,
+    currentState: "active",
     listeners: new Map<string, (state: string) => void>(),
   },
   calls: [] as string[],
@@ -51,7 +51,9 @@ import type { ThreadListStreamSignal } from "../src/data/threadListStream";
 import { NativeEngineSupervisor } from "../src/native/native-engine.native";
 
 const settle = async () => {
-  for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+  for (let turn = 0; turn < 5; turn += 1) {
+    await Promise.resolve();
+  }
 };
 
 function lifecycle() {
@@ -113,12 +115,14 @@ describe("thread-list stream visibility and re-read order", () => {
       rpcAvailable: true,
       state: "live",
     } as ConnectionStateRow;
+    const refreshGoals = vi.fn();
     const reconnect = createThreadSyncReconnect({
       catalog: { refreshVisibleCatalog },
       details: { invalidateHistoryExhaustion: () => undefined },
       readConnection: () => row,
       refreshAccountRateLimits: async () => undefined,
       refreshAgentProviders: async () => undefined,
+      refreshGoals,
       sync: {
         desiredThreadId: () => undefined,
         invalidateHistoryReads: () => undefined,
@@ -128,16 +132,18 @@ describe("thread-list stream visibility and re-read order", () => {
 
     reconnect.observeGeneration("server", 1);
     reconnect.accept(row);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(refreshVisibleCatalog).toHaveBeenCalledTimes(1);
 
     reconnect.observeGeneration("server", 1);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(refreshVisibleCatalog).toHaveBeenCalledTimes(1);
 
     reconnect.observeGeneration("server", 2);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(refreshVisibleCatalog).toHaveBeenCalledTimes(2);
+    expect(refreshGoals).toHaveBeenCalledTimes(refreshVisibleCatalog.mock.calls.length);
+    expect(refreshGoals).toHaveBeenLastCalledWith("server");
     reconnect.close();
   });
 });

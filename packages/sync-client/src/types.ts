@@ -9,11 +9,11 @@ export type RemoteConnectionState =
   | "authRequired";
 
 export type RemoteConnection = {
-  id: string;
-  endpoint: string;
-  token: string;
-  tlsPinSha256?: string;
   enabled: boolean;
+  endpoint: string;
+  id: string;
+  tlsPinSha256?: string;
+  token: string;
 };
 
 export type SyncEvent = {
@@ -22,12 +22,12 @@ export type SyncEvent = {
 };
 
 export type SyncEventIngress = {
-  /** Monotonic JS timestamp captured before decoding the socket frame. */
-  observedAtMs: number;
   /** Time spent converting and parsing the socket frame in JS. */
   decodeDurationMs: number;
   /** Native WebSocket callback to JS listener latency, when the transport exposes it. */
   nativeToJsMs?: number;
+  /** Monotonic JS timestamp captured before decoding the socket frame. */
+  observedAtMs: number;
 };
 
 export type SocketMessageEvent = {
@@ -37,8 +37,8 @@ export type SocketMessageEvent = {
 };
 
 export type SyncSnapshotThread = {
-  thread: Thread;
   archived: boolean;
+  thread: Thread;
 };
 
 export type SyncServerRequest = {
@@ -48,22 +48,26 @@ export type SyncServerRequest = {
 };
 
 export interface SyncCache {
-  getCursor(connectionId: string): Promise<number | null>;
-  applySnapshot(connectionId: string, threads: SyncSnapshotThread[], cursor: number): Promise<void>;
-  replacePendingServerRequests(connectionId: string, requests: SyncServerRequest[]): Promise<void>;
   applyEvent(connectionId: string, event: SyncEvent): Promise<void>;
   applyEvents(connectionId: string, events: SyncEvent[]): Promise<void>;
-  setConnectionState(connectionId: string, state: RemoteConnectionState, diagnostic?: string | null): Promise<void>;
+  applySnapshot(connectionId: string, threads: SyncSnapshotThread[], cursor: number): Promise<void>;
+  getCursor(connectionId: string): Promise<number | null>;
+  replacePendingServerRequests(connectionId: string, requests: SyncServerRequest[]): Promise<void>;
+  setConnectionState(
+    connectionId: string,
+    state: RemoteConnectionState,
+    diagnostic?: string | null,
+  ): Promise<void>;
 }
 
 export interface SocketLike {
-  readonly readyState: number;
-  send(data: string): void;
-  close(code?: number, reason?: string): void;
   addEventListener(type: "open", listener: () => void): void;
   addEventListener(type: "message", listener: (event: SocketMessageEvent) => void): void;
   addEventListener(type: "close", listener: () => void): void;
   addEventListener(type: "error", listener: () => void): void;
+  close(code?: number, reason?: string): void;
+  readonly readyState: number;
+  send(data: string): void;
 }
 
 export type SocketFactory = (connection: RemoteConnection) => SocketLike;

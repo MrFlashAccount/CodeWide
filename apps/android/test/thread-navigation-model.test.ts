@@ -10,16 +10,18 @@ import {
 describe("V1 thread route identity", () => {
   it("round-trips opaque qualified selections into the canonical route", () => {
     const parsed = parseThreadSelectionKey(
-      threadSelectionKey({ serverId: "server/path\u0000one", id: "thread/path\u0000two" }),
+      threadSelectionKey({ id: "thread/path\u0000two", serverId: "server/path\u0000one" }),
     );
     expect(parsed).toEqual({
       connectionId: { kind: "connectionId", value: "server/path\u0000one" },
       threadId: { kind: "threadId", value: "thread/path\u0000two" },
     });
-    if (parsed === null) throw new Error("Expected a qualified thread");
+    if (parsed === null) {
+      throw new Error("Expected a qualified thread");
+    }
     expect(v1ThreadDestination(parsed)).toEqual({
-      pathname: "/threads/[connectionId]/[threadId]",
       params: { connectionId: "server/path\u0000one", threadId: "thread/path\u0000two" },
+      pathname: "/threads/[connectionId]/[threadId]",
     });
   });
 

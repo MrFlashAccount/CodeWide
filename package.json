@@ -20,6 +20,8 @@
     "test:android-device": "tsx scripts/android-device-gate.ts",
     "android:gradle": "sh scripts/android-gradle.sh",
     "dev:android": "sh scripts/android-fast-refresh.sh",
+    "dev:android:agent": "./scripts/android-agent/start",
+    "test:android:notifications": "./scripts/android-agent/notifications",
     "build:android-apk": "tsx scripts/build-android-apk.ts",
     "release:plan": "node scripts/release-plan.ts",
     "release:set-plan": "node scripts/release-set-plan.ts",
@@ -29,22 +31,31 @@
     "nx:affected": "nx affected",
     "security:scan-artifacts": "tsx scripts/scan-release-artifacts.ts",
     "security:scan-secrets": "tsx scripts/scan-secrets.ts",
-    "release:gate": "sh scripts/cargo-target-budget.sh && export CODEWIDE_CARGO_TARGET_BUDGET_CHECKED=1 CARGO_TARGET_DIR=target CARGO_INCREMENTAL=0 && pnpm typecheck && pnpm format:agents:check && pnpm lint:agents && pnpm test && pnpm test:companion && cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check && pnpm build:companion && pnpm bench:fixtures && pnpm bench:large-content && pnpm security:scan-artifacts && pnpm security:scan-secrets",
+    "release:gate": "sh scripts/cargo-target-budget.sh && export CODEWIDE_CARGO_TARGET_BUDGET_CHECKED=1 CARGO_TARGET_DIR=target CARGO_INCREMENTAL=0 && pnpm typecheck && pnpm format:agents:check && pnpm lint && pnpm test && pnpm test:companion && cargo clippy --workspace --all-targets -- -D warnings && cargo fmt --all -- --check && pnpm build:companion && pnpm bench:fixtures && pnpm bench:large-content && pnpm security:scan-artifacts && pnpm security:scan-secrets",
     "test:watch": "vitest",
     "protocol:generate": "node scripts/generate-codex-protocol.ts",
     "validate:android:v1": "pnpm --filter @codewide/android validate:v1",
     "lint:agents": "pnpm --filter @codewide/agent-protocol lint",
     "format:agents:check": "pnpm --filter @codewide/agent-protocol format:check",
     "claude:live": "sh scripts/claude-live/run",
-    "validate:agents": "pnpm format:agents:check && pnpm lint:agents && pnpm --filter @codewide/agent-protocol test"
+    "validate:agents": "pnpm format:agents:check && pnpm lint:agents && pnpm --filter @codewide/agent-protocol test",
+    "lint": "sh scripts/lint.sh",
+    "lint:source": "oxlint --type-aware --type-check --deny-warnings --report-unused-disable-directives .",
+    "lint:structure": "hygiene-fallow check --min-score 100",
+    "lint:format": "oxfmt --config oxfmt.config.mjs --check --ignore-path .gitignore '**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'"
   },
   "devDependencies": {
     "@nx/expo": "23.2.1",
     "@playwright/test": "1.62.1",
+    "@sergeigarin/hygene": "catalog:",
     "@types/node": "^24.0.0",
     "@types/ws": "8.18.1",
     "expo-pretext": "1.2.0",
+    "fallow": "catalog:",
     "nx": "23.2.1",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "tsx": "^4.20.0",
     "typescript": "7.0.2",
     "vitest": "4.1.10",
@@ -79,9 +90,13 @@
       "react-native-enriched-markdown@1.0.2": "patches/react-native-enriched-markdown@1.0.2.patch",
       "expo-video@57.0.3": "patches/expo-video@57.0.3.patch",
       "expo-status-bar@57.0.1": "patches/expo-status-bar@57.0.1.patch",
+      "react-native-reanimated@4.5.1": "patches/react-native-reanimated@4.5.1.patch",
       "react-native-webrtc@124.0.8": "patches/react-native-webrtc@124.0.8.patch",
       "react-native-keyboard-controller@1.21.9": "patches/react-native-keyboard-controller@1.21.9.patch",
-      "@legendapp/list@3.4.0": "patches/@legendapp__list@3.4.0.patch"
+      "@legendapp/list@3.4.0": "patches/@legendapp__list@3.4.0.patch",
+      "@pierre/trees@1.0.0": "patches/@pierre__trees@1.0.0.patch",
+      "@sergeigarin/hygene": "patches/@sergeigarin__hygene.patch",
+      "react-native-screens@4.26.0": "patches/react-native-screens@4.26.0.patch"
     }
   }
 }

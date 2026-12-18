@@ -60,6 +60,7 @@ export const colors = {
   red: scheme.error,
   surfaceHover: scheme.surfaceContainerHigh,
   surfaceRaised: scheme.surfaceContainer,
+  systemBarShade: "rgba(0, 0, 0, 0.16)",
   text: scheme.onSurface,
   textDim: "#858585",
   textMuted: scheme.onSurfaceVariant,
@@ -81,6 +82,8 @@ export const spacing = {
 /** Keeps menu labels and custom content on the same inner edge. */
 export const menuContentInset = spacing.md;
 
+const NOTICE_CORNER_RADIUS = 12;
+
 export const radii = {
   bubble: 24,
   bubbleTail: 8,
@@ -89,6 +92,7 @@ export const radii = {
   large: 24,
   medium: 16,
   menu: 24,
+  notice: NOTICE_CORNER_RADIUS,
   pill: 999,
   selected: 16,
   small: 8,

@@ -1,6 +1,6 @@
 import type { GetTransferAccess } from "../../data/private-transfer";
 import type { ThreadAttachmentResource } from "../../data/thread-resource-types";
-import { isAttachmentVideo } from "../../rendering/AttachmentVideoPreview";
+import { isAttachmentVideo } from "../../rendering/videoPreview";
 import { remoteFileKind, resolveRemoteDocumentLocation } from "../../rendering/document-preview";
 import {
   useDocumentDownload,
@@ -71,7 +71,7 @@ function pathAttachmentTarget(input: PathAttachmentTargetInput): AttachmentPrese
   }
   const request: DocumentPreviewRequest = {
     getTransferAccess: input.getTransferAccess,
-    kind: attachmentDocumentKind(input.attachmentKind, input.name, location.path),
+    kind: attachmentDocumentKind(input, location.path, location.line),
     name: input.name,
     path: location.path,
     ...(location.line === undefined ? {} : { line: location.line }),
@@ -93,7 +93,7 @@ function urlAttachmentTarget(input: UrlAttachmentTargetInput): AttachmentPresent
     };
   }
   const url = input.url;
-  const kind = attachmentDocumentKind(input.attachmentKind, input.name, url);
+  const kind = attachmentDocumentKind(input, url);
   if (kind === "download" && !isAttachmentVideo(input.name)) {
     return { kind: "browser", title: input.name, url };
   }
@@ -108,11 +108,11 @@ function urlAttachmentTarget(input: UrlAttachmentTargetInput): AttachmentPresent
 }
 
 function attachmentDocumentKind(
-  attachmentKind: ThreadAttachmentResource["kind"],
-  name: string,
+  input: Pick<PathAttachmentTargetInput, "attachmentKind" | "name">,
   source: string,
+  line?: number,
 ): DocumentPreviewRequest["kind"] {
-  return attachmentKind === "image" ? "image" : remoteFileKind(name, source);
+  return input.attachmentKind === "image" ? "image" : remoteFileKind(input.name, source, line);
 }
 
 /** Resolves attachment sources and dispatches them to the matching presentation owner. */

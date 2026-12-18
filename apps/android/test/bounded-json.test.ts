@@ -4,9 +4,9 @@ import { boundedJsonStringify } from "../src/rendering/bounded-json";
 
 describe("boundedJsonStringify", () => {
   it("does not materialize an unbounded protocol preview", () => {
-    const preview = boundedJsonStringify({ output: "x".repeat(2_000_000) }, 2_048);
+    const preview = boundedJsonStringify({ output: "x".repeat(2_000_000) }, 2048);
 
-    expect(preview.length).toBeLessThanOrEqual(2_048);
+    expect(preview.length).toBeLessThanOrEqual(2048);
     expect(preview).toContain("truncated");
   });
 

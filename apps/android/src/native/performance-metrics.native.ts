@@ -1,6 +1,7 @@
 import { NativeEventEmitter, NativeModules } from "react-native";
 import { useSyncExternalStore } from "react";
 
+import { setOperationalDiagnosticsEnabled } from "../data/operational-metrics";
 import { resetPerformanceExperiments } from "../data/performance-experiments";
 import type { ThreadNavigationFrameProfile } from "../data/thread-navigation-metrics";
 import { parseWindowFrameReport, type WindowFrameReport } from "../data/window-frame-report";
@@ -35,6 +36,8 @@ export type CurrentPerformanceMetrics = PerformanceMetricPoint & {
   nativeHeapBytes: number;
   nativeHeapPssBytes: number;
   privateOtherPssBytes: number;
+  /** App-window render durations in draw order, included only for the open chart on supported runtimes. */
+  readonly recentFrameTimesMs?: readonly number[];
   renderedFrames: number;
   rssBytes: number;
   rxSessionBytes: number;
@@ -129,6 +132,7 @@ type PerformanceBridge = {
   purgeNativeAllocator?: (exhaustive: boolean) => Promise<unknown>;
   removeListeners: (count: number) => void;
   saveNavigationProfile?: (report: string) => Promise<unknown>;
+  setHudFrameTimesVisible?: (visible: boolean) => void;
   setPerformanceMonitoringEnabled: (enabled: boolean) => Promise<PerformanceMetricsSnapshot>;
 };
 
@@ -137,7 +141,7 @@ const HISTORY_CAPACITY = 60;
 // WHY: React Native's untyped module registry is the runtime capability boundary for this
 // optional native performance module; no generated declaration is available.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const bridge = NativeModules.CodexPerformanceNative as PerformanceBridge | undefined;
+const bridge = NativeModules["CodexPerformanceNative"] as PerformanceBridge | undefined;
 const emitter = bridge === undefined ? null : new NativeEventEmitter(bridge);
 const listeners = new Set<() => void>();
 let subscription: { remove: () => void } | null = null;
@@ -159,6 +163,7 @@ let snapshot: PerformanceMetricsSnapshot = {
 };
 
 function publish(next: PerformanceMetricsSnapshot): void {
+  setOperationalDiagnosticsEnabled(next.enabled);
   const current = next.current;
   const recent =
     next.recent.length > 0 || current === null
@@ -226,6 +231,28 @@ export function subscribePerformanceMetrics(listener: () => void): () => void {
       subscription = null;
     }
   };
+}
+
+let frameTimeSubscribers = 0;
+
+function subscribeHudFrameTimes(notify: () => void): () => void {
+  const unsubscribe = subscribePerformanceMetrics(notify);
+  frameTimeSubscribers += 1;
+  if (frameTimeSubscribers === 1) {
+    bridge?.setHudFrameTimesVisible?.(true);
+  }
+  return () => {
+    unsubscribe();
+    frameTimeSubscribers -= 1;
+    if (frameTimeSubscribers === 0) {
+      bridge?.setHudFrameTimesVisible?.(false);
+    }
+  };
+}
+
+/** Keeps per-frame payloads on the snapshot stream only while a chart is mounted. */
+export function useHudFrameTimes(): readonly number[] | undefined {
+  return useSyncExternalStore(subscribeHudFrameTimes, () => snapshot.current?.recentFrameTimesMs);
 }
 
 export function usePerformanceMetrics(): PerformanceMetricsSnapshot {

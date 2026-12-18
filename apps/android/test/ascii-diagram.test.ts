@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { looksLikeAsciiDiagram, repairSvgbobUnicodeText, themedAsciiDiagramSvg } from "../src/rendering/ascii-diagram";
+import {
+  isExplicitAsciiDiagram,
+  repairSvgbobUnicodeText,
+  themedAsciiDiagramSvg,
+} from "../src/rendering/ascii-diagram";
 import { renderSvgbob } from "@codewide/rendering-core/ascii";
 
 const generatedArchitecture = `                 TypeScript source
@@ -19,26 +23,27 @@ const generatedArchitecture = `                 TypeScript source
                         ▼
         contracts / diagnostics / fixes`;
 
-describe("ASCII diagram detection", () => {
-  it("recognizes generated box-drawing diagrams without a language tag", () => {
-    expect(looksLikeAsciiDiagram(generatedArchitecture, null)).toBe(true);
-  });
+describe("ASCII diagram selection", () => {
+  it("renders only explicitly tagged ASCII diagram fences", () => {
+    expect(isExplicitAsciiDiagram("ascii")).toBe(true);
+    expect(isExplicitAsciiDiagram("bob")).toBe(true);
+    expect(isExplicitAsciiDiagram("diagram")).toBe(true);
+    expect(isExplicitAsciiDiagram("svgbob")).toBe(true);
+    expect(isExplicitAsciiDiagram("language-svgbob")).toBe(true);
 
-  it("recognizes conservative plain-ASCII diagrams", () => {
-    expect(looksLikeAsciiDiagram("+-----+\n| API |---> worker\n+-----+\n   |\n   v", "text")).toBe(true);
-  });
-
-  it("does not steal ordinary source code or prose", () => {
-    expect(looksLikeAsciiDiagram("type Step = {\n  from: string;\n  to: string;\n};", "typescript")).toBe(false);
-    expect(looksLikeAsciiDiagram("first\n---\nsecond\n---\nthird", "text")).toBe(false);
-    expect(looksLikeAsciiDiagram("a -> b\nc -> d\ne -> f\ng -> h", "typescript")).toBe(false);
+    expect(isExplicitAsciiDiagram(null)).toBe(false);
+    expect(isExplicitAsciiDiagram("text")).toBe(false);
+    expect(isExplicitAsciiDiagram("plaintext")).toBe(false);
+    expect(isExplicitAsciiDiagram("typescript")).toBe(false);
   });
 
   it("adds a dark transparent theme to Svgbob output", () => {
-    expect(themedAsciiDiagramSvg("<svg class=\"svgbob\"><style>.base{}</style></svg>"))
-      .toContain("rect.backdrop { fill: transparent");
-    expect(themedAsciiDiagramSvg("<svg><style>.base{}</style></svg>"))
-      .toContain('<svg class="svgbob"');
+    expect(themedAsciiDiagramSvg('<svg class="svgbob"><style>.base{}</style></svg>')).toContain(
+      "rect.backdrop { fill: transparent",
+    );
+    expect(themedAsciiDiagramSvg("<svg><style>.base{}</style></svg>")).toContain(
+      '<svg class="svgbob"',
+    );
   });
 
   it("renders the generated architecture through the bundled web WASM runtime", async () => {
@@ -66,7 +71,9 @@ describe("ASCII diagram detection", () => {
     expect(repaired).toContain(">касается</text>");
     expect(repaired).toContain(">Прочитать сохранённый</text>");
     expect(repaired).not.toContain(">Плзвтл</text>");
-    expect(repaired).toMatch(/<text x="2 10 18 26 34 42 50 58 66 74 82 90" y="12">Пользователь<\/text>/u);
+    expect(repaired).toMatch(
+      /<text x="2 10 18 26 34 42 50 58 66 74 82 90" y="12">Пользователь<\/text>/u,
+    );
   });
 
   it("escapes markup-like labels before the SVG reaches the web image surface", async () => {

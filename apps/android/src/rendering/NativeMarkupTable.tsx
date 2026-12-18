@@ -24,7 +24,7 @@ export function NativeMarkupTable(props: CustomRendererProps<TBlock>) {
   const heights = markupTableRowHeights(grid, measured, typeScale.body.lineHeight + spacing.xs * 2);
   const offsets = [0];
   for (const height of heights) {
-    offsets.push((offsets[offsets.length - 1] ?? 0) + height);
+    offsets.push((offsets.at(-1) ?? 0) + height);
   }
   const cellWidth = Math.max(120, viewport.contentWidth / grid.columns);
   const caption = props.tnode.children.find((child) => child.tagName === "caption");
@@ -45,10 +45,7 @@ export function NativeMarkupTable(props: CustomRendererProps<TBlock>) {
       {caption !== undefined && <TNodeChildrenRenderer tnode={caption} />}
       <ScrollView horizontal nestedScrollEnabled style={styles.scroller}>
         <View
-          style={[
-            styles.table,
-            { height: offsets[offsets.length - 1] ?? 0, width: cellWidth * grid.columns },
-          ]}
+          style={[styles.table, { height: offsets.at(-1) ?? 0, width: cellWidth * grid.columns }]}
         >
           {rows.map((cells, row) => (
             <NativeRevealSurface

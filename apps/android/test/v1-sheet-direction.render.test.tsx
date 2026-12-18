@@ -41,22 +41,22 @@ afterEach(() => {
 });
 
 it.each([
-  { locale: "LTR", rtl: false, childEdge: 40, parentEdge: -20 },
-  { locale: "RTL", rtl: true, childEdge: -40, parentEdge: 20 },
+  { childEdge: 40, locale: "LTR", parentEdge: -20, rtl: false },
+  { childEdge: -40, locale: "RTL", parentEdge: 20, rtl: true },
 ])(
   "moves both pages from/to the correct physical sides in $locale",
-  ({ rtl, childEdge, parentEdge }) => {
+  ({ childEdge, parentEdge, rtl }) => {
     I18nManager.isRTL = rtl;
     const view = render(
       <SheetPageTransition direction={null} routeKey="overview">
         <Text>Overview</Text>
       </SheetPageTransition>,
     );
-    expect(view.getByTestId("sheet-page:overview").props.entering).toBeUndefined();
+    expect(view.getByTestId("sheet-page:overview").props["entering"]).toBeUndefined();
 
     for (let visit = 0; visit < 3; visit += 1) {
       // Capture the departing page, not the destination's future exit callback.
-      const parentExit = view.getByTestId("sheet-page:overview").props.exiting;
+      const parentExit = view.getByTestId("sheet-page:overview").props["exiting"];
       const pushObserved = jest.fn();
       view.rerender(
         <SheetPageTransition direction="forward" routeKey="detail">
@@ -65,7 +65,7 @@ it.each([
         </SheetPageTransition>,
       );
       const child = view.getByTestId("sheet-page:detail").props;
-      const pushEnter = child.entering({ windowWidth: 1000 });
+      const pushEnter = child["entering"]({ windowWidth: 1000 });
       expect(pushObserved).toHaveBeenCalledTimes(1);
       const pushExit = pushObserved.mock.calls[0][0];
       expect(pushEnter.initialValues.transform).toEqual([{ translateX: childEdge }]);
@@ -77,11 +77,11 @@ it.each([
       view.rerender(
         <SheetPageTransition direction="back" routeKey="overview">
           <Text>Overview</Text>
-          <ExitProbe observe={() => popObserved(child.exiting({ windowWidth: 1000 }))} />
+          <ExitProbe observe={() => popObserved(child["exiting"]({ windowWidth: 1000 }))} />
         </SheetPageTransition>,
       );
       const parent = view.getByTestId("sheet-page:overview").props;
-      const popEnter = parent.entering({ windowWidth: 1000 });
+      const popEnter = parent["entering"]({ windowWidth: 1000 });
       expect(popObserved).toHaveBeenCalledTimes(1);
       const popExit = popObserved.mock.calls[0][0];
       expect(popEnter.initialValues.transform).toEqual([{ translateX: parentEdge }]);
@@ -93,9 +93,9 @@ it.each([
 );
 
 it.each([
-  { locale: "LTR", rtl: false, edge: "4%" },
-  { locale: "RTL", rtl: true, edge: "-4%" },
-])("pushes and pops a retained detail overlay on the child side in $locale", ({ rtl, edge }) => {
+  { edge: "4%", locale: "LTR", rtl: false },
+  { edge: "-4%", locale: "RTL", rtl: true },
+])("pushes and pops a retained detail overlay on the child side in $locale", ({ edge, rtl }) => {
   I18nManager.isRTL = rtl;
   const view = render(
     <SheetDetailTransition routeKey="preview">

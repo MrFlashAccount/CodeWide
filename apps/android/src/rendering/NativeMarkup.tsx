@@ -81,7 +81,8 @@ function findTag(node: TNode, tag: string): TNode | undefined {
 function PreRenderer(props: CustomRendererProps<TBlock>): ReactNode {
   const capabilities = useCapabilities();
   const code = findTag(props.tnode, "code");
-  const language = /(?:^|\s)language-([^\s]+)/u.exec(code?.attributes.class ?? "")?.[1] ?? "text";
+  const language =
+    /(?:^|\s)language-([^\s]+)/u.exec(code?.attributes["class"] ?? "")?.[1] ?? "text";
   return capabilities.code(
     nodeText(props.tnode).replace(/\n$/u, ""),
     language,
@@ -91,15 +92,15 @@ function PreRenderer(props: CustomRendererProps<TBlock>): ReactNode {
 
 function ImageRenderer(props: MixedProps): ReactNode {
   return useCapabilities().image(
-    props.tnode.attributes.src ?? "",
-    props.tnode.attributes.alt ?? "Image",
+    props.tnode.attributes["src"] ?? "",
+    props.tnode.attributes["alt"] ?? "Image",
     markupImageDimensions(props.tnode.attributes),
   );
 }
 
 function LinkRenderer(props: MixedProps): ReactNode {
   return useCapabilities().link(
-    props.tnode.attributes.href ?? "",
+    props.tnode.attributes["href"] ?? "",
     <TNodeChildrenRenderer tnode={props.tnode} />,
   );
 }
@@ -112,10 +113,10 @@ function MediaRenderer(props: MixedProps): ReactNode {
       ? dom.children.find((node) => isDomElement(node) && node.name === "source")
       : undefined;
   const href =
-    props.tnode.attributes.src ??
-    (source !== undefined && isDomElement(source) ? source.attribs.src : "") ??
+    props.tnode.attributes["src"] ??
+    (source !== undefined && isDomElement(source) ? source.attribs["src"] : "") ??
     "";
-  const title = props.tnode.attributes.title ?? props.tnode.tagName ?? "Media";
+  const title = props.tnode.attributes["title"] ?? props.tnode.tagName ?? "Media";
   return <Text style={styles.text}>{capabilities.link(href, title)}</Text>;
 }
 

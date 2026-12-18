@@ -19,10 +19,14 @@ export function decodePersonalVoiceFilterPreferences(
   }
   try {
     const parsed = unknownRecord(JSON.parse(value));
-    if (parsed === null || parsed.schemaVersion !== 1 || typeof parsed.enabled !== "boolean") {
+    if (
+      parsed === null ||
+      parsed["schemaVersion"] !== 1 ||
+      typeof parsed["enabled"] !== "boolean"
+    ) {
       return DEFAULT_PERSONAL_VOICE_FILTER_PREFERENCES;
     }
-    return { enabled: parsed.enabled };
+    return { enabled: parsed["enabled"] };
   } catch {
     return DEFAULT_PERSONAL_VOICE_FILTER_PREFERENCES;
   }

@@ -1,3 +1,5 @@
+import { QueryClient } from "@tanstack/react-query";
+import { createThreadGoalQueries, type ThreadGoalQueries } from "./threadGoalQueries";
 import type { ThreadResourcesRow } from "./thread-resource-types";
 
 export type {
@@ -44,13 +46,8 @@ export type BackgroundTerminalsRow = {
 };
 
 export type ThreadGoalRow = {
-  connectionId: string;
-  error: string | null;
-  goal: ThreadGoal | null;
-  id: string;
-  status: "loading" | "ready" | "error";
-  threadId: string;
-  updatedAt: number;
+  readonly error: string | null;
+  readonly goal: ThreadGoal | null;
 };
 
 export type VoiceInputRow = {
@@ -86,19 +83,20 @@ export type WorkspaceResourceDatabase = {
   fileTransfers: LocalCollection<FileTransferRow>;
   putBackgroundTerminals: (row: Omit<BackgroundTerminalsRow, "updatedAt">) => void;
   putFileTransfer: (row: Omit<FileTransferRow, "updatedAt">) => void;
-  putThreadGoal: (row: Omit<ThreadGoalRow, "updatedAt">) => void;
   putThreadHistory: (row: Omit<ThreadHistoryRow, "updatedAt">) => void;
   putThreadResources: (row: Omit<ThreadResourcesRow, "updatedAt">) => void;
   putTurnControls: (row: Omit<TurnControlsRow, "updatedAt">) => void;
   putVoiceInput: (row: Omit<VoiceInputRow, "updatedAt">) => void;
-  threadGoals: LocalCollection<ThreadGoalRow>;
+  threadGoals: ThreadGoalQueries;
   threadHistories: ThreadHistoryModel;
   threadResources: ThreadResourcesModel;
   turnControls: LocalCollection<TurnControlsRow>;
   voiceInputs: LocalCollection<VoiceInputRow>;
 };
 
-export function createWorkspaceResourceDatabase(): WorkspaceResourceDatabase {
+export function createWorkspaceResourceDatabase(
+  queryClient: QueryClient = new QueryClient(),
+): WorkspaceResourceDatabase {
   const deletedConnections = new Set<string>();
   const isDeleted = (id: string): boolean => {
     const separator = id.indexOf("\u0000");
@@ -112,12 +110,7 @@ export function createWorkspaceResourceDatabase(): WorkspaceResourceDatabase {
       id: "workspace-background-terminals-v1",
     }),
   );
-  const threadGoals = createCollection(
-    localOnlyCollectionOptions<ThreadGoalRow, string>({
-      getKey: (row) => row.id,
-      id: "workspace-thread-goals-v1",
-    }),
-  );
+  const threadGoals = createThreadGoalQueries(queryClient, deletedConnections);
   const voiceInputs = createCollection(
     localOnlyCollectionOptions<VoiceInputRow, string>({
       getKey: (row) => row.id,
@@ -136,7 +129,8 @@ export function createWorkspaceResourceDatabase(): WorkspaceResourceDatabase {
     async deleteConnection(connectionId) {
       deletedConnections.add(connectionId);
       const prefix = `${connectionId}\u0000`;
-      for (const collection of [backgroundTerminals, threadGoals, voiceInputs, fileTransfers]) {
+      threadGoals.forgetConnection(connectionId);
+      for (const collection of [backgroundTerminals, voiceInputs, fileTransfers]) {
         const keys = collection.toArray
           .filter((row) => row.id === connectionId || row.id.startsWith(prefix))
           .map((row) => row.id);
@@ -167,13 +161,6 @@ export function createWorkspaceResourceDatabase(): WorkspaceResourceDatabase {
       }
       put(fileTransfers, { ...row, updatedAt: Date.now() });
       trimOldest(fileTransfers, 16);
-    },
-    putThreadGoal(row) {
-      if (deletedConnections.has(row.connectionId)) {
-        return;
-      }
-      put(threadGoals, { ...row, updatedAt: Date.now() });
-      trimOldest(threadGoals, 48);
     },
     putThreadHistory(row) {
       if (deletedConnections.has(row.connectionId)) {

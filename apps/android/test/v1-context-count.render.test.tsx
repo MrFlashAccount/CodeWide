@@ -9,13 +9,13 @@ it("truncates only the name, in the middle, and keeps the count whole", () => {
     <ComposerContextCount label={branch} testID="composer-changes-label" value={0} />,
   );
   const name = screen.getByText(branch);
-  expect(name.props.numberOfLines).toBe(1);
-  expect(name.props.ellipsizeMode).toBe("middle");
+  expect(name.props["numberOfLines"]).toBe(1);
+  expect(name.props["ellipsizeMode"]).toBe("middle");
   expect(screen.getByTestId("composer-changes-label")).toHaveTextContent(`${branch} · 0`);
   expect(screen.getByLabelText(`${branch} · 0`)).toBeVisible();
-  expect(screen.UNSAFE_getAllByType(AppText).some((node) => node.props.shimmering === true)).toBe(
-    false,
-  );
+  expect(
+    screen.UNSAFE_getAllByType(AppText).some((node) => node.props["shimmering"] === true),
+  ).toBe(false);
 });
 
 it("keeps the name and count in place while a refresh is pending", () => {
@@ -32,5 +32,5 @@ it("keeps the name and count in place while a refresh is pending", () => {
   expect(chip).toBeBusy();
   const texts = screen.UNSAFE_getAllByType(AppText);
   expect(texts.length).toBeGreaterThan(0);
-  expect(texts.every((node) => node.props.shimmering === true)).toBe(true);
+  expect(texts.every((node) => node.props["shimmering"] === true)).toBe(true);
 });

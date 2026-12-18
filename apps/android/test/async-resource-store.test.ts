@@ -31,7 +31,7 @@ describe("async resource identity", () => {
       false,
       true,
     );
-    expect(second.snapshot$.peek()).toEqual({ status: "loading", value: "first", error: null });
+    expect(second.snapshot$.peek()).toEqual({ error: null, status: "loading", value: "first" });
     await expect(second.read()).resolves.toBe("first second");
     expect(second.snapshot$.peek().value).toBe("first second");
   });
@@ -98,14 +98,14 @@ describe("async resource identity", () => {
 
     await vi.advanceTimersByTimeAsync(0);
     expect(resource.snapshot$.peek()).toEqual({
+      error: "offline",
       status: "error",
       value: "partial",
-      error: "offline",
     });
 
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(attempts).toBe(2);
-    expect(resource.snapshot$.peek()).toEqual({ status: "ready", value: "complete", error: null });
+    expect(resource.snapshot$.peek()).toEqual({ error: null, status: "ready", value: "complete" });
 
     release();
   });
@@ -127,7 +127,7 @@ describe("async resource identity", () => {
 
     await vi.runAllTimersAsync();
     expect(attempts).toBe(6);
-    expect(resource.snapshot$.peek()).toEqual({ status: "error", value: null, error: "offline" });
+    expect(resource.snapshot$.peek()).toEqual({ error: "offline", status: "error", value: null });
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(attempts).toBe(6);
@@ -163,7 +163,9 @@ describe("async resource identity", () => {
       1,
       async () => {
         attempts += 1;
-        if (attempts === 1) throw new Error("offline");
+        if (attempts === 1) {
+          throw new Error("offline");
+        }
         return "ready";
       },
       (value) => value.length,

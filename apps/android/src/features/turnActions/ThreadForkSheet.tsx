@@ -1,5 +1,5 @@
 /** The "Fork chat" sheet: who continues the chat, with which model, thinking level and Fast. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type {

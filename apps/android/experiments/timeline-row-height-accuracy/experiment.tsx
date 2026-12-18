@@ -36,8 +36,8 @@ type RowMeasurement = {
   readonly key: string;
   readonly nodeType: string;
   readonly placement: string;
-  readonly textShape: "non-text" | "plain" | "rich";
   readonly textFeatures: string;
+  readonly textShape: "non-text" | "plain" | "rich";
 };
 
 type ExperimentResult = {
@@ -285,6 +285,7 @@ function TimelineRowView({
           placement={row.placement}
           presentation={presentation}
           requestPrompt={null}
+          trailingTasks={row.trailingTasks}
           turn={row.item}
         />
       </View>
@@ -388,7 +389,7 @@ function Experiment() {
           keyExtractor={(row) => row.key}
           recycleItems={false}
           ref={listRef}
-          renderItem={({ item, index }) => <TimelineRowView index={index} row={item} />}
+          renderItem={({ index, item }) => <TimelineRowView index={index} row={item} />}
           style={styles.list}
         />
       )}

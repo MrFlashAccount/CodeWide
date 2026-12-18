@@ -1,11 +1,12 @@
 import type { SyncEvent } from "@codewide/sync-client";
 import { describe, expect, it, vi } from "vitest";
+import { terminalOutputEvents } from "../src/data/terminalOutputEvents";
 import { createThreadSyncProjection } from "../src/data/thread-sync-projection";
 import { projectThreadSummaryEvent } from "../src/data/thread-summary-projection";
 import { summary } from "./fixtures/thread-summary";
 
 type Ports = Parameters<typeof createThreadSyncProjection>[0];
-function harness(initial = summary("worker", { status: { type: "active", activeFlags: [] } })) {
+function harness(initial = summary("worker", { status: { activeFlags: [], type: "active" } })) {
   let current: ReturnType<typeof summary> | null = initial;
   const catalog = {
     refreshInvalidatedThread: vi.fn(),
@@ -19,7 +20,9 @@ function harness(initial = summary("worker", { status: { type: "active", activeF
         () => current ?? undefined,
         event.cursor,
       );
-      if (mutation !== null) current = mutation.value;
+      if (mutation !== null) {
+        current = mutation.value;
+      }
     }
   });
   // WHY: The test exercises the real ordered projection through its catalog-facing
@@ -27,43 +30,45 @@ function harness(initial = summary("worker", { status: { type: "active", activeF
   // catalog port has no page or metadata read: a call to one would throw here.
   const applyChanged = vi.fn(() => true);
   const mergeProject = vi.fn();
+  const refreshThread = vi.fn();
   const ports = {
     accountRateLimits: {},
     agentProviders: { applyChanged },
-    projects: { mergeProject },
     catalog,
     details: { applyEvents: async () => ({ checkpoint: Promise.resolve(), threads: new Map() }) },
-    resources: { threadResources: new Map() },
+    projects: { mergeProject },
+    resources: { threadGoals: { refreshThread }, threadResources: new Map() },
     summaries: { applyEvents },
     sync: {},
   } as unknown as Ports;
   return {
-    store: createThreadSyncProjection(ports),
     applyChanged,
     applyEvents,
     catalog,
     mergeProject,
-    refreshSubagents: catalog.refreshSubagents,
     read: () => current,
+    refreshSubagents: catalog.refreshSubagents,
+    refreshThread,
     remove: () => {
       current = null;
     },
+    store: createThreadSyncProjection(ports),
   };
 }
 function progress(cursor: number, method = "companion/thread/progress"): SyncEvent {
   return {
     cursor,
     payload: {
-      method,
-      params: { threadId: "worker", archived: false, turnActive: true },
       codewideThreadPatch: {
-        version: 1,
-        threadId: "worker",
         operation: {
           kind: method === "companion/thread/invalidated" ? "threadInvalidated" : "threadProgress",
           summary: { activity: true, previewText: `Progress ${cursor}` },
         },
+        threadId: "worker",
+        version: 1,
       },
+      method,
+      params: { archived: false, threadId: "worker", turnActive: true },
     },
   };
 }
@@ -73,14 +78,16 @@ describe("event projection without catalog repair", () => {
     const test = harness();
     test.remove();
     for (let cursor = 1; cursor <= 20; cursor += 1) {
-      await (await test.store.applyEvents("server", [progress(cursor)])).checkpoint;
+      await (
+        await test.store.applyEvents("server", [progress(cursor)])
+      ).checkpoint;
     }
     const lifecycle = (cursor: number, method: string, kind: string): SyncEvent => ({
       cursor,
       payload: {
+        codewideThreadPatch: { operation: { kind }, threadId: "worker", version: 1 },
         method,
         params: { threadId: "worker" },
-        codewideThreadPatch: { version: 1, threadId: "worker", operation: { kind } },
       },
     });
     await test.store.applyEvents("server", [
@@ -164,4 +171,57 @@ it("reads a root's subagents again once the Companion invalidates them, open or 
     ["server", "other-root"],
   ]);
   expect(test.catalog.refreshInvalidatedThread).not.toHaveBeenCalled();
+});
+
+it("delivers qualified terminal output alongside the normalized thread projection", async () => {
+  const test = harness();
+  const receive = vi.fn();
+  const release = terminalOutputEvents.subscribe({
+    connectionId: "server",
+    emit: receive,
+    itemId: "command",
+    threadId: "worker",
+  });
+  const delta = {
+    cursor: 1,
+    payload: {
+      codewideThreadPatch: {
+        operation: { kind: "threadProgress" },
+        threadId: "worker",
+        version: 1,
+      },
+      method: "item/commandExecution/outputDelta",
+      params: { delta: "new output", itemId: "command", threadId: "worker" },
+    },
+  };
+  try {
+    await test.store.applyEvents("another server", [delta]);
+    expect(receive).not.toHaveBeenCalled();
+    await test.store.applyEvents("server", [delta]);
+    expect(receive).toHaveBeenCalledExactlyOnceWith({
+      kind: "delta",
+      reference: null,
+      text: "new output",
+    });
+  } finally {
+    release();
+  }
+  await test.store.applyEvents("server", [delta]);
+  expect(receive).toHaveBeenCalledTimes(1);
+});
+
+it("coalesces replayed goal changes and routes clears to the matching server and thread", async () => {
+  const test = harness();
+  const events = [
+    { method: "thread/goal/updated", params: { threadId: "a" } },
+    { method: "thread/goal/updated", params: { threadId: "a" } },
+    { method: "thread/goal/cleared", params: { threadId: "b" } },
+    { method: "thread/goal/updated", params: { threadId: null } },
+    { method: "thread/name/updated", params: { threadId: "c" } },
+  ].map((payload, index) => ({ cursor: index + 1, payload }));
+  await test.store.applyEvents("server", events);
+  expect(test.refreshThread.mock.calls).toStrictEqual([
+    ["server", "a"],
+    ["server", "b"],
+  ]);
 });

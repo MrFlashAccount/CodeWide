@@ -61,8 +61,8 @@ describe("connection input validation", () => {
     expect(() =>
       validateConnectionInput({
         displayName: "Unpinned ingress",
-        iconId: "managed",
         endpoint: "wss://legacy.example.test",
+        iconId: "managed",
         token: "a".repeat(43),
       }),
     ).toThrow("TLS pin");
@@ -109,10 +109,10 @@ describe("connection input validation", () => {
       validateConnectionUpdateInput(
         {
           displayName: "Renamed",
-          iconId: "terminal",
           endpoint: "wss://new.example.test/v1/sync",
-          token: "   ",
+          iconId: "terminal",
           tlsPinSha256: `sha256/${"A".repeat(43)}=`,
+          token: "   ",
         },
         currentToken,
       ),
@@ -134,10 +134,10 @@ describe("connection input validation", () => {
       isProfileOnlyConnectionUpdate(
         {
           displayName: "Renamed",
-          iconId: "cloud",
           endpoint: current.endpoint,
-          token: "   ",
+          iconId: "cloud",
           tlsPinSha256: current.tlsPinSha256,
+          token: "   ",
         },
         current,
       ),
@@ -148,13 +148,13 @@ describe("connection input validation", () => {
     const current = { endpoint: "wss://codex.example.test/v1/sync" };
     expect(
       isProfileOnlyConnectionUpdate(
-        { displayName: "Name", iconId: "cloud", endpoint: "wss://other.example.test/v1/sync" },
+        { displayName: "Name", endpoint: "wss://other.example.test/v1/sync", iconId: "cloud" },
         current,
       ),
     ).toBe(false);
     expect(
       isProfileOnlyConnectionUpdate(
-        { displayName: "Name", iconId: "cloud", endpoint: current.endpoint, token: "replacement" },
+        { displayName: "Name", endpoint: current.endpoint, iconId: "cloud", token: "replacement" },
         current,
       ),
     ).toBe(false);
@@ -162,8 +162,8 @@ describe("connection input validation", () => {
       isProfileOnlyConnectionUpdate(
         {
           displayName: "Name",
-          iconId: "cloud",
           endpoint: current.endpoint,
+          iconId: "cloud",
           tlsPinSha256: `sha256/${"A".repeat(43)}=`,
         },
         current,

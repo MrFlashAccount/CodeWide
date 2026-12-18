@@ -181,7 +181,7 @@ type NativeBridge = {
 
 // WHY: React Native owns this same-binary registry and exposes no generated TypeScript contract for the registered module.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const bridge = NativeModules.CodeWideNative as NativeBridge | undefined;
+const bridge = NativeModules["CodeWideNative"] as NativeBridge | undefined;
 const emitter = bridge === undefined ? null : new NativeEventEmitter(bridge);
 
 let microphonePermission: MicrophonePermission =
@@ -336,16 +336,16 @@ export async function listNativeConnectionConfigs(): Promise<NativeConnectionCon
     if (candidate === null) {
       throw new Error("Native connection config projection is invalid");
     }
-    const savedServerId = candidate.savedServerId ?? candidate.connectionId;
-    const deviceId = candidate.deviceId ?? null;
+    const savedServerId = candidate["savedServerId"] ?? candidate["connectionId"];
+    const deviceId = candidate["deviceId"] ?? null;
     if (
-      typeof candidate.connectionId !== "string" ||
-      candidate.connectionId.length < 1 ||
+      typeof candidate["connectionId"] !== "string" ||
+      candidate["connectionId"].length < 1 ||
       typeof savedServerId !== "string" ||
-      savedServerId !== candidate.connectionId ||
-      typeof candidate.endpoint !== "string" ||
-      !(candidate.tlsPinSha256 === null || typeof candidate.tlsPinSha256 === "string") ||
-      typeof candidate.enabled !== "boolean" ||
+      savedServerId !== candidate["connectionId"] ||
+      typeof candidate["endpoint"] !== "string" ||
+      !(candidate["tlsPinSha256"] === null || typeof candidate["tlsPinSha256"] === "string") ||
+      typeof candidate["enabled"] !== "boolean" ||
       !(
         deviceId === null ||
         (typeof deviceId === "string" && /^device-[a-f0-9]{64}$/u.test(deviceId))
@@ -354,12 +354,12 @@ export async function listNativeConnectionConfigs(): Promise<NativeConnectionCon
       throw new Error("Native connection config projection is invalid");
     }
     return {
-      connectionId: candidate.connectionId,
+      connectionId: candidate["connectionId"],
       deviceId,
-      enabled: candidate.enabled,
-      endpoint: candidate.endpoint,
+      enabled: candidate["enabled"],
+      endpoint: candidate["endpoint"],
       savedServerId,
-      tlsPinSha256: candidate.tlsPinSha256,
+      tlsPinSha256: candidate["tlsPinSha256"],
     };
   });
 }
@@ -389,22 +389,22 @@ export async function startNativeBrowserDevToolsBridge(): Promise<NativeBrowserD
   const result = unknownRecord(await bridge.startBrowserDevToolsBridge());
   if (
     result === null ||
-    result.host !== "127.0.0.1" ||
-    typeof result.port !== "number" ||
-    !Number.isInteger(result.port) ||
-    result.port < 1 ||
-    result.port > 65_535 ||
-    typeof result.token !== "string" ||
-    !/^[a-f0-9]{64}$/u.test(result.token) ||
-    typeof result.tracingSupported !== "boolean"
+    result["host"] !== "127.0.0.1" ||
+    typeof result["port"] !== "number" ||
+    !Number.isInteger(result["port"]) ||
+    result["port"] < 1 ||
+    result["port"] > 65_535 ||
+    typeof result["token"] !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(result["token"]) ||
+    typeof result["tracingSupported"] !== "boolean"
   ) {
     throw new Error("Native Chromium DevTools bridge returned an invalid endpoint");
   }
   return {
     host: "127.0.0.1",
-    port: result.port,
-    token: result.token,
-    tracingSupported: result.tracingSupported,
+    port: result["port"],
+    token: result["token"],
+    tracingSupported: result["tracingSupported"],
   };
 }
 
@@ -441,15 +441,15 @@ export async function stopNativeBrowserTracing(): Promise<NativeBrowserTrace> {
   const result = unknownRecord(await bridge.stopBrowserTracing());
   if (
     result === null ||
-    typeof result.path !== "string" ||
-    result.path === "" ||
-    typeof result.size !== "number" ||
-    !Number.isFinite(result.size) ||
-    result.size < 0
+    typeof result["path"] !== "string" ||
+    result["path"] === "" ||
+    typeof result["size"] !== "number" ||
+    !Number.isFinite(result["size"]) ||
+    result["size"] < 0
   ) {
     throw new Error("Native WebView performance trace result is invalid");
   }
-  return { path: result.path, size: result.size };
+  return { path: result["path"], size: result["size"] };
 }
 
 export async function deleteNativeConnection(connectionId: string): Promise<void> {
@@ -539,10 +539,10 @@ export async function discoverNativePorts(
   if (row === null) {
     throw new Error("Native port discovery projection is invalid");
   }
-  if (!Array.isArray(row.ports) || typeof row.scannedAt !== "number") {
+  if (!Array.isArray(row["ports"]) || typeof row["scannedAt"] !== "number") {
     throw new Error("Native port discovery projection is invalid");
   }
-  return { ports: row.ports.map(parseNativeDiscoveredPort), scannedAt: row.scannedAt };
+  return { ports: row["ports"].map(parseNativeDiscoveredPort), scannedAt: row["scannedAt"] };
 }
 
 export async function upsertNativePortForward(input: {
@@ -681,20 +681,20 @@ export async function readNativeTerminalOutput(
     throw new Error("Native terminal output is invalid");
   }
   if (
-    typeof row.data !== "string" ||
-    typeof row.nextOffset !== "number" ||
-    !Number.isSafeInteger(row.nextOffset) ||
-    row.nextOffset < offset ||
-    typeof row.hasMore !== "boolean" ||
-    typeof row.finished !== "boolean"
+    typeof row["data"] !== "string" ||
+    typeof row["nextOffset"] !== "number" ||
+    !Number.isSafeInteger(row["nextOffset"]) ||
+    row["nextOffset"] < offset ||
+    typeof row["hasMore"] !== "boolean" ||
+    typeof row["finished"] !== "boolean"
   ) {
     throw new Error("Native terminal output is invalid");
   }
   return {
-    data: row.data,
-    finished: row.finished,
-    hasMore: row.hasMore,
-    nextOffset: row.nextOffset,
+    data: row["data"],
+    finished: row["finished"],
+    hasMore: row["hasMore"],
+    nextOffset: row["nextOffset"],
   };
 }
 
@@ -718,27 +718,27 @@ export function parseNativeTerminalSession(value: unknown): NativeTerminalSessio
   if (row === null) {
     throw new Error("Native terminal inventory is invalid");
   }
-  if (typeof row.sessionId !== "string" || !TERMINAL_SESSION_ID.test(row.sessionId)) {
+  if (typeof row["sessionId"] !== "string" || !TERMINAL_SESSION_ID.test(row["sessionId"])) {
     throw new Error("Native terminal inventory is invalid");
   }
-  if (!isNonEmptyString(row.connectionId)) {
+  if (!isNonEmptyString(row["connectionId"])) {
     throw new Error("Native terminal inventory is invalid");
   }
-  if (!isBoundedTerminalThreadId(row.threadId)) {
+  if (!isBoundedTerminalThreadId(row["threadId"])) {
     throw new Error("Native terminal inventory is invalid");
   }
-  if (!isTerminalCwd(row.cwd)) {
+  if (!isTerminalCwd(row["cwd"])) {
     throw new Error("Native terminal inventory is invalid");
   }
-  if (!isNativeTerminalStatus(row.status)) {
+  if (!isNativeTerminalStatus(row["status"])) {
     throw new Error("Native terminal inventory is invalid");
   }
   return {
-    connectionId: row.connectionId,
-    cwd: row.cwd,
-    sessionId: row.sessionId,
-    status: row.status,
-    threadId: row.threadId,
+    connectionId: row["connectionId"],
+    cwd: row["cwd"],
+    sessionId: row["sessionId"],
+    status: row["status"],
+    threadId: row["threadId"],
   };
 }
 
@@ -798,35 +798,40 @@ function parseNativeTerminalEvent(value: unknown): NativeTerminalEvent {
     throw new Error("Native terminal event is invalid");
   }
   if (
-    typeof row.connectionId !== "string" ||
-    row.connectionId.length === 0 ||
-    typeof row.sessionId !== "string" ||
-    row.sessionId.length === 0 ||
-    typeof row.threadId !== "string" ||
-    row.threadId.length === 0 ||
-    !isNativeTerminalEventType(row.type) ||
-    !(row.data === undefined || typeof row.data === "string") ||
-    !(row.code === undefined || (typeof row.code === "number" && Number.isInteger(row.code))) ||
-    !(row.message === undefined || typeof row.message === "string") ||
+    typeof row["connectionId"] !== "string" ||
+    row["connectionId"].length === 0 ||
+    typeof row["sessionId"] !== "string" ||
+    row["sessionId"].length === 0 ||
+    typeof row["threadId"] !== "string" ||
+    row["threadId"].length === 0 ||
+    !isNativeTerminalEventType(row["type"]) ||
+    !(row["data"] === undefined || typeof row["data"] === "string") ||
     !(
-      row.offset === undefined ||
-      (typeof row.offset === "number" && Number.isSafeInteger(row.offset) && row.offset >= 0)
+      row["code"] === undefined ||
+      (typeof row["code"] === "number" && Number.isInteger(row["code"]))
+    ) ||
+    !(row["message"] === undefined || typeof row["message"] === "string") ||
+    !(
+      row["offset"] === undefined ||
+      (typeof row["offset"] === "number" &&
+        Number.isSafeInteger(row["offset"]) &&
+        row["offset"] >= 0)
     )
   ) {
     throw new Error("Native terminal event is invalid");
   }
-  if (row.type === "output" && row.offset === undefined) {
+  if (row["type"] === "output" && row["offset"] === undefined) {
     throw new Error("Native terminal output offset is missing");
   }
   return {
-    connectionId: row.connectionId,
-    sessionId: row.sessionId,
-    threadId: row.threadId,
-    type: row.type,
-    ...(row.code === undefined ? {} : { code: row.code }),
-    ...(row.data === undefined ? {} : { data: row.data }),
-    ...(row.message === undefined ? {} : { message: row.message }),
-    ...(row.offset === undefined ? {} : { offset: row.offset }),
+    connectionId: row["connectionId"],
+    sessionId: row["sessionId"],
+    threadId: row["threadId"],
+    type: row["type"],
+    ...(row["code"] === undefined ? {} : { code: row["code"] }),
+    ...(row["data"] === undefined ? {} : { data: row["data"] }),
+    ...(row["message"] === undefined ? {} : { message: row["message"] }),
+    ...(row["offset"] === undefined ? {} : { offset: row["offset"] }),
   };
 }
 
@@ -847,49 +852,49 @@ export function parseNativePortForwardProfile(value: unknown): NativePortForward
     throw new Error("Native port-forward projection is invalid");
   }
   if (
-    typeof row.id !== "string" ||
-    row.id.length === 0 ||
-    typeof row.connectionId !== "string" ||
-    row.connectionId.length === 0 ||
-    typeof row.label !== "string" ||
-    row.label.length === 0 ||
-    row.remoteHost !== "127.0.0.1" ||
-    !isPort(row.remotePort) ||
-    !(row.preferredLocalPort === null || isPort(row.preferredLocalPort)) ||
+    typeof row["id"] !== "string" ||
+    row["id"].length === 0 ||
+    typeof row["connectionId"] !== "string" ||
+    row["connectionId"].length === 0 ||
+    typeof row["label"] !== "string" ||
+    row["label"].length === 0 ||
+    row["remoteHost"] !== "127.0.0.1" ||
+    !isPort(row["remotePort"]) ||
+    !(row["preferredLocalPort"] === null || isPort(row["preferredLocalPort"])) ||
     !(
-      row.serviceKey === null ||
-      (typeof row.serviceKey === "string" && /^[a-f0-9]{64}$/u.test(row.serviceKey))
+      row["serviceKey"] === null ||
+      (typeof row["serviceKey"] === "string" && /^[a-f0-9]{64}$/u.test(row["serviceKey"]))
     ) ||
-    !isPortForwardingPreference(row.preference) ||
-    !(row.localPort === null || isPort(row.localPort)) ||
-    typeof row.enabled !== "boolean" ||
-    !isPortForwardingStatus(row.status) ||
+    !isPortForwardingPreference(row["preference"]) ||
+    !(row["localPort"] === null || isPort(row["localPort"])) ||
+    typeof row["enabled"] !== "boolean" ||
+    !isPortForwardingStatus(row["status"]) ||
     // Native-136 uses raw loopback URLs; older shells retain the capability path.
     !(
-      row.previewUrl === null ||
-      (typeof row.previewUrl === "string" &&
-        /^http:\/\/127\.0\.0\.1:\d+\/(?:[A-Za-z0-9_-]{43}\/)?$/u.test(row.previewUrl))
+      row["previewUrl"] === null ||
+      (typeof row["previewUrl"] === "string" &&
+        /^http:\/\/127\.0\.0\.1:\d+\/(?:[A-Za-z0-9_-]{43}\/)?$/u.test(row["previewUrl"]))
     ) ||
-    !(row.error === null || typeof row.error === "string") ||
-    typeof row.updatedAt !== "number"
+    !(row["error"] === null || typeof row["error"] === "string") ||
+    typeof row["updatedAt"] !== "number"
   ) {
     throw new Error("Native port-forward projection is invalid");
   }
   return {
-    connectionId: row.connectionId,
-    enabled: row.enabled,
-    error: row.error,
-    id: row.id,
-    label: row.label,
-    localPort: row.localPort,
-    preference: row.preference,
-    preferredLocalPort: row.preferredLocalPort,
-    previewUrl: row.previewUrl,
-    remoteHost: row.remoteHost,
-    remotePort: row.remotePort,
-    serviceKey: row.serviceKey,
-    status: row.status,
-    updatedAt: row.updatedAt,
+    connectionId: row["connectionId"],
+    enabled: row["enabled"],
+    error: row["error"],
+    id: row["id"],
+    label: row["label"],
+    localPort: row["localPort"],
+    preference: row["preference"],
+    preferredLocalPort: row["preferredLocalPort"],
+    previewUrl: row["previewUrl"],
+    remoteHost: row["remoteHost"],
+    remotePort: row["remotePort"],
+    serviceKey: row["serviceKey"],
+    status: row["status"],
+    updatedAt: row["updatedAt"],
   };
 }
 
@@ -925,36 +930,36 @@ function parseNativeDiscoveredPort(value: unknown): NativeDiscoveredPort {
     throw new Error("Native discovered port is invalid");
   }
   if (
-    !isPort(row.port) ||
-    typeof row.name !== "string" ||
-    row.name.length === 0 ||
-    typeof row.group !== "string" ||
-    row.group.length === 0 ||
-    typeof row.details !== "string" ||
-    !(row.process === null || typeof row.process === "string") ||
+    !isPort(row["port"]) ||
+    typeof row["name"] !== "string" ||
+    row["name"].length === 0 ||
+    typeof row["group"] !== "string" ||
+    row["group"].length === 0 ||
+    typeof row["details"] !== "string" ||
+    !(row["process"] === null || typeof row["process"] === "string") ||
     !(
-      row.pid === null ||
-      (typeof row.pid === "number" && Number.isSafeInteger(row.pid) && row.pid > 0)
+      row["pid"] === null ||
+      (typeof row["pid"] === "number" && Number.isSafeInteger(row["pid"]) && row["pid"] > 0)
     ) ||
-    !(row.cwd === null || typeof row.cwd === "string") ||
-    !isDiscoveredPortKind(row.kind) ||
-    typeof row.forwardingKey !== "string" ||
-    !/^[a-f0-9]{64}$/u.test(row.forwardingKey) ||
-    typeof row.defaultForwardingEnabled !== "boolean"
+    !(row["cwd"] === null || typeof row["cwd"] === "string") ||
+    !isDiscoveredPortKind(row["kind"]) ||
+    typeof row["forwardingKey"] !== "string" ||
+    !/^[a-f0-9]{64}$/u.test(row["forwardingKey"]) ||
+    typeof row["defaultForwardingEnabled"] !== "boolean"
   ) {
     throw new Error("Native discovered port is invalid");
   }
   return {
-    cwd: row.cwd,
-    defaultForwardingEnabled: row.defaultForwardingEnabled,
-    details: row.details,
-    forwardingKey: row.forwardingKey,
-    group: row.group,
-    kind: row.kind,
-    name: row.name,
-    pid: row.pid,
-    port: row.port,
-    process: row.process,
+    cwd: row["cwd"],
+    defaultForwardingEnabled: row["defaultForwardingEnabled"],
+    details: row["details"],
+    forwardingKey: row["forwardingKey"],
+    group: row["group"],
+    kind: row["kind"],
+    name: row["name"],
+    pid: row["pid"],
+    port: row["port"],
+    process: row["process"],
   };
 }
 
@@ -1004,7 +1009,7 @@ function nativeEnvelopeError(
   envelope: Readonly<Record<string, unknown>>,
   fallback: string,
 ): string {
-  return typeof envelope.message === "string" ? envelope.message : fallback;
+  return typeof envelope["message"] === "string" ? envelope["message"] : fallback;
 }
 
 function isNativeCommandDeliveryState(value: unknown): value is NativeCommandDelivery["state"] {
@@ -1036,7 +1041,7 @@ export async function enqueueNativeCommand(
     JSON.stringify(params),
   );
   const envelope = parseNativeEnvelope(raw);
-  if (envelope.ok !== true) {
+  if (envelope["ok"] !== true) {
     throw new Error(nativeEnvelopeError(envelope, "Could not persist native command"));
   }
 }
@@ -1047,10 +1052,10 @@ export async function listNativeCommands(): Promise<NativeCommandDelivery[]> {
   }
   const raw = await bridge.engineListCommands();
   const envelope = parseNativeEnvelope(raw);
-  if (envelope.ok !== true || !Array.isArray(envelope.result)) {
+  if (envelope["ok"] !== true || !Array.isArray(envelope["result"])) {
     throw new Error(nativeEnvelopeError(envelope, "Could not read native commands"));
   }
-  return envelope.result.map(parseNativeCommandDelivery);
+  return envelope["result"].map(parseNativeCommandDelivery);
 }
 
 export async function retryNativeCommand(
@@ -1065,10 +1070,10 @@ export async function retryNativeCommand(
   }
   const raw = await bridge.engineRetryCommand(connectionId, commandId);
   const envelope = parseNativeEnvelope(raw);
-  if (envelope.ok !== true) {
+  if (envelope["ok"] !== true) {
     throw new Error(nativeEnvelopeError(envelope, "Could not retry message"));
   }
-  return parseNativeCommandDelivery(envelope.result);
+  return parseNativeCommandDelivery(envelope["result"]);
 }
 
 /**
@@ -1095,53 +1100,55 @@ export function parseNativeCommandDelivery(value: unknown): NativeCommandDeliver
   if (row === null) {
     throw new Error("Native command projection is invalid");
   }
-  const attachments = Array.isArray(row.attachments)
-    ? row.attachments.filter((attachment: unknown): attachment is RemoteFileAttachment => {
+  const attachments = Array.isArray(row["attachments"])
+    ? row["attachments"].filter((attachment: unknown): attachment is RemoteFileAttachment => {
         const record = unknownRecord(attachment);
         return (
           record !== null &&
-          typeof record.id === "string" &&
-          typeof record.rootId === "string" &&
-          typeof record.path === "string" &&
-          typeof record.name === "string" &&
-          (record.kind === "image" || record.kind === "audio" || record.kind === "file")
+          typeof record["id"] === "string" &&
+          typeof record["rootId"] === "string" &&
+          typeof record["path"] === "string" &&
+          typeof record["name"] === "string" &&
+          (record["kind"] === "image" || record["kind"] === "audio" || record["kind"] === "file")
         );
       })
     : [];
   if (
-    typeof row.connectionId !== "string" ||
-    typeof row.commandId !== "string" ||
-    typeof row.method !== "string" ||
-    !(row.threadId === null || typeof row.threadId === "string") ||
-    !(row.targetCommandId === null || typeof row.targetCommandId === "string") ||
-    typeof row.text !== "string" ||
-    !isNativeCommandDeliveryState(row.state) ||
-    typeof row.attempts !== "number" ||
-    typeof row.createdAt !== "number" ||
-    typeof row.updatedAt !== "number" ||
-    !(row.lastError === null || typeof row.lastError === "string") ||
+    typeof row["connectionId"] !== "string" ||
+    typeof row["commandId"] !== "string" ||
+    typeof row["method"] !== "string" ||
+    !(row["threadId"] === null || typeof row["threadId"] === "string") ||
+    !(row["targetCommandId"] === null || typeof row["targetCommandId"] === "string") ||
+    typeof row["text"] !== "string" ||
+    !isNativeCommandDeliveryState(row["state"]) ||
+    typeof row["attempts"] !== "number" ||
+    typeof row["createdAt"] !== "number" ||
+    typeof row["updatedAt"] !== "number" ||
+    !(row["lastError"] === null || typeof row["lastError"] === "string") ||
     !(
-      row.workspaceRequestId === undefined ||
-      row.workspaceRequestId === null ||
-      typeof row.workspaceRequestId === "string"
+      row["workspaceRequestId"] === undefined ||
+      row["workspaceRequestId"] === null ||
+      typeof row["workspaceRequestId"] === "string"
     )
   ) {
     throw new Error("Native command projection is invalid");
   }
   return {
     attachments,
-    attempts: row.attempts,
-    commandId: row.commandId,
-    connectionId: row.connectionId,
-    createdAt: row.createdAt,
-    lastError: row.lastError,
-    method: row.method,
-    state: row.state,
-    targetCommandId: row.targetCommandId,
-    text: row.text,
-    threadId: row.threadId,
-    updatedAt: row.updatedAt,
-    ...(row.workspaceRequestId === undefined ? {} : { workspaceRequestId: row.workspaceRequestId }),
+    attempts: row["attempts"],
+    commandId: row["commandId"],
+    connectionId: row["connectionId"],
+    createdAt: row["createdAt"],
+    lastError: row["lastError"],
+    method: row["method"],
+    state: row["state"],
+    targetCommandId: row["targetCommandId"],
+    text: row["text"],
+    threadId: row["threadId"],
+    updatedAt: row["updatedAt"],
+    ...(row["workspaceRequestId"] === undefined
+      ? {}
+      : { workspaceRequestId: row["workspaceRequestId"] }),
   };
 }
 
@@ -1324,16 +1331,16 @@ function isPcmCaptureInfo(value: unknown): value is PcmCaptureInfo {
     return false;
   }
   return (
-    typeof info.sampleRate === "number" &&
-    Number.isSafeInteger(info.sampleRate) &&
-    info.sampleRate >= 8000 &&
-    info.sampleRate <= 96_000 &&
-    (info.source === "voice_recognition" ||
-      info.source === "voice_communication" ||
-      info.source === "mic") &&
-    typeof info.acousticEchoCancelerEnabled === "boolean" &&
-    typeof info.acousticEchoCancelerSupported === "boolean" &&
-    typeof info.noiseSuppressor === "boolean" &&
-    typeof info.automaticGainControl === "boolean"
+    typeof info["sampleRate"] === "number" &&
+    Number.isSafeInteger(info["sampleRate"]) &&
+    info["sampleRate"] >= 8000 &&
+    info["sampleRate"] <= 96_000 &&
+    (info["source"] === "voice_recognition" ||
+      info["source"] === "voice_communication" ||
+      info["source"] === "mic") &&
+    typeof info["acousticEchoCancelerEnabled"] === "boolean" &&
+    typeof info["acousticEchoCancelerSupported"] === "boolean" &&
+    typeof info["noiseSuppressor"] === "boolean" &&
+    typeof info["automaticGainControl"] === "boolean"
   );
 }

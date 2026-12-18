@@ -8,7 +8,9 @@ import {
 } from "../src/ui/global-error-store";
 
 describe("global error store", () => {
-  beforeEach(() => clearGlobalError());
+  beforeEach(() => {
+    clearGlobalError();
+  });
 
   it("publishes a normalized fatal error and clears it for recovery", () => {
     const listener = vi.fn();

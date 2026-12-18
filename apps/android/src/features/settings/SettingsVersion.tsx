@@ -1,5 +1,6 @@
 import * as Clipboard from "expo-clipboard";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { isEmbeddedLaunch, isEnabled, updateId, useUpdates } from "expo-updates";
+import { Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 
 import type { AndroidReleaseUpdate } from "../../data/androidReleaseContract";
 import { useEvent } from "../../react/useEvent";
@@ -7,16 +8,34 @@ import { colors, controlHitSlop, controlSize, radii, spacing, typeScale } from "
 import { AppText } from "../../ui/Typography";
 import { useAppDialog } from "../../ui/AppDialog";
 
+import { otaAvailability, otaBuildLabel } from "./settingsOta";
+
 interface SettingsVersionProps {
+  readonly buildCode?: string | undefined;
   readonly update: AndroidReleaseUpdate | null;
   readonly version: string;
 }
 
+function versionLabels(props: SettingsVersionProps): {
+  readonly copyLabel: string;
+  readonly label: string;
+} {
+  const version =
+    props.buildCode === undefined
+      ? `Version ${props.version}`
+      : `Version ${props.version} (${props.buildCode})`;
+  if (Platform.OS !== "android" || !isEnabled) {
+    return { copyLabel: version, label: version };
+  }
+  const label = `${version} · ${otaBuildLabel(updateId, isEmbeddedLaunch)}`;
+  return { copyLabel: updateId === null ? label : `${label}\nUpdate ID: ${updateId}`, label };
+}
+
 export function SettingsVersion(props: SettingsVersionProps) {
   const dialog = useAppDialog();
-  const label = `Version ${props.version}`;
+  const { copyLabel, label } = versionLabels(props);
   const copy = useEvent(() => {
-    Clipboard.setStringAsync(label).catch((error: unknown) => {
+    Clipboard.setStringAsync(copyLabel).catch((error: unknown) => {
       dialog.alert(
         "Copy failed",
         error instanceof Error ? error.message : "Could not copy version",
@@ -47,6 +66,12 @@ export function SettingsVersion(props: SettingsVersionProps) {
       >
         {label}
       </AppText>
+      {Platform.OS === "android" &&
+        (isEnabled ? (
+          <SettingsOtaAvailability />
+        ) : (
+          <AppText style={styles.version}>OTA updates disabled</AppText>
+        ))}
       {props.update !== null && (
         <Pressable
           accessibilityHint="Open the latest CodeWide release on GitHub"
@@ -61,6 +86,15 @@ export function SettingsVersion(props: SettingsVersionProps) {
         </Pressable>
       )}
     </View>
+  );
+}
+
+function SettingsOtaAvailability() {
+  const state = useUpdates();
+  return (
+    <AppText shimmering={state.isChecking || state.isDownloading} style={styles.version}>
+      {otaAvailability(state)}
+    </AppText>
   );
 }
 

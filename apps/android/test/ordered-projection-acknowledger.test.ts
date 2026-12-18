@@ -5,12 +5,22 @@ import { OrderedProjectionAcknowledger } from "../src/native/ordered-projection-
 describe("OrderedProjectionAcknowledger", () => {
   it("keeps cursors ordered while checkpoints finish asynchronously", async () => {
     let release!: () => void;
-    const firstCheckpoint = new Promise<void>((resolve) => { release = resolve; });
+    const firstCheckpoint = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const acknowledged: number[] = [];
     const acknowledger = new OrderedProjectionAcknowledger(() => undefined);
 
-    acknowledger.enqueue({ recovery: false, checkpoint: firstCheckpoint, acknowledge: () => acknowledged.push(1) });
-    acknowledger.enqueue({ recovery: false, checkpoint: Promise.resolve(), acknowledge: () => acknowledged.push(2) });
+    acknowledger.enqueue({
+      acknowledge: () => acknowledged.push(1),
+      checkpoint: firstCheckpoint,
+      recovery: false,
+    });
+    acknowledger.enqueue({
+      acknowledge: () => acknowledged.push(2),
+      checkpoint: Promise.resolve(),
+      recovery: false,
+    });
     await Promise.resolve();
     expect(acknowledged).toEqual([]);
 
@@ -25,13 +35,25 @@ describe("OrderedProjectionAcknowledger", () => {
     const acknowledger = new OrderedProjectionAcknowledger((cause) => failures.push(cause));
 
     acknowledger.enqueue({
-      recovery: false,
-      checkpoint: Promise.reject(new Error("disk failure")),
       acknowledge: () => acknowledged.push(1),
+      checkpoint: Promise.reject(new Error("disk failure")),
+      recovery: false,
     });
-    acknowledger.enqueue({ recovery: false, checkpoint: Promise.resolve(), acknowledge: () => acknowledged.push(2) });
-    acknowledger.enqueue({ recovery: true, checkpoint: Promise.resolve(), acknowledge: () => acknowledged.push(3) });
-    acknowledger.enqueue({ recovery: false, checkpoint: Promise.resolve(), acknowledge: () => acknowledged.push(4) });
+    acknowledger.enqueue({
+      acknowledge: () => acknowledged.push(2),
+      checkpoint: Promise.resolve(),
+      recovery: false,
+    });
+    acknowledger.enqueue({
+      acknowledge: () => acknowledged.push(3),
+      checkpoint: Promise.resolve(),
+      recovery: true,
+    });
+    acknowledger.enqueue({
+      acknowledge: () => acknowledged.push(4),
+      checkpoint: Promise.resolve(),
+      recovery: false,
+    });
     await acknowledger.settled();
 
     expect(failures).toHaveLength(1);

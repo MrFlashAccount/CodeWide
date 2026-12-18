@@ -7,32 +7,32 @@ export type QueuedInput = {
 };
 
 export function parseQueuedInput(params: Record<string, unknown>): QueuedInput {
-  if (!Array.isArray(params.input)) {
+  if (!Array.isArray(params["input"])) {
     return { attachments: [], text: "" };
   }
   let text = "";
   const attachments: RemoteFileAttachment[] = [];
-  for (const raw of params.input) {
+  for (const raw of params["input"]) {
     const item = asRecord(raw);
-    if (item?.type === "text" && typeof item.text === "string" && text === "") {
-      text = item.text;
+    if (item?.["type"] === "text" && typeof item["text"] === "string" && text === "") {
+      text = item["text"];
       continue;
     }
     if (
-      item?.type !== "remoteFile" ||
-      typeof item.rootId !== "string" ||
-      typeof item.path !== "string" ||
-      typeof item.name !== "string" ||
-      (item.kind !== "image" && item.kind !== "audio" && item.kind !== "file")
+      item?.["type"] !== "remoteFile" ||
+      typeof item["rootId"] !== "string" ||
+      typeof item["path"] !== "string" ||
+      typeof item["name"] !== "string" ||
+      (item["kind"] !== "image" && item["kind"] !== "audio" && item["kind"] !== "file")
     ) {
       continue;
     }
     attachments.push({
-      id: `${item.rootId}\u0000${item.path}`,
-      kind: item.kind,
-      name: item.name,
-      path: item.path,
-      rootId: item.rootId,
+      id: `${item["rootId"]}\u0000${item["path"]}`,
+      kind: item["kind"],
+      name: item["name"],
+      path: item["path"],
+      rootId: item["rootId"],
     });
   }
   return { attachments, text };

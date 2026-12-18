@@ -21,10 +21,14 @@ import { controlSize, layoutSize, radii } from "../src/theme";
 
 const engine = buildTREFromConfig(nativeMarkupConfig);
 function findTag(node: TNode, tag: string): TNode | undefined {
-  if (node.tagName === tag) return node;
+  if (node.tagName === tag) {
+    return node;
+  }
   for (const child of node.children) {
     const found = findTag(child, tag);
-    if (found !== undefined) return found;
+    if (found !== undefined) {
+      return found;
+    }
   }
   return undefined;
 }
@@ -39,7 +43,7 @@ const link = jest.fn((href: string, children: React.ReactNode) => (
 function view(html: string) {
   return (
     <RichContentWidthProvider width={360}>
-      <NativeMarkup html={html} code={code} image={image} link={link} />
+      <NativeMarkup code={code} html={html} image={image} link={link} />
     </RichContentWidthProvider>
   );
 }
@@ -53,10 +57,10 @@ it("keeps inline media geometry through loading, decode, error and retry", () =>
     </InlineMediaFrame>,
   );
   for (const content of [
-    <Image key="tall" source={{ uri: "data:image/png;base64,fixture", width: 10, height: 2000 }} />,
+    <Image key="tall" source={{ height: 2000, uri: "data:image/png;base64,fixture", width: 10 }} />,
     <Text key="error">{"Decode failed\n".repeat(100)}</Text>,
     <Text key="retry">Loading again</Text>,
-    <Image key="wide" source={{ uri: "data:image/png;base64,fixture", width: 2000, height: 10 }} />,
+    <Image key="wide" source={{ height: 10, uri: "data:image/png;base64,fixture", width: 2000 }} />,
   ]) {
     result.rerender(<InlineMediaFrame>{content}</InlineMediaFrame>);
     expect(result.getByTestId("inline-media-frame")).toHaveStyle({
@@ -133,8 +137,8 @@ it("keeps completion metadata and localized time in one footer row", () => {
   );
   expect(result.getByText("Completed · 2s")).toBeTruthy();
   expect(result.getByTestId("turn-footer")).toHaveStyle({
-    flexDirection: "row",
     alignItems: "center",
+    flexDirection: "row",
   });
   expect(result.getByTestId("turn-footer-metadata")).toHaveStyle({
     flexShrink: 0,
@@ -142,7 +146,7 @@ it("keeps completion metadata and localized time in one footer row", () => {
   });
   expect(result.getByTestId("turn-footer-time-anchor")).toHaveStyle({ marginLeft: "auto" });
   expect(result.getByText("1:05 PM")).toHaveStyle({ flexShrink: 0, textAlign: "right" });
-  expect(result.getByText("1:05 PM").props.numberOfLines).toBe(1);
+  expect(result.getByText("1:05 PM").props["numberOfLines"]).toBe(1);
   result.rerender(
     <MessageFooterRow time={null}>
       <Text>Running</Text>
@@ -165,10 +169,10 @@ it("renders compact file tiles without opening files until pressed", () => {
     <MessageAttachmentGrid>
       {names.map((name) => (
         <MessageAttachmentTile
-          key={name}
-          name={name}
-          label="File"
           icon={null}
+          key={name}
+          label="File"
+          name={name}
           onOpen={() => open(name)}
         />
       ))}
@@ -177,8 +181,8 @@ it("renders compact file tiles without opening files until pressed", () => {
   expect(result.getAllByRole("button")).toHaveLength(5);
   expect(open).not.toHaveBeenCalled();
   const filename = result.getByText(names[0]!);
-  expect(filename.props.numberOfLines).toBe(1);
-  expect(filename.props.ellipsizeMode).toBe("middle");
+  expect(filename.props["numberOfLines"]).toBe(1);
+  expect(filename.props["ellipsizeMode"]).toBe("middle");
   const tile = result.getByLabelText(`Open ${names[0]}`);
   expect(tile).toHaveStyle({
     borderRadius: radii.small,
@@ -194,9 +198,9 @@ it("renders compact file tiles without opening files until pressed", () => {
     maxWidth: "100%",
     width: layoutSize.attachmentTile,
   });
-  expect(grid.props.horizontal).toBe(true);
-  expect(grid.props.nestedScrollEnabled).toBe(true);
-  expect(grid.props.showsHorizontalScrollIndicator).toBe(false);
+  expect(grid.props["horizontal"]).toBe(true);
+  expect(grid.props["nestedScrollEnabled"]).toBe(true);
+  expect(grid.props["showsHorizontalScrollIndicator"]).toBe(false);
   const columns = result.getAllByTestId("two-row-column");
   expect(columns).toHaveLength(3);
   expect(columns.map((column) => column.children.length)).toEqual([2, 2, 1]);
@@ -207,11 +211,11 @@ it("renders compact file tiles without opening files until pressed", () => {
 
 it("shows only known file size and disables unavailable file actions", () => {
   const result = render(
-    <MessageAttachmentTile name="report.txt" label="Text" bytes={2048} icon={null} />,
+    <MessageAttachmentTile bytes={2048} icon={null} label="Text" name="report.txt" />,
   );
   expect(result.getByText("Text · 2 KB")).toBeTruthy();
   expect(result.getByRole("button")).toBeDisabled();
-  result.rerender(<MessageAttachmentTile name="report.txt" label="Text" icon={null} />);
+  result.rerender(<MessageAttachmentTile icon={null} label="Text" name="report.txt" />);
   expect(result.getByText("Text")).toBeTruthy();
   expect(result.queryByText(/KB/)).toBeNull();
 });
@@ -222,14 +226,14 @@ it("keeps the copy action on one line while truncating a long language label", (
   const openFullscreen = jest.fn();
   const result = render(
     <CodeBlockHeader
-      language={language}
       copied={false}
+      language={language}
       onCopy={copy}
       onOpenFullscreen={openFullscreen}
       scale={1.4}
     />,
   );
-  expect(result.getByText(language).props.ellipsizeMode).toBe("tail");
+  expect(result.getByText(language).props["ellipsizeMode"]).toBe("tail");
   expect(result.getByText(language)).toHaveStyle({ flex: 1, minWidth: 0 });
   fireEvent.press(result.getByLabelText(`Copy ${language} code block`));
   fireEvent.press(result.getByLabelText("Open code block fullscreen"));
@@ -237,27 +241,27 @@ it("keeps the copy action on one line while truncating a long language label", (
   expect(openFullscreen).toHaveBeenCalledTimes(1);
   result.rerender(
     <CodeBlockHeader
-      language={language}
       copied
+      language={language}
       onCopy={copy}
       onOpenFullscreen={openFullscreen}
       scale={1.4}
     />,
   );
-  expect(result.getByLabelText(`Copied ${language} code block`).props.accessibilityLiveRegion).toBe(
-    "polite",
-  );
+  expect(
+    result.getByLabelText(`Copied ${language} code block`).props["accessibilityLiveRegion"],
+  ).toBe("polite");
 });
 
 it("renders LaTeX through native SVG and preserves unsupported input", async () => {
   const result = render(
     view(
-      "<p>Formula <cw-inline-math>x^2</cw-inline-math></p><cw-display-math>\\unknown{1}</cw-display-math>",
+      String.raw`<p>Formula <cw-inline-math>x^2</cw-inline-math></p><cw-display-math>\unknown{1}</cw-display-math>`,
     ),
   );
-  expect(await result.findByLabelText("x^2", {}, { timeout: 15000 })).toBeTruthy();
-  expect(await result.findByText("\\unknown{1}")).toBeTruthy();
-}, 20000);
+  expect(await result.findByLabelText("x^2", {}, { timeout: 15_000 })).toBeTruthy();
+  expect(await result.findByText(String.raw`\unknown{1}`)).toBeTruthy();
+}, 20_000);
 
 it("renders nested disclosures natively and retains open state during streaming", () => {
   const result = render(
@@ -266,11 +270,11 @@ it("renders nested disclosures natively and retains open state during streaming"
     ),
   );
   expect(result.queryByText("First")).toBeNull();
-  expect(result.getByRole("button").props.accessibilityState.expanded).toBe(false);
+  expect(result.getByRole("button").props["accessibilityState"].expanded).toBe(false);
   expect(result.queryByText("›")).toBeNull();
   expect(result.queryByText("⌄")).toBeNull();
   fireEvent.press(result.getByText("Outer"));
-  expect(result.getAllByRole("button")[0]?.props.accessibilityState.expanded).toBe(true);
+  expect(result.getAllByRole("button")[0]?.props["accessibilityState"].expanded).toBe(true);
   expect(result.getByText("First")).toBeTruthy();
   fireEvent.press(result.getByText("Inner"));
   expect(result.getByText("Nested")).toBeTruthy();
@@ -300,7 +304,7 @@ it("reserves only valid intrinsic image dimensions at the capability boundary", 
   render(
     view('<img src="a.png" width="640" height="320"><img src="b.png" width="100%" height="320">'),
   );
-  expect(image).toHaveBeenCalledWith("a.png", "Image", { width: 640, height: 320 });
+  expect(image).toHaveBeenCalledWith("a.png", "Image", { height: 320, width: 640 });
   expect(image).toHaveBeenCalledWith("b.png", "Image", undefined);
 });
 
@@ -313,29 +317,31 @@ it("reveals complete table rows without replaying existing row identities on app
   );
   const rows = result.UNSAFE_getAllByType(NativeRevealSurface);
   expect(rows).toHaveLength(2);
-  expect(rows.every((row) => row.props.animate === true)).toBe(true);
-  expect(rows[0]?.props.ready).toBe(false);
+  expect(rows.every((row) => row.props["animate"] === true)).toBe(true);
+  expect(rows[0]?.props["ready"]).toBe(false);
   fireEvent(result.getByTestId("markup-table-cell-0-0"), "layout", {
     nativeEvent: { layout: { height: 40 } },
   });
-  expect(result.UNSAFE_getAllByType(NativeRevealSurface)[0]?.props.ready).toBe(false);
+  expect(result.UNSAFE_getAllByType(NativeRevealSurface)[0]?.props["ready"]).toBe(false);
   fireEvent(result.getByTestId("markup-table-cell-0-1"), "layout", {
     nativeEvent: { layout: { height: 40 } },
   });
-  expect(result.UNSAFE_getAllByType(NativeRevealSurface)[0]?.props.ready).toBe(true);
-  expect(result.UNSAFE_getAllByType(NativeRevealSurface)[1]?.props.ready).toBe(false);
-  const keys = rows.map((row) => row.props.revealKey);
+  expect(result.UNSAFE_getAllByType(NativeRevealSurface)[0]?.props["ready"]).toBe(true);
+  expect(result.UNSAFE_getAllByType(NativeRevealSurface)[1]?.props["ready"]).toBe(false);
+  const keys = rows.map((row) => row.props["revealKey"]);
   result.rerender(
     <StreamingRevealSurface streamKey="turn:one">{view(next)}</StreamingRevealSurface>,
   );
   const appended = result.UNSAFE_getAllByType(NativeRevealSurface);
   expect(appended).toHaveLength(3);
-  expect(appended.slice(0, 2).map((row) => row.props.revealKey)).toEqual(keys);
+  expect(appended.slice(0, 2).map((row) => row.props["revealKey"])).toEqual(keys);
   expect(result.getByText("Group")).toBeTruthy();
   expect(result.getByText("Two")).toBeTruthy();
   const historical = render(view(next));
   expect(
-    historical.UNSAFE_getAllByType(NativeRevealSurface).every((row) => row.props.animate === false),
+    historical
+      .UNSAFE_getAllByType(NativeRevealSurface)
+      .every((row) => row.props["animate"] === false),
   ).toBe(true);
 });
 
@@ -355,8 +361,8 @@ it.each([true, false])(
     );
 
     const row = result.UNSAFE_getByType(NativeRevealSurface);
-    expect(row.props.animate).toBe(false);
-    expect(row.props.ready).toBe(true);
+    expect(row.props["animate"]).toBe(false);
+    expect(row.props["ready"]).toBe(true);
     expect(result.getByText("Completed table")).toBeVisible();
   },
 );
@@ -384,7 +390,7 @@ it("preserves read-only form content and routes media through the file capabilit
   expect(result.getByText("Example")).toBeTruthy();
   expect(result.getByText("☑")).toBeTruthy();
   expect(result.getByText("Read only")).toBeTruthy();
-  expect(result.getByRole("progressbar").props.accessibilityValue.now).toBe(75);
+  expect(result.getByRole("progressbar").props["accessibilityValue"].now).toBe(75);
   expect(link.mock.calls.some((call) => call[0] === "/private/clip.opus")).toBe(true);
 });
 
@@ -395,7 +401,9 @@ it("places table spans without overlap and sizes rows from their contents", () =
     ),
     "table",
   );
-  if (table === undefined) throw new Error("Expected table");
+  if (table === undefined) {
+    throw new Error("Expected table");
+  }
   const grid = markupTableGrid(table);
   expect(grid.columns).toBe(3);
   expect(grid.rows).toBe(2);
@@ -422,7 +430,9 @@ it("treats zero rowspan as remaining rows and normalizes invalid spans", () => {
     ),
     "table",
   );
-  if (table === undefined) throw new Error("Expected table");
+  if (table === undefined) {
+    throw new Error("Expected table");
+  }
   const grid = markupTableGrid(table);
   expect(grid.cells[0]?.rowSpan).toBe(2);
   expect(grid.cells[1]?.colSpan).toBe(1);
@@ -435,7 +445,9 @@ it("limits zero rowspan to its row group and finds room for an entire colspan", 
     ),
     "table",
   );
-  if (table === undefined) throw new Error("Expected table");
+  if (table === undefined) {
+    throw new Error("Expected table");
+  }
   const grid = markupTableGrid(table);
   expect(grid.cells[1]?.rowSpan).toBe(2);
   expect(grid.cells[2]?.column).toBe(2);

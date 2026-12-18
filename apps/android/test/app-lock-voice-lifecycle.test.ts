@@ -13,7 +13,9 @@ describe("biometric app-lock voice lifecycle", () => {
     const pause = lifecycle.pauseForAppLock();
     const resume = lifecycle.resumeAfterAppUnlock();
     expect(pauseForAppLock).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(pauseForAppLock).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(pauseForAppLock).toHaveBeenCalledOnce();
+    });
     expect(resumeAfterAppUnlock).not.toHaveBeenCalled();
 
     paused.resolve();
@@ -27,7 +29,9 @@ describe("biometric app-lock voice lifecycle", () => {
     const pauseForAppLock = vi.fn(async () => undefined);
     lifecycle.bind({ pauseForAppLock, resumeAfterAppUnlock: vi.fn(async () => undefined) });
 
-    await vi.waitFor(() => expect(pauseForAppLock).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(pauseForAppLock).toHaveBeenCalledOnce();
+    });
   });
 
   it("still resumes after a partial pause failure leaves the transport state unknown", async () => {

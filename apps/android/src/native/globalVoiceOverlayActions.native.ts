@@ -32,7 +32,7 @@ let stopSubscribed = false;
 let reduceMotionSubscribed = false;
 
 function bridgeOrNull(): GlobalVoiceOverlayBridge | null {
-  const candidate: unknown = NativeModules.CodeWideGlobalVoiceForeground;
+  const candidate: unknown = NativeModules["CodeWideGlobalVoiceForeground"];
   if (candidate === null || typeof candidate !== "object") {
     return null;
   }

@@ -513,7 +513,7 @@ impl ContentProjector {
             "item/commandExecution/outputDelta" => {
                 self.externalize_replay_text_field(params, "delta")
             }
-            _ => self.project_bounded(params, MAX_PROJECTED_NOTIFICATION_BYTES),
+            _ => self.project_bounded(params, MAX_PROJECTED_NOTIFICATION_BYTES, MessageText::None),
         };
         let mut envelope = payload;
         if let Some(object) = envelope.as_object_mut() {
@@ -571,7 +571,8 @@ impl ContentProjector {
         } else {
             item
         };
-        let projected = self.project_bounded(item.clone(), MAX_PROJECTED_ITEM_BYTES);
+        let text = MessageText::for_item(&item);
+        let projected = self.project_bounded(item.clone(), MAX_PROJECTED_ITEM_BYTES, text);
         if encoded_len(&projected) <= MAX_PROJECTED_ITEM_BYTES {
             return projected;
         }
@@ -596,7 +597,7 @@ impl ContentProjector {
             }
         }
         Self::attach_whole(
-            self.project_bounded(Value::Object(minimal), MAX_PROJECTED_ITEM_BYTES),
+            self.project_bounded(Value::Object(minimal), MAX_PROJECTED_ITEM_BYTES, text),
             whole,
         )
     }
@@ -706,19 +707,82 @@ impl ContentProjector {
         Self::attach_whole(Value::Object(bounded), whole)
     }
 
-    fn project_bounded(&self, value: Value, budget: usize) -> Value {
+    fn project_bounded(&self, value: Value, budget: usize, text: MessageText) -> Value {
         let original = value.clone();
         let mut fields = Map::new();
-        let mut projected = self.project_value(value, "", &mut fields, 0);
+        let mut projected = self.project_value(value, "", &mut fields, 0, text);
         if !fields.is_empty() {
             attach_content_metadata(&mut projected, fields, None);
         }
-        if encoded_len(&projected) <= budget {
-            projected
-        } else {
-            let whole = self.content.put_json(&original);
-            Self::attach_whole(Value::Object(scalar_fields(&projected)), whole)
+        let lost_text = matches!(text, MessageText::User(_))
+            && original
+                .get("content")
+                .and_then(Value::as_array)
+                .is_some_and(|parts| {
+                    parts.iter().skip(MAX_COLLECTION_ENTRIES).any(|part| {
+                        part.get("type").and_then(Value::as_str) == Some("text")
+                            && part
+                                .get("text")
+                                .and_then(Value::as_str)
+                                .is_some_and(|value| !value.is_empty())
+                    })
+                });
+        if !lost_text && encoded_len(&projected) <= budget {
+            return projected;
         }
+        let whole = self.content.put_json(&original);
+        // A scalar-only fallback discards both the user content array and the
+        // agent's /text reference. Preserve the message even if metadata alone
+        // overflows the item. The original structured item remains accessible.
+        let summary = self
+            .message_summary(&original, text)
+            .unwrap_or_else(|| Value::Object(scalar_fields(&projected)));
+        Self::attach_whole(summary, whole)
+    }
+
+    fn message_summary(&self, original: &Value, message: MessageText) -> Option<Value> {
+        let mut summary = Map::new();
+        for key in ["type", "id", "phase", "delivery", "clientId"] {
+            if let Some(value) = original.get(key) {
+                summary.insert(key.into(), value.clone());
+            }
+        }
+        let (pointer, text) = match message {
+            MessageText::None => return None,
+            MessageText::Agent(_) => {
+                let text = original.get("text")?.as_str()?;
+                summary.insert("text".into(), json!(message_prefix(text)));
+                ("/text", std::borrow::Cow::Borrowed(text))
+            }
+            MessageText::User(_) => {
+                let text = original
+                    .get("content")?
+                    .as_array()?
+                    .iter()
+                    .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
+                    .filter_map(|part| part.get("text")?.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                if text.is_empty() {
+                    return None;
+                }
+                summary.insert(
+                    "content".into(),
+                    json!([{
+                        "type":"text", "text":message_prefix(&text), "text_elements":[]
+                    }]),
+                );
+                ("/content/0/text", std::borrow::Cow::Owned(text))
+            }
+        };
+        let reference = self.content.put_text(&text, content_type(pointer));
+        let mut item = Value::Object(summary);
+        attach_content_metadata(
+            &mut item,
+            Map::from_iter([(pointer.into(), json!(reference))]),
+            None,
+        );
+        Some(item)
     }
 
     // Hidden output never travels inline, including short live deltas. The
@@ -767,14 +831,24 @@ impl ContentProjector {
         pointer: &str,
         fields: &mut Map<String, Value>,
         depth: usize,
+        text: MessageText,
     ) -> Value {
         match value {
             Value::String(value) => {
-                if value.len() <= MAX_INLINE_TEXT_BYTES {
+                let placement = text.placement(pointer);
+                if value.len() <= MESSAGE_PREFIX_BYTES
+                    || placement == TextPlacement::Inline
+                    || (placement == TextPlacement::Default && value.len() <= MAX_INLINE_TEXT_BYTES)
+                {
                     return Value::String(value);
                 }
                 let reference = self.content.put_text(&value, content_type(pointer));
                 fields.insert(pointer_or_root(pointer).into(), json!(reference));
+                // Keep a contiguous prefix for the thread list and older clients.
+                // The bubble reads the referenced text, never a splice of two fragments.
+                if placement == TextPlacement::Reference {
+                    return Value::String(message_prefix(&value).to_owned());
+                }
                 Value::String(bounded_preview(&value, MAX_INLINE_TEXT_BYTES))
             }
             Value::Array(values) if depth < 16 => {
@@ -799,6 +873,7 @@ impl ContentProjector {
                                 &format!("{pointer}/{index}"),
                                 fields,
                                 depth + 1,
+                                text,
                             )
                         })
                         .collect(),
@@ -811,7 +886,10 @@ impl ContentProjector {
                         break;
                     }
                     let child = format!("{pointer}/{}", escape_pointer(&key));
-                    projected.insert(key, self.project_value(value, &child, fields, depth + 1));
+                    projected.insert(
+                        key,
+                        self.project_value(value, &child, fields, depth + 1, text),
+                    );
                 }
                 Value::Object(projected)
             }
@@ -1329,6 +1407,83 @@ fn output_footprint(bytes: usize) -> Value {
         "estimatedTokens": bytes.saturating_add(APPROX_BYTES_PER_TOKEN - 1) / APPROX_BYTES_PER_TOKEN,
         "estimatedInputCostUsd": Value::Null
     })
+}
+
+// Only visible chat text can spend the whole item budget. Tool results, image
+// data and arbitrary nested "text" fields retain their independent limits.
+const MESSAGE_PREFIX_BYTES: usize = 512;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextPlacement {
+    Default,
+    Inline,
+    Reference,
+}
+
+#[derive(Clone, Copy)]
+enum MessageText {
+    None,
+    Agent(TextPlacement),
+    User(TextPlacement),
+}
+
+impl MessageText {
+    fn for_item(item: &Value) -> Self {
+        let placement = |bytes: usize| {
+            if bytes <= MAX_INLINE_TEXT_BYTES {
+                TextPlacement::Default
+            } else if bytes <= MAX_PROJECTED_ITEM_BYTES
+                && encoded_len(item) <= MAX_PROJECTED_ITEM_BYTES
+            {
+                TextPlacement::Inline
+            } else {
+                TextPlacement::Reference
+            }
+        };
+        match item.get("type").and_then(Value::as_str) {
+            Some("agentMessage") => {
+                let bytes = item.get("text").and_then(Value::as_str).map_or(0, str::len);
+                Self::Agent(placement(bytes))
+            }
+            Some("userMessage") => {
+                let bytes = item
+                    .get("content")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|part| part.get("text")?.as_str())
+                    .map(str::len)
+                    .sum();
+                Self::User(placement(bytes))
+            }
+            _ => Self::None,
+        }
+    }
+
+    fn placement(self, pointer: &str) -> TextPlacement {
+        match self {
+            Self::Agent(placement) if pointer == "/text" => placement,
+            Self::User(placement)
+                if pointer
+                    .strip_prefix("/content/")
+                    .and_then(|path| path.strip_suffix("/text"))
+                    .is_some_and(|index| index.parse::<usize>().is_ok()) =>
+            {
+                placement
+            }
+            _ => TextPlacement::Default,
+        }
+    }
+}
+
+fn message_prefix(value: &str) -> &str {
+    // Older clients skip messages with a blank preview, even if a reference exists.
+    let prefix = utf8_prefix(value, MESSAGE_PREFIX_BYTES);
+    if prefix.trim().is_empty() {
+        utf8_prefix(value.trim_start(), MESSAGE_PREFIX_BYTES)
+    } else {
+        prefix
+    }
 }
 
 fn bounded_preview(value: &str, budget: usize) -> String {
@@ -2214,6 +2369,119 @@ mod tests {
         let bytes = axum::body::to_bytes(response.into_body(), output.len()).await?;
         assert_eq!(bytes.as_ref(), output.as_bytes());
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn chat_text_uses_the_item_budget_in_live_and_historical_messages() {
+        let directory = tempfile::tempdir().expect("temp content directory");
+        let projector =
+            ContentProjector::new(PrivateContentService::open(directory.path().join("cas")));
+        let text = " начало — середина — конец 🦀".repeat(480);
+        assert!(text.len() > MAX_INLINE_TEXT_BYTES && text.len() < MAX_PROJECTED_ITEM_BYTES);
+        let user = json!({"id":"u","type":"userMessage","content":[{"type":"text","text":text}]});
+        let answer = json!({"id":"a","type":"agentMessage","phase":"final_answer","text":text});
+        for item in [&user, &answer] {
+            let notification = projector.project_notification(json!({
+                "method":"item/completed", "params":{"item":item}
+            }));
+            assert_eq!(notification["params"]["item"], *item);
+        }
+        let turn = json!({"id":"turn","status":"completed","items":[user,answer]});
+        let sync = projector.project_rpc_result(
+            "companion/thread/sync",
+            json!({
+                "history":{"turns":[turn]}
+            }),
+        );
+        assert_eq!(sync["history"]["turns"][0]["items"], turn["items"]);
+        let page =
+            projector.project_rpc_result("companion/thread/history/before", json!({"data":[turn]}));
+        assert_eq!(page["data"][0]["items"], turn["items"]);
+        let tool = projector.project_item(json!({"type":"dynamicToolCall","text":text}));
+        assert_ne!(tool["text"], text);
+        assert!(tool.pointer("/codewideContent/fields/~1text").is_some());
+    }
+
+    #[tokio::test]
+    async fn oversized_messages_keep_a_readable_prefix_and_the_complete_utf8_source() {
+        let directory = tempfile::tempdir().expect("temp content directory");
+        let content = PrivateContentService::open(directory.path().join("cas"));
+        let projector = ContentProjector::new(content.clone());
+        let text = format!("{}middle{}end", "🦀 ".repeat(6000), "д".repeat(6000));
+        for (item, path) in [
+            (json!({"type":"agentMessage","text":text}), "/text"),
+            (
+                json!({"type":"userMessage","content":[{"type":"text","text":text}]}),
+                "/content/0/text",
+            ),
+        ] {
+            let projected = projector.project_item(item);
+            let prefix = projected
+                .pointer(path)
+                .and_then(Value::as_str)
+                .expect("message prefix");
+            assert!(!prefix.is_empty() && text.starts_with(prefix));
+            assert!(encoded_len(&projected) <= MAX_PROJECTED_ITEM_BYTES);
+            let reference = &projected["codewideContent"]["fields"][path];
+            assert_eq!(reference["encoding"], "utf-8");
+            let id = reference["id"].as_str().expect("reference id");
+            let asset = content.asset(id).await.expect("complete message");
+            assert_eq!(asset.bytes.as_ref(), text.as_bytes());
+        }
+    }
+
+    #[tokio::test]
+    async fn large_metadata_cannot_evict_the_message_reference() {
+        let directory = tempfile::tempdir().expect("temp content directory");
+        let content = PrivateContentService::open(directory.path().join("cas"));
+        let projector = ContentProjector::new(content.clone());
+        let text = format!("{}answer{}", " ".repeat(600), "я".repeat(20_000));
+        let notes = vec!["x".repeat(10_000); 5];
+        for (item, path) in [
+            (
+                json!({"type":"agentMessage","text":text,"notes":notes}),
+                "/text",
+            ),
+            (
+                json!({"type":"userMessage","content":[{"type":"text","text":text}],"notes":notes}),
+                "/content/0/text",
+            ),
+        ] {
+            let projected = projector.project_item(item);
+            assert!(encoded_len(&projected) <= MAX_PROJECTED_ITEM_BYTES);
+            assert!(projected["codewideContent"]["whole"]["id"].is_string());
+            assert!(
+                projected
+                    .pointer(path)
+                    .and_then(Value::as_str)
+                    .is_some_and(|prefix| !prefix.trim().is_empty())
+            );
+            let id = projected["codewideContent"]["fields"][path]["id"]
+                .as_str()
+                .expect("reference");
+            let asset = content.asset(id).await.expect("complete message");
+            assert_eq!(asset.bytes.as_ref(), text.as_bytes());
+        }
+    }
+
+    #[tokio::test]
+    async fn user_message_text_survives_the_collection_limit_in_order() {
+        let directory = tempfile::tempdir().expect("temp content directory");
+        let content = PrivateContentService::open(directory.path().join("cas"));
+        let projector = ContentProjector::new(content.clone());
+        let mut parts = vec![json!({"type":"mention","name":"test"}); MAX_COLLECTION_ENTRIES + 1];
+        let mentions = projector.project_item(json!({"type":"userMessage","content":parts}));
+        assert_eq!(mentions["content"][0]["type"], "mention");
+
+        parts[0] = json!({"type":"text","text":"first"});
+        parts[MAX_COLLECTION_ENTRIES] = json!({"type":"text","text":"last"});
+        let projected = projector.project_item(json!({"type":"userMessage","content":parts}));
+        let id = projected["codewideContent"]["fields"]["/content/0/text"]["id"]
+            .as_str()
+            .expect("reference");
+        let asset = content.asset(id).await.expect("complete message");
+        assert_eq!(asset.bytes.as_ref(), b"first\n\nlast");
+        assert!(projected["codewideContent"]["whole"]["id"].is_string());
     }
 
     #[tokio::test]

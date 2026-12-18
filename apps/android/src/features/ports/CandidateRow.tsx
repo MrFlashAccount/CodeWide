@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable } from "react-native";
 import { colors, iconSize } from "../../theme";
 import { AppListRow } from "../../ui/AppListRow";

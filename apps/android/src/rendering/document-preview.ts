@@ -1,11 +1,34 @@
 import {
+  fileExtension,
   fileMediaKind,
   isHtmlFile,
   isKnownCodeOrTextFile,
   isMarkdownFile,
 } from "@codewide/file-types";
 
-export type DocumentPreviewKind = "markdown" | "text" | "html" | "image" | "download";
+import type { GetTransferAccess, PrivateAssetSource } from "../data/private-transfer";
+
+export type DocumentPreviewKind =
+  | "csv"
+  | "markdown"
+  | "text"
+  | "html"
+  | "image"
+  | "perfetto"
+  | "download";
+
+type DocumentPreviewRequestBase = {
+  column?: number;
+  getTransferAccess: GetTransferAccess;
+  line?: number;
+  name: string;
+  path: string;
+  source?: PrivateAssetSource;
+};
+
+export type DocumentPreviewRequest = {
+  [Kind in DocumentPreviewKind]: DocumentPreviewRequestBase & { readonly kind: Kind };
+}[DocumentPreviewKind];
 
 export type DocumentPreviewSurface = "fullscreen" | "image-viewer" | "download";
 
@@ -15,10 +38,7 @@ export function documentPreviewSurface(kind: DocumentPreviewKind): DocumentPrevi
   if (kind === "image") {
     return "image-viewer";
   }
-  if (kind === "html" || kind === "markdown" || kind === "text") {
-    return "fullscreen";
-  }
-  return "download";
+  return kind === "download" ? "download" : "fullscreen";
 }
 
 export type PreviewableDocumentTarget = {
@@ -85,6 +105,18 @@ export function markdownLineTarget(
 
 export function previewableDocumentKind(name: string, path: string): DocumentPreviewKind | null {
   const candidates = [name, path].map((candidate) => parseTextDocumentLocation(candidate).path);
+  if (
+    candidates.some((candidate) =>
+      /\.(?:perfetto-trace|pftrace|perfetto)(?:\.gz)?$/iu.test(
+        candidate.split(/[?#]/u, 1)[0] ?? "",
+      ),
+    )
+  ) {
+    return "perfetto";
+  }
+  if (candidates.some((candidate) => fileExtension(candidate) === "csv")) {
+    return "csv";
+  }
   if (candidates.some(isMarkdownFile)) {
     return "markdown";
   }
@@ -94,11 +126,12 @@ export function previewableDocumentKind(name: string, path: string): DocumentPre
   return null;
 }
 
-export function remoteFileKind(name: string, path: string): DocumentPreviewKind {
+export function remoteFileKind(name: string, path: string, line?: number): DocumentPreviewKind {
   const candidates = [name, path].map((candidate) => parseTextDocumentLocation(candidate).path);
   const document = previewableDocumentKind(candidates[0] ?? name, candidates[1] ?? path);
   if (document !== null) {
-    return document;
+    // Line references in CSV point into the source, including quoted multiline fields.
+    return document === "csv" && line !== undefined ? "text" : document;
   }
   if (candidates.some((candidate) => fileMediaKind(candidate) === "image")) {
     return "image";
@@ -109,8 +142,30 @@ export function remoteFileKind(name: string, path: string): DocumentPreviewKind 
   return "download";
 }
 
-export function isRemoteFileHref(value: string): boolean {
+/** A `file:` URL without an authority, or with `localhost`, names a path on the
+ * agent's host, the same path a bare absolute link names. Any other authority
+ * names another machine and stays a URL. */
+const HOST_FILE_URL_PREFIX = /^file:(?:\/\/(?:localhost)?(?=\/)|(?=\/(?!\/)))/iu;
+
+function withoutHostFileScheme(value: string): string {
+  return value.replace(HOST_FILE_URL_PREFIX, "");
+}
+
+/** The decoded absolute host path a `file:` URL names, or `null` for any other link. */
+export function hostFileUrlPath(value: string): string | null {
   const raw = value.trim();
+  if (!HOST_FILE_URL_PREFIX.test(raw)) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(withoutHostFileScheme(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function isRemoteFileHref(value: string): boolean {
+  const raw = withoutHostFileScheme(value.trim());
   const sourceReference = parseTextDocumentLocation(raw).path !== raw;
   return (
     raw !== "" &&
@@ -133,7 +188,7 @@ export function resolveRemoteDocumentLocation(
   value: string,
   cwd: string,
 ): RemoteDocumentLocation | null {
-  const raw = value.trim();
+  const raw = withoutHostFileScheme(value.trim());
   if (!isRemoteFileHref(raw)) {
     return null;
   }
@@ -167,7 +222,7 @@ export function resolvePreviewableDocumentLink(
     return null;
   }
   const name = remoteDocumentBasename(location.path);
-  const kind = remoteFileKind(name, location.path);
+  const kind = remoteFileKind(name, location.path, location.line);
   return {
     kind,
     name,

@@ -6,10 +6,12 @@ const event = (method: string) => ({ cursor: 1, payload: { method, params: {} } 
 
 describe("live event render priority", () => {
   it("batches ordinary deltas", () => {
-    expect(shouldFlushLiveEventsImmediately([
-      event("item/agentMessage/delta"),
-      event("item/commandExecution/outputDelta"),
-    ])).toBe(false);
+    expect(
+      shouldFlushLiveEventsImmediately([
+        event("item/agentMessage/delta"),
+        event("item/commandExecution/outputDelta"),
+      ]),
+    ).toBe(false);
   });
 
   it.each([

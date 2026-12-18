@@ -1,4 +1,8 @@
-import type { GetAccountRateLimitsResponse, RateLimitSnapshot, Thread } from "@codewide/codex-protocol/v0.155.1/v2";
+import type {
+  GetAccountRateLimitsResponse,
+  RateLimitSnapshot,
+  Thread,
+} from "@codewide/codex-protocol/v0.155.1/v2";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -15,26 +19,26 @@ import {
 } from "../src/data/account-rate-limits";
 
 const rateLimit = (overrides: Partial<RateLimitSnapshot> = {}): RateLimitSnapshot => ({
-  normalModelSlug: null,
-  limitId: "codex",
-  limitName: "Codex",
-  primary: { usedPercent: 25, windowDurationMins: 300, resetsAt: 2_000 },
-  secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 3_000 },
   credits: null,
   individualLimit: null,
-  spendControlReached: null,
+  limitId: "codex",
+  limitName: "Codex",
+  normalModelSlug: null,
   planType: null,
+  primary: { resetsAt: 2000, usedPercent: 25, windowDurationMins: 300 },
   rateLimitReachedType: null,
+  secondary: { resetsAt: 3000, usedPercent: 40, windowDurationMins: 10_080 },
+  spendControlReached: null,
   ...overrides,
 });
 
 const response = (snapshot = rateLimit()): GetAccountRateLimitsResponse => ({
-  ordinaryUsageAllowed: null,
   accountId: null,
-  rateLimitUpsell: null,
+  ordinaryUsageAllowed: null,
+  rateLimitResetCredits: null,
   rateLimits: snapshot,
   rateLimitsByLimitId: { codex: snapshot },
-  rateLimitResetCredits: null,
+  rateLimitUpsell: null,
 });
 
 describe("account rate limits", () => {
@@ -46,18 +50,25 @@ describe("account rate limits", () => {
       rateLimitUpsell: { banner: "usage" },
     };
     for (const rateLimitsByLimitId of [previous.rateLimitsByLimitId, null]) {
-      const merged = mergeAccountRateLimits({ ...previous, rateLimitsByLimitId }, {
-        rateLimits: rateLimit({ primary: { usedPercent: 0, windowDurationMins: 300, resetsAt: 5_000 } }),
-      });
+      const merged = mergeAccountRateLimits(
+        { ...previous, rateLimitsByLimitId },
+        {
+          rateLimits: rateLimit({
+            primary: { resetsAt: 5000, usedPercent: 0, windowDurationMins: 300 },
+          }),
+        },
+      );
       expect(merged).toMatchObject({
         accountId: "account-test",
         ordinaryUsageAllowed: false,
-        rateLimitUpsell: { banner: "usage" },
         rateLimits: { normalModelSlug: "gpt-6-astra", primary: { usedPercent: 0 } },
+        rateLimitUpsell: { banner: "usage" },
       });
     }
     expect(mergeAccountRateLimits(null, { rateLimits: rateLimit() })).toMatchObject({
-      accountId: null, ordinaryUsageAllowed: null, rateLimitUpsell: null,
+      accountId: null,
+      ordinaryUsageAllowed: null,
+      rateLimitUpsell: null,
     });
   });
 
@@ -69,44 +80,44 @@ describe("account rate limits", () => {
 
   it("orders reset-bearing windows and keeps unmatched availability reconciliation visible", () => {
     const profile = {
-      id: "primary",
+      active: true,
       email: null,
+      enabled: true,
+      exhaustedIndefinitely: false,
+      exhaustedUntil: 4000,
+      id: "primary",
+      lastUsedAt: null,
       planType: "pro",
       priority: 0,
-      enabled: true,
-      active: true,
-      exhaustedUntil: 4_000,
-      exhaustedIndefinitely: false,
       rateLimits: response(),
-      rateLimitsUpdatedAt: 10,
       rateLimitsError: null,
-      lastUsedAt: null,
+      rateLimitsUpdatedAt: 10,
     };
     expect(accountRateLimitResetWindows(profile)).toEqual([
-      { durationMins: 300, resetsAt: 2_000, slot: "primary", usedPercent: 25 },
-      { durationMins: 10_080, resetsAt: 3_000, slot: "secondary", usedPercent: 40 },
-      { durationMins: null, resetsAt: 4_000, slot: "availability", usedPercent: null },
+      { durationMins: 300, resetsAt: 2000, slot: "primary", usedPercent: 25 },
+      { durationMins: 10_080, resetsAt: 3000, slot: "secondary", usedPercent: 40 },
+      { durationMins: null, resetsAt: 4000, slot: "availability", usedPercent: null },
     ]);
   });
 
   it("selects the canonical Codex allowance instead of another weekly bucket", () => {
     const codex = rateLimit({
-      primary: { usedPercent: 100, windowDurationMins: 10_080, resetsAt: 3_000 },
+      primary: { resetsAt: 3000, usedPercent: 100, windowDurationMins: 10_080 },
       secondary: null,
     });
     const baseModelInference = rateLimit({
       limitId: "base_model_inference",
       limitName: "gpt-reserve",
-      primary: { usedPercent: 0, windowDurationMins: 10_080, resetsAt: 4_000 },
+      primary: { resetsAt: 4000, usedPercent: 0, windowDurationMins: 10_080 },
       secondary: null,
     });
     const weekly = selectWeeklyRateLimit({
-      ordinaryUsageAllowed: null,
       accountId: null,
-      rateLimitUpsell: null,
+      ordinaryUsageAllowed: null,
+      rateLimitResetCredits: null,
       rateLimits: codex,
       rateLimitsByLimitId: { base_model_inference: baseModelInference, codex },
-      rateLimitResetCredits: null,
+      rateLimitUpsell: null,
     });
     expect(weekly?.snapshot.limitId).toBe("codex");
     expect(weekly?.remainingPercent).toBe(0);
@@ -121,28 +132,66 @@ describe("account rate limits", () => {
     const merged = mergeAccountRateLimits(response(), {
       rateLimits: rateLimit({
         limitName: null,
-        primary: { usedPercent: 31, windowDurationMins: null, resetsAt: null },
+        primary: { resetsAt: null, usedPercent: 31, windowDurationMins: null },
         secondary: null,
       }),
     });
     expect(merged.rateLimits.limitName).toBe("Codex");
-    expect(merged.rateLimits.primary).toEqual({ usedPercent: 31, windowDurationMins: 300, resetsAt: 2_000 });
+    expect(merged.rateLimits.primary).toEqual({
+      resetsAt: 2000,
+      usedPercent: 31,
+      windowDurationMins: 300,
+    });
     expect(merged.rateLimits.secondary?.windowDurationMins).toBe(10_080);
   });
 
   it("merges the rolling update into the active pool profile without refreshing inactive accounts", () => {
     const pool = {
       activeProfileId: "primary",
-      profiles: [
-        { id: "primary", email: null, planType: "pro", priority: 0, enabled: true, active: true, exhaustedUntil: null, exhaustedIndefinitely: false, rateLimits: response(), rateLimitsUpdatedAt: 10, rateLimitsError: "stale", lastUsedAt: null },
-        { id: "backup", email: null, planType: "pro", priority: 1, enabled: true, active: false, exhaustedUntil: null, exhaustedIndefinitely: false, rateLimits: response(rateLimit({ primary: { usedPercent: 5, windowDurationMins: 300, resetsAt: 4_000 } })), rateLimitsUpdatedAt: 20, rateLimitsError: null, lastUsedAt: null },
-      ],
-      nextResetAt: null,
       allExhausted: false,
+      nextResetAt: null,
+      profiles: [
+        {
+          active: true,
+          email: null,
+          enabled: true,
+          exhaustedIndefinitely: false,
+          exhaustedUntil: null,
+          id: "primary",
+          lastUsedAt: null,
+          planType: "pro",
+          priority: 0,
+          rateLimits: response(),
+          rateLimitsError: "stale",
+          rateLimitsUpdatedAt: 10,
+        },
+        {
+          active: false,
+          email: null,
+          enabled: true,
+          exhaustedIndefinitely: false,
+          exhaustedUntil: null,
+          id: "backup",
+          lastUsedAt: null,
+          planType: "pro",
+          priority: 1,
+          rateLimits: response(
+            rateLimit({ primary: { resetsAt: 4000, usedPercent: 5, windowDurationMins: 300 } }),
+          ),
+          rateLimitsError: null,
+          rateLimitsUpdatedAt: 20,
+        },
+      ],
     };
-    const merged = mergeAccountPoolRateLimits(pool, {
-      rateLimits: rateLimit({ primary: { usedPercent: 31, windowDurationMins: null, resetsAt: null } }),
-    }, 30);
+    const merged = mergeAccountPoolRateLimits(
+      pool,
+      {
+        rateLimits: rateLimit({
+          primary: { resetsAt: null, usedPercent: 31, windowDurationMins: null },
+        }),
+      },
+      30,
+    );
     expect(merged?.profiles[0]?.rateLimits?.rateLimits.primary?.usedPercent).toBe(31);
     expect(merged?.profiles[0]?.rateLimitsUpdatedAt).toBe(30);
     expect(merged?.profiles[0]?.rateLimitsError).toBeNull();
@@ -152,93 +201,140 @@ describe("account rate limits", () => {
   it("uses the last model request for active context, not cumulative thread usage", () => {
     const thread = {
       id: "thread",
-      turns: [{
-        id: "turn",
-        codewide: {
-          usage: {
-            version: 1,
-            status: "live",
-            latestRequest: { totalTokens: 42_000 },
-            turn: { tokens: { totalTokens: 42_000 }, cost: null },
-            thread: { tokens: { totalTokens: 180_000 }, cost: null },
-            modelContextWindow: 200_000,
+      turns: [
+        {
+          codewide: {
+            usage: {
+              latestRequest: { totalTokens: 42_000 },
+              modelContextWindow: 200_000,
+              status: "live",
+              thread: { cost: null, tokens: { totalTokens: 180_000 } },
+              turn: { cost: null, tokens: { totalTokens: 42_000 } },
+              version: 1,
+            },
           },
+          id: "turn",
         },
-      }],
+      ],
     } as unknown as Thread;
     const usage = currentThreadContextUsage(thread);
-    expect(usage).toEqual({ usedTokens: 42_000, totalTokens: 200_000, remainingTokens: 158_000, usedPercent: 21 });
+    expect(usage).toEqual({
+      remainingTokens: 158_000,
+      totalTokens: 200_000,
+      usedPercent: 21,
+      usedTokens: 42_000,
+    });
     expect(currentThreadUsageProjection(thread)?.thread.tokens.totalTokens).toBe(180_000);
   });
 
   it("formats a stable relative reset countdown", () => {
-    expect(relativeResetTime(10_000, 10_000_000 - (2 * 24 * 60 + 3 * 60) * 60_000)).toBe("in 2d 3h");
+    expect(relativeResetTime(10_000, 10_000_000 - (2 * 24 * 60 + 3 * 60) * 60_000)).toBe(
+      "in 2d 3h",
+    );
     expect(relativeResetTime(10_000, 10_000_001)).toBe("reset due");
   });
 
   it("retries an errored refresh even while the previous snapshot is fresh", () => {
-    expect(accountRateLimitsStale({
-      id: "server",
-      connectionId: "server",
-      status: "error",
-      snapshot: response(),
-      error: "offline",
-      updatedAt: 9_999,
-    }, 10_000)).toBe(true);
+    expect(
+      accountRateLimitsStale(
+        {
+          connectionId: "server",
+          error: "offline",
+          id: "server",
+          snapshot: response(),
+          status: "error",
+          updatedAt: 9999,
+        },
+        10_000,
+      ),
+    ).toBe(true);
   });
 
   it("refreshes when an enabled fallback account has no usage snapshot", () => {
-    expect(accountRateLimitsStale({
-      id: "server",
-      connectionId: "server",
-      status: "ready",
-      snapshot: response(),
-      accountPool: {
-        activeProfileId: "primary",
-        profiles: [
-          { id: "primary", email: "one@example.com", planType: "pro", priority: 0, enabled: true, active: true, exhaustedUntil: null, exhaustedIndefinitely: false, rateLimits: response(), rateLimitsUpdatedAt: 10, rateLimitsError: null, lastUsedAt: null },
-          { id: "backup", email: "two@example.com", planType: "prolite", priority: 1, enabled: true, active: false, exhaustedUntil: null, exhaustedIndefinitely: false, rateLimits: null, rateLimitsUpdatedAt: null, rateLimitsError: null, lastUsedAt: null },
-        ],
-        nextResetAt: null,
-        allExhausted: false,
-      },
-      error: null,
-      updatedAt: 9_999,
-    }, 10_000)).toBe(true);
+    expect(
+      accountRateLimitsStale(
+        {
+          id: "server",
+          connectionId: "server",
+          status: "ready",
+          snapshot: response(),
+          accountPool: {
+            activeProfileId: "primary",
+            allExhausted: false,
+            nextResetAt: null,
+            profiles: [
+              {
+                active: true,
+                email: "one@example.com",
+                enabled: true,
+                exhaustedIndefinitely: false,
+                exhaustedUntil: null,
+                id: "primary",
+                lastUsedAt: null,
+                planType: "pro",
+                priority: 0,
+                rateLimits: response(),
+                rateLimitsError: null,
+                rateLimitsUpdatedAt: 10,
+              },
+              {
+                active: false,
+                email: "two@example.com",
+                enabled: true,
+                exhaustedIndefinitely: false,
+                exhaustedUntil: null,
+                id: "backup",
+                lastUsedAt: null,
+                planType: "prolite",
+                priority: 1,
+                rateLimits: null,
+                rateLimitsError: null,
+                rateLimitsUpdatedAt: null,
+              },
+            ],
+          },
+          error: null,
+          updatedAt: 9999,
+        },
+        10_000,
+      ),
+    ).toBe(true);
   });
 
   it("does not present an expired inactive-account snapshot as current", () => {
     const profile = {
-      id: "backup",
+      active: false,
       email: "two@example.com",
+      enabled: true,
+      exhaustedIndefinitely: false,
+      exhaustedUntil: null,
+      id: "backup",
+      lastUsedAt: null,
       planType: "pro",
       priority: 1,
-      enabled: true,
-      active: false,
-      exhaustedUntil: null,
-      exhaustedIndefinitely: false,
       rateLimits: response(),
-      rateLimitsUpdatedAt: 1,
       rateLimitsError: null,
-      lastUsedAt: null,
+      rateLimitsUpdatedAt: 1,
     };
-    expect(accountProfileRateLimitsStale(profile, ACCOUNT_RATE_LIMITS_REFRESH_MS + 1_001)).toBe(true);
+    expect(accountProfileRateLimitsStale(profile, ACCOUNT_RATE_LIMITS_REFRESH_MS + 1001)).toBe(
+      true,
+    );
   });
 
   it("retries a profile whose last isolated refresh failed", () => {
     const profile = {
-      id: "backup",
+      active: false,
       email: "two@example.com",
+      enabled: true,
+      exhaustedIndefinitely: false,
+      exhaustedUntil: null,
+      id: "backup",
+      lastUsedAt: null,
       planType: "pro",
       priority: 1,
-      enabled: true,
-      active: false,
-      exhaustedUntil: null,
-      exhaustedIndefinitely: false,
       rateLimits: response(),
-      rateLimitsUpdatedAt: 10,
       rateLimitsError: "refresh failed",
-      lastUsedAt: null,
+      rateLimitsUpdatedAt: 10,
     };
     expect(accountProfileRateLimitsStale(profile, 10_001)).toBe(true);
   });

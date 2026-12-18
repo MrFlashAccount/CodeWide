@@ -64,12 +64,16 @@ function navigation(url: string, target = 11): WebViewNavigation {
 }
 function pageProps() {
   const props = mockPages.values().next().value;
-  if (props === undefined) throw new Error("No native page mounted");
+  if (props === undefined) {
+    throw new Error("No native page mounted");
+  }
   return props;
 }
 function identity(connectionId: string, threadId: string) {
   const parsed = v1ThreadRouteParams({ connectionId, threadId });
-  if (parsed.status === "invalid") throw new Error("Bad test identity");
+  if (parsed.status === "invalid") {
+    throw new Error("Bad test identity");
+  }
   return parsed.value;
 }
 function workspace(tabs: BrowserTabsModel) {
@@ -104,7 +108,7 @@ it("uses the native loaded favicon in tab chrome and clears it on the next navig
   } else {
     fireEvent.press(counter);
   }
-  expect(view.getByTestId("browser-tab-favicon").props.source.uri).toBe(
+  expect(view.getByTestId("browser-tab-favicon").props["source"].uri).toBe(
     "data:image/png;base64,YQ==",
   );
   act(() => pageProps().onLoadStart?.(nativeEvent(navigation("https://other.example/"))));
@@ -142,10 +146,16 @@ it("keeps native page identities during selection and closes exactly one tab", (
   const second = tabs.open({ title: "Second", url: "https://second.example/" });
   workspace(tabs);
   const original = Array.from(mockPages.keys());
-  act(() => tabs.select(first.id));
+  act(() => {
+    tabs.select(first.id);
+  });
   expect(Array.from(mockPages.keys())).toHaveLength(original.length);
-  original.forEach((entry, index) => expect(Array.from(mockPages.keys())[index]).toBe(entry));
-  act(() => tabs.close(second.id));
+  original.forEach((entry, index) => {
+    expect(Array.from(mockPages.keys())[index]).toBe(entry);
+  });
+  act(() => {
+    tabs.close(second.id);
+  });
   expect(mockPages.size).toBe(1);
   expect(Array.from(mockPages.keys())[0]).toBe(original[0]);
 });
@@ -231,7 +241,9 @@ it("recreates a lost renderer only on retry and ignores events from its discarde
   const original = Array.from(mockPages.keys());
   act(() => retired.onRenderProcessGone?.(nativeEvent({ didCrash: true, target: 11 })));
   expect(Array.from(mockPages.keys())).toHaveLength(original.length);
-  original.forEach((entry, index) => expect(Array.from(mockPages.keys())[index]).toBe(entry));
+  original.forEach((entry, index) => {
+    expect(Array.from(mockPages.keys())[index]).toBe(entry);
+  });
   fireEvent.press(view.getByLabelText("Reload"));
   expect(Array.from(mockPages.keys())[0]).not.toBe(original[0]);
   act(() =>
@@ -257,7 +269,7 @@ it("shows native loading progress below navigation and clears it on a settled pa
       nativeEvent({ ...navigation("https://example.com/"), progress: 0.47 }),
     );
   });
-  expect(view.getByRole("progressbar").props.accessibilityValue.now).toBe(47);
+  expect(view.getByRole("progressbar").props["accessibilityValue"].now).toBe(47);
   act(() => pageProps().onNavigationStateChange?.(navigation("https://example.com/")));
   expect(view.queryByRole("progressbar")).toBeNull();
 });
@@ -271,9 +283,9 @@ it("retains live native pages and selected history across collapse and reopening
       <BrowserWorkspaceHost />
     </AppFullscreenOverlayProvider>,
   );
-  act(() =>
-    browserPresentation.show({ onDismiss: jest.fn(), sessionId: "first", tabs, thread: scope }),
-  );
+  act(() => {
+    browserPresentation.show({ onDismiss: jest.fn(), sessionId: "first", tabs, thread: scope });
+  });
   const nativePage = Array.from(mockPages.keys())[0];
   act(() =>
     pageProps().onNavigationStateChange?.({
@@ -281,19 +293,23 @@ it("retains live native pages and selected history across collapse and reopening
       canGoBack: true,
     }),
   );
-  act(() => browserPresentation.hide("first"));
+  act(() => {
+    browserPresentation.hide("first");
+  });
   expect(mockPages.size).toBe(1);
   expect(Array.from(mockPages.keys())[0]).toBe(nativePage);
   expect(
     view.getByTestId("browser-workspace-host", { includeHiddenElements: true }),
   ).not.toBeVisible();
-  act(() =>
-    browserPresentation.show({ onDismiss: jest.fn(), sessionId: "second", tabs, thread: scope }),
-  );
+  act(() => {
+    browserPresentation.show({ onDismiss: jest.fn(), sessionId: "second", tabs, thread: scope });
+  });
   expect(Array.from(mockPages.keys())[0]).toBe(nativePage);
   expect(pageProps().source).toEqual({ uri: "https://example.com/redirect" });
   expect(view.getByLabelText("Back")).toBeEnabled();
-  act(() => tabs.close(tab.id));
+  act(() => {
+    tabs.close(tab.id);
+  });
   expect(mockPages.size).toBe(0);
 });
 
@@ -309,19 +325,21 @@ it("retains other chats' live pages without exposing them in the selected chat",
       <BrowserWorkspaceHost />
     </AppFullscreenOverlayProvider>,
   );
-  act(() =>
-    browserPresentation.show({ onDismiss: jest.fn(), sessionId: "first", tabs: a, thread: first }),
-  );
+  act(() => {
+    browserPresentation.show({ onDismiss: jest.fn(), sessionId: "first", tabs: a, thread: first });
+  });
   const nativePage = Array.from(mockPages.keys())[0];
-  act(() => browserPresentation.hide("first"));
-  act(() =>
+  act(() => {
+    browserPresentation.hide("first");
+  });
+  act(() => {
     browserPresentation.show({
       onDismiss: jest.fn(),
       sessionId: "second",
       tabs: b,
       thread: second,
-    }),
-  );
+    });
+  });
   expect(mockPages.size).toBe(2);
   expect(Array.from(mockPages.keys())[0]).toBe(nativePage);
   expect(view.getByLabelText("Select browser tab: B · b.example")).toBeTruthy();

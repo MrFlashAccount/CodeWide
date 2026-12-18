@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { threadAgentActions } from "../src/features/conversation/threadAgentActions";
 
 function thread(owner: string, capabilities: Record<string, unknown>) {
-  return { codewideAgent: { capabilities, primary: owner === "codex", provider: owner, providerName: owner } };
+  return {
+    codewideAgent: {
+      capabilities,
+      primary: owner === "codex",
+      provider: owner,
+      providerName: owner,
+    },
+  };
 }
 
 describe("fork availability", () => {

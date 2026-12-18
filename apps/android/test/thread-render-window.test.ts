@@ -1,22 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isAgentMessageStillStreaming, LIVE_ACTIVITY_WINDOW, selectTurnRenderWindow } from "../src/rendering/thread-render-window";
+import {
+  isAgentMessageStillStreaming,
+  LIVE_ACTIVITY_WINDOW,
+  selectTurnRenderWindow,
+} from "../src/rendering/thread-render-window";
 import { turnProjectionTopologyRevision } from "../src/rendering/turn-projection-cache";
 
 type FakeItem = {
-  type: "userMessage" | "agentMessage" | "commandExecution" | "reasoning" | "contextCompaction";
-  id: string;
-  text?: string;
-  phase?: "commentary" | "final_answer" | null;
   codewidePreTurn?: boolean;
+  id: string;
+  phase?: "commentary" | "final_answer" | null;
+  text?: string;
+  type: "userMessage" | "agentMessage" | "commandExecution" | "reasoning" | "contextCompaction";
 };
 
 function turn(items: FakeItem[], status: "inProgress" | "completed" = "inProgress") {
   return {
     id: "turn",
-    items: items.map((item) => item.type === "agentMessage"
-      ? { ...item, text: item.text ?? item.id, phase: item.phase ?? null }
-      : item),
+    items: items.map((item) =>
+      item.type === "agentMessage"
+        ? { ...item, phase: item.phase ?? null, text: item.text ?? item.id }
+        : item,
+    ),
     status,
   } as Parameters<typeof selectTurnRenderWindow>[0];
 }
@@ -24,9 +30,9 @@ function turn(items: FakeItem[], status: "inProgress" | "completed" = "inProgres
 describe("thread render window", () => {
   it("keeps every item of a turn without a user message in the response, even with stale pre-turn markers", () => {
     const items: FakeItem[] = [
-      { type: "commandExecution", id: "first", codewidePreTurn: true },
-      { type: "commandExecution", id: "second" },
-      { type: "agentMessage", id: "answer", phase: "final_answer" },
+      { codewidePreTurn: true, id: "first", type: "commandExecution" },
+      { id: "second", type: "commandExecution" },
+      { id: "answer", phase: "final_answer", type: "agentMessage" },
     ];
 
     const completed = selectTurnRenderWindow(turn(items, "completed"));
@@ -41,11 +47,11 @@ describe("thread render window", () => {
 
   it("keeps pre-turn compaction outside the bubble while projecting other pre-turn activity into it", () => {
     const items: FakeItem[] = [
-      { type: "contextCompaction", id: "compaction" },
-      { type: "commandExecution", id: "preflight" },
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool" },
-      { type: "agentMessage", id: "agent" },
+      { id: "compaction", type: "contextCompaction" },
+      { id: "preflight", type: "commandExecution" },
+      { id: "user", type: "userMessage" },
+      { id: "tool", type: "commandExecution" },
+      { id: "agent", type: "agentMessage" },
     ];
 
     const active = selectTurnRenderWindow(turn(items));
@@ -62,11 +68,11 @@ describe("thread render window", () => {
 
   it("makes a compaction during a running response its work, and a lifecycle line once it finished", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool-before" },
-      { type: "contextCompaction", id: "compaction" },
-      { type: "commandExecution", id: "tool-after" },
-      { type: "agentMessage", id: "agent" },
+      { id: "user", type: "userMessage" },
+      { id: "tool-before", type: "commandExecution" },
+      { id: "compaction", type: "contextCompaction" },
+      { id: "tool-after", type: "commandExecution" },
+      { id: "agent", type: "agentMessage" },
     ];
 
     const active = selectTurnRenderWindow(turn(items));
@@ -80,8 +86,11 @@ describe("thread render window", () => {
 
   it("keeps a turn that only compacted the context out of the response", () => {
     for (const items of [
-      [{ type: "contextCompaction", id: "compaction" }],
-      [{ type: "userMessage", id: "user" }, { type: "contextCompaction", id: "compaction" }],
+      [{ id: "compaction", type: "contextCompaction" }],
+      [
+        { id: "user", type: "userMessage" },
+        { id: "compaction", type: "contextCompaction" },
+      ],
     ] satisfies FakeItem[][]) {
       for (const status of ["inProgress", "completed"] as const) {
         const window = selectTurnRenderWindow(turn(items, status));
@@ -94,23 +103,27 @@ describe("thread render window", () => {
   });
 
   it("keeps a compaction explicitly marked as pre-turn outside after canonical reordering", () => {
-    const window = selectTurnRenderWindow(turn([
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool" },
-      { type: "contextCompaction", id: "compaction", codewidePreTurn: true },
-      { type: "agentMessage", id: "agent" },
-    ]));
+    const window = selectTurnRenderWindow(
+      turn([
+        { id: "user", type: "userMessage" },
+        { id: "tool", type: "commandExecution" },
+        { codewidePreTurn: true, id: "compaction", type: "contextCompaction" },
+        { id: "agent", type: "agentMessage" },
+      ]),
+    );
 
     expect(window.leadCompactionIndexes).toEqual([2]);
     expect(window.liveActivityIndexes).toEqual([1, 3]);
   });
 
   it("keeps projected pre-turn state outside activity when canonical ordering moves it after the user", () => {
-    const window = selectTurnRenderWindow(turn([
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "preflight", codewidePreTurn: true },
-      { type: "commandExecution", id: "tool" },
-    ]));
+    const window = selectTurnRenderWindow(
+      turn([
+        { id: "user", type: "userMessage" },
+        { codewidePreTurn: true, id: "preflight", type: "commandExecution" },
+        { id: "tool", type: "commandExecution" },
+      ]),
+    );
 
     expect(window.preTurnActivityIndexes).toEqual([1]);
     expect(window.leadCompactionIndexes).toEqual([]);
@@ -118,26 +131,40 @@ describe("thread render window", () => {
   });
 
   it("invalidates a component-local empty agent boundary when history fills its final text", () => {
-    const empty = turn([
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "agent", text: "" },
-    ], "completed");
-    const populated = turn([
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "agent", text: "Recovered final answer" },
-    ], "completed");
+    const empty = turn(
+      [
+        { id: "user", type: "userMessage" },
+        { id: "agent", text: "", type: "agentMessage" },
+      ],
+      "completed",
+    );
+    const populated = turn(
+      [
+        { id: "user", type: "userMessage" },
+        { id: "agent", text: "Recovered final answer", type: "agentMessage" },
+      ],
+      "completed",
+    );
 
     expect(selectTurnRenderWindow(empty).latestAgentIndex).toBe(-1);
-    expect(turnProjectionTopologyRevision(populated)).not.toBe(turnProjectionTopologyRevision(empty));
+    expect(turnProjectionTopologyRevision(populated)).not.toBe(
+      turnProjectionTopologyRevision(empty),
+    );
     expect(selectTurnRenderWindow(populated).latestAgentIndex).toBe(1);
   });
 
   it("keeps every active progress message visible while bounding activity cards", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      ...Array.from({ length: 20 }, (_, index) => ({ type: "commandExecution" as const, id: `before-${index}` })),
-      { type: "agentMessage", id: "progress" },
-      ...Array.from({ length: 30 }, (_, index) => ({ type: "commandExecution" as const, id: `after-${index}` })),
+      { id: "user", type: "userMessage" },
+      ...Array.from({ length: 20 }, (_, index) => ({
+        id: `before-${index}`,
+        type: "commandExecution" as const,
+      })),
+      { id: "progress", type: "agentMessage" },
+      ...Array.from({ length: 30 }, (_, index) => ({
+        id: `after-${index}`,
+        type: "commandExecution" as const,
+      })),
     ];
 
     const window = selectTurnRenderWindow(turn(items));
@@ -152,12 +179,12 @@ describe("thread render window", () => {
 
   it("keeps progress messages between the actions they describe", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool-1" },
-      { type: "agentMessage", id: "progress-1" },
-      { type: "commandExecution", id: "tool-2" },
-      { type: "agentMessage", id: "progress-2" },
-      { type: "commandExecution", id: "tool-3" },
+      { id: "user", type: "userMessage" },
+      { id: "tool-1", type: "commandExecution" },
+      { id: "progress-1", type: "agentMessage" },
+      { id: "tool-2", type: "commandExecution" },
+      { id: "progress-2", type: "agentMessage" },
+      { id: "tool-3", type: "commandExecution" },
     ];
 
     const window = selectTurnRenderWindow(turn(items));
@@ -169,9 +196,9 @@ describe("thread render window", () => {
 
   it("stops treating an agent update as streaming once later activity starts", () => {
     const value = turn([
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "progress", text: "This fix will ship." },
-      { type: "commandExecution", id: "build" },
+      { id: "user", type: "userMessage" },
+      { id: "progress", text: "This fix will ship.", type: "agentMessage" },
+      { id: "build", type: "commandExecution" },
     ]);
 
     expect(isAgentMessageStillStreaming(value, "progress")).toBe(false);
@@ -180,22 +207,24 @@ describe("thread render window", () => {
 
   it("keeps only the trailing agent update mutable while its turn is active", () => {
     const value = turn([
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "progress", text: "First update." },
-      { type: "agentMessage", id: "current", text: "Still stream" },
+      { id: "user", type: "userMessage" },
+      { id: "progress", text: "First update.", type: "agentMessage" },
+      { id: "current", text: "Still stream", type: "agentMessage" },
     ]);
 
     expect(isAgentMessageStillStreaming(value, "progress")).toBe(false);
     expect(isAgentMessageStillStreaming(value, "current")).toBe(true);
-    expect(isAgentMessageStillStreaming(turn(value.items as FakeItem[], "completed"), "current")).toBe(false);
+    expect(
+      isAgentMessageStillStreaming(turn(value.items as FakeItem[], "completed"), "current"),
+    ).toBe(false);
   });
 
   it("streams a phased final answer before the turn completes", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool" },
-      { type: "agentMessage", id: "progress", phase: "commentary" },
-      { type: "agentMessage", id: "final", phase: "final_answer" },
+      { id: "user", type: "userMessage" },
+      { id: "tool", type: "commandExecution" },
+      { id: "progress", phase: "commentary", type: "agentMessage" },
+      { id: "final", phase: "final_answer", type: "agentMessage" },
     ];
 
     const window = selectTurnRenderWindow(turn(items));
@@ -206,11 +235,11 @@ describe("thread render window", () => {
 
   it("hides a matching rollout placeholder while the canonical agent item is live", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "turn:agent", text: "Fresh progress" },
-      { type: "commandExecution", id: "tool-1" },
-      { type: "agentMessage", id: "live-agent", text: "Fresh progress" },
-      { type: "commandExecution", id: "tool-2" },
+      { id: "user", type: "userMessage" },
+      { id: "turn:agent", text: "Fresh progress", type: "agentMessage" },
+      { id: "tool-1", type: "commandExecution" },
+      { id: "live-agent", text: "Fresh progress", type: "agentMessage" },
+      { id: "tool-2", type: "commandExecution" },
     ];
 
     const window = selectTurnRenderWindow(turn(items));
@@ -221,9 +250,9 @@ describe("thread render window", () => {
 
   it("keeps repeated canonical agent messages visible", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "first", text: "Again" },
-      { type: "agentMessage", id: "second", text: "Again" },
+      { id: "user", type: "userMessage" },
+      { id: "first", text: "Again", type: "agentMessage" },
+      { id: "second", text: "Again", type: "agentMessage" },
     ];
 
     expect(selectTurnRenderWindow(turn(items)).liveActivityIndexes).toEqual([1, 2]);
@@ -231,11 +260,11 @@ describe("thread render window", () => {
 
   it("keeps intermediate agent messages inside completed Activity", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool" },
-      { type: "agentMessage", id: "draft" },
-      { type: "commandExecution", id: "tool-2" },
-      { type: "agentMessage", id: "final" },
+      { id: "user", type: "userMessage" },
+      { id: "tool", type: "commandExecution" },
+      { id: "draft", type: "agentMessage" },
+      { id: "tool-2", type: "commandExecution" },
+      { id: "final", type: "agentMessage" },
     ];
 
     const window = selectTurnRenderWindow(turn(items, "completed"));
@@ -247,9 +276,9 @@ describe("thread render window", () => {
 
   it("keeps text-only intermediate commentary recoverable in Activity", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "commentary" },
-      { type: "agentMessage", id: "final" },
+      { id: "user", type: "userMessage" },
+      { id: "commentary", type: "agentMessage" },
+      { id: "final", type: "agentMessage" },
     ];
 
     const window = selectTurnRenderWindow(turn(items, "completed"));
@@ -260,9 +289,9 @@ describe("thread render window", () => {
 
   it("uses the explicit final answer after completion even if commentary follows it", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "agentMessage", id: "final", phase: "final_answer" },
-      { type: "agentMessage", id: "late-progress", phase: "commentary" },
+      { id: "user", type: "userMessage" },
+      { id: "final", phase: "final_answer", type: "agentMessage" },
+      { id: "late-progress", phase: "commentary", type: "agentMessage" },
     ];
 
     const window = selectTurnRenderWindow(turn(items, "completed"));
@@ -273,8 +302,11 @@ describe("thread render window", () => {
 
   it("bounds rich projection work for a very long streaming turn", () => {
     const items: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      ...Array.from({ length: 20_000 }, (_, index) => ({ type: "commandExecution" as const, id: `tool-${index}` })),
+      { id: "user", type: "userMessage" },
+      ...Array.from({ length: 20_000 }, (_, index) => ({
+        id: `tool-${index}`,
+        type: "commandExecution" as const,
+      })),
     ];
     const project = vi.fn((index: number) => items[index]);
     const window = selectTurnRenderWindow(turn(items));
@@ -287,15 +319,15 @@ describe("thread render window", () => {
 
   it("shows Thinking only while it is the latest item in an active turn", () => {
     const thinkingLast: FakeItem[] = [
-      { type: "userMessage", id: "user" },
-      { type: "commandExecution", id: "tool" },
-      { type: "reasoning", id: "thinking" },
+      { id: "user", type: "userMessage" },
+      { id: "tool", type: "commandExecution" },
+      { id: "thinking", type: "reasoning" },
     ];
     expect(selectTurnRenderWindow(turn(thinkingLast)).liveActivityIndexes).toEqual([1, 2]);
 
     const toolAfterThinking: FakeItem[] = [
       ...thinkingLast,
-      { type: "commandExecution", id: "next-tool" },
+      { id: "next-tool", type: "commandExecution" },
     ];
     const active = selectTurnRenderWindow(turn(toolAfterThinking));
     expect(active.liveActivityIndexes).toEqual([1, 3]);
@@ -307,10 +339,28 @@ describe("thread render window", () => {
 });
 
 it("keeps async question messages out of final-response selection and streaming placeholders", () => {
-  const question = { type: "agentMessage" as const, id: "question", text: "Choose", phase: "final_answer" as const, delivery: "async" as const, questions: [{ title: "Choose", options: ["A", "B"] }], memoryCitation: null };
+  const question = {
+    delivery: "async" as const,
+    id: "question",
+    memoryCitation: null,
+    phase: "final_answer" as const,
+    questions: [{ options: ["A", "B"], title: "Choose" }],
+    text: "Choose",
+    type: "agentMessage" as const,
+  };
   const rawTurn: import("@codewide/codex-protocol/v0.155.1/v2").Turn = {
-    id: "turn", itemsView: "full", status: "inProgress", error: null, startedAt: null, completedAt: null, durationMs: null,
-    items: [{ type: "userMessage", id: "user", clientId: null, content: [] }, { ...question, id: "turn:agent", delivery: null, questions: null, text: "Actual answer" }, question],
+    completedAt: null,
+    durationMs: null,
+    error: null,
+    id: "turn",
+    items: [
+      { clientId: null, content: [], id: "user", type: "userMessage" },
+      { ...question, delivery: null, id: "turn:agent", questions: null, text: "Actual answer" },
+      question,
+    ],
+    itemsView: "full",
+    startedAt: null,
+    status: "inProgress",
   };
   expect(selectTurnRenderWindow(rawTurn).latestAgentIndex).toBe(1);
   expect(selectTurnRenderWindow(rawTurn).liveActivityIndexes).toEqual([1]);
@@ -323,10 +373,10 @@ describe("provider-initiated (wake) turn without a user message", () => {
   // the projected pre-turn flag because no user boundary ever materializes;
   // without a user message the whole turn is the response.
   const wakeItems: FakeItem[] = [
-    { type: "commandExecution", id: "tool", codewidePreTurn: true },
-    { type: "agentMessage", id: "commentary", phase: "commentary", codewidePreTurn: true },
-    { type: "commandExecution", id: "tool-2", codewidePreTurn: true },
-    { type: "agentMessage", id: "answer", phase: "final_answer", codewidePreTurn: true },
+    { codewidePreTurn: true, id: "tool", type: "commandExecution" },
+    { codewidePreTurn: true, id: "commentary", phase: "commentary", type: "agentMessage" },
+    { codewidePreTurn: true, id: "tool-2", type: "commandExecution" },
+    { codewidePreTurn: true, id: "answer", phase: "final_answer", type: "agentMessage" },
   ];
 
   it("streams the whole wake turn as the response while it is active", () => {

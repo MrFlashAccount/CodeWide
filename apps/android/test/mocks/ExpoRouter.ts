@@ -10,28 +10,21 @@ import {
 } from "react";
 import { View } from "react-native";
 
-type MockRoute = {
-  readonly params: Readonly<Record<string, string>>;
-  readonly pathname: string;
-};
-
-type MockHref =
-  | string
-  | {
-      readonly params?: Readonly<Record<string, string | number>>;
-      readonly pathname: string;
-    };
+import { createMockRouteRegistry } from "./ExpoRouterRegistry";
+import {
+  createMockNavigationSnapshot,
+  isCatalogEntry,
+  routeFromHref,
+  type MockHref,
+  type MockNavigationState,
+  type MockRoute,
+} from "./ExpoRouterState";
 
 let entries: MockRoute[] = [{ params: {}, pathname: "/" }];
 let currentIndex = 0;
 let localParamsOverride: Readonly<Record<string, string>> | null = null;
 const listeners = new Set<() => void>();
-const routeComponents = new Map<string, React.ComponentType>();
-const retainedRoutes = new Set<string>();
-const layouts = new Map<
-  string,
-  { readonly paths: readonly string[]; readonly component: React.ComponentType }
->();
+const registry = createMockRouteRegistry();
 const NestedRoutes = createContext<readonly MockRoute[] | null>(null);
 const LocalRouteParams = createContext<Readonly<Record<string, string>> | null>(null);
 
@@ -45,76 +38,42 @@ function keyFor(entry: MockRoute): string {
   }
   return key;
 }
-function catalogEntry(entry: MockRoute): boolean {
-  return entry.pathname === "/" || entry.pathname === "/project/[sessionId]";
-}
 function navigationSnapshot() {
-  const history = entries.slice(0, currentIndex + 1);
-  const catalog = history.filter(catalogEntry);
-  const catalogRoutes =
-    catalog.length === 0
-      ? [{ key: "initial-catalog", name: "index", params: {} }]
-      : catalog.map((entry) => ({
-          key: keyFor(entry),
-          name: entry.pathname === "/" ? "index" : "project/[sessionId]",
-          params: entry.params,
-        }));
-  const other = history.filter((entry) => !catalogEntry(entry));
-  const workspaceRoutes = [
-    {
-      key: "catalog",
-      name: "(lists)",
-      params: {},
-      state: { key: "catalog-stack", index: catalogRoutes.length - 1, routes: catalogRoutes },
-    },
-    ...other.map((entry) => ({
-      key: keyFor(entry),
-      name: entry.pathname.slice(1),
-      params: entry.params,
-    })),
-  ];
-  return {
-    key: "app",
-    index: 0,
-    routes: [
-      {
-        key: "workspace",
-        name: "(workspace)",
-        state: {
-          key: "workspace-stack",
-          index: catalogEntry(current()) ? 0 : workspaceRoutes.length - 1,
-          routes: workspaceRoutes,
-        },
-      },
-    ],
-  };
+  return createMockNavigationSnapshot(entries.slice(0, currentIndex + 1), current(), keyFor);
 }
 let navigationState = navigationSnapshot();
 const navigationRef = {
-  isReady: () => true,
   addListener: (_event: "state", listener: () => void) => subscribe(listener),
-  getRootState: () => navigationState,
   dispatch(action: {
-    type: string;
-    target?: string;
     payload?: { name?: string; params?: Record<string, string> };
+    target?: string;
+    type: string;
   }) {
-    if (action.target !== "catalog-stack") throw new Error("Unexpected mock navigation target");
+    if (action.target !== "catalog-stack") {
+      throw new Error("Unexpected mock navigation target");
+    }
     const active = current();
     const history = entries
       .slice(0, currentIndex + 1)
       .filter((entry) => entry.pathname !== "/project/[sessionId]");
-    if (!history.some((entry) => entry.pathname === "/")) history.unshift(route("/"));
+    if (!history.some((entry) => entry.pathname === "/")) {
+      history.unshift(routeFromHref("/"));
+    }
     const rootIndex = history.findIndex((entry) => entry.pathname === "/");
     let destination = history[rootIndex];
     if (action.type !== "POP_TO_TOP") {
-      destination = route({ pathname: "/project/[sessionId]", params: action.payload?.params });
+      destination = routeFromHref({
+        params: action.payload?.params,
+        pathname: "/project/[sessionId]",
+      });
       history.splice(rootIndex + 1, 0, destination);
     }
     entries = history;
-    currentIndex = catalogEntry(active) ? entries.indexOf(destination) : entries.indexOf(active);
+    currentIndex = isCatalogEntry(active) ? entries.indexOf(destination) : entries.indexOf(active);
     publish();
   },
+  getRootState: () => navigationState,
+  isReady: () => true,
 };
 export function useNavigationContainerRef() {
   return navigationRef;
@@ -127,17 +86,6 @@ export function useRootNavigationState() {
   );
 }
 
-function route(href: MockHref): MockRoute {
-  if (typeof href === "string") {
-    return { params: {}, pathname: href };
-  }
-  const params: Record<string, string> = {};
-  for (const [key, value] of Object.entries(href.params ?? {})) {
-    params[key] = String(value);
-  }
-  return { params, pathname: href.pathname };
-}
-
 function current(): MockRoute {
   const value = entries[currentIndex];
   if (value === undefined) {
@@ -148,7 +96,9 @@ function current(): MockRoute {
 
 function publish(): void {
   navigationState = navigationSnapshot();
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    listener();
+  }
 }
 
 function subscribe(listener: () => void): () => void {
@@ -164,28 +114,33 @@ function snapshot(): MockRoute {
 
 function updateDestination(destination: MockRoute): void {
   const previous = current();
-  if (JSON.stringify(previous.params) === JSON.stringify(destination.params)) return;
+  if (JSON.stringify(previous.params) === JSON.stringify(destination.params)) {
+    return;
+  }
   routeKeys.set(destination, keyFor(previous));
   entries[currentIndex] = destination;
 }
 
 export function Link({
   children,
-  href,
   dismissTo,
+  href,
 }: {
-  readonly children: React.ReactNode;
-  readonly href: MockHref;
-  readonly dismissTo?: boolean;
   readonly asChild?: boolean;
+  readonly children: React.ReactNode;
+  readonly dismissTo?: boolean;
+  readonly href: MockHref;
 }): React.ReactElement {
   return createElement(LinkSlot, {
+    accessibilityRole: "link",
     children,
     href: resolveHref(href),
-    accessibilityRole: "link",
     onPress: () => {
-      if (dismissTo) router.dismissTo(href);
-      else router.navigate(href);
+      if (dismissTo) {
+        router.dismissTo(href);
+      } else {
+        router.navigate(href);
+      }
     },
   });
 }
@@ -201,7 +156,7 @@ export const router = {
     return currentIndex > 0;
   },
   dismissTo(href: MockHref): void {
-    const destination = route(href);
+    const destination = routeFromHref(href);
     let match = -1;
     for (let index = currentIndex; index >= 0; index -= 1) {
       if (entries[index]?.pathname === destination.pathname) {
@@ -219,20 +174,22 @@ export const router = {
     publish();
   },
   navigate(href: MockHref): void {
-    const destination = route(href);
+    const destination = routeFromHref(href);
     if (current().pathname === destination.pathname) {
       updateDestination(destination);
       publish();
-    } else router.push(href);
+    } else {
+      router.push(href);
+    }
   },
   prefetch(_href: MockHref): void {},
   push(href: MockHref): void {
-    entries = [...entries.slice(0, currentIndex + 1), route(href)];
+    entries = [...entries.slice(0, currentIndex + 1), routeFromHref(href)];
     currentIndex += 1;
     publish();
   },
   replace(href: MockHref): void {
-    entries[currentIndex] = route(href);
+    entries[currentIndex] = routeFromHref(href);
     publish();
   },
   setParams(params: Readonly<Record<string, string | undefined>>): void {
@@ -250,7 +207,7 @@ export const router = {
 };
 
 export function resetMockRouter(initial: MockHref = "/"): void {
-  entries = [route(initial)];
+  entries = [routeFromHref(initial)];
   currentIndex = 0;
   localParamsOverride = null;
   publish();
@@ -270,8 +227,7 @@ export function registerMockRoute(
   component: React.ComponentType,
   options: { readonly retainWhenCovered?: boolean } = {},
 ): void {
-  routeComponents.set(pathname, component);
-  if (options.retainWhenCovered) retainedRoutes.add(pathname);
+  registry.registerRoute(pathname, component, options.retainWhenCovered === true);
 }
 
 export function registerMockLayout(
@@ -279,13 +235,11 @@ export function registerMockLayout(
   paths: readonly string[],
   component: React.ComponentType,
 ): void {
-  layouts.set(id, { paths, component });
+  registry.registerLayout(id, paths, component);
 }
 
 export function clearMockRoutes(): void {
-  routeComponents.clear();
-  retainedRoutes.clear();
-  layouts.clear();
+  registry.clear();
 }
 
 export function useRouter() {
@@ -300,7 +254,7 @@ export const useIsFocused = jest.fn((): boolean => true);
 
 export function usePathname(): string {
   const value = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return value.pathname.replace(
+  return value.pathname.replaceAll(
     /\[([^\]]+)\]/gu,
     (segment, name: string) => value.params[name] ?? segment,
   );
@@ -317,8 +271,10 @@ export function useGlobalSearchParams(): Readonly<Record<string, string>> {
 }
 
 function scene(entry: MockRoute, active: boolean, key: string): React.JSX.Element | null {
-  const Component = routeComponents.get(entry.pathname);
-  if (Component === undefined || (!active && !retainedRoutes.has(entry.pathname))) return null;
+  const Component = registry.component(entry.pathname);
+  if (Component === undefined || (!active && !registry.retains(entry.pathname))) {
+    return null;
+  }
   return createElement(
     View,
     { key, style: { display: active ? "flex" : "none" } },
@@ -338,16 +294,18 @@ export function Slot(): React.JSX.Element {
       ),
     );
   }
-  if (layouts.size > 0) {
+  const rootLayouts = registry.rootLayouts();
+  if (rootLayouts.length > 0) {
     const history = entries.slice(0, currentIndex + 1);
-    const layoutScenes = [...layouts].map(([id, layout]) => {
+    const layoutScenes = rootLayouts.map(([id, layout]) => {
       const routes = history.filter((entry) => layout.paths.includes(entry.pathname));
       const active = routes.at(-1) === routeSnapshot;
       if (
         routes.length === 0 ||
-        (!active && !routes.some((entry) => retainedRoutes.has(entry.pathname)))
-      )
+        (!active && !routes.some((entry) => registry.retains(entry.pathname)))
+      ) {
         return null;
+      }
       return createElement(
         View,
         { key: id, style: { display: active ? "flex" : "none" } },
@@ -355,13 +313,14 @@ export function Slot(): React.JSX.Element {
       );
     });
     const otherScenes = history.map((entry, index) => {
-      if ([...layouts.values()].some((layout) => layout.paths.includes(entry.pathname)))
+      if (registry.layoutContains(entry.pathname)) {
         return null;
+      }
       return scene(entry, entry === routeSnapshot, `${index}:${entry.pathname}`);
     });
     return createElement(Fragment, null, ...layoutScenes, ...otherScenes);
   }
-  if (retainedRoutes.size > 0) {
+  if (registry.hasRetainedRoutes()) {
     return createElement(
       Fragment,
       null,
@@ -370,33 +329,40 @@ export function Slot(): React.JSX.Element {
         .map((entry, index) => scene(entry, entry === routeSnapshot, `${index}:${entry.pathname}`)),
     );
   }
-  const RouteComponent = routeComponents.get(routeSnapshot.pathname);
+  const RouteComponent = registry.component(routeSnapshot.pathname);
   return RouteComponent === undefined ? createElement(Fragment) : createElement(RouteComponent);
 }
 
 type MockScreen = { key: string; name: string; params: Readonly<Record<string, string>> };
 type MockStackProps = {
   layout?: (props: {
-    state: ReturnType<typeof navigationSnapshot>["routes"][number]["state"];
-    descriptors: Record<string, { render: () => React.JSX.Element }>;
     children: React.ReactNode;
+    descriptors: Record<string, { render: () => React.JSX.Element }>;
+    state: MockNavigationState;
   }) => React.JSX.Element;
-  screenLayout?: (props: { route: MockScreen; children: React.ReactNode }) => React.JSX.Element;
+  screenLayout?: (props: { children: React.ReactNode; route: MockScreen }) => React.JSX.Element;
 };
 export const Stack = Object.assign(
   function MockStack(props: MockStackProps): React.JSX.Element {
     useRootNavigationState();
-    const nested = useContext(NestedRoutes);
-    if (!props.layout || nested !== null) return createElement(Slot);
-    const state = navigationState.routes[0].state;
+    useContext(NestedRoutes);
+    if (!props.layout) {
+      return createElement(Slot);
+    }
+    const workspaceState = navigationState.routes[0].state;
+    const tabsState = workspaceState.routes.find((entry) => entry.name === "(tabs)")?.state;
+    const state = tabsState?.routes.find((entry) => entry.name === "(threads)")?.state;
+    if (state === undefined) {
+      return createElement(Slot);
+    }
     const history = entries.slice(0, currentIndex + 1);
     const descriptors: Record<string, { render: () => React.JSX.Element }> = {};
     for (const entry of state.routes) {
       descriptors[entry.key] = {
         render() {
-          const catalog = layouts.get("lists");
+          const catalog = registry.layout("lists");
           const original = history.find((candidate) => keyFor(candidate) === entry.key);
-          const catalogRoutes = history.filter(catalogEntry);
+          const catalogRoutes = history.filter(isCatalogEntry);
           const children =
             entry.name === "(lists)" && catalog
               ? createElement(
@@ -408,7 +374,7 @@ export const Stack = Object.assign(
                 ? scene(original, original === current(), keyFor(original))
                 : null;
           return props.screenLayout
-            ? props.screenLayout({ route: entry, children })
+            ? props.screenLayout({ children, route: entry })
             : createElement(Fragment, null, children);
         },
       };

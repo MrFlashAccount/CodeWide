@@ -5,7 +5,11 @@ import {
 } from "./thread-detail-projection";
 import { appLogger } from "../observability/logger";
 import type { CommandReceipt } from "./command-receipt-evidence";
-import { getUiCacheFileDiagnostics, getUiCacheSqliteDatabase } from "./ui-cache-persistence.native";
+import {
+  getUiCacheFileDiagnostics,
+  getUiCacheSqliteDatabase,
+  scheduleUiCacheFreePageReclaim,
+} from "./ui-cache-persistence.native";
 import { incrementMetric, recordSqliteSubsetLoad, recordTiming } from "./operational-metrics";
 import { sqliteRows } from "./sqliteResult";
 import { unknownRecord } from "./unknownRecord";
@@ -31,8 +35,9 @@ const CONTENT_TABLE = "codewide_history_content";
 const CHECKPOINT_DELAY_MS = 250;
 const CHECKPOINT_ATTEMPTS = 3;
 // History is a reconstructable FIFO cache, not an LRU. Let it grow to 2 GiB,
-// then rotate the oldest inserted sealed turn families down to 1 GiB. The
-// remaining history reuses the freed pages for newer rows.
+// then rotate the oldest inserted sealed turn families down to 1 GiB. After a
+// rotation commits, the freed pages return to the filesystem in bounded
+// incremental-vacuum steps outside the checkpoint chain.
 const HISTORY_CACHE_SOFT_LIMIT_BYTES = 1 * 1024 * 1024 * 1024;
 const HISTORY_CACHE_HARD_LIMIT_BYTES = 2 * 1024 * 1024 * 1024;
 const HISTORY_CACHE_MAINTENANCE_WRITE_BYTES = 64 * 1024 * 1024;
@@ -184,6 +189,7 @@ export function createThreadDetailSqlite(
       const attempt = prepareSchema(database)
         .then((result) => {
           maintenance = result;
+          reclaimEvictedPages(result);
         })
         .catch((error: unknown) => {
           if (prepared === attempt) {
@@ -261,6 +267,7 @@ export function createThreadDetailSqlite(
             try {
               const rotation = await database.transaction(rotateHistoryCache);
               historyBytesWrittenSinceMaintenance = 0;
+              reclaimEvictedPages(rotation);
               maintenance = {
                 ...maintenance,
                 historyBytesEvicted: maintenance.historyBytesEvicted + rotation.historyBytesEvicted,
@@ -623,6 +630,14 @@ function isUnconfirmedReceiptRow(
   );
 }
 
+function reclaimEvictedPages(
+  rotation: Pick<ThreadDetailSqliteMaintenance, "historyFamiliesEvicted">,
+): void {
+  if (rotation.historyFamiliesEvicted > 0) {
+    scheduleUiCacheFreePageReclaim();
+  }
+}
+
 async function prepareSchema(
   database: ReturnType<typeof getUiCacheSqliteDatabase>,
 ): Promise<ThreadDetailSqliteMaintenance> {
@@ -651,12 +666,12 @@ function parseResolvedWindowRows(
   rows: readonly Record<string, SqliteValue>[],
 ): ResolvedThreadDetailWindow {
   const metadata = rows.find(({ bucket }) => bucket === "meta");
-  const historyEpoch = numericSqliteValue(metadata?.history_epoch) ?? 0;
+  const historyEpoch = numericSqliteValue(metadata?.["history_epoch"]) ?? 0;
   return {
     detailRows: rows.filter(({ bucket }) => bucket === "detail").map(parsePayload),
-    earliestSealedOrdinal: numericSqliteValue(metadata?.earliest_ordinal),
+    earliestSealedOrdinal: numericSqliteValue(metadata?.["earliest_ordinal"]),
     historyEpoch,
-    latestSealedOrdinal: numericSqliteValue(metadata?.latest_ordinal),
+    latestSealedOrdinal: numericSqliteValue(metadata?.["latest_ordinal"]),
     liveRows: rows.filter(({ bucket }) => bucket === "live").map(parsePayload),
     turnRows: rows.filter(({ bucket }) => bucket === "turn").map(parsePayload),
   };
@@ -704,8 +719,8 @@ export async function rotateHistoryCache(
       [reclaimBytes],
     ),
   )[0];
-  const historyFamiliesEvicted = numericSqliteValue(selected?.family_count) ?? 0;
-  const historyBytesEvicted = numericSqliteValue(selected?.payload_bytes) ?? 0;
+  const historyFamiliesEvicted = numericSqliteValue(selected?.["family_count"]) ?? 0;
+  const historyBytesEvicted = numericSqliteValue(selected?.["payload_bytes"]) ?? 0;
   if (historyFamiliesEvicted === 0) {
     return { historyBytesEvicted, historyFamiliesEvicted };
   }
@@ -753,7 +768,7 @@ async function collectDiagnostics(
          FROM "${TABLE}"
          WHERE "sealed" = 0 OR "kind" NOT IN ('turn', 'turnMeta', 'activity')`,
             ),
-          )[0]?.other_payload_bytes,
+          )[0]?.["other_payload_bytes"],
         ) ?? 0;
       const pendingDeliveryRows = (
         await executeRows(
@@ -764,23 +779,24 @@ async function collectDiagnostics(
       ).filter((row) => row.pending?.presentation === "delivery").length;
       const pageCount =
         numericSqliteValue(
-          extractRows(await executor.execute("PRAGMA page_count"))[0]?.page_count,
+          extractRows(await executor.execute("PRAGMA page_count"))[0]?.["page_count"],
         ) ?? 0;
       const freePages =
         numericSqliteValue(
-          extractRows(await executor.execute("PRAGMA freelist_count"))[0]?.freelist_count,
+          extractRows(await executor.execute("PRAGMA freelist_count"))[0]?.["freelist_count"],
         ) ?? 0;
       const pageSize =
-        numericSqliteValue(extractRows(await executor.execute("PRAGMA page_size"))[0]?.page_size) ??
-        0;
+        numericSqliteValue(
+          extractRows(await executor.execute("PRAGMA page_size"))[0]?.["page_size"],
+        ) ?? 0;
       return {
         historyPayloadBytes,
         payloadBytes: historyPayloadBytes + otherPayloadBytes,
         pendingDeliveryRows,
-        pendingRows: numericSqliteValue(totals?.pending_rows) ?? 0,
+        pendingRows: numericSqliteValue(totals?.["pending_rows"]) ?? 0,
         physicalBytes: pageCount * pageSize,
         reusableBytes: freePages * pageSize,
-        rowCount: numericSqliteValue(totals?.row_count) ?? 0,
+        rowCount: numericSqliteValue(totals?.["row_count"]) ?? 0,
       };
     }),
     getUiCacheFileDiagnostics(),
@@ -835,7 +851,7 @@ async function readHistoryPayloadBytes(executor: Executor): Promise<number> {
         await executor.execute(
           `SELECT "history_bytes" FROM "${CACHE_META_TABLE}" WHERE "singleton" = 1`,
         ),
-      )[0]?.history_bytes,
+      )[0]?.["history_bytes"],
     ) ?? 0
   );
 }
@@ -875,7 +891,7 @@ async function loadTurnFamilies(
 // WHY: This boundary validates and constructs one complete persisted or native payload atomically; its field precedence must remain in one owner.
 // oxlint-disable-next-line eslint/complexity
 function parsePayload(row: Record<string, SqliteValue>): ThreadDetailRow {
-  const payload = row.__payload;
+  const payload = row["__payload"];
   if (typeof payload !== "string") {
     throw new Error("Thread detail SQLite row has no payload");
   }
@@ -883,19 +899,19 @@ function parsePayload(row: Record<string, SqliteValue>): ThreadDetailRow {
   const record = unknownRecord(parsed);
   if (
     record === null ||
-    typeof record.id !== "string" ||
-    typeof record.connectionId !== "string" ||
-    typeof record.remoteThreadId !== "string" ||
-    typeof record.historyEpoch !== "number" ||
-    typeof record.ordinal !== "number" ||
-    typeof record.lastOpenedAt !== "number" ||
-    typeof record.sealed !== "boolean" ||
+    typeof record["id"] !== "string" ||
+    typeof record["connectionId"] !== "string" ||
+    typeof record["remoteThreadId"] !== "string" ||
+    typeof record["historyEpoch"] !== "number" ||
+    typeof record["ordinal"] !== "number" ||
+    typeof record["lastOpenedAt"] !== "number" ||
+    typeof record["sealed"] !== "boolean" ||
     !(
-      record.kind === "thread" ||
-      record.kind === "turn" ||
-      record.kind === "turnMeta" ||
-      record.kind === "activity" ||
-      record.kind === "pending"
+      record["kind"] === "thread" ||
+      record["kind"] === "turn" ||
+      record["kind"] === "turnMeta" ||
+      record["kind"] === "activity" ||
+      record["kind"] === "pending"
     )
   ) {
     throw new Error("Thread detail SQLite payload is invalid");

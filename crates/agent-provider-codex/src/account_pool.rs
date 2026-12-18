@@ -37,8 +37,8 @@ pub enum AccountPoolError {
     Storage(String),
     #[error("Codex account credentials are unavailable")]
     CredentialsUnavailable,
-    #[error("all configured Codex accounts are exhausted")]
-    Exhausted,
+    #[error("no enabled Codex account is available")]
+    NoEnabledProfile,
     #[error("Codex App Server account operation failed: {0}")]
     Upstream(String),
     #[error("Codex App Server restart failed: {0}")]
@@ -73,7 +73,7 @@ pub struct AccountProfile {
 }
 
 impl AccountProfile {
-    fn eligible_at(&self, now: i64) -> bool {
+    fn has_included_usage_at(&self, now: i64) -> bool {
         self.enabled
             && !self.exhausted_indefinitely
             && self.exhausted_until.is_none_or(|reset| reset <= now)
@@ -261,21 +261,24 @@ impl AccountPoolService {
         }
     }
 
-    /// Chooses the account for a new turn. Selection is sticky: the current
-    /// fallback remains active until a higher-priority account's known reset
-    /// has elapsed. Exhausted accounts are never probed on every request.
+    /// Prefers included usage, but only App Server can decide whether a
+    /// particular turn can run on credits after the allowance runs out.
     ///
     /// # Errors
     ///
-    /// Returns `Exhausted` when no profile can accept work, or a switching
-    /// error when the selected profile cannot be activated.
+    /// Returns an error when there is no enabled profile or activation fails.
     pub async fn prepare_for_turn(&self) -> Result<(), AccountPoolError> {
         let _switch = self.switch_lock.lock().await;
-        self.capture_current_credentials_locked().await?;
-        if !self.reconcile_account_selection_locked().await? {
-            return Err(AccountPoolError::Exhausted);
+        if self.prepare_turn_locked().await? {
+            Ok(())
+        } else {
+            Err(AccountPoolError::NoEnabledProfile)
         }
-        Ok(())
+    }
+
+    async fn prepare_turn_locked(&self) -> Result<bool, AccountPoolError> {
+        self.capture_current_credentials_locked().await?;
+        self.reconcile_account_selection_locked().await
     }
 
     /// Sends a turn start and retries only when App Server rejected it before
@@ -283,24 +286,36 @@ impl AccountPoolService {
     ///
     /// # Errors
     ///
-    /// Returns an upstream, storage, switching, or pool-exhaustion error.
+    /// Returns an upstream, storage, switching, or account configuration error.
     pub async fn send_turn_start(&self, request: Value) -> Result<Value, AccountPoolError> {
         let max_attempts = self.state.lock().await.persisted.profiles.len().max(1);
+        let mut rejected = Vec::new();
         let mut last_limit_response = None;
         for _ in 0..max_attempts {
-            let (response, lease) = match self.send_turn_start_once(request.clone()).await {
-                Ok(attempt) => attempt,
-                Err(AccountPoolError::Exhausted) => {
-                    return Ok(last_limit_response.unwrap_or_else(exhausted_response));
-                }
-                Err(error) => return Err(error),
+            let Some((response, lease)) = self.send_turn_start_once(&request, &rejected).await?
+            else {
+                break;
             };
-            if !self.handle_turn_start_response(&response, &lease).await? {
+            if !response
+                .pointer("/error/message")
+                .and_then(Value::as_str)
+                .is_some_and(is_confirmed_usage_limit_error)
+            {
                 return Ok(response);
             }
+            // A failed usage refresh must not replace a definite RPC rejection.
+            if self.handle_turn_start_limit(&lease).await.is_err() {
+                warn!("could not reconcile the Codex account pool after a rejected turn");
+                return Ok(response);
+            }
+            rejected.push(lease.profile_id);
             last_limit_response = Some(response);
         }
-        Ok(last_limit_response.unwrap_or_else(exhausted_response))
+        Ok(last_limit_response.unwrap_or_else(|| {
+            // The pool may have been disabled between admission and dispatch.
+            // Return a definite rejection so the outbox does not wait for a receipt.
+            json!({"error": {"code": -32041, "message": AccountPoolError::NoEnabledProfile.to_string()}})
+        }))
     }
 
     /// Rehydrates one thread in the active App Server before retrying a
@@ -312,60 +327,43 @@ impl AccountPoolService {
     /// # Errors
     ///
     /// Returns an upstream error when the active App Server cannot be reached.
-    pub async fn resume_thread_runtime(&self, thread_id: &str) -> Result<Value, AccountPoolError> {
+    /// `params` are the dispatcher's `thread/resume` params.
+    pub async fn resume_thread_runtime(&self, params: Value) -> Result<Value, AccountPoolError> {
         self.request(json!({
             "id": "thread-mutation-resume",
             "method": "thread/resume",
-            "params": {
-                "threadId": thread_id,
-                "excludeTurns": true
-            }
+            "params": params
         }))
         .await
     }
 
     async fn send_turn_start_once(
         &self,
-        request: Value,
-    ) -> Result<(Value, AccountLease), AccountPoolError> {
+        request: &Value,
+        rejected: &[String],
+    ) -> Result<Option<(Value, AccountLease)>, AccountPoolError> {
         let _switch = self.switch_lock.lock().await;
-        self.capture_current_credentials_locked().await?;
-        if !self.reconcile_account_selection_locked().await? {
-            return Err(AccountPoolError::Exhausted);
+        if !self.prepare_turn_locked().await? {
+            return Ok(None);
         }
         let lease = self
             .current_lease()
             .await
             .ok_or(AccountPoolError::CredentialsUnavailable)?;
-        let response = self.request(request).await?;
-        Ok((response, lease))
+        // A refresh can select the same profile again. Its rejection applies
+        // to this request only, even if the account was reactivated meanwhile.
+        if rejected.contains(&lease.profile_id) {
+            return Ok(None);
+        }
+        let response = self.request(request.clone()).await?;
+        Ok(Some((response, lease)))
     }
 
-    /// Marks only confirmed usage-limit failures. Generic 429s, auth errors,
-    /// transport failures, and invalid requests must not rotate credentials.
-    ///
-    /// # Errors
-    ///
-    /// Returns a storage error when the updated sticky state cannot persist.
-    async fn handle_turn_start_response(
-        &self,
-        response: &Value,
-        lease: &AccountLease,
-    ) -> Result<bool, AccountPoolError> {
-        let Some(message) = response
-            .get("error")
-            .and_then(|error| error.get("message"))
-            .and_then(Value::as_str)
-        else {
-            return Ok(false);
-        };
-        if !is_confirmed_usage_limit_error(message) {
-            return Ok(false);
-        }
+    async fn handle_turn_start_limit(&self, lease: &AccountLease) -> Result<(), AccountPoolError> {
         let _switch = self.switch_lock.lock().await;
         self.capture_current_credentials_locked().await?;
         if self.current_lease().await.as_ref() != Some(lease) {
-            return Ok(true);
+            return Ok(());
         }
         let report = self.refresh_all_profiles_locked().await?;
         if let Some(error) = report.active_error {
@@ -382,7 +380,7 @@ impl AccountPoolService {
         }
         self.reconcile_refreshed_account_selection_locked(report.recovered_profile_id.as_deref())
             .await?;
-        Ok(true)
+        Ok(())
     }
 
     async fn list(&self) -> Result<Value, AccountPoolError> {
@@ -579,8 +577,20 @@ impl AccountPoolService {
             self.consume_inactive_profile_reset_credit(&profile_id, credit_id.as_deref())
                 .await?
         };
+        self.commit_profile_observation_locked(observation).await?;
+        Ok(json!({
+            "outcome": outcome,
+            "accountPool": self.list().await?
+        }))
+    }
+
+    async fn commit_profile_observation_locked(
+        &self,
+        observation: ProfileObservation,
+    ) -> Result<(), AccountPoolError> {
         if let Some(credentials) = observation.refreshed_credentials.as_deref() {
-            write_private_atomic(&self.credential_path(&profile_id), credentials).await?;
+            write_private_atomic(&self.credential_path(&observation.profile_id), credentials)
+                .await?;
         }
         let observed_at = unix_time();
         let mut recovered_profile = None;
@@ -590,7 +600,7 @@ impl AccountPoolService {
                 .persisted
                 .profiles
                 .iter_mut()
-                .find(|profile| profile.id == profile_id)
+                .find(|profile| profile.id == observation.profile_id)
                 .ok_or_else(|| {
                     AccountPoolError::InvalidRequest("account profile not found".into())
                 })?;
@@ -609,10 +619,7 @@ impl AccountPoolService {
             recovered_profile.as_ref().map(|(_, id)| id.as_str()),
         )
         .await?;
-        Ok(json!({
-            "outcome": outcome,
-            "accountPool": self.list().await?
-        }))
+        Ok(())
     }
 
     async fn consume_active_profile_reset_credit(
@@ -976,7 +983,7 @@ impl AccountPoolService {
             };
             let merged = merge_rate_limit_update(profile.rate_limits.as_ref(), &update);
             let before = profile.clone();
-            apply_profile_observation(profile, &Value::Null, Some(merged), true, unix_time());
+            apply_profile_observation(profile, &Value::Null, Some(merged), false, unix_time());
             (profile != &before).then(|| state.persisted.clone())
         };
         if let Some(persisted) = persisted {
@@ -1676,7 +1683,23 @@ fn apply_profile_observation(
     let snapshot = rate_snapshot?;
     let normalized = normalize_rate_limits(snapshot);
     let limit_snapshot = normalized.get("rateLimits").unwrap_or(&normalized);
-    let blocking = blocking_state(limit_snapshot);
+    let permission = normalized.get("ordinaryUsageAllowed");
+    let had_block = profile.exhausted_indefinitely || profile.exhausted_until.is_some();
+    // Only a full authenticated read carries a current permission. A rolling
+    // event merges counters into the previous snapshot, including its old flag.
+    let blocking = match (authoritative, permission) {
+        (true, Some(Value::Bool(true))) => BlockingState::Available,
+        (true, Some(Value::Bool(false))) => BlockingState::Indefinite,
+        (true, Some(_)) if had_block => BlockingState::Indefinite,
+        (false, Some(_)) if profile.exhausted_indefinitely => BlockingState::Indefinite,
+        // A progress notification can describe the window preceding a reset.
+        // When the last verified grant is still active, only an explicit
+        // limit signal can revoke it; the percentage remains display data.
+        (false, Some(Value::Bool(true))) if !had_block => blocking_state(limit_snapshot, false),
+        _ => blocking_state(limit_snapshot, true),
+    };
+    // Older App Servers only report quota windows, including in rolling updates.
+    let can_clear = authoritative || permission.is_none();
     profile.rate_limits = Some(normalized);
     profile.rate_limits_updated_at = Some(observed_at);
     profile.rate_limits_error = None;
@@ -1689,7 +1712,7 @@ fn apply_profile_observation(
             profile.exhausted_until = None;
             profile.exhausted_indefinitely = true;
         }
-        BlockingState::Available if authoritative => {
+        BlockingState::Available if can_clear => {
             profile.exhausted_until = None;
             profile.exhausted_indefinitely = false;
         }
@@ -1781,7 +1804,7 @@ fn select_profile(state: &PersistedAccountPool, now: i64) -> Option<String> {
         .as_ref()
         .and_then(|id| state.profiles.iter().find(|profile| &profile.id == id));
     if let Some(active) = active
-        && active.eligible_at(now)
+        && active.has_included_usage_at(now)
     {
         let reset_primary = state
             .profiles
@@ -1792,11 +1815,20 @@ fn select_profile(state: &PersistedAccountPool, now: i64) -> Option<String> {
             .min_by_key(|profile| profile.priority);
         return Some(reset_primary.map_or_else(|| active.id.clone(), |profile| profile.id.clone()));
     }
+    // When every included allowance is depleted, keep the enabled active
+    // profile (or the highest-priority enabled one). A snapshot cannot tell
+    // whether App Server will accept a credit-backed turn.
     state
         .profiles
         .iter()
-        .filter(|profile| profile.eligible_at(now))
-        .min_by_key(|profile| profile.priority)
+        .filter(|profile| profile.enabled)
+        .min_by_key(|profile| {
+            (
+                !profile.has_included_usage_at(now),
+                Some(&profile.id) != state.active_profile_id.as_ref(),
+                profile.priority,
+            )
+        })
         .map(|profile| profile.id.clone())
 }
 
@@ -1809,7 +1841,7 @@ fn select_profile_after_refresh(
         state
             .profiles
             .iter()
-            .find(|profile| profile.id == profile_id && profile.eligible_at(now))
+            .find(|profile| profile.id == profile_id && profile.has_included_usage_at(now))
     });
     let active = state.active_profile_id.as_ref().and_then(|profile_id| {
         state
@@ -1818,7 +1850,7 @@ fn select_profile_after_refresh(
             .find(|profile| &profile.id == profile_id)
     });
     if let (Some(active), Some(recovered)) = (active, recovered)
-        && active.eligible_at(now)
+        && active.has_included_usage_at(now)
         && recovered.priority < active.priority
     {
         return Some(recovered.id.clone());
@@ -1853,7 +1885,7 @@ impl AccountPoolError {
     }
 }
 
-fn blocking_state(snapshot: &Value) -> BlockingState {
+fn blocking_state(snapshot: &Value, count_saturated_windows: bool) -> BlockingState {
     let reached = snapshot
         .get("rateLimitReachedType")
         .is_some_and(|value| !value.is_null())
@@ -1866,10 +1898,11 @@ fn blocking_state(snapshot: &Value) -> BlockingState {
         .filter_map(|key| snapshot.get(key))
         .filter(|window| {
             reached
-                || window
-                    .get("usedPercent")
-                    .and_then(Value::as_i64)
-                    .is_some_and(|used| used >= 100)
+                || count_saturated_windows
+                    && window
+                        .get("usedPercent")
+                        .and_then(Value::as_i64)
+                        .is_some_and(|used| used >= 100)
         })
         .filter_map(|window| window.get("resetsAt").and_then(Value::as_i64))
         .collect::<Vec<_>>();
@@ -1964,6 +1997,7 @@ fn is_usage_limit_notification(event: &Value) -> bool {
 }
 
 fn public_snapshot(state: &PersistedAccountPool) -> Value {
+    let now = unix_time();
     let next_reset_at = state
         .profiles
         .iter()
@@ -1973,7 +2007,7 @@ fn public_snapshot(state: &PersistedAccountPool) -> Value {
         "activeProfileId": state.active_profile_id,
         "profiles": state.profiles,
         "nextResetAt": next_reset_at,
-        "allExhausted": select_profile(state, unix_time()).is_none()
+        "allExhausted": !state.profiles.iter().any(|profile| profile.has_included_usage_at(now))
     })
 }
 
@@ -2180,15 +2214,6 @@ fn rpc_error_message(response: &Value) -> String {
         .collect()
 }
 
-fn exhausted_response() -> Value {
-    json!({
-        "error": {
-            "code": -32041,
-            "message": "All configured Codex accounts are exhausted"
-        }
-    })
-}
-
 fn unix_time() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -2333,8 +2358,8 @@ mod tests {
     }
 
     #[test]
-    fn no_fallback_is_terminal_when_every_account_is_exhausted() {
-        let state = PersistedAccountPool {
+    fn depleted_allowances_keep_the_active_profile_but_never_enable_a_disabled_one() {
+        let mut state = PersistedAccountPool {
             version: STATE_VERSION,
             active_profile_id: Some("primary".into()),
             profiles: vec![
@@ -2342,6 +2367,10 @@ mod tests {
                 profile("backup", 1, Some(600), false),
             ],
         };
+        assert_eq!(select_profile(&state, 100).as_deref(), Some("primary"));
+        state.profiles[0].enabled = false;
+        assert_eq!(select_profile(&state, 100).as_deref(), Some("backup"));
+        state.profiles[1].enabled = false;
         assert_eq!(select_profile(&state, 100), None);
     }
 
@@ -2352,7 +2381,12 @@ mod tests {
             "primary": {"usedPercent": 100, "resetsAt": 200},
             "secondary": {"usedPercent": 100, "resetsAt": 500}
         });
-        assert_eq!(blocking_state(&snapshot), BlockingState::Until(500));
+        for count_saturated_windows in [false, true] {
+            assert_eq!(
+                blocking_state(&snapshot, count_saturated_windows),
+                BlockingState::Until(500)
+            );
+        }
     }
 
     #[test]
@@ -2525,6 +2559,108 @@ mod tests {
         assert!(!active.exhausted_indefinitely);
         assert_eq!(active.rate_limits_updated_at, Some(100));
         assert_eq!(backup.exhausted_until, Some(900));
+    }
+
+    #[test]
+    fn included_usage_follows_verified_permission_after_reset_even_if_the_window_lags() {
+        let mut active = profile("active", 0, Some(800), true);
+        for (allowed, used, eligible) in [
+            (json!(true), 100, true),
+            (json!(false), 0, false),
+            (Value::Null, 0, false),
+        ] {
+            apply_refreshed_profile_observation(
+                &mut active,
+                &Value::Null,
+                json!({
+                    "ordinaryUsageAllowed": allowed,
+                    "rateLimits": {"primary": {"usedPercent": used, "resetsAt": 800}}
+                }),
+                100,
+                &mut None,
+            );
+            assert_eq!(active.has_included_usage_at(100), eligible);
+        }
+        let rolling = merge_rate_limit_update(
+            active.rate_limits.as_ref(),
+            &json!({ "primary": {"usedPercent": 100, "resetsAt": 60} }),
+        );
+        apply_profile_observation(&mut active, &Value::Null, Some(rolling), false, 110);
+        assert!(!active.has_included_usage_at(111));
+        apply_refreshed_profile_observation(
+            &mut active,
+            &Value::Null,
+            json!({"ordinaryUsageAllowed": null, "rateLimits": {"primary": {"usedPercent": 100, "resetsAt": 60}}}),
+            112,
+            &mut None,
+        );
+        assert!(!active.has_included_usage_at(113));
+    }
+
+    #[test]
+    fn delayed_usage_counters_after_a_confirmed_reset_keep_included_usage_available() {
+        let mut active = profile("active", 0, None, true);
+        let full = |allowed, used| {
+            json!({
+                "ordinaryUsageAllowed": allowed,
+                "rateLimits": {"primary": {"usedPercent": used, "resetsAt": 800}}
+            })
+        };
+        apply_refreshed_profile_observation(
+            &mut active,
+            &Value::Null,
+            full(false, 100),
+            100,
+            &mut None,
+        );
+        assert!(!active.has_included_usage_at(100));
+        apply_refreshed_profile_observation(
+            &mut active,
+            &Value::Null,
+            full(true, 0),
+            101,
+            &mut None,
+        );
+        assert!(active.has_included_usage_at(101));
+        let delayed = merge_rate_limit_update(
+            active.rate_limits.as_ref(),
+            &json!({"primary": {"usedPercent": 100, "resetsAt": 800}}),
+        );
+        apply_profile_observation(&mut active, &Value::Null, Some(delayed), false, 102);
+        assert!(
+            active.has_included_usage_at(102),
+            "a delayed counter must not undo the reset"
+        );
+        apply_refreshed_profile_observation(
+            &mut active,
+            &Value::Null,
+            full(false, 100),
+            103,
+            &mut None,
+        );
+        assert!(
+            !active.has_included_usage_at(103),
+            "a new confirmed denial still applies"
+        );
+    }
+
+    #[test]
+    fn pool_prefers_included_usage_then_keeps_the_active_account_for_credits() {
+        let mut state = PersistedAccountPool {
+            version: STATE_VERSION,
+            active_profile_id: Some("backup".into()),
+            profiles: vec![
+                profile("primary", 0, None, false),
+                profile("backup", 1, None, true),
+            ],
+        };
+        state.profiles[1].exhausted_indefinitely = true;
+        assert_eq!(select_profile(&state, 100).as_deref(), Some("primary"));
+        assert_eq!(public_snapshot(&state)["allExhausted"], false);
+
+        state.profiles[0].exhausted_indefinitely = true;
+        assert_eq!(select_profile(&state, 100).as_deref(), Some("backup"));
+        assert_eq!(public_snapshot(&state)["allExhausted"], true);
     }
 
     #[test]

@@ -2,6 +2,7 @@ package dev.codewide.app.remote
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import org.json.JSONArray
@@ -296,42 +297,48 @@ internal class NativeFrameStore(context: Context) {
   }
 
   @Synchronized
-  fun pendingRequestsJson(connectionId: String): String = database.rawQuery(
-    "SELECT pending_requests_json FROM native_sync_state WHERE connection_id = ?",
+  fun pendingRequestsJson(connectionId: String): String = DatabaseUtils.stringForQuery(
+    database,
+    "SELECT COALESCE((SELECT pending_requests_json FROM native_sync_state WHERE connection_id = ?), '[]')",
     arrayOf(connectionId),
-  ).use { row ->
-    if (!row.moveToFirst() || row.isNull(0)) "[]" else row.getString(0)
-  }
+  )
 
   @Synchronized
   fun checkpoint(connectionId: String): NativeProjectionCheckpoint {
-    var currentCursor: Long? = null
-    var snapshotCursor: Long? = null
-    var projectedCursor: Long? = null
-    var snapshotJson: String? = null
-    var pendingRequestsJson = "[]"
-    database.rawQuery(
-      "SELECT cursor, snapshot_cursor, projected_cursor, snapshot_json, pending_requests_json FROM native_sync_state WHERE connection_id = ?",
-      arrayOf(connectionId),
+    // All reads must describe the same checkpoint, including when another store removes the connection.
+    database.beginTransactionNonExclusive()
+    try {
+      val checkpoint = readCheckpoint(connectionId)
+      database.setTransactionSuccessful()
+      return checkpoint
+    } finally {
+      database.endTransaction()
+    }
+  }
+
+  private fun readCheckpoint(connectionId: String): NativeProjectionCheckpoint {
+    val args = arrayOf(connectionId)
+    return database.rawQuery(
+      "SELECT cursor, snapshot_cursor, projected_cursor FROM native_sync_state WHERE connection_id = ?",
+      args,
     ).use { row ->
-      if (row.moveToFirst()) {
-        currentCursor = if (row.isNull(0)) null else row.getLong(0)
-        snapshotCursor = if (row.isNull(1)) null else row.getLong(1)
-        projectedCursor = if (row.isNull(2)) null else row.getLong(2)
-        snapshotJson = if (row.isNull(3)) null else row.getString(3)
-        pendingRequestsJson = row.getString(4)
+      if (!row.moveToFirst()) return@use NativeProjectionCheckpoint(null, null, "[]", null)
+      val current = if (row.isNull(0)) null else row.getLong(0)
+      val snapshot = if (row.isNull(1)) null else row.getLong(1)
+      val projected = if (row.isNull(2)) null else row.getLong(2)
+      val pending = pendingRequestsJson(connectionId)
+      if (current != null && projected != null && projected >= current) {
+        return@use NativeProjectionCheckpoint(null, null, pending, null)
       }
+      if (snapshot == null || (projected != null && projected >= snapshot)) {
+        return@use NativeProjectionCheckpoint(null, null, pending, current.takeIf { projected != null })
+      }
+      // Scalar statements return the TEXT directly. A valid snapshot can exceed Android's CursorWindow.
+      val json = DatabaseUtils.stringForQuery(
+        database, "SELECT snapshot_json FROM native_sync_state WHERE connection_id = ?", args,
+      )
+      NativeProjectionCheckpoint(snapshot, json, pending, current?.takeIf { it > snapshot })
     }
-    if (projectedCursor == null && snapshotCursor == null) {
-      return NativeProjectionCheckpoint(null, null, pendingRequestsJson, null)
-    }
-    if (projectedCursor != null && currentCursor != null && projectedCursor >= currentCursor!!) {
-      return NativeProjectionCheckpoint(null, null, pendingRequestsJson, null)
-    }
-    if (projectedCursor != null && snapshotCursor != null && projectedCursor >= snapshotCursor!!) {
-      return NativeProjectionCheckpoint(null, null, pendingRequestsJson, currentCursor)
-    }
-    return NativeProjectionCheckpoint(snapshotCursor, snapshotJson, pendingRequestsJson, currentCursor?.takeIf { snapshotCursor == null || it > snapshotCursor!! })
   }
 
   @Synchronized

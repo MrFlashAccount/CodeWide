@@ -1,5 +1,5 @@
 /** V1 ConnectionRowEditor owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, View } from "react-native";
 import type { StoredConnection } from "../../data/connection-profile-types";
 import { colors, iconSize } from "../../theme";

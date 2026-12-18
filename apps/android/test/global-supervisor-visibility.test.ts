@@ -4,7 +4,7 @@ import { isCatalogExcluded, catalogExcludedThreadIds } from "../src/data/threadC
 describe("server-owned catalog membership", () => {
   it("does not infer exclusions from a source, title, or local binding", () => {
     expect(
-      isCatalogExcluded({ threadSource: "codewide-global-supervisor:token", name: "Assistant" }),
+      isCatalogExcluded({ name: "Assistant", threadSource: "codewide-global-supervisor:token" }),
     ).toBe(false);
     expect(isCatalogExcluded({ codewideCatalogExcluded: false })).toBe(false);
     expect(isCatalogExcluded({ codewideCatalogExcluded: true })).toBe(true);

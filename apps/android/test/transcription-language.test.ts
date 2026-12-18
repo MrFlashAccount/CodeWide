@@ -5,11 +5,19 @@ import { transcriptionLanguageHint } from "../src/data/transcription-language";
 
 describe("transcription language hint", () => {
   it("keeps technical Russian in Russian despite English identifiers", () => {
-    expect(transcriptionLanguageHint(thread("Почини streaming renderer и OpenTelemetry таблицы в Android приложении"))).toBe("ru");
+    expect(
+      transcriptionLanguageHint(
+        thread("Почини streaming renderer и OpenTelemetry таблицы в Android приложении"),
+      ),
+    ).toBe("ru");
   });
 
   it("selects English for an English conversation", () => {
-    expect(transcriptionLanguageHint(thread("Please fix the streaming renderer and table layout in the Android application"))).toBe("en");
+    expect(
+      transcriptionLanguageHint(
+        thread("Please fix the streaming renderer and table layout in the Android application"),
+      ),
+    ).toBe("en");
   });
 
   it("leaves ambiguous short context to automatic detection", () => {
@@ -19,35 +27,44 @@ describe("transcription language hint", () => {
 
 function thread(text: string): Thread {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id: "thread",
-    preview: "",
-    modelProvider: "openai",
-    createdAt: 0,
-    updatedAt: 0,
-    status: { type: "idle" },
-    path: "/workspace",
-    cwd: "/workspace",
-    cliVersion: "test",
-    source: "test",
     agentNickname: null,
     agentRole: null,
+    cliVersion: "test",
+    createdAt: 0,
+    cwd: "/workspace",
+    daybreakEnabled: null,
+    environments: null,
     gitInfo: null,
+    id: "thread",
+    model: null,
+    modelProvider: "openai",
     name: null,
-    turns: [{
-      id: "turn",
-      status: "completed",
-      error: null,
-      startedAt: 0,
-      completedAt: 1,
-      durationMs: 1,
-      itemsView: "full",
-      items: [{ type: "userMessage", id: "user", clientId: null, content: [{ type: "text", text, text_elements: [] }] }],
-    }],
+    originator: null,
+    path: "/workspace",
+    preview: "",
+    projectId: null,
+    reasoningEffort: null,
+    source: "test",
+    status: { type: "idle" },
+    turns: [
+      {
+        completedAt: 1,
+        durationMs: 1,
+        error: null,
+        id: "turn",
+        items: [
+          {
+            clientId: null,
+            content: [{ text, text_elements: [], type: "text" }],
+            id: "user",
+            type: "userMessage",
+          },
+        ],
+        itemsView: "full",
+        startedAt: 0,
+        status: "completed",
+      },
+    ],
+    updatedAt: 0,
   } as unknown as Thread;
 }

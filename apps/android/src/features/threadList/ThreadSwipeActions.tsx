@@ -1,4 +1,5 @@
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { colors, iconSize, layoutSize, radii, spacing, typeScale, typeWeight } from "../../theme";
@@ -9,6 +10,11 @@ const THREAD_SWIPE_ACTION_WIDTH = layoutSize.row;
 const THREAD_SWIPE_UNDERLAY_OVERLAP = radii.selected;
 
 const THREAD_SWIPE_ACTIONS_WIDTH = THREAD_SWIPE_ACTION_WIDTH * 3;
+
+/** Keeps the gesture bounds identical while actions are out of view. */
+export function ThreadSwipePlaceholder(): React.JSX.Element {
+  return <View style={styles.swipeActionsLayout} />;
+}
 
 export function ThreadSwipeActions({ children }: { children: ReactNode }) {
   return (

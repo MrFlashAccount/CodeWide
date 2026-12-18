@@ -10,38 +10,38 @@ export function catalogThread(id: string, archived = false): Thread {
 
 function threadMetadata(id: string): Thread {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id,
-    parentThreadId: null,
-    name: id,
-    preview: "",
-    cwd: "/repo",
-    updatedAt: 1,
-    status: { type: "idle" },
-    ephemeral: false,
-    turns: [],
-    extra: null,
-    sessionId: id,
-    forkedFromId: null,
-    section: null,
-    sectionEnteredAt: null,
-    historyMode: "default",
-    modelProvider: "openai",
-    createdAt: 1,
-    recencyAt: 1,
-    path: null,
-    cliVersion: "test",
-    source: "cli",
-    canAcceptDirectInput: null,
-    threadSource: null,
     agentNickname: null,
     agentRole: null,
+    canAcceptDirectInput: null,
+    cliVersion: "test",
+    createdAt: 1,
+    cwd: "/repo",
+    daybreakEnabled: null,
+    environments: null,
+    ephemeral: false,
+    extra: null,
+    forkedFromId: null,
     gitInfo: null,
+    historyMode: "default",
+    id,
+    model: null,
+    modelProvider: "openai",
+    name: id,
+    originator: null,
+    parentThreadId: null,
+    path: null,
+    preview: "",
+    projectId: null,
+    reasoningEffort: null,
+    recencyAt: 1,
+    section: null,
+    sectionEnteredAt: null,
+    sessionId: id,
+    source: "cli",
+    status: { type: "idle" },
+    threadSource: null,
+    turns: [],
+    updatedAt: 1,
   };
 }
 
@@ -54,17 +54,60 @@ function client(response: unknown) {
 }
 
 describe("bounded thread catalog page", () => {
+  it("retries a rejected idempotent read three times with exponential backoff", async () => {
+    vi.useFakeTimers();
+    try {
+      const response = { data: [catalogThread("recovered")], nextCursor: null };
+      const rpc = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("first disconnect"))
+        .mockRejectedValueOnce(new Error("second disconnect"))
+        .mockRejectedValueOnce(new Error("third disconnect"))
+        .mockResolvedValue(response);
+      // WHY: RpcClient has a caller-selected generic result. This fixture exercises
+      // the idempotent transport retry before the normal wire adapter validates it.
+      const session = { rpc } as unknown as RpcClient;
+      const loaded = loadThreadCatalogPage(session, { archived: false, cursor: null });
+
+      await vi.advanceTimersByTimeAsync(250 + 500 + 1000);
+
+      await expect(loaded).resolves.toMatchObject({ nextCursor: null });
+      expect(rpc).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("surfaces the final read error after the three retries are exhausted", async () => {
+    vi.useFakeTimers();
+    try {
+      const rpc = vi.fn().mockRejectedValue(new Error("Companion unavailable"));
+      // WHY: RpcClient has a caller-selected generic result. This fixture exercises
+      // the idempotent transport retry before the normal wire adapter validates it.
+      const session = { rpc } as unknown as RpcClient;
+      const loaded = loadThreadCatalogPage(session, { archived: false, cursor: null });
+      const rejected = expect(loaded).rejects.toThrow("Companion unavailable");
+
+      await vi.advanceTimersByTimeAsync(250 + 500 + 1000);
+
+      await rejected;
+      expect(rpc).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("requests each project's own active or archived continuation from Companion", async () => {
     for (const archived of [false, true]) {
       const test = client({ data: [catalogThread("project-thread")], nextCursor: "project-next" });
       const page = await loadThreadCatalogPage(test.session, {
-        projectCwd: "/repo",
         archived,
         cursor: "project-cursor",
+        projectCwd: "/repo",
       });
       expect(test.rpc).toHaveBeenCalledExactlyOnceWith(
         "thread/list",
-        expect.objectContaining({ cwd: "/repo", archived, cursor: "project-cursor" }),
+        expect.objectContaining({ archived, cursor: "project-cursor", cwd: "/repo" }),
       );
       expect(page.nextCursor).toBe("project-next");
     }
@@ -94,7 +137,7 @@ describe("bounded thread catalog page", () => {
     const test = client({ data: [root, child, temporary], nextCursor: "next" });
     const page = await loadThreadCatalogPage(test.session, { archived: false, cursor: null });
     expect(page.threads).toEqual(
-      [root, child, temporary].map((thread) => ({ thread, archived: false })),
+      [root, child, temporary].map((thread) => ({ archived: false, thread })),
     );
     expect(page.nextCursor).toBe("next");
     expect(test.rpc).toHaveBeenCalledExactlyOnceWith(

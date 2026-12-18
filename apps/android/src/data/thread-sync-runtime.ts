@@ -4,7 +4,8 @@ import { appLogger } from "../observability/logger";
 import { reconcileActiveThreadCommands } from "./command-delivery";
 import { isThreadNotFound, reportMissingThread } from "./missingThread";
 import { recordTiming } from "./operational-metrics";
-import { readPrivateAssetText } from "./private-transfer";
+import { refreshThreadQueue } from "./refreshThreadQueue";
+import { readMessageText } from "./messageText";
 import {
   type IndexedSubagent,
   parseThreadSyncSubagents,
@@ -37,7 +38,6 @@ export function createThreadSyncRuntime({
   getDetails,
   getSession,
   getSummaries,
-  loadTurnControls,
   readInvalidationArchived,
   refreshSubagents,
   refreshThreadCatalog,
@@ -136,20 +136,10 @@ export function createThreadSyncRuntime({
             });
             response = await hydrateThreadSyncActiveText(
               parseThreadSyncResponse(rawResponse),
-              async (reference) => {
-                const loaded = await readPrivateAssetText(
-                  { id: reference.id, kind: "content" },
-                  async (forceRefresh) => transferAccess(connectionId, forceRefresh),
-                  { accept: reference.contentType },
-                );
-                if (
-                  loaded.truncated ||
-                  new TextEncoder().encode(loaded.text).byteLength !== reference.byteLength
-                ) {
-                  throw new Error("Active response content did not match its durable reference");
-                }
-                return loaded.text;
-              },
+              async (reference) =>
+                readMessageText(reference, async (forceRefresh) =>
+                  transferAccess(connectionId, forceRefresh),
+                ),
             );
             if (!isCurrent()) {
               throw new Error("History read was superseded");
@@ -193,6 +183,20 @@ export function createThreadSyncRuntime({
             synchronizedThread = details.getThread(connectionId, threadId) ?? synchronizedThread;
           }
           await reconcileActiveThreadCommands(details, connectionId, threadId);
+          if (isCurrent() && details.needsHostQueueSnapshot(connectionId, threadId)) {
+            try {
+              await refreshThreadQueue({
+                connectionId,
+                details,
+                isCurrent,
+                rpcAfterAttach,
+                session,
+                threadId,
+              });
+            } catch (error) {
+              appLogger.warnCaught({ error, event: "command_outbox.host_reconcile.failed" });
+            }
+          }
           if (summaries !== null) {
             const previous = await summaries.get(connectionId, threadId);
             await summaries.mergeSnapshots(
@@ -211,7 +215,6 @@ export function createThreadSyncRuntime({
             tags: { historyKind: response.history.kind },
             values: { turnCount: synchronizedThread.turns.length },
           });
-          void loadTurnControls(connectionId, synchronizedThread.cwd).catch(() => undefined);
           if (isCurrent()) {
             details.chat.confirmBackendRefresh(connectionId, threadId);
           }

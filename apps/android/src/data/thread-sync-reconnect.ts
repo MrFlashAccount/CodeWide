@@ -34,6 +34,7 @@ export function createThreadSyncReconnect({
   readConnection,
   refreshAccountRateLimits,
   refreshAgentProviders,
+  refreshGoals,
   sync,
 }: {
   catalog: Pick<ReturnType<typeof createCatalogRuntime>, "refreshVisibleCatalog">;
@@ -46,6 +47,7 @@ export function createThreadSyncReconnect({
    * server's settings page first.
    */
   refreshAgentProviders: (connectionId: string) => Promise<void>;
+  refreshGoals: (connectionId: string) => void;
   sync: Pick<
     ReturnType<typeof createThreadSyncRuntime>,
     "invalidateHistoryReads" | "desiredThreadId" | "readThread"
@@ -60,6 +62,7 @@ export function createThreadSyncReconnect({
   let closed = false;
   const repair = (connectionId: string): void => {
     details.invalidateHistoryExhaustion(connectionId);
+    refreshGoals(connectionId);
     flushTelemetry().catch(() => undefined);
     const desiredThreadId = sync.desiredThreadId(connectionId);
     if (desiredThreadId !== undefined) {

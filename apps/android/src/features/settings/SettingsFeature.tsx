@@ -3,6 +3,7 @@ import { connectionSettingsSections } from "../connections/ConnectionFeature";
 import { useSelector } from "@legendapp/state/react";
 import { useLiveQuery } from "@tanstack/react-db";
 import Constants from "expo-constants";
+import { runtimeVersion } from "expo-updates";
 import { Platform } from "react-native";
 import type { AccountPoolSnapshot, AccountResetCreditConsumption } from "../../data/account-pool";
 import type { AccountRateLimitsRow } from "../../data/account-rate-limits";
@@ -18,9 +19,12 @@ import type { VoiceAssistantModelCatalog } from "../../data/voiceAssistantModelC
 import { hasCustomVoiceAssistantPersonality } from "../../data/voiceAssistantPersonality";
 import { useEvent } from "../../react/useEvent";
 import { PerformanceDiagnostics } from "../diagnostics/PerformanceDiagnostics";
+import { PeleDiagramRendererSettings } from "./PeleDiagramRendererSettings";
 import { SecuritySettings } from "./SecuritySettings";
 import { ChatSettings } from "./ChatSettings";
+import { DownloadSettings } from "./DownloadSettings";
 import { SettingsSection, SettingsSheet } from "./SettingsSheet";
+import { settingsApkBuild } from "./settingsOta";
 import { SettingsVersion } from "./SettingsVersion";
 import { TimelineRowMeasurementSettings } from "./TimelineRowMeasurementSettings";
 import { VoiceAssistantSettings } from "./VoiceAssistantSettings";
@@ -60,6 +64,7 @@ export function ConnectionSettings({
   onCheckRelayUpdate,
   onClose,
   onConsumeAccountResetCredit,
+  onConsumeProviderRateLimitReset,
   onDelete,
   onPreviewGlobalVoice,
   onReconnect,
@@ -70,13 +75,14 @@ export function ConnectionSettings({
   onUpdate,
   onUpdateAccountProfile,
   relayUpdates,
+  renderPullRequests,
   visible,
   voiceAssistantModelCatalog,
 }: {
   accountRateLimits: AccountRateLimitsRow[];
   agentProviders?: Pick<AgentProvidersResource, "refresh" | "state$">;
   connections: StoredConnection[];
-  entryPage?: "overview" | "voiceAssistant";
+  entryPage?: "overview" | "voiceAssistant" | "pullRequests";
   entryRequest?: string;
   hostUpdates: Readonly<Record<string, HostUpdateView>>;
   onActivateAccountProfile?: (
@@ -95,6 +101,11 @@ export function ConnectionSettings({
     profileId: string,
     creditId: string | null,
   ) => Promise<AccountResetCreditConsumption>;
+  onConsumeProviderRateLimitReset: (
+    connectionId: string,
+    providerId: string,
+    grantId: string,
+  ) => Promise<void>;
   onDelete: (connectionId: string) => Promise<void>;
   onPreviewGlobalVoice: (voice: GlobalVoiceName) => Promise<void>;
   onReconnect: (connectionId: string) => Promise<void>;
@@ -114,6 +125,7 @@ export function ConnectionSettings({
     update: { enabled?: boolean; priority?: number },
   ) => Promise<AccountPoolSnapshot>;
   relayUpdates: Readonly<Record<string, HostUpdateView>>;
+  renderPullRequests?: Parameters<typeof SettingsSheet>[0]["renderPullRequests"];
   visible: boolean;
   voiceAssistantModelCatalog: VoiceAssistantModelCatalog;
 }) {
@@ -122,7 +134,7 @@ export function ConnectionSettings({
   const voiceAssistantPersonality = useVoiceAssistantPersonality();
   const voiceAssistantModels = useSelector(() => voiceAssistantModelCatalog.snapshot$.value.get());
   const androidRelease = useSelector(() => androidReleaseAvailability.snapshot$.value.get());
-  const applicationVersion = Constants.expoConfig?.version ?? "unknown";
+  const build = settingsApkBuild(runtimeVersion, Constants.expoConfig?.version ?? "unknown");
   const voiceAssistantBackgroundModel = useVoiceAssistantBackgroundModel(voiceAssistantModels);
   const personalVoiceFilter = usePersonalVoiceFilter();
   const openVoiceAssistantSettings = useEvent(() => {
@@ -131,10 +143,12 @@ export function ConnectionSettings({
   return (
     <SettingsSheet
       entryPage={entryPage}
+      {...(renderPullRequests === undefined ? {} : { renderPullRequests })}
       {...(entryRequest === undefined ? {} : { entryRequest })}
       advanced={
         <>
           <SettingsSection title="Experiments">
+            <PeleDiagramRendererSettings />
             <TimelineRowMeasurementSettings />
           </SettingsSection>
           <SettingsSection title="Diagnostics">
@@ -143,6 +157,7 @@ export function ConnectionSettings({
         </>
       }
       chats={<ChatSettings />}
+      downloads={<DownloadSettings />}
       onAddServer={onAddServer}
       onClose={onClose}
       security={Platform.OS === "web" ? null : <SecuritySettings />}
@@ -164,14 +179,16 @@ export function ConnectionSettings({
         ...(onStartAccountLogin === undefined ? {} : { onStartAccountLogin }),
         ...(onCancelAccountLogin === undefined ? {} : { onCancelAccountLogin }),
         ...(onConsumeAccountResetCredit === undefined ? {} : { onConsumeAccountResetCredit }),
+        onConsumeProviderRateLimitReset,
         ...(onActivateAccountProfile === undefined ? {} : { onActivateAccountProfile }),
         ...(onUpdateAccountProfile === undefined ? {} : { onUpdateAccountProfile }),
         ...(onRemoveAccountProfile === undefined ? {} : { onRemoveAccountProfile }),
       })}
       version={
         <SettingsVersion
-          update={availableAndroidRelease(applicationVersion, androidRelease)}
-          version={applicationVersion}
+          buildCode={build.code}
+          update={availableAndroidRelease(build.version, androidRelease)}
+          version={build.version}
         />
       }
       visible={visible}

@@ -10,3 +10,11 @@ export function markdownNodeIdentity(node: Nodes, fallback: string): string {
   }
   return `${node.type}:${textFingerprint(fallback)}`;
 }
+
+/** Visible fallback for node kinds without a dedicated renderer. */
+export function fallbackText(node: Nodes): string {
+  if ("value" in node && typeof node.value === "string") {
+    return node.value;
+  }
+  return `[${node.type}]`;
+}

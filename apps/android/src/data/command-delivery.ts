@@ -8,6 +8,7 @@ import {
   type NativeCommandDelivery,
 } from "../native/native-transport";
 import { appLogger } from "../observability/logger";
+import { nativeCommandSettlements } from "./nativeCommandSettlement";
 import { commitNativeThenProject } from "./durable-command-boundary";
 import { hasUnresolvedDeliveredCommand } from "./queue-event";
 import type { SendMode, TurnSendOptions } from "./thread-delivery-state";
@@ -284,33 +285,36 @@ export function createCommandDelivery(
     });
   const retryFailedMessage = async (connectionId: string, commandId: string): Promise<void> => {
     const details = getDetails();
-    const original = (await listNativeCommands()).find(
-      (delivery) => delivery.connectionId === connectionId && delivery.commandId === commandId,
+    const commands = await listNativeCommands();
+    const original = commands.find(
+      (delivery) =>
+        delivery.connectionId === connectionId &&
+        (delivery.commandId === commandId ||
+          (delivery.method === "companion/queue/put" && delivery.targetCommandId === commandId)),
     );
-    if (original?.method === "turn/start" && original.state === "failed") {
-      const retrying = {
-        ...original,
-        lastError: null,
-        state: "sending" as const,
-        updatedAt: Date.now(),
-      };
-      await commitNativeThenProject(
-        async () => {
-          await enqueueNativeCommand(
-            connectionId,
-            `queue-retry-${randomUUID()}`,
-            "companion/queue/retry",
-            { commandId },
-          );
-        },
-        async () => details?.applyCommandDelivery(retrying),
-      );
+    if (original !== undefined && original.state !== "delivered" && original.state !== "accepted") {
+      if (original.state === "failed") {
+        await commitNativeThenProject(
+          async () => retryNativeCommand(connectionId, original.commandId),
+          async (delivery) => details?.applyCommandDelivery(delivery),
+        );
+      }
       return;
     }
-    await commitNativeThenProject(
-      async () => retryNativeCommand(connectionId, commandId),
-      async (delivery) => details?.applyCommandDelivery(delivery),
-    );
+
+    // Direct starts and explicit queue puts are both owned by Companion after
+    // handoff. The phone may have pruned the receipt or never held the command.
+    const retryId = `queue-retry-${randomUUID()}`;
+    const settlement = nativeCommandSettlements.register(connectionId, retryId);
+    try {
+      await Promise.all([
+        settlement.settled,
+        enqueueNativeCommand(connectionId, retryId, "companion/queue/retry", { commandId }),
+      ]);
+    } catch (error) {
+      settlement.cancel();
+      throw error;
+    }
   };
 
   return { deliverText, retryFailedMessage, sendSystemTextWithCommandId, sendText };

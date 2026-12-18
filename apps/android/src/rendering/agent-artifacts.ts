@@ -3,8 +3,9 @@ import { parseRichMarkdown } from "@codewide/rendering-core";
 import type { Nodes } from "mdast";
 import { compactTurnArtifactReferences } from "../data/turn-artifacts";
 
+import { hostFileUrlPath } from "./document-preview";
 import { privateImageAssetProjection, safeImageUri } from "./image-source";
-import { attachmentSourceKey, type UserMessageAttachment } from "./user-message-attachments";
+import { attachmentRenderKey, type UserMessageAttachment } from "./user-message-attachments";
 
 interface MessageArtifacts {
   readonly attachments: readonly UserMessageAttachment[];
@@ -20,7 +21,7 @@ export function projectAgentArtifacts(turn: unknown): UserMessageAttachment[] {
     if (attachment === null) {
       return;
     }
-    const key = attachmentSourceKey(attachment.source);
+    const key = attachmentRenderKey(attachment.source);
     if (seen.has(key)) {
       return;
     }
@@ -33,18 +34,18 @@ export function projectAgentArtifacts(turn: unknown): UserMessageAttachment[] {
   for (const reference of compactTurnArtifactReferences(turn)) {
     push("uri" in reference ? linkArtifact(reference.uri, false) : generatedImage(reference));
   }
-  const items: unknown[] = Array.isArray(turn.items) ? turn.items : [];
+  const items: unknown[] = Array.isArray(turn["items"]) ? turn["items"] : [];
   let text = "";
   let message: Record<string, unknown> | null = null;
   for (const item of items) {
     if (!isRecord(item)) {
       continue;
     }
-    if (item.type === "imageGeneration") {
+    if (item["type"] === "imageGeneration") {
       push(generatedImage(item));
     }
-    if (item.type === "agentMessage" && typeof item.text === "string") {
-      text = item.text;
+    if (item["type"] === "agentMessage" && typeof item["text"] === "string") {
+      text = item["text"];
       message = item;
     }
   }
@@ -65,7 +66,7 @@ export function projectAgentArtifacts(turn: unknown): UserMessageAttachment[] {
       push(attachment);
     }
   };
-  const root = parseRichMarkdown(text, turn.status !== "inProgress").root;
+  const root = parseRichMarkdown(text, turn["status"] !== "inProgress").root;
   const definitions = new Map<string, string>();
   const collect = (node: Nodes): void => {
     if (node.type === "definition") {
@@ -104,28 +105,29 @@ function generatedImage(value: unknown): UserMessageAttachment | null {
     return null;
   }
   const path =
-    typeof value.savedPath === "string" &&
-    value.savedPath.startsWith("/") &&
-    value.savedPath.length <= 4096 &&
-    !value.savedPath.includes("\u0000")
-      ? value.savedPath
+    typeof value["savedPath"] === "string" &&
+    value["savedPath"].startsWith("/") &&
+    value["savedPath"].length <= 4096 &&
+    !value["savedPath"].includes("\u0000")
+      ? value["savedPath"]
       : null;
   // Prefer the stable saved path: content-store ids can rotate after collection.
   if (path !== null) {
     return { kind: "image", name: basename(path), source: { path, type: "path" } };
   }
-  const asset = privateImageAssetProjection(value.codewideAsset);
+  const asset = privateImageAssetProjection(value["codewideAsset"]);
   if (asset !== null) {
     return { kind: "image", name: "Generated image", source: { asset, type: "content" } };
   }
-  const url = safeImageUri(value.result);
+  const url = safeImageUri(value["result"]);
   return url === null
     ? null
     : { kind: "image", name: "Generated image", source: { type: "url", url } };
 }
 
 function linkArtifact(url: string, image: boolean): UserMessageAttachment | null {
-  const path = url.startsWith("sandbox:/") ? url.slice("sandbox:".length) : url;
+  const path =
+    hostFileUrlPath(url) ?? (url.startsWith("sandbox:/") ? url.slice("sandbox:".length) : url);
   if (
     path.startsWith("/") &&
     path.length <= 4096 &&

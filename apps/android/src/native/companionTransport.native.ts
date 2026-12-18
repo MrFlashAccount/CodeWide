@@ -36,7 +36,7 @@ type CompanionHttpBridge = {
 // WHY: React Native's module registry exposes the installed native bridge as any and has no
 // generated TypeScript declaration; every result is validated by `nativeResult` below.
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-const bridge = NativeModules.CodeWideNative as CompanionHttpBridge | undefined;
+const bridge = NativeModules["CodeWideNative"] as CompanionHttpBridge | undefined;
 
 /**
  * Companion addresses never resolve on the network. The native client owns the
@@ -210,17 +210,17 @@ function nativePayload(value: unknown): NativePayload {
 }
 
 function nativeTextOrEmpty(record: Record<string, unknown>): NativePayload | null {
-  if (record.kind === "none") {
+  if (record["kind"] === "none") {
     return { kind: "none" };
   }
-  return record.kind === "text" && typeof record.text === "string"
-    ? { kind: "text", text: record.text }
+  return record["kind"] === "text" && typeof record["text"] === "string"
+    ? { kind: "text", text: record["text"] }
     : null;
 }
 
 function nativeFile(record: Record<string, unknown>): NativePayload | null {
   const { bytes } = record;
-  return record.kind === "file" &&
+  return record["kind"] === "file" &&
     typeof bytes === "number" &&
     Number.isSafeInteger(bytes) &&
     bytes >= 0

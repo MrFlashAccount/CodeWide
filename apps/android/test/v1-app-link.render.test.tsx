@@ -1,11 +1,10 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { Text, StyleSheet } from "react-native";
 import { ThreadRow } from "../src/features/threadList/ThreadRow";
-import { Pressable } from "react-native-gesture-handler";
+import { Pressable, State } from "react-native-gesture-handler";
 import { linkTo } from "expo-router/build/global-state/routing";
 import { AppLink } from "../src/ui/AppLink";
 import { AppNoticeContext } from "../src/ui/appNoticeContext";
-import { State } from "react-native-gesture-handler";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 
 // Exercise Expo's actual href resolution, Slot and native event composition;
@@ -32,15 +31,15 @@ it.each([false, true])(
       <AppLink
         dismissTo={dismissTo}
         href={{
-          pathname: "/threads/[connectionId]/[threadId]",
           params: {
             connectionId: "server/with space",
-            threadId: "thread?#%",
             projectListSessionId: "project",
+            threadId: "thread?#%",
           },
+          pathname: "/threads/[connectionId]/[threadId]",
         }}
       >
-        <Pressable onPress={prepare} onLongPress={longPress} accessibilityLabel="Open thread">
+        <Pressable accessibilityLabel="Open thread" onLongPress={longPress} onPress={prepare}>
           <Text>Thread</Text>
         </Pressable>
       </AppLink>,
@@ -69,8 +68,8 @@ it("retains row geometry and selection styling through the real Link Slot", () =
         link={{
           dismissTo: false,
           href: {
-            pathname: "/threads/[connectionId]/[threadId]",
             params: { connectionId: "server", threadId: "thread" },
+            pathname: "/threads/[connectionId]/[threadId]",
           },
         }}
         onNavigate={jest.fn()}
@@ -78,16 +77,16 @@ it("retains row geometry and selection styling through the real Link Slot", () =
         server={undefined}
         thread={{
           id: "thread",
+          pinned: false,
+          preview: "",
           serverId: "server",
           title: "Thread",
-          preview: "",
-          pinned: false,
           unread: 0,
         }}
       />
     </AppNoticeContext.Provider>,
   );
-  const style = StyleSheet.flatten(view.getByRole("link").props.style);
+  const style = StyleSheet.flatten(view.getByRole("link").props["style"]);
   expect(style.height).toBeGreaterThan(0);
   expect(style.backgroundColor).toBeTruthy();
 });
@@ -102,8 +101,8 @@ it.each([true, false])(
           link={{
             dismissTo: true,
             href: {
-              pathname: "/threads/[connectionId]/[threadId]",
               params: { connectionId: "server", threadId: "next" },
+              pathname: "/threads/[connectionId]/[threadId]",
             },
           }}
           onNavigate={jest.fn()}
@@ -111,10 +110,10 @@ it.each([true, false])(
           server={undefined}
           thread={{
             id: "next",
+            pinned: false,
+            preview: "",
             serverId: "server",
             title: "Next thread",
-            preview: "",
-            pinned: false,
             unread: 0,
           }}
         />

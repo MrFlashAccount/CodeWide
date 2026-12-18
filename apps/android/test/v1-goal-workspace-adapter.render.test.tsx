@@ -1,3 +1,4 @@
+import { threadGoalKey } from "../src/data/threadGoalQueries";
 import type { ThreadGoal } from "@codewide/codex-protocol/v0.155.1/v2";
 
 jest.mock("expo-file-system/legacy", () => ({
@@ -27,9 +28,11 @@ describe("goal workspace command adapter", () => {
       status: "paused",
       threadId: "thread",
     });
-    expect(resources.threadGoals.get(threadResourceKey("connection", "thread"))?.goal).toEqual(
-      pausedGoal(),
-    );
+    expect(
+      resources.threadGoals.client.getQueryData(
+        threadGoalKey(threadResourceKey("connection", "thread")),
+      ),
+    ).toEqual(pausedGoal());
   });
 });
 
@@ -41,7 +44,7 @@ function pausedGoal(): ThreadGoal {
     threadId: "thread",
     timeUsedSeconds: 90,
     tokenBudget: null,
-    tokensUsed: 1_000,
+    tokensUsed: 1000,
     updatedAt: 2,
   };
 }

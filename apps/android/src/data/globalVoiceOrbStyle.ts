@@ -22,10 +22,12 @@ export function decodeGlobalVoiceOrbStyle(value: string | null | undefined): Glo
   }
   try {
     const parsed = unknownRecord(JSON.parse(value));
-    if (parsed === null || parsed.schemaVersion !== 1) {
+    if (parsed === null || parsed["schemaVersion"] !== 1) {
       return DEFAULT_GLOBAL_VOICE_ORB_STYLE;
     }
-    return isGlobalVoiceOrbStyle(parsed.style) ? parsed.style : DEFAULT_GLOBAL_VOICE_ORB_STYLE;
+    return isGlobalVoiceOrbStyle(parsed["style"])
+      ? parsed["style"]
+      : DEFAULT_GLOBAL_VOICE_ORB_STYLE;
   } catch {
     return DEFAULT_GLOBAL_VOICE_ORB_STYLE;
   }

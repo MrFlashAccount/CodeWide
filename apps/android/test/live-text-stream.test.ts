@@ -94,7 +94,7 @@ describe("append-only live text projection", () => {
   });
 
   it("bounds every frozen segment when a large snapshot arrives at once", () => {
-    const source = Array.from({ length: 2_000 }, (_, index) => `paragraph ${index}\n\n`).join("");
+    const source = Array.from({ length: 2000 }, (_, index) => `paragraph ${index}\n\n`).join("");
     const projection = projectLiveTextAppend(null, source);
 
     expect(Math.max(...projection.segments.map((segment) => segment.length))).toBeLessThan(
@@ -127,7 +127,7 @@ describe("append-only live text projection", () => {
   it("keeps consuming the tail after the native live-field window starts sliding", () => {
     const marker = "\n… [earlier live output omitted] …\n";
     const head = "head\n\n";
-    const oldTail = `${"line\n".repeat(1_000)}old`;
+    const oldTail = `${"line\n".repeat(1000)}old`;
     const firstSource = `${head}${marker}${oldTail}`;
     const first = projectLiveTextAppend(null, firstSource);
     const delta = " appended";
@@ -139,8 +139,8 @@ describe("append-only live text projection", () => {
 
   it("does not reset when the native live-field window is introduced", () => {
     const marker = "\n… [earlier live output omitted] …\n";
-    const head = `${"head paragraph\n\n".repeat(3_000)}`.slice(0, 48 * 1024);
-    const firstSource = `${head}${"tail\n".repeat(3_000)}`;
+    const head = "head paragraph\n\n".repeat(3000).slice(0, 48 * 1024);
+    const firstSource = `${head}${"tail\n".repeat(3000)}`;
     const first = projectLiveTextAppend(null, firstSource);
     const delta = "new output";
     const tailChars = 64 * 1024 - head.length - marker.length;

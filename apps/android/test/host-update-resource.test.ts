@@ -85,7 +85,11 @@ it("reports a build without embedded release trust as unofficial, not as missing
   const official = status("linux-x86-64", null);
   harness.statuses.set("server", {
     ...official,
-    capability: { ...official.capability, applySupported: false, unavailableReason: "unofficial_build" },
+    capability: {
+      ...official.capability,
+      applySupported: false,
+      unavailableReason: "unofficial_build",
+    },
   });
   harness.resource.observe("server", true);
   await settle();
@@ -105,10 +109,20 @@ describe("Companion host update resource", () => {
     await settle();
     await harness.resource.apply("server", TARGET_FINGERPRINT);
     const id = harness.view("server").operationId;
-    if (id === null) throw new Error("Missing accepted operation");
-    harness.operations.set("server", operation(id, "failed", "download_failed", "The signed update could not be downloaded."));
+    if (id === null) {
+      throw new Error("Missing accepted operation");
+    }
+    harness.operations.set(
+      "server",
+      operation(id, "failed", "download_failed", "The signed update could not be downloaded."),
+    );
     await vi.advanceTimersByTimeAsync(1);
-    expect(harness.view("server")).toMatchObject({ phase: "failed", canRetry: true, canCheck: true, errorCode: "download_failed" });
+    expect(harness.view("server")).toMatchObject({
+      canCheck: true,
+      canRetry: true,
+      errorCode: "download_failed",
+      phase: "failed",
+    });
     harness.resource.forget("server");
   });
 
@@ -120,19 +134,28 @@ describe("Companion host update resource", () => {
     await settle();
     await harness.resource.apply("server", TARGET_FINGERPRINT);
     const id = harness.view("server").operationId;
-    if (id === null) throw new Error("Missing accepted operation");
-    harness.operations.set("server", operation(id, "failed", "download_failed", "The signed update could not be downloaded."));
+    if (id === null) {
+      throw new Error("Missing accepted operation");
+    }
+    harness.operations.set(
+      "server",
+      operation(id, "failed", "download_failed", "The signed update could not be downloaded."),
+    );
     await vi.advanceTimersByTimeAsync(1);
 
     harness.advance(59 * 60_000);
     harness.resource.observe("server", true);
     await vi.advanceTimersByTimeAsync(1);
-    expect(harness.view("server")).toMatchObject({ phase: "failed", errorCode: "download_failed" });
+    expect(harness.view("server")).toMatchObject({ errorCode: "download_failed", phase: "failed" });
 
     harness.advance(60_000);
     harness.resource.observe("server", true);
     await vi.advanceTimersByTimeAsync(1);
-    expect(harness.view("server")).toMatchObject({ phase: null, errorCode: null, errorMessage: null });
+    expect(harness.view("server")).toMatchObject({
+      errorCode: null,
+      errorMessage: null,
+      phase: null,
+    });
     harness.resource.forget("server");
   });
 
@@ -144,27 +167,47 @@ describe("Companion host update resource", () => {
     await settle();
     await harness.resource.apply("server", TARGET_FINGERPRINT);
     const id = harness.view("server").operationId;
-    if (id === null) throw new Error("Missing accepted operation");
-    harness.operations.set("server", operation(id, "failed", "download_failed", "The signed update could not be downloaded."));
+    if (id === null) {
+      throw new Error("Missing accepted operation");
+    }
+    harness.operations.set(
+      "server",
+      operation(id, "failed", "download_failed", "The signed update could not be downloaded."),
+    );
     await vi.advanceTimersByTimeAsync(1);
 
     await harness.resource.check("server");
-    expect(harness.view("server")).toMatchObject({ phase: null, errorCode: null, errorMessage: null });
+    expect(harness.view("server")).toMatchObject({
+      errorCode: null,
+      errorMessage: null,
+      phase: null,
+    });
     harness.resource.forget("server");
   });
 
   it("publishes received download progress and replaces it with the durable failure", async () => {
     vi.useFakeTimers();
     const harness = createHarness();
-    const pending = { ...operation(operationId("progress"), "installing"), progress: { stage: "downloading", downloadedBytes: 512, totalBytes: 1024 } as const };
+    const pending = {
+      ...operation(operationId("progress"), "installing"),
+      progress: { downloadedBytes: 512, stage: "downloading", totalBytes: 1024 } as const,
+    };
     harness.statuses.set("server", { ...status("linux-x86-64"), activeOperation: pending });
     harness.resource.observe("server", true);
     await settle();
     expect(harness.view("server").progress).toEqual(pending.progress);
-    harness.operations.set("server", operation(pending.operationId, "failed", "download_failed", "Download interrupted"));
+    harness.operations.set(
+      "server",
+      operation(pending.operationId, "failed", "download_failed", "Download interrupted"),
+    );
     harness.statuses.set("server", status("linux-x86-64"));
     await vi.advanceTimersByTimeAsync(1);
-    expect(harness.view("server")).toMatchObject({ phase: "failed", progress: null, disconnected: false, errorMessage: "Download interrupted" });
+    expect(harness.view("server")).toMatchObject({
+      disconnected: false,
+      errorMessage: "Download interrupted",
+      phase: "failed",
+      progress: null,
+    });
     harness.resource.forget("server");
   });
 
@@ -217,7 +260,11 @@ describe("Companion host update resource", () => {
     await settle();
     await harness.resource.apply("server", TARGET_FINGERPRINT);
     // Not acknowledged yet: the request stays pending instead of claiming acceptance.
-    expect(harness.view("server")).toMatchObject({ disconnected: true, pending: "apply", phase: null });
+    expect(harness.view("server")).toMatchObject({
+      disconnected: true,
+      pending: "apply",
+      phase: null,
+    });
     await vi.advanceTimersByTimeAsync(1);
     expect(harness.transport.apply).toHaveBeenCalledTimes(2);
     expect(harness.transport.apply.mock.calls[1]).toEqual(harness.transport.apply.mock.calls[0]);
@@ -326,7 +373,7 @@ describe("Companion host update resource", () => {
     harness.resource.forget("server");
     pending.resolve(status("linux-x86-64"));
     await settle();
-    expect(harness.resource.snapshot$.byConnection.server?.peek()).toBeUndefined();
+    expect(harness.resource.snapshot$.byConnection["server"]?.peek()).toBeUndefined();
   });
 
   it.each([

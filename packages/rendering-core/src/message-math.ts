@@ -7,8 +7,14 @@ import "mathjax-full/js/input/tex/base/BaseConfiguration.js";
 import "mathjax-full/js/input/tex/ams/AmsConfiguration.js";
 import "mathjax-full/js/input/tex/newcommand/NewcommandConfiguration.js";
 
-export type MessageMath = { readonly status: "ready"; readonly svg: string; readonly width: number; readonly height: number }
-  | { readonly status: "invalid"; readonly source: string };
+export type MessageMath =
+  | {
+      readonly height: number;
+      readonly status: "ready";
+      readonly svg: string;
+      readonly width: number;
+    }
+  | { readonly source: string; readonly status: "invalid" };
 
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
@@ -18,22 +24,37 @@ export function renderMessageMath(source: string, display: boolean, fontSize: nu
   try {
     // A fresh TeX instance prevents one message's macro definitions leaking into another.
     const document = mathjax.document("", {
-      InputJax: new TeX({ packages: ["base", "ams", "newcommand"], maxBuffer: 32 * 1024, maxMacros: 1000 }),
+      InputJax: new TeX({
+        maxBuffer: 32 * 1024,
+        maxMacros: 1000,
+        packages: ["base", "ams", "newcommand"],
+      }),
       OutputJax: new SVG({ fontCache: "none" }),
     });
-    const container = document.convert(source, { display, em: fontSize, ex: fontSize / 2, containerWidth: 80 * fontSize });
+    const container = document.convert(source, {
+      containerWidth: 80 * fontSize,
+      display,
+      em: fontSize,
+      ex: fontSize / 2,
+    });
     const output = adaptor.outerHTML(container);
     const start = output.indexOf("<svg");
     const end = output.lastIndexOf("</svg>");
-    if (start < 0 || end < 0 || output.includes('data-mml-node="merror"')) return { status: "invalid", source };
+    if (start < 0 || end < 0 || output.includes('data-mml-node="merror"')) {
+      return { source, status: "invalid" };
+    }
     const svg = output.slice(start, end + 6);
     const viewBox = /viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/u.exec(svg);
-    if (viewBox === null) return { status: "invalid", source };
-    const width = Number(viewBox[3]) * fontSize / 1000;
-    const height = Number(viewBox[4]) * fontSize / 1000;
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return { status: "invalid", source };
-    return { status: "ready", svg, width, height };
+    if (viewBox === null) {
+      return { source, status: "invalid" };
+    }
+    const width = (Number(viewBox[3]) * fontSize) / 1000;
+    const height = (Number(viewBox[4]) * fontSize) / 1000;
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+      return { source, status: "invalid" };
+    }
+    return { height, status: "ready", svg, width };
   } catch {
-    return { status: "invalid", source };
+    return { source, status: "invalid" };
   }
 }

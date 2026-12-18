@@ -65,7 +65,9 @@ it("opens the menu on long press without following the link", () => {
     const { followLink, openMenu, prepare, trigger } = mount();
     const event = click();
     fireEvent(trigger, "pointerDown", pointer(1, 10, 10));
-    act(() => jest.advanceTimersByTime(350));
+    act(() => {
+      jest.advanceTimersByTime(350);
+    });
     fireEvent(trigger, "pointerUp", pointer(1, 10, 10));
     fireEvent(trigger, "click", event);
     expect(openMenu).toHaveBeenCalledTimes(1);

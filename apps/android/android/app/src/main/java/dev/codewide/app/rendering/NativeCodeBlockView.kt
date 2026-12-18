@@ -120,6 +120,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
   private var variant: String = "code"
   private var maxLines: Int = 0
   private var wrapLines = false
+  private var previousHighlight: NativeCodeHighlight? = null
   private var pendingTask: Future<*>? = null
   private var scheduledHighlight: Runnable? = null
   init {
@@ -172,6 +173,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
     val requestedLanguage = language
     val requestedVariant = variant
     val requestedSearch = searchQuery
+    val previous = previousHighlight
     textView.maxLines = if (maxLines > 0) maxLines else Int.MAX_VALUE
     gutterView.maxLines = textView.maxLines
     gutterView.visibility = if (requestedVariant == "diff") View.VISIBLE else View.GONE
@@ -193,7 +195,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
       pendingTask = EXECUTOR.submit {
         try {
           val startedAt = SystemClock.elapsedRealtimeNanos()
-          val highlighted = NativeCodeHighlighter.highlight(context, source, requestedLanguage, requestedVariant)
+          val highlighted = NativeCodeHighlighter.highlight(context, source, requestedLanguage, requestedVariant, previous)
           // Syntax spans are cached across views. Search owns a separate span
           // buffer so one focused message cannot highlight another bubble.
           val displayed = if (requestedSearch.isBlank()) highlighted.code else SpannableString(highlighted.code).apply {
@@ -204,6 +206,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
           val elapsedMs = (SystemClock.elapsedRealtimeNanos() - startedAt) / 1_000_000.0
           mainHandler.post {
             if (generation.get() == request) {
+              previousHighlight = highlighted.takeIf { it.prefix != null }
               textView.text = displayed
               gutterView.text = highlighted.gutter ?: ""
               updateCodeViewportWidth(width)
@@ -225,6 +228,7 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
   }
 
   fun release() {
+    previousHighlight = null
     generation.incrementAndGet()
     pendingTask?.cancel(true)
     scheduledHighlight?.let(mainHandler::removeCallbacks)
@@ -241,10 +245,26 @@ class NativeCodeBlockView(context: Context) : FrameLayout(context) {
   private fun updateCodeViewportWidth(viewportWidth: Int) {
     val gutterWidth = if (gutterView.visibility == View.VISIBLE) gutterView.measuredWidth else 0
     val codeWidth = (viewportWidth - gutterWidth).coerceAtLeast(0)
-    textView.minWidth = codeWidth
     // The horizontal scroller measures its child unbounded; a wrapping row is
     // bounded by the viewport so its lines break there.
-    textView.maxWidth = if (wrapLines && codeWidth > 0) codeWidth else Int.MAX_VALUE
+    val maxCodeWidth = if (wrapLines && codeWidth > 0) codeWidth else Int.MAX_VALUE
+    if (textView.minWidth == codeWidth && textView.maxWidth == maxCodeWidth) return
+    textView.minWidth = codeWidth
+    textView.maxWidth = maxCodeWidth
+    // React Native measures this view only when its Yoga size changes, and the
+    // bounds arrive in onSizeChanged after children were already measured; the
+    // TextView's requestLayout is not honored, so remeasure the subtree here.
+    removeCallbacks(remeasure)
+    post(remeasure)
+  }
+
+  private val remeasure = Runnable {
+    if (width <= 0 || height <= 0) return@Runnable
+    measure(
+      View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+      View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY),
+    )
+    layout(left, top, right, bottom)
   }
 
   private fun dp(value: Float): Float = value * resources.displayMetrics.density

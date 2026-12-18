@@ -5,6 +5,10 @@ import {
 import type { GlobalSupervisorChatItem } from "./globalSupervisorToolRouter";
 import { unknownRecord } from "./unknownRecord";
 
+// WHY legacy `kind` literals: continuations are opaque strings returned to the
+// model and retained in the supervisor thread's history, so a cursor issued
+// before the tools gained their `codewide_` names may come back. The `kind`
+// names the cursor format, not the tool, and stays fixed with `version: 1`.
 type CatalogCursor = {
   readonly connectionId: string;
   readonly connectionOrder: readonly string[];
@@ -85,10 +89,10 @@ function isCatalogCursorMetadata(
   return (
     record !== null &&
     hasOnlyKeys(record, catalogCursorKeys) &&
-    record.kind === "listChats" &&
-    record.version === 1 &&
-    validString(record.connectionId) &&
-    isRemoteCursor(record.remoteCursor)
+    record["kind"] === "listChats" &&
+    record["version"] === 1 &&
+    validString(record["connectionId"]) &&
+    isRemoteCursor(record["remoteCursor"])
   );
 }
 
@@ -141,10 +145,10 @@ function isHistoryCursorMetadata(
   return (
     record !== null &&
     hasOnlyKeys(record, historyCursorKeys) &&
-    record.kind === "readChat" &&
-    record.version === 1 &&
-    validItemOffset(record.itemOffset) &&
-    isRemoteCursor(record.remoteCursor)
+    record["kind"] === "readChat" &&
+    record["version"] === 1 &&
+    validItemOffset(record["itemOffset"]) &&
+    isRemoteCursor(record["remoteCursor"])
   );
 }
 
@@ -190,32 +194,32 @@ export function globalSupervisorHistoryCursor(
 
 function parseCatalogThread(value: unknown): GlobalSupervisorCatalogThread {
   const thread = unknownRecord(value);
-  if (thread === null || !validString(thread.id) || typeof thread.preview !== "string") {
+  if (thread === null || !validString(thread["id"]) || typeof thread["preview"] !== "string") {
     throw new Error("The chat catalog entry is invalid");
   }
-  if (thread.name !== null && typeof thread.name !== "string") {
+  if (thread["name"] !== null && typeof thread["name"] !== "string") {
     throw new Error("The chat catalog entry is invalid");
   }
-  if (thread.threadSource !== null && typeof thread.threadSource !== "string") {
+  if (thread["threadSource"] !== null && typeof thread["threadSource"] !== "string") {
     throw new Error("The chat catalog entry is invalid");
   }
   return {
-    id: thread.id,
-    name: thread.name,
-    preview: thread.preview,
-    threadSource: thread.threadSource,
+    id: thread["id"],
+    name: thread["name"],
+    preview: thread["preview"],
+    threadSource: thread["threadSource"],
   };
 }
 
 function boundedPageData(value: unknown, maxItems: number, invalidMessage: string): unknown[] {
   const page = unknownRecord(value);
-  if (page === null || !Array.isArray(page.data)) {
+  if (page === null || !Array.isArray(page["data"])) {
     throw new Error(invalidMessage);
   }
-  if (page.data.length > maxItems) {
+  if (page["data"].length > maxItems) {
     throw new Error(invalidMessage);
   }
-  return page.data;
+  return page["data"];
 }
 
 function pageNextCursor(
@@ -224,7 +228,7 @@ function pageNextCursor(
   invalidMessage: string,
 ): string | null {
   const page = unknownRecord(value);
-  const nextCursor = page?.nextCursor;
+  const nextCursor = page?.["nextCursor"];
   if (nextCursor === null) {
     return null;
   }
@@ -266,24 +270,24 @@ export function parseGlobalSupervisorTurnHistoryPage(
     return { nextCursor, turn: null };
   }
   const turn = unknownRecord(candidate);
-  if (turn === null || !validString(turn.id) || !Array.isArray(turn.items)) {
+  if (turn === null || !validString(turn["id"]) || !Array.isArray(turn["items"])) {
     throw new Error("The chat history response is invalid");
   }
-  return { nextCursor, turn: { id: turn.id, items: turn.items } };
+  return { nextCursor, turn: { id: turn["id"], items: turn["items"] } };
 }
 
 function userMessageTextParts(contentValues: readonly unknown[]): readonly string[] {
   const textParts: string[] = [];
   for (const value of contentValues) {
     const content = unknownRecord(value);
-    if (content === null || !validString(content.type)) {
+    if (content === null || !validString(content["type"])) {
       throw new Error("The user history content is invalid");
     }
-    if (content.type === "text") {
-      if (typeof content.text !== "string") {
+    if (content["type"] === "text") {
+      if (typeof content["text"] !== "string") {
         throw new Error("The user history text is invalid");
       }
-      textParts.push(content.text);
+      textParts.push(content["text"]);
     }
   }
   return textParts;
@@ -299,10 +303,10 @@ function userMessageProjection(
   item: Readonly<Record<string, unknown>>,
   id: string,
 ): HistoryItemProjection | null {
-  if (!Array.isArray(item.content)) {
+  if (!Array.isArray(item["content"])) {
     throw new Error("The user history item is invalid");
   }
-  const textParts = userMessageTextParts(item.content);
+  const textParts = userMessageTextParts(item["content"]);
   return textParts.length === 0 || (textParts.length === 1 && textParts[0] === "")
     ? null
     : { id, kind: "user", textParts };
@@ -310,17 +314,17 @@ function userMessageProjection(
 
 function messageProjection(value: unknown): HistoryItemProjection | null {
   const item = unknownRecord(value);
-  if (item === null || !validString(item.id) || !validString(item.type)) {
+  if (item === null || !validString(item["id"]) || !validString(item["type"])) {
     throw new Error("The chat history item is invalid");
   }
-  switch (item.type) {
+  switch (item["type"]) {
     case "agentMessage":
-      if (typeof item.text !== "string") {
+      if (typeof item["text"] !== "string") {
         throw new Error("The assistant history item is invalid");
       }
-      return { id: item.id, kind: "assistant", textParts: [item.text] };
+      return { id: item["id"], kind: "assistant", textParts: [item["text"]] };
     case "userMessage":
-      return userMessageProjection(item, item.id);
+      return userMessageProjection(item, item["id"]);
     default:
       return null;
   }

@@ -11,9 +11,9 @@ type DraftCapabilities = Parameters<typeof useComposerDraftCommands>[0];
 function draftCapabilities(threadId: string): DraftCapabilities {
   return {
     composerSession: composerSessionFixture(threadId),
-    queuedComposerEdit: null,
     draftConnectionId: "server",
     draftThreadId: threadId,
+    queuedComposerEdit: null,
     saveDraft: jest.fn(async () => undefined),
     saveDraftAttachments: jest.fn(async () => undefined),
   };
@@ -35,10 +35,10 @@ it("retains captured draft mutation ownership while current editor callbacks fol
   expect(hook.result.current.updateDraft).toBe(currentUpdate);
   const attachment: StoredDraftAttachment = {
     id: "attachment",
-    rootId: "attachments",
-    path: "first/a.txt",
-    name: "a.txt",
     kind: "file",
+    name: "a.txt",
+    path: "first/a.txt",
+    rootId: "attachments",
   };
   act(() => {
     captured.updateDraft("Recovered first draft");
@@ -54,32 +54,32 @@ it("retains captured draft mutation ownership while current editor callbacks fol
 });
 
 const preferences: StoredComposerPreferences = {
-  model: null,
   effort: null,
-  personality: null,
+  model: null,
   permissions: null,
-  skillPaths: [],
+  personality: null,
   sendMode: "start",
   serviceTier: undefined,
+  skillPaths: [],
 };
 type SettingsCapabilities = Parameters<typeof useComposerSettings>[0];
 function settingsCapabilities(scope: string): SettingsCapabilities {
   const composerSession = composerSessionFixture(scope, preferences);
   return {
-    composerSession,
+    composerPreferences: preferences,
     composerScope: scope,
-    newChat: true,
+    composerSession,
+    controlsResourceId: null,
+    conversationOwner: { hasReplacement: () => false, isCurrent: () => true },
     cwd: "/workspace",
     draftConnectionId: "server",
     draftThreadId: scope,
-    workspaceResources: null,
-    controlsResourceId: null,
-    composerPreferences: preferences,
-    conversationOwner: { isCurrent: () => true, hasReplacement: () => false },
+    newChat: true,
     onLoadControls: undefined,
     onUpdateSettings: undefined,
     remoteThread: null,
     saveComposerPreferences: jest.fn(async () => undefined),
+    workspaceResources: null,
   };
 }
 it("restores captured skill preferences to the outgoing draft without replacing current selections", () => {

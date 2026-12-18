@@ -6,37 +6,61 @@ describe("queued input", () => {
   it("keeps file attachments structured instead of flattening them into message text", () => {
     const input = parseQueuedInput({
       input: [
-        { type: "text", text: "Review this", text_elements: [] },
-        { type: "remoteFile", rootId: "attachments", path: "sessions/thread/files/review.md", name: "review.md", kind: "file" },
-        { type: "skill", name: "ignored by the queue editor", path: "/tmp/SKILL.md" },
+        { text: "Review this", text_elements: [], type: "text" },
+        {
+          kind: "file",
+          name: "review.md",
+          path: "sessions/thread/files/review.md",
+          rootId: "attachments",
+          type: "remoteFile",
+        },
+        { name: "ignored by the queue editor", path: "/tmp/SKILL.md", type: "skill" },
       ],
     });
 
     expect(input).toEqual({
+      attachments: [
+        {
+          id: "attachments\u0000sessions/thread/files/review.md",
+          kind: "file",
+          name: "review.md",
+          path: "sessions/thread/files/review.md",
+          rootId: "attachments",
+        },
+      ],
       text: "Review this",
-      attachments: [{
-        id: "attachments\u0000sessions/thread/files/review.md",
-        rootId: "attachments",
-        path: "sessions/thread/files/review.md",
-        name: "review.md",
-        kind: "file",
-      }],
     });
     expect(queuedInputPayload(input.text, input.attachments)).toEqual([
-      { type: "text", text: "Review this", text_elements: [] },
-      { type: "remoteFile", rootId: "attachments", path: "sessions/thread/files/review.md", name: "review.md", kind: "file" },
+      { text: "Review this", text_elements: [], type: "text" },
+      {
+        kind: "file",
+        name: "review.md",
+        path: "sessions/thread/files/review.md",
+        rootId: "attachments",
+        type: "remoteFile",
+      },
     ]);
   });
 
   it("supports attachment-only queued prompts", () => {
-    expect(queuedInputPayload("", [{
-      id: "file",
-      rootId: "attachments",
-      path: "notes.md",
-      name: "notes.md",
-      kind: "file",
-    }])).toEqual([
-      { type: "remoteFile", rootId: "attachments", path: "notes.md", name: "notes.md", kind: "file" },
+    expect(
+      queuedInputPayload("", [
+        {
+          id: "file",
+          kind: "file",
+          name: "notes.md",
+          path: "notes.md",
+          rootId: "attachments",
+        },
+      ]),
+    ).toEqual([
+      {
+        kind: "file",
+        name: "notes.md",
+        path: "notes.md",
+        rootId: "attachments",
+        type: "remoteFile",
+      },
     ]);
   });
 });

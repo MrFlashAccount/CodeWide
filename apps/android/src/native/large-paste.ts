@@ -18,11 +18,11 @@ const callbacks = new Map<string, (event: LargePasteEvent) => void>();
 let nativeSubscription: { remove: () => void } | null = null;
 
 function bridge(): NativeLargePasteModule | null {
-  const candidate = unknownRecord(NativeModules.CodeWideLargePaste);
+  const candidate = unknownRecord(NativeModules["CodeWideLargePaste"]);
   if (
     candidate === null ||
-    typeof candidate.install !== "function" ||
-    typeof candidate.uninstall !== "function"
+    typeof candidate["install"] !== "function" ||
+    typeof candidate["uninstall"] !== "function"
   ) {
     return null;
   }

@@ -15,7 +15,7 @@ export function renderToolImage(
   getTransferAccess: (() => Promise<TransferAccess>) | undefined,
   renderFallback: (value: unknown) => ReactElement,
 ) {
-  const projectedAsset = privateImageAssetProjection(item.codewideAsset);
+  const projectedAsset = privateImageAssetProjection(item["codewideAsset"]);
   if (projectedAsset !== null && getTransferAccess !== undefined) {
     return (
       <ScopedPrivateAssetImage
@@ -30,9 +30,10 @@ export function renderToolImage(
   }
   if (
     (type === "inputImage" || type === "input_image") &&
-    (typeof item.imageUrl === "string" || typeof item.image_url === "string")
+    (typeof item["imageUrl"] === "string" || typeof item["image_url"] === "string")
   ) {
-    const rawUri = typeof item.imageUrl === "string" ? item.imageUrl : String(item.image_url);
+    const rawUri =
+      typeof item["imageUrl"] === "string" ? item["imageUrl"] : String(item["image_url"]);
     const uri = safeImageUri(rawUri);
     return uri === null ? (
       <Text key={key} selectable style={styles.rawLink}>
@@ -48,9 +49,9 @@ export function renderToolImage(
       />
     );
   }
-  if (type === "image" && typeof item.data === "string") {
-    const mimeType = typeof item.mimeType === "string" ? item.mimeType : "image/png";
-    const uri = safeImageUri(`data:${mimeType};base64,${item.data}`);
+  if (type === "image" && typeof item["data"] === "string") {
+    const mimeType = typeof item["mimeType"] === "string" ? item["mimeType"] : "image/png";
+    const uri = safeImageUri(`data:${mimeType};base64,${item["data"]}`);
     return uri === null ? (
       renderFallback(item)
     ) : (

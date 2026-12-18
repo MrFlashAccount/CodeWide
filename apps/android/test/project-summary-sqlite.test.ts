@@ -1,4 +1,9 @@
-import { listedThread, rowsFrame, streamGeneration, testListStream } from "./fixtures/threadListRows";
+import {
+  listedThread,
+  rowsFrame,
+  streamGeneration,
+  testListStream,
+} from "./fixtures/threadListRows";
 import { questionAnswerDelivery } from "./fixtures/questionAnswer";
 import { storedThreadToListItem } from "../src/features/threadList/threadListProjection";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +17,9 @@ const sqlite = await vi.hoisted(async () => {
   const executor = {
     async execute(sql: string, params: readonly SqliteValue[] = []) {
       const values = params.map((value) => {
-        if (value === null || typeof value === "string" || typeof value === "number") return value;
+        if (value === null || typeof value === "string" || typeof value === "number") {
+          return value;
+        }
         throw new Error("Unexpected summary SQL parameter");
       });
       const statement = native.prepare(sql);
@@ -31,9 +38,9 @@ const sqlite = await vi.hoisted(async () => {
           const result = await operation(executor);
           native.exec("COMMIT");
           return result;
-        } catch (cause) {
+        } catch (error) {
           native.exec("ROLLBACK");
-          throw cause;
+          throw error;
         }
       });
       tail = next.then(
@@ -43,7 +50,7 @@ const sqlite = await vi.hoisted(async () => {
       return next;
     },
   };
-  return { native, database };
+  return { database, native };
 });
 
 // WHY: Node cannot open the Android JSI database. Only replace that native
@@ -56,38 +63,48 @@ import { createThreadSummarySqlite } from "../src/data/thread-summary-sqlite.nat
 import { createThreadSummaryDatabase } from "../src/data/thread-summary-database.native";
 
 const request: ThreadSummaryViewRequest = {
-  viewId: "project",
+  archivedLimit: 2,
   connectionId: "server",
   projectCwd: "/repo",
   recentLimit: 2,
-  archivedLimit: 2,
   selectedConnectionId: null,
   selectedThreadId: null,
   subagentConnectionId: null,
   subagentLimit: 0,
+  viewId: "project",
 };
 
-beforeEach(() => sqlite.native.exec("DROP TABLE IF EXISTS codewide_thread_summaries; DROP TABLE IF EXISTS codewide_legacy_thread_pins"));
+beforeEach(() => {
+  sqlite.native.exec(
+    "DROP TABLE IF EXISTS codewide_thread_summaries; DROP TABLE IF EXISTS codewide_legacy_thread_pins",
+  );
+});
 
 describe("persisted project catalog", () => {
   it("marks every unread project chat across pages durably, leaving other projects and servers unread", async () => {
     const writer = createThreadSummarySqlite();
     await writer.prepare();
     const projectRows = [
-      summary("first", { unread: 1, latestActivityCursor: 10 }),
-      summary("second", { unread: 1, latestActivityCursor: 11, pinned: true }),
-      summary("outside-page", { unread: 1, latestActivityCursor: 12, firstUnreadAgentTurnId: "answer" }),
-      summary("archived", { unread: 1, latestActivityCursor: 13, archived: true }),
-      summary("child", { unread: 1, latestActivityCursor: 14, parentThreadId: "first" }),
+      summary("first", { latestActivityCursor: 10, unread: 1 }),
+      summary("second", { latestActivityCursor: 11, pinned: true, unread: 1 }),
+      summary("outside-page", {
+        firstUnreadAgentTurnId: "answer",
+        latestActivityCursor: 12,
+        unread: 1,
+      }),
+      summary("archived", { archived: true, latestActivityCursor: 13, unread: 1 }),
+      summary("child", { latestActivityCursor: 14, parentThreadId: "first", unread: 1 }),
     ];
     const untouched = [
       summary("same-path-other-server", { connectionId: "other", unread: 1 }),
       summary("nested-path", { cwd: "/repo/nested", unread: 1 }),
       summary("different-project", { cwd: "/elsewhere", unread: 1 }),
-      summary("deleted", { unread: 1, deleteCommandId: "delete" }),
+      summary("deleted", { deleteCommandId: "delete", unread: 1 }),
     ];
     writer.begin();
-    for (const value of [...projectRows, ...untouched]) writer.write({ type: "insert", value });
+    for (const value of [...projectRows, ...untouched]) {
+      writer.write({ type: "insert", value });
+    }
     await writer.commit({ durable: true });
     await writer.close();
     const database = createThreadSummaryDatabase(testListStream().options);
@@ -96,26 +113,42 @@ describe("persisted project catalog", () => {
     expect(database.projectUnread.projects$.peek()).toContain("server\u0000/repo");
     await database.markProjectRead("server", "/repo");
     expect(database.projectUnread.projects$.peek()).not.toContain("server\u0000/repo");
-    expect(database.model.view$({ ...request, recentLimit: 1 }).peek().recent.every((row) => row.unread === 0)).toBe(true);
+    expect(
+      database.model
+        .view$({ ...request, recentLimit: 1 })
+        .peek()
+        .recent.every((row) => row.unread === 0),
+    ).toBe(true);
     const reopened = createThreadSummarySqlite();
     for (const row of projectRows) {
       const persisted = await reopened.loadRow(row.connectionId, row.remoteThreadId);
-      expect(persisted).toMatchObject({ unread: 0, lastSeenCursor: row.latestActivityCursor, firstUnreadAgentTurnId: null });
+      expect(persisted).toMatchObject({
+        firstUnreadAgentTurnId: null,
+        lastSeenCursor: row.latestActivityCursor,
+        unread: 0,
+      });
     }
-    for (const row of untouched) expect((await reopened.loadRow(row.connectionId, row.remoteThreadId))?.unread).toBe(1);
+    for (const row of untouched) {
+      expect((await reopened.loadRow(row.connectionId, row.remoteThreadId))?.unread).toBe(1);
+    }
     // A completion arriving after the read action belongs to a new unread boundary.
-    await database.applyEvents("server", [{
-      cursor: 15,
-      payload: {
-        method: "turn/completed",
-        params: { threadId: "first" },
-        codewideThreadPatch: {
-          version: 1,
-          threadId: "first",
-          operation: { kind: "turnCompleted", summary: { activity: true, finalAgentResponse: true } },
+    await database.applyEvents("server", [
+      {
+        cursor: 15,
+        payload: {
+          codewideThreadPatch: {
+            operation: {
+              kind: "turnCompleted",
+              summary: { activity: true, finalAgentResponse: true },
+            },
+            threadId: "first",
+            version: 1,
+          },
+          method: "turn/completed",
+          params: { threadId: "first" },
         },
       },
-    }]);
+    ]);
     expect((await database.get("server", "first"))?.unread).toBeGreaterThan(0);
     expect(database.projectUnread.projects$.peek()).toContain("server\u0000/repo");
     await reopened.close();
@@ -149,16 +182,16 @@ describe("persisted project catalog", () => {
       {
         cursor: 5,
         payload: {
-          method: "turn/completed",
-          params: { threadId: "manual" },
           codewideThreadPatch: {
-            version: 1,
-            threadId: "manual",
             operation: {
               kind: "turnCompleted",
               summary: { activity: true, finalAgentResponse: true },
             },
+            threadId: "manual",
+            version: 1,
           },
+          method: "turn/completed",
+          params: { threadId: "manual" },
         },
       },
     ]);
@@ -204,11 +237,12 @@ describe("persisted project catalog", () => {
     const writer = createThreadSummarySqlite();
     await writer.prepare();
     writer.begin();
-    for (let i = 0; i < 50; i++)
+    for (let i = 0; i < 50; i++) {
       writer.write({
         type: "insert",
         value: summary(`other-${i}`, { cwd: "/other", recencyAt: 100 + i }),
       });
+    }
     for (const row of [
       summary("old-unread", { unread: 1 }),
       summary("recent", { recencyAt: 3 }),
@@ -237,11 +271,18 @@ describe("persisted project catalog", () => {
     const writer = createThreadSummarySqlite();
     await writer.prepare();
     writer.begin();
-    for (let i = 0; i < 10; i++)
-      writer.write({ type: "insert", value: summary(`codex-${i}`, { recencyAt: 100 + i, updatedAt: 100 + i }) });
+    for (let i = 0; i < 10; i++) {
+      writer.write({
+        type: "insert",
+        value: summary(`codex-${i}`, { recencyAt: 100 + i, updatedAt: 100 + i }),
+      });
+    }
     // A Claude session started in a terminal: the companion lists it with
     // `recencyAt: null` and orders it by `updatedAt`.
-    writer.write({ type: "insert", value: summary("terminal", { recencyAt: null, updatedAt: 500 }) });
+    writer.write({
+      type: "insert",
+      value: summary("terminal", { recencyAt: null, updatedAt: 500 }),
+    });
     await writer.commit({ durable: true });
     const page = await writer.loadView({ ...request, recentLimit: 3 });
     expect(page.recent.map((row) => row.name)).toEqual(["terminal", "codex-9", "codex-8"]);
@@ -253,7 +294,10 @@ describe("persisted project catalog", () => {
     await writer.prepare();
     writer.begin();
     writer.write({ type: "insert", value: summary("codex", { recencyAt: 100, updatedAt: 100 }) });
-    writer.write({ type: "insert", value: summary("terminal", { recencyAt: null, updatedAt: 500 }) });
+    writer.write({
+      type: "insert",
+      value: summary("terminal", { recencyAt: null, updatedAt: 500 }),
+    });
     await writer.commit({ durable: true });
     await writer.close();
     sqlite.native.exec(
@@ -274,14 +318,23 @@ describe("persisted project catalog", () => {
       summary("mine"),
       summary("unread", { unread: 1 }),
       summary("other", { cwd: "/other" }),
-    ])
+    ]) {
       writer.write({ type: "insert", value: row });
+    }
     await writer.commit({ durable: true });
     await writer.close();
     const database = createThreadSummaryDatabase(testListStream().options);
     await database.prepare();
     const read = database.beginCatalogRead("server");
-    await database.applyCatalogPage("server", { generation: null, rows: [] }, false, new Set(), read, true, "/repo");
+    await database.applyCatalogPage(
+      "server",
+      { generation: null, rows: [] },
+      false,
+      new Set(),
+      read,
+      true,
+      "/repo",
+    );
     expect(await database.get("server", "mine")).toBeNull();
     expect((await database.get("server", "other"))?.cwd).toBe("/other");
     expect((await database.get("server", "unread"))?.unread).toBe(1);
@@ -296,7 +349,7 @@ describe("persisted project catalog", () => {
     const writer = createThreadSummarySqlite();
     await writer.prepare();
     writer.begin();
-    writer.write({ type: "insert", value: summary("supervisor", { unread: 1, pinned: true }) });
+    writer.write({ type: "insert", value: summary("supervisor", { pinned: true, unread: 1 }) });
     writer.write({ type: "insert", value: summary("ordinary", { unread: 1 }) });
     await writer.commit({ durable: true });
     await writer.close();
@@ -321,15 +374,25 @@ it("lets a thread read seed a missing row but never overwrite an existing row's 
   const active = {
     ...createV1TestThread("thread", null, 1, []),
     preview: "Old answer",
-    status: { type: "active", activeFlags: [] } as const,
+    status: { activeFlags: [], type: "active" } as const,
   };
   await database.mergeSnapshots("server", [{ archived: false, thread: active }]);
-  expect(await database.get("server", "thread")).toMatchObject({ preview: "Old answer", status: active.status });
+  expect(await database.get("server", "thread")).toMatchObject({
+    preview: "Old answer",
+    status: active.status,
+  });
 
   stream.accept("server", { generation: 1, kind: "generation" });
-  await database.applyServerRows("server", streamGeneration(stream), rowsFrame([
-    listedThread({ ...active, preview: "Listed answer", status: { type: "idle" }, updatedAt: 5 }, { cursor: 20 }),
-  ]));
+  await database.applyServerRows(
+    "server",
+    streamGeneration(stream),
+    rowsFrame([
+      listedThread(
+        { ...active, preview: "Listed answer", status: { type: "idle" }, updatedAt: 5 },
+        { cursor: 20 },
+      ),
+    ]),
+  );
   await database.mergeSnapshots("server", [{ archived: false, thread: active }], 21);
 
   expect(await database.get("server", "thread")).toMatchObject({
@@ -343,9 +406,9 @@ it("lets a thread read seed a missing row but never overwrite an existing row's 
 it("obeys server membership on live/replayed events and private metadata, without inspecting thread source", async () => {
   const ordinary = {
     ...createV1TestThread("ordinary", null, 1, []),
+    codewideCatalogExcluded: false,
     name: "ordinary",
     threadSource: "codewide-global-supervisor:server-admitted",
-    codewideCatalogExcluded: false,
   };
   const home = { ...createV1TestThread("home", null, 1, []), codewideCatalogExcluded: true };
   const database = createThreadSummaryDatabase(testListStream().options);
@@ -360,14 +423,14 @@ it("obeys server membership on live/replayed events and private metadata, withou
     {
       cursor: 1,
       payload: {
-        method: "thread/started",
-        params: { thread: home },
         codewideCatalogExcluded: true,
         codewideThreadPatch: {
-          version: 1,
-          threadId: "home",
           operation: { kind: "threadStarted", thread: home },
+          threadId: "home",
+          version: 1,
         },
+        method: "thread/started",
+        params: { thread: home },
       },
     },
   ]);
@@ -376,14 +439,14 @@ it("obeys server membership on live/replayed events and private metadata, withou
     {
       cursor: 2,
       payload: {
-        method: "companion/thread/progress",
-        params: { threadId: "ordinary" },
         codewideCatalogExcluded: true,
         codewideThreadPatch: {
-          version: 1,
-          threadId: "ordinary",
           operation: { kind: "threadProgress" },
+          threadId: "ordinary",
+          version: 1,
         },
+        method: "companion/thread/progress",
+        params: { threadId: "ordinary" },
       },
     },
   ]);
@@ -395,13 +458,21 @@ it("persists a skipped async question through catalog replay and database reopen
   const database = createThreadSummaryDatabase(testListStream().options);
   await database.prepare();
   const thread = createV1TestThread("question-thread", null, 1, []);
-  await database.mergeSnapshots("server", [{ thread, archived: false }]);
-  await database.skipQuestion({ connectionId: "server", threadId: thread.id, turnId: "turn", itemId: "question" });
-  await database.mergeSnapshots("server", [{ thread, archived: false }]);
+  await database.mergeSnapshots("server", [{ archived: false, thread }]);
+  await database.skipQuestion({
+    connectionId: "server",
+    itemId: "question",
+    threadId: thread.id,
+    turnId: "turn",
+  });
+  await database.mergeSnapshots("server", [{ archived: false, thread }]);
   database.close();
   const restored = createThreadSummaryDatabase(testListStream().options);
   await restored.prepare();
-  expect((await restored.get("server", thread.id))?.skippedQuestions).toEqual({ turnId: "turn", itemIds: ["question"] });
+  expect((await restored.get("server", thread.id))?.skippedQuestions).toEqual({
+    itemIds: ["question"],
+    turnId: "turn",
+  });
   restored.close();
 });
 
@@ -409,7 +480,13 @@ it("updates only the answered catalog row from native events without refetch and
   const writer = createThreadSummarySqlite();
   await writer.prepare();
   writer.begin();
-  writer.write({ type: "insert", value: summary("question-thread", { pendingQuestion: { turnId: "turn", itemIds: ["question"] }, unread: 1 }) });
+  writer.write({
+    type: "insert",
+    value: summary("question-thread", {
+      pendingQuestion: { itemIds: ["question"], turnId: "turn" },
+      unread: 1,
+    }),
+  });
   writer.write({ type: "insert", value: summary("unrelated") });
   await writer.commit({ durable: true });
   await writer.close();
@@ -419,14 +496,17 @@ it("updates only the answered catalog row from native events without refetch and
   const remote = vi.fn(async () => false);
   database.setCatalogLoader(remote);
   const view = database.model.view$(request);
-  const unrelated = view.peek().recent.find(row => row.remoteThreadId === "unrelated");
-  const before = view.peek().recent.find(row => row.remoteThreadId === "question-thread");
+  const unrelated = view.peek().recent.find((row) => row.remoteThreadId === "unrelated");
+  const before = view.peek().recent.find((row) => row.remoteThreadId === "question-thread");
   expect(before && storedThreadToListItem(before).needsAttention).toBe(true);
   const publish = vi.spyOn(database.model, "publish");
   await database.applyCommandDelivery(questionAnswerDelivery());
-  const answered = view.peek().recent.find(row => row.remoteThreadId === "question-thread");
-  expect(answered && storedThreadToListItem(answered)).toMatchObject({ needsAttention: false, unread: 1 });
-  expect(view.peek().recent.find(row => row.remoteThreadId === "unrelated")).toBe(unrelated);
+  const answered = view.peek().recent.find((row) => row.remoteThreadId === "question-thread");
+  expect(answered && storedThreadToListItem(answered)).toMatchObject({
+    needsAttention: false,
+    unread: 1,
+  });
+  expect(view.peek().recent.find((row) => row.remoteThreadId === "unrelated")).toBe(unrelated);
   expect(publish).toHaveBeenCalledTimes(1);
   const published = view.peek();
   for (const state of ["sending", "accepted", "uncertain", "delivered"] as const) {
@@ -453,8 +533,14 @@ it("captures legacy pins before clearing their display flags and preserves unrea
   const writer = createThreadSummarySqlite();
   await writer.prepare();
   writer.begin();
-  writer.write({ type: "insert", value: summary("legacy", { pinCursor: undefined, pinned: true, unread: 1 }) });
-  writer.write({ type: "insert", value: summary("server-pin", { connectionId: "other", pinCursor: 7, pinned: true }) });
+  writer.write({
+    type: "insert",
+    value: summary("legacy", { pinCursor: undefined, pinned: true, unread: 1 }),
+  });
+  writer.write({
+    type: "insert",
+    value: summary("server-pin", { connectionId: "other", pinCursor: 7, pinned: true }),
+  });
   await writer.commit({ durable: true });
   await writer.close();
   // Emulate the retired app's persisted payload, bypassing the new writer's normalization.
@@ -469,11 +555,18 @@ it("captures legacy pins before clearing their display flags and preserves unrea
   await database.applyPinSnapshot("server", { cursor: 10, threadIds: ["legacy"] });
   await database.applyPinSnapshot("server", { cursor: 11, threadIds: [] });
   await database.applyPinSnapshot("server", { cursor: 10, threadIds: ["legacy"] });
-  expect(await database.get("server", "legacy")).toMatchObject({ pinned: false, pinCursor: 11, unread: 1 });
-  expect(await database.get("other", "server-pin")).toMatchObject({ pinned: true, pinCursor: 7 });
+  expect(await database.get("server", "legacy")).toMatchObject({
+    pinCursor: 11,
+    pinned: false,
+    unread: 1,
+  });
+  expect(await database.get("other", "server-pin")).toMatchObject({ pinCursor: 7, pinned: true });
   database.close();
   const reopened = createThreadSummarySqlite();
-  expect(await reopened.loadRow("server", "legacy")).toMatchObject({ pinned: false, pinCursor: 11 });
+  expect(await reopened.loadRow("server", "legacy")).toMatchObject({
+    pinCursor: 11,
+    pinned: false,
+  });
   expect(await reopened.loadPendingPinMigration("server")).toEqual(["legacy"]);
   await reopened.acknowledgePinMigration("server", ["legacy"]);
   await reopened.close();
@@ -492,17 +585,23 @@ it("rolls back legacy capture and flag clearing together when an upgrade transac
   sqlite.native.exec(`UPDATE codewide_thread_summaries SET pinned = 1,
     __payload = json_remove(json_set(__payload, '$.pinned', json('true')), '$.pinCursor')`);
   const transaction = sqlite.database.transaction.bind(sqlite.database);
-  const failure = vi.spyOn(sqlite.database, "transaction").mockImplementationOnce(async (operation) =>
-    transaction(async (executor) => {
-      await operation(executor);
-      throw new Error("Simulated upgrade commit failure");
-    }),
-  );
+  const failure = vi
+    .spyOn(sqlite.database, "transaction")
+    .mockImplementationOnce(async (operation) =>
+      transaction(async (executor) => {
+        await operation(executor);
+        throw new Error("Simulated upgrade commit failure");
+      }),
+    );
   const upgrading = createThreadSummarySqlite();
   await expect(upgrading.prepare()).rejects.toThrow("upgrade commit failure");
   failure.mockRestore();
-  expect(sqlite.native.prepare("SELECT thread_id FROM codewide_legacy_thread_pins").all()).toEqual([]);
-  expect(sqlite.native.prepare("SELECT pinned FROM codewide_thread_summaries").get()).toMatchObject({ pinned: 1 });
+  expect(sqlite.native.prepare("SELECT thread_id FROM codewide_legacy_thread_pins").all()).toEqual(
+    [],
+  );
+  expect(sqlite.native.prepare("SELECT pinned FROM codewide_thread_summaries").get()).toMatchObject(
+    { pinned: 1 },
+  );
   await upgrading.prepare();
   expect(await upgrading.loadPendingPinMigration("server")).toEqual(["legacy"]);
   expect(await upgrading.loadRow("server", "legacy")).toMatchObject({ pinned: false, unread: 1 });
@@ -512,13 +611,23 @@ it("rolls back legacy capture and flag clearing together when an upgrade transac
 it("retains confirmed pins outside a bounded reconnect snapshot", async () => {
   const database = createThreadSummaryDatabase(testListStream().options);
   await database.prepare();
-  await database.mergeSnapshots("server", [{ archived: false, thread: createV1TestThread("old-pin", null, 1, []) }]);
+  await database.mergeSnapshots("server", [
+    { archived: false, thread: createV1TestThread("old-pin", null, 1, []) },
+  ]);
   await database.applyPinSnapshot("server", { cursor: 10, threadIds: ["old-pin"] });
-  await database.applySnapshot("server", [{ archived: false, thread: listedThread(createV1TestThread("recent", null, 2, []), { cursor: 10 }) }], 10);
+  await database.applySnapshot(
+    "server",
+    [
+      {
+        archived: false,
+        thread: listedThread(createV1TestThread("recent", null, 2, []), { cursor: 10 }),
+      },
+    ],
+    10,
+  );
   expect(await database.get("server", "recent")).not.toBeNull();
-  expect(await database.get("server", "old-pin")).toMatchObject({ pinned: true, pinCursor: 10 });
+  expect(await database.get("server", "old-pin")).toMatchObject({ pinCursor: 10, pinned: true });
   await database.applyPinSnapshot("server", { cursor: 11, threadIds: [] });
-  expect(await database.get("server", "old-pin")).toMatchObject({ pinned: false, pinCursor: 11 });
+  expect(await database.get("server", "old-pin")).toMatchObject({ pinCursor: 11, pinned: false });
   database.close();
 });
-

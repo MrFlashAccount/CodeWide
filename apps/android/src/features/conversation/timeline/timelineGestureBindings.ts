@@ -1,3 +1,4 @@
+import type { VisibleHistoryTurns } from "../../../data/thread-pagination";
 import { recordThreadHistoryTelemetry } from "../../../data/thread-history-telemetry";
 import { useEvent } from "../../../react/useEvent";
 import type { ThreadTimelineListProps } from "../../../rendering/ThreadTimelineList";
@@ -6,7 +7,10 @@ import type { TimelineItem } from "./timelineTypes";
 import type { TimelineViewportProps } from "./TimelineViewportContract";
 
 /** Synchronizes existing viewport lifetime callbacks without owning history state. */
-export function useTimelineGestureBindings(props: TimelineViewportProps) {
+export function useTimelineGestureBindings(
+  props: TimelineViewportProps,
+  readVisibleTurns: () => VisibleHistoryTurns | null,
+) {
   const {
     awayFromLatestRef,
     firstVisibleHistoryAnchorRef,
@@ -20,7 +24,7 @@ export function useTimelineGestureBindings(props: TimelineViewportProps) {
   const onScrollBeginDrag = useEvent<
     NonNullable<ThreadTimelineListProps<TimelineItem>["onScrollBeginDrag"]>
   >(({ nativeEvent }) => {
-    props.setTimelineGestureActive(true);
+    props.gestureActive$.set(true);
     if (props.fullscreenScrollOwnership.isCovered()) {
       return;
     }
@@ -93,14 +97,14 @@ export function useTimelineGestureBindings(props: TimelineViewportProps) {
   const onScrollEndDrag = useEvent<
     NonNullable<ThreadTimelineListProps<TimelineItem>["onScrollEndDrag"]>
   >(({ nativeEvent }) => {
-    props.setTimelineGestureActive(false);
+    props.gestureActive$.set(false);
     if (props.fullscreenScrollOwnership.isCovered()) {
       return;
     }
     if (props.threadSearchActive) {
       return;
     }
-    props.schedulePaginationWindowTrim();
+    props.schedulePaginationWindowTrim(readVisibleTurns);
     props.persistTimelineOffset(
       Math.max(
         0,
@@ -142,20 +146,20 @@ export function useTimelineGestureBindings(props: TimelineViewportProps) {
   const onMomentumScrollBegin = useEvent<
     NonNullable<ThreadTimelineListProps<TimelineItem>["onMomentumScrollBegin"]>
   >(() => {
-    props.setTimelineGestureActive(true);
+    props.gestureActive$.set(true);
     props.cancelScheduledPaginationTrim();
   });
   const onMomentumScrollEnd = useEvent<
     NonNullable<ThreadTimelineListProps<TimelineItem>["onMomentumScrollEnd"]>
   >(({ nativeEvent }) => {
-    props.setTimelineGestureActive(false);
+    props.gestureActive$.set(false);
     if (props.fullscreenScrollOwnership.isCovered()) {
       return;
     }
     if (props.threadSearchActive) {
       return;
     }
-    props.trimPaginationWindow();
+    props.schedulePaginationWindowTrim(readVisibleTurns);
     props.persistTimelineOffset(
       Math.max(
         0,

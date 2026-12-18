@@ -337,8 +337,8 @@ function acceptStarted(
   if (
     !state.realtimeStartRequested ||
     state.realtimeStarted ||
-    params?.threadId !== home.threadId ||
-    params.version !== "v3"
+    params?.["threadId"] !== home.threadId ||
+    params["version"] !== "v3"
   ) {
     failLiveState(state, "sessionAmbiguous");
     return;
@@ -351,8 +351,8 @@ function acceptTranscript(
   state: LiveSessionState,
   params: Readonly<Record<string, unknown>>,
 ): void {
-  const text = params.text;
-  const role = params.role;
+  const text = params["text"];
+  const role = params["role"];
   if (typeof text !== "string" || (role !== "user" && role !== "assistant")) {
     failLiveState(state, "realtimeFailed");
     return;
@@ -389,15 +389,15 @@ function acceptActivePayload(
       failLiveState(state, "sessionAmbiguous");
       return;
     case "thread/realtime/transcript/delta":
-      if (params.role === "user" || params.role === "assistant") {
-        state.speech.acceptTranscript(params.role, false);
+      if (params["role"] === "user" || params["role"] === "assistant") {
+        state.speech.acceptTranscript(params["role"], false);
       }
       return;
     case "thread/realtime/transcript/done":
       acceptTranscript(state, params);
       return;
     case "thread/realtime/itemAdded":
-      state.speech.acceptItem(params.item);
+      state.speech.acceptItem(params["item"]);
       return;
     case "thread/realtime/error":
     case "thread/realtime/closed":
@@ -424,11 +424,11 @@ function acceptSdp(
   params: Readonly<Record<string, unknown>> | null,
 ): void {
   const { control, home, state } = context;
-  const sdp = params?.sdp;
+  const sdp = params?.["sdp"];
   if (
     !state.realtimeStarted ||
     state.realtimeSdpReceived ||
-    params?.threadId !== home.threadId ||
+    params?.["threadId"] !== home.threadId ||
     typeof sdp !== "string"
   ) {
     const error = new Error("The Global Voice WebRTC answer is ambiguous");
@@ -463,7 +463,7 @@ function acceptEstablishedPayload(
   params: Readonly<Record<string, unknown>> | null,
 ): void {
   const { control, home, state } = context;
-  if (!state.realtimeStarted || params?.threadId !== home.threadId) {
+  if (!state.realtimeStarted || params?.["threadId"] !== home.threadId) {
     failLiveState(state, "sessionAmbiguous");
     return;
   }
@@ -503,8 +503,8 @@ function acceptPayload(
     return;
   }
   state.nextSequence += 1;
-  const method = event.payload.method;
-  const params = unknownRecord(event.payload.params);
+  const method = event.payload["method"];
+  const params = unknownRecord(event.payload["params"]);
   acceptPayloadMethod(context, method, params);
 }
 

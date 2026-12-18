@@ -1,24 +1,47 @@
 import { describe, expect, it } from "vitest";
 
-import { mcpElicitationFields, parseElicitationValue } from "../src/features/requests/elicitationForm.js";
+import {
+  mcpElicitationFields,
+  parseElicitationValue,
+} from "../src/features/requests/elicitationForm.js";
 import { isSafeHttpUrl } from "../src/rendering/http-link";
 
 describe("MCP elicitation forms", () => {
   it("maps typed fields, required values, defaults and enum labels", () => {
-    expect(mcpElicitationFields({
-      requestedSchema: {
-        type: "object",
-        required: ["environment"],
-        properties: {
-          environment: { type: "string", title: "Environment", enum: ["dev", "prod"], enumNames: ["Development", "Production"] },
-          replicas: { type: "integer", default: 2 },
-          confirm: { type: "boolean", default: false },
+    expect(
+      mcpElicitationFields({
+        requestedSchema: {
+          type: "object",
+          required: ["environment"],
+          properties: {
+            environment: {
+              type: "string",
+              title: "Environment",
+              enum: ["dev", "prod"],
+              enumNames: ["Development", "Production"],
+            },
+            replicas: { type: "integer", default: 2 },
+            confirm: { type: "boolean", default: false },
+          },
         },
+      }),
+    ).toMatchObject([
+      {
+        id: "environment",
+        required: true,
+        options: [
+          { value: "dev", label: "Development" },
+          { value: "prod", label: "Production" },
+        ],
       },
-    })).toMatchObject([
-      { id: "environment", required: true, options: [{ value: "dev", label: "Development" }, { value: "prod", label: "Production" }] },
       { id: "replicas", type: "integer", defaultValue: "2" },
-      { id: "confirm", options: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }] },
+      {
+        id: "confirm",
+        options: [
+          { value: "true", label: "Yes" },
+          { value: "false", label: "No" },
+        ],
+      },
     ]);
   });
 

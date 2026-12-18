@@ -5,9 +5,12 @@ import { createLogger, type LogRecord } from "../src/observability/logger";
 describe("structured logger", () => {
   it("preserves an Error instance and its stack in the err field", () => {
     const records: LogRecord[] = [];
-    const logger = createLogger((record) => {
-      records.push(record);
-    }, () => 42);
+    const logger = createLogger(
+      (record) => {
+        records.push(record);
+      },
+      () => 42,
+    );
     const error = new Error("database failed");
 
     logger.error({ err: error, event: "database.write.failed", fields: { attempt: 2 } });
@@ -26,9 +29,12 @@ describe("structured logger", () => {
 
   it("does not serialize an unknown thrown value into the record", () => {
     const records: LogRecord[] = [];
-    const logger = createLogger((record) => {
-      records.push(record);
-    }, () => 73);
+    const logger = createLogger(
+      (record) => {
+        records.push(record);
+      },
+      () => 73,
+    );
 
     logger.warnCaught({ error: { secret: "must-not-leak" }, event: "native.event.invalid" });
 

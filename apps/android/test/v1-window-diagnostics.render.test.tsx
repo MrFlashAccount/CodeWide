@@ -9,10 +9,10 @@ jest.mock("expo-clipboard", () => ({ setStringAsync: jest.fn(async () => undefin
 
 jest.mock("../src/native/windowDiagnostics", () => ({
   windowDiagnosticsPort: () => ({
-    status: "available",
+    captureReport: async () => "NATIVE_GEOMETRY_HISTORY",
     getRecording: async () => false,
     setRecording: async (enabled: boolean) => enabled,
-    captureReport: async () => 'NATIVE_GEOMETRY_HISTORY',
+    status: "available",
   }),
 }));
 
@@ -20,29 +20,43 @@ it("keeps recording outside settings and exports windowed evidence after returni
   const initial = Dimensions.get("window");
   const screen = Dimensions.get("screen");
   let view = render(<WindowDiagnostics />);
-  await waitFor(() => expect(view.getByLabelText("Record window diagnostics")).toBeEnabled());
+  await waitFor(() => {
+    expect(view.getByLabelText("Record window diagnostics")).toBeEnabled();
+  });
   fireEvent(view.getByLabelText("Record window diagnostics"), "valueChange", true);
-  await waitFor(() => expect(view.getByLabelText("Record window diagnostics")).toBeChecked());
+  await waitFor(() => {
+    expect(view.getByLabelText("Record window diagnostics")).toBeChecked();
+  });
   view.unmount();
 
   workspaceCatalogDiagnostics.record({
-    type: "navigation",
     catalog: "missing-route",
     desktop: true,
     focused: false,
+    type: "navigation",
     viewportWidth: 900,
   });
 
-  act(() => Dimensions.set({ window: { ...initial, width: 320, scale: 1.5 }, screen }));
-  act(() => Dimensions.set({ window: { ...initial, width: 900, scale: 3 }, screen }));
+  act(() => {
+    Dimensions.set({ screen, window: { ...initial, scale: 1.5, width: 320 } });
+  });
+  act(() => {
+    Dimensions.set({ screen, window: { ...initial, scale: 3, width: 900 } });
+  });
 
   view = render(<WindowDiagnostics />);
   expect(view.getByLabelText("Record window diagnostics")).toBeChecked();
   fireEvent(view.getByLabelText("Record window diagnostics"), "valueChange", false);
-  await waitFor(() => expect(view.getByLabelText("Record window diagnostics")).not.toBeChecked());
-  act(() => Dimensions.set({ window: { ...initial, width: 777 }, screen }));
+  await waitFor(() => {
+    expect(view.getByLabelText("Record window diagnostics")).not.toBeChecked();
+  });
+  act(() => {
+    Dimensions.set({ screen, window: { ...initial, width: 777 } });
+  });
   fireEvent.press(view.getByLabelText("Copy window report"));
-  await waitFor(() => expect(view.getByText("Copied")).toBeVisible());
+  await waitFor(() => {
+    expect(view.getByText("Copied")).toBeVisible();
+  });
 
   const report = jest.mocked(Clipboard.setStringAsync).mock.calls[0]?.[0];
   expect(report).toContain("NATIVE_GEOMETRY_HISTORY");
@@ -53,28 +67,48 @@ it("keeps recording outside settings and exports windowed evidence after returni
   expect(report).not.toContain('"width": 777');
 
   fireEvent(view.getByLabelText("Record window diagnostics"), "valueChange", true);
-  await waitFor(() => expect(view.getByLabelText("Record window diagnostics")).toBeChecked());
+  await waitFor(() => {
+    expect(view.getByLabelText("Record window diagnostics")).toBeChecked();
+  });
   fireEvent(view.getByLabelText("Record window diagnostics"), "valueChange", false);
-  await waitFor(() => expect(view.getByLabelText("Record window diagnostics")).not.toBeChecked());
+  await waitFor(() => {
+    expect(view.getByLabelText("Record window diagnostics")).not.toBeChecked();
+  });
   fireEvent.press(view.getByLabelText("Copy window report"));
-  await waitFor(() => expect(jest.mocked(Clipboard.setStringAsync)).toHaveBeenCalledTimes(2));
+  await waitFor(() => {
+    expect(jest.mocked(Clipboard.setStringAsync)).toHaveBeenCalledTimes(2);
+  });
   const nextReport = jest.mocked(Clipboard.setStringAsync).mock.calls[1]?.[0];
   expect(nextReport).toContain('"width": 777');
   expect(nextReport).not.toContain('"width": 320');
   view.unmount();
-  Dimensions.set({ window: initial, screen });
+  Dimensions.set({ screen, window: initial });
 });
 
 it("bounds catalog history while retaining the latest zero-size and unmount evidence", () => {
   workspaceCatalogDiagnostics.record({
-    type: "navigation", catalog: "missing-descriptor", desktop: true, focused: false, viewportWidth: 1024,
+    catalog: "missing-descriptor",
+    desktop: true,
+    focused: false,
+    type: "navigation",
+    viewportWidth: 1024,
   });
-  workspaceCatalogDiagnostics.record({ type: "layout", surface: "pane", width: 12345, height: 600 });
-  workspaceCatalogDiagnostics.record({ type: "layout", surface: "pane", width: 320, height: 600 });
+  workspaceCatalogDiagnostics.record({
+    height: 600,
+    surface: "pane",
+    type: "layout",
+    width: 12_345,
+  });
+  workspaceCatalogDiagnostics.record({ height: 600, surface: "pane", type: "layout", width: 320 });
   for (let index = 0; index < 80; index += 1) {
-    workspaceCatalogDiagnostics.record({ type: "layout", surface: "content", width: index, height: 0 });
+    workspaceCatalogDiagnostics.record({
+      height: 0,
+      surface: "content",
+      type: "layout",
+      width: index,
+    });
   }
-  workspaceCatalogDiagnostics.record({ type: "content", state: "unmounted" });
+  workspaceCatalogDiagnostics.record({ state: "unmounted", type: "content" });
   const report = workspaceCatalogDiagnostics.report();
   expect(report).not.toContain('"width": 12345');
   expect(report).toContain('"width": 79');

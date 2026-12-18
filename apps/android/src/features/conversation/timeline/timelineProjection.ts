@@ -1,6 +1,9 @@
 /** V1 timelineProjection owner, extracted without changing interaction or resource lifetime. */
 import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
-import type { ProjectedThreadChatDelivery } from "../../../data/thread-chat-projection";
+import type {
+  ProjectedThreadChatDelivery,
+  ProjectedThreadChatTimelineEntry,
+} from "../../../data/thread-chat-projection";
 import { protocolTimestampMs } from "../../../data/thread-chat-timeline";
 import { normalizePendingDeliveryState } from "../../../data/thread-delivery-state";
 import {
@@ -122,7 +125,6 @@ function timelineItemTimestampMs(item: TimelineItem): number | null {
 
 export const timelineSearchTextCache = new WeakMap<TimelineItem, string>();
 
-import type { ProjectedThreadChatTimelineEntry } from "../../../data/thread-chat-projection";
 import { measureThreadNavigationWork } from "../../../data/thread-navigation-metrics";
 import { mergeProjectedThreadPartitions } from "../../../data/thread-partitions";
 

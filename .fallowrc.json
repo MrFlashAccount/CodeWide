@@ -1,0 +1,111 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "extends": ["npm:@sergeigarin/hygene/fallow.react-architecture.config.json"],
+  "typeAware": {
+    "projects": [
+      "apps/android/tsconfig.compatibility.json",
+      "apps/android/tsconfig.json",
+      "apps/android/tsconfig.web.json",
+      "packages/agent-protocol/tsconfig.json",
+      "packages/app-server-client/tsconfig.json",
+      "packages/codex-protocol/tsconfig.json",
+      "packages/domain/tsconfig.json",
+      "packages/file-types/tsconfig.json",
+      "packages/renderers/tsconfig.json",
+      "packages/rendering-core/tsconfig.json",
+      "packages/rendering-core/tsconfig.web.json",
+      "packages/sync-client/tsconfig.json",
+      "packages/tanstack-db-sqlite/tsconfig.json"
+    ]
+  },
+  "failOnParseError": true,
+  "production": true,
+  "entry": [
+    "apps/android/assets/diagram-preview.js",
+    "apps/android/src/features/review/editor/webview/entry.web.ts"
+  ],
+  "ignorePatterns": [
+    "**/test/**",
+    "**/tests/**",
+    "**/__tests__/**",
+    "**/__mocks__/**",
+    "**/fixtures/**",
+    "**/e2e/**",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*.stories.*",
+    "**/*.bench.*",
+    "**/build/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.expo/**",
+    "**/scripts/**",
+    "**/experiments/**",
+    "**/*.config.*",
+    "docs/**",
+    "apps/android/oxlint-*.cjs",
+    "apps/android/android/app/src/main/assets/**",
+    "apps/android/src/vendor/reacticx/**",
+    "apps/android/vendor/reacticx/**",
+    "apps/companion-linux",
+    "apps/companion-macos",
+    "apps/relay",
+    "packages/release-tools/**",
+    "packages/codex-protocol/src/generated/**",
+    "packages/rendering-core/src/svgbob-wasm.generated.ts"
+  ],
+  "boundaries": {
+    "zones": [
+      {
+        "name": "app",
+        "patterns": [
+          "apps/android/app/**",
+          "apps/android/index.js",
+          "apps/android/src/routeComposition/**",
+          "apps/android/src/boot/**"
+        ]
+      },
+      { "name": "features", "patterns": ["apps/android/src/features/**"] },
+      {
+        "name": "ui",
+        "patterns": [
+          "apps/android/src/ui/**",
+          "apps/android/src/presentation/**",
+          "apps/android/src/components/**",
+          "apps/android/src/rendering/**",
+          "apps/android/assets/**"
+        ]
+      },
+      {
+        "name": "infrastructure",
+        "patterns": [
+          "apps/android/src/data/**",
+          "apps/android/src/native/**",
+          "apps/android/src/services/**",
+          "apps/android/src/observability/**"
+        ]
+      },
+      { "name": "domain", "patterns": ["packages/domain/src/**"] },
+      {
+        "name": "shared",
+        "patterns": [
+          "packages/*/src/**",
+          "apps/android/src/react/**",
+          "apps/android/src/polyfills/**",
+          "apps/android/src/types/**",
+          "apps/android/src/*.*",
+          "apps/android/types/**"
+        ]
+      }
+    ],
+    "rules": [
+      { "from": "app", "allow": ["features", "ui", "infrastructure", "domain", "shared"] },
+      { "from": "features", "allow": ["ui", "infrastructure", "domain", "shared"] },
+      { "from": "ui", "allow": ["domain", "shared"] },
+      { "from": "infrastructure", "allow": ["domain", "shared"] },
+      { "from": "domain", "allow": ["shared"] },
+      { "from": "shared", "allow": ["domain"] }
+    ],
+    "coverage": { "requireAllFiles": true, "allowUnmatched": [] }
+  }
+}

@@ -119,8 +119,8 @@ export function parseGlobalSupervisorQualifiedChatRef(
   if (!isRecord(value)) {
     return null;
   }
-  const connectionId = parseGlobalSupervisorConnectionId(value.connectionId);
-  const threadId = parseGlobalSupervisorThreadId(value.threadId);
+  const connectionId = parseGlobalSupervisorConnectionId(value["connectionId"]);
+  const threadId = parseGlobalSupervisorThreadId(value["threadId"]);
   return connectionId !== null && threadId !== null ? { connectionId, threadId } : null;
 }
 
@@ -139,22 +139,23 @@ export function globalSupervisorQualifiedChatRef(
 function parseCreatingBinding(
   value: Readonly<Record<string, unknown>>,
 ): Extract<GlobalSupervisorBinding, { readonly status: "creating" }> | null {
-  const homeConnectionId = parseGlobalSupervisorConnectionId(value.homeConnectionId);
+  const homeConnectionId = parseGlobalSupervisorConnectionId(value["homeConnectionId"]);
   if (
-    typeof value.creationToken !== "string" ||
-    value.creationToken.length === 0 ||
+    typeof value["creationToken"] !== "string" ||
+    value["creationToken"].length === 0 ||
     homeConnectionId === null ||
-    (value.toolProfileVersion !== undefined && !isToolProfileVersion(value.toolProfileVersion))
+    (value["toolProfileVersion"] !== undefined &&
+      !isToolProfileVersion(value["toolProfileVersion"]))
   ) {
     return null;
   }
   return {
-    creationToken: value.creationToken,
+    creationToken: value["creationToken"],
     homeConnectionId,
     schemaVersion: GLOBAL_SUPERVISOR_BINDING_SCHEMA_VERSION,
     status: "creating",
-    ...(isToolProfileVersion(value.toolProfileVersion)
-      ? { toolProfileVersion: value.toolProfileVersion }
+    ...(isToolProfileVersion(value["toolProfileVersion"])
+      ? { toolProfileVersion: value["toolProfileVersion"] }
       : {}),
   };
 }
@@ -162,16 +163,17 @@ function parseCreatingBinding(
 function parseReadyBinding(
   value: Readonly<Record<string, unknown>>,
 ): Extract<GlobalSupervisorBinding, { readonly status: "ready" }> | null {
-  const home = parseGlobalSupervisorQualifiedChatRef(value.home);
+  const home = parseGlobalSupervisorQualifiedChatRef(value["home"]);
   return home === null ||
-    (value.toolProfileVersion !== undefined && !isToolProfileVersion(value.toolProfileVersion))
+    (value["toolProfileVersion"] !== undefined &&
+      !isToolProfileVersion(value["toolProfileVersion"]))
     ? null
     : {
         home,
         schemaVersion: GLOBAL_SUPERVISOR_BINDING_SCHEMA_VERSION,
         status: "ready",
-        ...(isToolProfileVersion(value.toolProfileVersion)
-          ? { toolProfileVersion: value.toolProfileVersion }
+        ...(isToolProfileVersion(value["toolProfileVersion"])
+          ? { toolProfileVersion: value["toolProfileVersion"] }
           : {}),
       };
 }
@@ -185,17 +187,17 @@ function isInvalidReason(
 function parseInvalidBinding(
   value: Readonly<Record<string, unknown>>,
 ): Extract<GlobalSupervisorBinding, { readonly status: "invalid" }> | null {
-  if (!isInvalidReason(value.reason)) {
+  if (!isInvalidReason(value["reason"])) {
     return null;
   }
   const priorHome =
-    value.priorHome === null ? null : parseGlobalSupervisorQualifiedChatRef(value.priorHome);
-  if (value.priorHome !== null && priorHome === null) {
+    value["priorHome"] === null ? null : parseGlobalSupervisorQualifiedChatRef(value["priorHome"]);
+  if (value["priorHome"] !== null && priorHome === null) {
     return null;
   }
   return {
     priorHome,
-    reason: value.reason,
+    reason: value["reason"],
     schemaVersion: GLOBAL_SUPERVISOR_BINDING_SCHEMA_VERSION,
     status: "invalid",
   };
@@ -203,10 +205,10 @@ function parseInvalidBinding(
 
 /** Validates the durable row before it becomes an internal binding. */
 export function parseGlobalSupervisorBinding(value: unknown): GlobalSupervisorBinding | null {
-  if (!isRecord(value) || value.schemaVersion !== GLOBAL_SUPERVISOR_BINDING_SCHEMA_VERSION) {
+  if (!isRecord(value) || value["schemaVersion"] !== GLOBAL_SUPERVISOR_BINDING_SCHEMA_VERSION) {
     return null;
   }
-  switch (value.status) {
+  switch (value["status"]) {
     case "creating":
       return parseCreatingBinding(value);
     case "invalid":

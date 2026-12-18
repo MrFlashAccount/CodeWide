@@ -246,9 +246,9 @@ createRoot(document.getElementById("root")).render(<Probe />);
     },
     bundle: true,
     define: {
-      "process.env.NODE_ENV": '"production"',
       __DEV__: "false",
       global: "globalThis",
+      "process.env.NODE_ENV": '"production"',
     },
     format: "iife",
     logLevel: "silent",

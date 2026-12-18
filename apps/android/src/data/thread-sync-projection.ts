@@ -7,6 +7,9 @@ import { threadIdFromEvent, threadProjectionPatchFromEvent } from "@codewide/syn
 import { appLogger } from "../observability/logger";
 import type { AccountPoolSnapshot } from "./account-pool";
 import { AGENT_PROVIDERS_CHANGED_METHOD } from "./agentProviders";
+import { terminalOutputEvents } from "./terminalOutputEvents";
+import { backgroundTaskInvalidationBus } from "./backgroundTaskInvalidationBus";
+import { forgeInvalidationBus } from "./forgeInvalidationBus";
 import type { AgentProvidersResource } from "./agentProvidersResource";
 import type { AccountRateLimitsDatabase } from "./account-rate-limits-database";
 import type { createCatalogRuntime } from "./catalog-runtime";
@@ -56,10 +59,11 @@ export function createThreadSyncProjection({
       const receiptThreadIds = new Set<string>();
       const deliveredReceiptThreads = new Set<string>();
       const subagentRoots = new Set<string>();
+      const changedGoals = new Set<string>();
       for (const event of events) {
-        const params = asRecord(event.payload.params);
+        const params = asRecord(event.payload["params"]);
         const patch = threadProjectionPatchFromEvent(event.payload);
-        if (event.payload.method === "account/rateLimits/updated" && params !== null) {
+        if (event.payload["method"] === "account/rateLimits/updated" && params !== null) {
           // WHY: The pre-migration V1 contract forwarded every non-null method-qualified payload.
           // The generic event envelope cannot narrow params statically, and validating here would
           // reject updates previously accepted by the account database.
@@ -67,7 +71,7 @@ export function createThreadSyncProjection({
           const update = params as AccountRateLimitsUpdatedNotification;
           accountRateLimits.mergeUpdate(connectionId, update);
         }
-        if (event.payload.method === "companion/accountPool/updated" && params !== null) {
+        if (event.payload["method"] === "companion/accountPool/updated" && params !== null) {
           // WHY: The pre-migration V1 contract forwarded every non-null method-qualified payload.
           // This companion event is outside the generated union, so no safe static narrowing is
           // available without adding runtime rejection or normalization that changes behavior.
@@ -75,24 +79,46 @@ export function createThreadSyncProjection({
           const accountPool = params as AccountPoolSnapshot;
           accountRateLimits.putAccountPool(connectionId, accountPool);
         }
-        if (event.payload.method === PROJECT_CHANGED_METHOD) {
-          applyProjectChange(projects, connectionId, event.payload.params);
+        if (event.payload["method"] === PROJECT_CHANGED_METHOD) {
+          applyProjectChange(projects, connectionId, event.payload["params"]);
         }
         if (
-          event.payload.method === AGENT_PROVIDERS_CHANGED_METHOD &&
-          !agentProviders.applyChanged(connectionId, event.payload.params)
+          event.payload["method"] === AGENT_PROVIDERS_CHANGED_METHOD &&
+          !agentProviders.applyChanged(connectionId, event.payload["params"])
         ) {
           appLogger.warn({ event: "agent_providers.changed.invalid" });
         }
+        // Replay can include older goals. Read the current value only for observed threads.
         if (
-          event.payload.method === "companion/queue/changed" &&
+          (event.payload["method"] === "thread/goal/updated" ||
+            event.payload["method"] === "thread/goal/cleared") &&
+          typeof params?.["threadId"] === "string" &&
+          params["threadId"] !== ""
+        ) {
+          changedGoals.add(params["threadId"]);
+        }
+        // Content-free forge/review invalidations; resource owners re-read their own data.
+        forgeInvalidationBus.publish(
+          connectionId,
+          event.payload["method"],
+          event.payload["params"],
+        );
+        // Content-free: a thread whose running background commands may have changed.
+        backgroundTaskInvalidationBus.publish(connectionId, event.payload["params"]);
+        terminalOutputEvents.publish(
+          connectionId,
+          event.payload["method"],
+          event.payload["params"],
+        );
+        if (
+          event.payload["method"] === "companion/queue/changed" &&
           params !== null &&
           "threadId" in params &&
           "data" in params &&
-          typeof params.threadId === "string"
+          typeof params["threadId"] === "string"
         ) {
-          const queueThreadId = params.threadId;
-          const commands = parseHostQueueSnapshot(params.data);
+          const queueThreadId = params["threadId"];
+          const commands = parseHostQueueSnapshot(params["data"]);
           if (commands !== null) {
             // A host acceptance receipt starts bounded canonical repair,
             // but does not retire the durable optimistic row. Only the
@@ -115,7 +141,7 @@ export function createThreadSyncProjection({
           catalog.refreshInvalidatedThread(
             connectionId,
             patch.threadId,
-            patch.operation.archived === true,
+            patch.operation["archived"] === true,
           );
         }
         const subagentRoot = subagentRefreshRoot(event.payload);
@@ -154,6 +180,9 @@ export function createThreadSyncProjection({
             }
           }
         }
+      }
+      for (const id of changedGoals) {
+        resources.threadGoals.refreshThread(connectionId, id);
       }
       const receiptThreads: Thread[] = [];
       for (const threadId of receiptThreadIds) {

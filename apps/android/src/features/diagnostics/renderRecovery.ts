@@ -63,7 +63,7 @@ export function useRenderRecovery({
     setActiveThreadId(threadSelectionKey({ id: threadId, serverId: activeConnectionId }));
   };
   const createUnsupportedFixThread = useEvent(async (block: RenderBlock): Promise<void> => {
-    const rawType = typeof block.raw.type === "string" ? block.raw.type : block.kind;
+    const rawType = typeof block.raw["type"] === "string" ? block.raw["type"] : block.kind;
     const raw = JSON.stringify(block.raw, null, "  ");
     const prompt = [
       `Implement support for the protocol block \`${rawType}\` in this remote client.`,

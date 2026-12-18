@@ -57,14 +57,12 @@ const controls: TurnControlsValue = {
 };
 
 const codexAgent: ThreadAgent = {
-  capabilities: ["threads.fork"],
-  primary: true,
+  capabilities: ["codex.native", "threads.fork"],
   provider: codex,
   providerName: "Codex",
 };
 const claudeAgent: ThreadAgent = {
   capabilities: ["threads.crossProviderFork"],
-  primary: false,
   provider: claude,
   providerName: "Claude",
 };
@@ -283,7 +281,6 @@ describe("settings update", () => {
       serviceTier: null,
     });
   });
-
 });
 
 describe("native command settlement", () => {
@@ -335,7 +332,11 @@ describe("native command settlement", () => {
     settlements.observe(delivery("failed", "late"));
     const outcome = await Promise.race([
       settled.then(() => "settled"),
-      new Promise((resolve) => setTimeout(() => resolve("pending"), 10)),
+      new Promise((resolve) =>
+        setTimeout(() => {
+          resolve("pending");
+        }, 10),
+      ),
     ]);
     expect(outcome).toBe("pending");
   });

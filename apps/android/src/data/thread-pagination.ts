@@ -39,3 +39,15 @@ export function threadResumePageLimit(cachedTurnCount: number): number {
     ? THREAD_AUTHORITATIVE_TAIL_PAGE_SIZE
     : THREAD_RESIDENT_TURN_LIMIT;
 }
+
+/** The endpoints of the visible turn range when history paging settles. */
+export type VisibleHistoryTurns = {
+  readonly firstTurnId: string;
+  readonly lastTurnId: string;
+};
+
+/** Cancels a queued history eviction when its reading viewport moves or closes. */
+export type HistoryTrimRequest = {
+  readonly signal: AbortSignal;
+  readonly visible: VisibleHistoryTurns;
+};

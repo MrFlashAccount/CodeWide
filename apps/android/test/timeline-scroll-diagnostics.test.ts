@@ -152,22 +152,22 @@ describe("timeline scroll observation", () => {
     vi.advanceTimersByTime(16);
     const anchor = diagnostics.beginCommand(
       "response-start",
-      { kind: "index", index: 0, viewOffset: 60, viewPosition: 0 },
+      { index: 0, kind: "index", viewOffset: 60, viewPosition: 0 },
       null,
     );
     diagnostics.scroll(0, 5000, 600);
 
     expect(journal.snapshot().lastRebound.at(-1)).toMatchObject({
       connectionId: "connection-1",
-      threadId: "thread-1",
       name: "chat.scroll.rebound",
       tags: { source: "response-start" },
+      threadId: "thread-1",
       values: {
         arrivalCommandId: end.id,
-        lastCommandId: anchor.id,
-        fromOffsetY: 4400,
-        offsetY: 0,
         elapsedMs: 16,
+        fromOffsetY: 4400,
+        lastCommandId: anchor.id,
+        offsetY: 0,
       },
     });
     // The return must bypass the regular 250 ms sample limit.
@@ -175,7 +175,7 @@ describe("timeline scroll observation", () => {
       journal
         .snapshot()
         .samples.filter((event) => event.name === "chat.scroll.sample")
-        .map((event) => event.values.offsetY),
+        .map((event) => event.values["offsetY"]),
     ).toEqual([4400, 0]);
     expect(operationalMetricsSnapshot()).toMatchObject({
       counters: { timeline_scroll_commands: 2, timeline_scroll_rebounds: 1 },
@@ -200,7 +200,7 @@ describe("timeline scroll observation", () => {
     const end = diagnostics.beginCommand("jump-end", { kind: "end" }, null);
     const anchor = diagnostics.beginCommand(
       "response-start",
-      { kind: "index", index: 0, viewOffset: 0, viewPosition: 0 },
+      { index: 0, kind: "index", viewOffset: 0, viewPosition: 0 },
       null,
     );
     diagnostics.scroll(4400, 5000, 600);
@@ -230,7 +230,9 @@ describe("timeline scroll observation", () => {
       const { diagnostics, journal } = recorder();
       diagnostics.beginCommand("jump-end", { kind: "end" }, null);
       diagnostics.scroll(4400, 5000, 600);
-      if (scenario === "drag") diagnostics.gesture("drag-start", physicalScroll(4400));
+      if (scenario === "drag") {
+        diagnostics.gesture("drag-start", physicalScroll(4400));
+      }
       vi.advanceTimersByTime(scenario === "late" ? 2000 : 16);
       diagnostics.scroll(
         0,
@@ -268,7 +270,7 @@ describe("timeline scroll observation", () => {
     ).toBeLessThanOrEqual(4);
     expect(journal.snapshot().samples.at(-1)).toMatchObject({
       tags: { phase: "momentum-end" },
-      values: { returnedToStart: 1, netTravelPx: 0, travelPx: 1180 },
+      values: { netTravelPx: 0, returnedToStart: 1, travelPx: 1180 },
     });
     expect(operationalMetricsSnapshot().counters.timeline_scroll_gesture_returns).toBe(1);
     expect(journal.snapshot().lastRebound).toEqual([]);
@@ -286,10 +288,10 @@ describe("timeline scroll observation", () => {
     diagnostics.record({ kind: "policy", policy: anchorPolicy("turn-1") });
     diagnostics.record({ kind: "policy", policy: anchorPolicy("turn-1") });
     const ready = {
-      kind: "anchor-ready",
       accepted: true,
       anchorIndex: 10,
       keyMatches: true,
+      kind: "anchor-ready",
       sizePx: 600,
     } as const;
     diagnostics.record(ready);
@@ -304,7 +306,7 @@ describe("timeline scroll observation", () => {
       journal
         .snapshot()
         .samples.filter((event) => event.name === "chat.scroll.anchor-ready")
-        .map((event) => event.values.applications),
+        .map((event) => event.values["applications"]),
     ).toEqual([1, 2, 2, 1]);
     expect(operationalMetricsSnapshot().counters.timeline_scroll_anchor_reapplications).toBe(1);
   });
@@ -318,7 +320,7 @@ describe("timeline scroll observation", () => {
     const captured = journal.snapshot();
     const another = new TimelineScrollDiagnostics("connection-2", "thread-2", journal);
     for (let index = 0; index < captured.capacity + 10; index += 1) {
-      another.record({ kind: "visible-row", index });
+      another.record({ index, kind: "visible-row" });
     }
     const after = journal.snapshot();
     expect(after.samples).toHaveLength(after.capacity);
@@ -326,8 +328,8 @@ describe("timeline scroll observation", () => {
     expect(after.samples.at(-1)?.threadId).toBe("thread-2");
     expect(after.lastRebound).toBe(captured.lastRebound);
     expect(after.lastRebound.at(-1)).toMatchObject({
-      threadId: "thread-1",
       name: "chat.scroll.rebound",
+      threadId: "thread-1",
     });
     expect(captured.samples.at(-1)?.threadId).toBe("thread-1");
   });
@@ -341,10 +343,10 @@ describe("timeline scroll observation", () => {
     const { diagnostics, journal } = recorder();
     for (let index = 0; index < 30; index += 1) {
       diagnostics.record({
-        kind: "anchor-ready",
         accepted: true,
         anchorIndex: 10,
         keyMatches: true,
+        kind: "anchor-ready",
         sizePx: 600,
       });
     }
@@ -375,7 +377,7 @@ describe("timeline scroll observation", () => {
       batches
         .flatMap((batch) => batch.events)
         .filter((event) => event.name === "chat.scroll.command")
-        .map((event) => event.tags?.phase),
+        .map((event) => event.tags?.["phase"]),
     ).toEqual(["issued", "resolved"]);
   });
 });

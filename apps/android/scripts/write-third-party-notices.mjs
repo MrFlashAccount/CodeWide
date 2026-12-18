@@ -8,11 +8,17 @@ function packageRootFor(filePath) {
   const absolute = path.resolve(filePath);
   const marker = `${path.sep}node_modules${path.sep}`;
   const markerIndex = absolute.lastIndexOf(marker);
-  if (markerIndex < 0) return null;
+  if (markerIndex < 0) {
+    return null;
+  }
   const nodeModulesRoot = absolute.slice(0, markerIndex + marker.length);
   const segments = absolute.slice(markerIndex + marker.length).split(path.sep);
-  const packageSegments = segments[0]?.startsWith("@") ? segments.slice(0, 2) : segments.slice(0, 1);
-  if (packageSegments.length === 0 || packageSegments.some((segment) => segment.length === 0)) return null;
+  const packageSegments = segments[0]?.startsWith("@")
+    ? segments.slice(0, 2)
+    : segments.slice(0, 1);
+  if (packageSegments.length === 0 || packageSegments.some((segment) => segment.length === 0)) {
+    return null;
+  }
   return path.join(nodeModulesRoot, ...packageSegments);
 }
 
@@ -30,7 +36,10 @@ async function readPackageNotice(packageRoot) {
     name: String(packageJson.name ?? path.basename(packageRoot)),
     version: String(packageJson.version ?? "unknown"),
     declaredLicense: String(packageJson.license ?? "unspecified"),
-    licenseText: licenseFile === undefined ? null : (await readFile(path.join(packageRoot, licenseFile), "utf8")).trim(),
+    licenseText:
+      licenseFile === undefined
+        ? null
+        : (await readFile(path.join(packageRoot, licenseFile), "utf8")).trim(),
     notices: await Promise.all(
       noticeFiles.map(async (fileName) => ({
         fileName,
@@ -44,7 +53,9 @@ function packageTable(packages) {
   return [
     "| Package | Version | Declared license |",
     "| --- | --- | --- |",
-    ...packages.map((entry) => `| \`${entry.name}\` | \`${entry.version}\` | ${entry.declaredLicense} |`),
+    ...packages.map(
+      (entry) => `| \`${entry.name}\` | \`${entry.version}\` | ${entry.declaredLicense} |`,
+    ),
   ].join("\n");
 }
 
@@ -57,24 +68,28 @@ function groupedLicenseSections(packages) {
   }
   return [...groups.entries()]
     .sort((left, right) => left[1][0].localeCompare(right[1][0]))
-    .map(([licenseText, packageNames]) => [
-      `### ${packageNames.map((name) => `\`${name}\``).join(", ")}`,
-      "",
-      licenseText,
-    ].join("\n"))
+    .map(([licenseText, packageNames]) =>
+      [`### ${packageNames.map((name) => `\`${name}\``).join(", ")}`, "", licenseText].join("\n"),
+    )
     .join("\n\n");
 }
 
 function fillSharedLicenseTexts(packages) {
   const licenseTextBySpdx = new Map();
   for (const entry of packages) {
-    if (entry.licenseText !== null) licenseTextBySpdx.set(entry.declaredLicense.toLowerCase(), entry.licenseText);
+    if (entry.licenseText !== null) {
+      licenseTextBySpdx.set(entry.declaredLicense.toLowerCase(), entry.licenseText);
+    }
   }
   return packages.map((entry) => {
-    if (entry.licenseText !== null) return entry;
+    if (entry.licenseText !== null) {
+      return entry;
+    }
     const sharedText = licenseTextBySpdx.get(entry.declaredLicense.toLowerCase());
     if (sharedText === undefined) {
-      throw new Error(`Bundled package ${entry.name} has no readable license file or shared ${entry.declaredLicense} license text`);
+      throw new Error(
+        `Bundled package ${entry.name} has no readable license file or shared ${entry.declaredLicense} license text`,
+      );
     }
     return { ...entry, licenseText: sharedText };
   });
@@ -82,17 +97,21 @@ function fillSharedLicenseTexts(packages) {
 
 function requiredNoticeSections(packages) {
   return packages
-    .flatMap((entry) => entry.notices.map((notice) => ({ ...notice, packageName: `${entry.name}@${entry.version}` })))
-    .sort((left, right) => left.packageName.localeCompare(right.packageName) || left.fileName.localeCompare(right.fileName))
-    .map((notice) => [
-      `### \`${notice.packageName}\` — ${notice.fileName}`,
-      "",
-      notice.text,
-    ].join("\n"))
+    .flatMap((entry) =>
+      entry.notices.map((notice) => ({ ...notice, packageName: `${entry.name}@${entry.version}` })),
+    )
+    .sort(
+      (left, right) =>
+        left.packageName.localeCompare(right.packageName) ||
+        left.fileName.localeCompare(right.fileName),
+    )
+    .map((notice) =>
+      [`### \`${notice.packageName}\` — ${notice.fileName}`, "", notice.text].join("\n"),
+    )
     .join("\n\n");
 }
 
-export async function writeThirdPartyNotices({ androidRoot, destinationDirectory, bundledInputs }) {
+export async function writeThirdPartyNotices({ androidRoot, bundledInputs, destinationDirectory }) {
   const inputPaths = bundledInputs.map((input) => path.resolve(process.cwd(), input));
   inputPaths.push(
     require.resolve("mermaid/dist/mermaid.min.js"),
@@ -101,10 +120,18 @@ export async function writeThirdPartyNotices({ androidRoot, destinationDirectory
     require.resolve("chii/package.json"),
     require.resolve("speedscope/package.json"),
   );
-  const packageRoots = [...new Set(inputPaths.map(packageRootFor).filter((root) => root !== null))].sort();
-  const packages = fillSharedLicenseTexts(await Promise.all(packageRoots.map(readPackageNotice)))
-    .sort((left, right) => left.name.localeCompare(right.name) || left.version.localeCompare(right.version));
-  const manualNotices = (await readFile(path.join(androidRoot, "assets/THIRD_PARTY_NOTICES.manual.md"), "utf8")).trim();
+  const packageRoots = [
+    ...new Set(inputPaths.map(packageRootFor).filter((root) => root !== null)),
+  ].sort();
+  const packages = fillSharedLicenseTexts(
+    await Promise.all(packageRoots.map(readPackageNotice)),
+  ).sort(
+    (left, right) =>
+      left.name.localeCompare(right.name) || left.version.localeCompare(right.version),
+  );
+  const manualNotices = (
+    await readFile(path.join(androidRoot, "assets/THIRD_PARTY_NOTICES.manual.md"), "utf8")
+  ).trim();
   const requiredNotices = requiredNoticeSections(packages);
   const generated = [
     manualNotices,
@@ -118,7 +145,9 @@ export async function writeThirdPartyNotices({ androidRoot, destinationDirectory
     "## Bundled dependency license texts",
     "",
     groupedLicenseSections(packages),
-    ...(requiredNotices.length > 0 ? ["", "## Required dependency notices", "", requiredNotices] : []),
+    ...(requiredNotices.length > 0
+      ? ["", "## Required dependency notices", "", requiredNotices]
+      : []),
     "",
   ].join("\n");
   const sourceDestination = path.join(androidRoot, "THIRD_PARTY_NOTICES.md");

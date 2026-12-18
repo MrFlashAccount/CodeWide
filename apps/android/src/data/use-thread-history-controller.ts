@@ -2,7 +2,8 @@ import { useConversationCleanup, useConversationRef } from "../ui/use-conversati
 
 import { useEvent } from "../react/useEvent";
 import { useLatest } from "../react/useLatest";
-import { threadHistoryContainsBeginning, type ThreadHistoryState } from "./thread-pagination";
+import type { ThreadWindowHistoryBounds } from "./threadWindowHistoryBounds";
+import type { ThreadHistoryState, HistoryTrimRequest } from "./thread-pagination";
 import {
   recordThreadHistoryTelemetry,
   reportThreadHistoryLoadFailure,
@@ -14,33 +15,38 @@ import {
 } from "./thread-history-load-coordinator";
 import { ThreadHistoryViewportFill } from "./thread-history-viewport-fill";
 
-export type ThreadHistoryViewport = {
-  completeTurnHeaders: boolean;
-  containsBeginning: boolean;
-  containsLatest: boolean;
+export type ThreadHistoryViewport = ThreadWindowHistoryBounds & {
   loadLatest: () => Promise<void>;
   loadNewer: () => Promise<void>;
   loadOlder: () => Promise<void>;
   readStatus: () => ThreadHistoryState["status"];
   reportViewport: (viewportHeight: number, contentHeight: number) => Promise<void>;
-  trimAfterGesture: (direction: "older" | "newer") => Promise<void>;
+  trimAfterGesture: (request: HistoryTrimRequest) => Promise<void>;
 };
 
 type ThreadHistoryControllerOptions = {
+  bounds: ThreadWindowHistoryBounds;
   connectionId: string;
-  cursorState: Pick<ThreadHistoryState, "historyEpoch" | "nextCursor"> | null;
   enabled: boolean;
   historyEpoch: number;
-  isEarliestRange: boolean;
-  isLatestRange: boolean;
   pullRange: (direction: "older" | "newer" | "latest") => Promise<boolean>;
   putState: (state: ThreadHistoryState) => void;
   readHistoryCursor: () => string | null | undefined;
   readRangeRevision: () => number;
   readState: () => ThreadHistoryState | null;
   threadId: string | null;
-  trimRange: (direction: "older" | "newer") => Promise<boolean>;
+  trimRange: (request: HistoryTrimRequest) => Promise<boolean>;
 };
+
+function reachedHistoryEdge(
+  bounds: ThreadWindowHistoryBounds,
+  direction: ThreadHistoryLoadDirection,
+): boolean {
+  if (direction === "older") {
+    return bounds.containsBeginning;
+  }
+  return direction === "newer" && bounds.containsLatest;
+}
 
 async function loadRange(
   context: ThreadHistoryControllerOptions,
@@ -133,6 +139,9 @@ export function useThreadHistoryController(
       return existing;
     }
     const context = contextRef.current;
+    if (reachedHistoryEdge(context.bounds, direction)) {
+      return false;
+    }
     if (runtime.coordinator.begin(direction)) {
       const current = context.readState();
       if (current !== null && current.historyEpoch === context.historyEpoch) {
@@ -213,22 +222,17 @@ export function useThreadHistoryController(
       await viewportFillRef.current.reportViewport(viewportHeight, contentHeight);
     },
   );
-  const trimAfterGesture = useEvent(async (direction: "older" | "newer"): Promise<void> => {
+  const trimAfterGesture = useEvent(async (request: HistoryTrimRequest): Promise<void> => {
     const context = contextRef.current;
     const threadId = context.threadId;
     if (!context.enabled || context.connectionId === "" || threadId === null) {
       return;
     }
-    await context.trimRange(direction);
+    await context.trimRange(request);
   });
 
   return {
-    completeTurnHeaders: options.isLatestRange && options.cursorState?.nextCursor === null,
-    containsBeginning: threadHistoryContainsBeginning(
-      options.isEarliestRange,
-      options.cursorState?.nextCursor,
-    ),
-    containsLatest: options.isLatestRange,
+    ...options.bounds,
     loadLatest,
     loadNewer,
     loadOlder,

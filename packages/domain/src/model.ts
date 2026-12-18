@@ -11,53 +11,52 @@ export type ConnectionState =
   | "authRequired";
 
 export type ConnectionProfile = {
-  id: ConnectionId;
   displayName: string;
   emoji: string;
-  endpoint: string;
   enabled: boolean;
+  endpoint: string;
+  id: ConnectionId;
+  lastSeenAt: number | null;
   sortOrder: number;
   state: ConnectionState;
-  lastSeenAt: number | null;
   syncCursor: string | null;
 };
 
 export type NormalizedItem = {
-  key: string;
   connectionId: ConnectionId;
+  itemId: string;
+  key: string;
+  payload: ThreadItem | Record<string, unknown>;
   threadId: string;
   turnId: string;
-  itemId: string;
   type: string;
-  payload: ThreadItem | Record<string, unknown>;
   unknown: boolean;
 };
 
 export type NormalizedTurn = {
-  key: string;
-  id: string;
-  status: TurnStatus;
-  startedAt: number | null;
   completedAt: number | null;
   durationMs: number | null;
+  id: string;
   items: NormalizedItem[];
+  key: string;
+  startedAt: number | null;
+  status: TurnStatus;
 };
 
 export type NormalizedThread = {
-  key: string;
   connectionId: ConnectionId;
-  remoteId: string;
+  cwd: string;
+  key: string;
   name: string | null;
   preview: string;
-  cwd: string;
-  updatedAt: number;
   recencyAt: number | null;
+  remoteId: string;
   status: ThreadStatus;
   turns: NormalizedTurn[];
+  updatedAt: number;
 };
 
 export type DomainSnapshot = {
   connections: ConnectionProfile[];
   threads: NormalizedThread[];
 };
-

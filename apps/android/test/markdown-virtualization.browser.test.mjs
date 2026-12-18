@@ -29,9 +29,9 @@ before(async () => {
     },
     bundle: true,
     define: {
-      "process.env.NODE_ENV": '"production"',
       __DEV__: "false",
       global: "globalThis",
+      "process.env.NODE_ENV": '"production"',
     },
     entryPoints: ["experiments/markdown-virtualization/experiment.tsx"],
     format: "iife",

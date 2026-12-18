@@ -39,7 +39,9 @@ describe("thread load status", () => {
 
   it("projects SQLite and network work into one resident UI status", () => {
     expect(mergeThreadLoadStatuses("ready", "background-updating")).toBe("background-updating");
-    expect(mergeThreadLoadStatuses("loading-history", "background-updating")).toBe("loading-history");
+    expect(mergeThreadLoadStatuses("loading-history", "background-updating")).toBe(
+      "loading-history",
+    );
     expect(mergeThreadLoadStatuses("ready", "initial-error")).toBe("background-retrying");
     expect(mergeThreadLoadStatuses("initial-loading", "idle")).toBe("initial-loading");
   });

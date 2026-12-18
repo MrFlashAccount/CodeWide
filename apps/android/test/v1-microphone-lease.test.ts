@@ -23,7 +23,9 @@ describe("V1MicrophoneLeaseRegistry", () => {
       pauseForDictation: vi.fn(() => paused.promise),
       resumeAfterDictation: vi.fn(() => resumed.promise),
     });
-    if (assistant.status !== "acquired") throw new Error("Expected assistant lease");
+    if (assistant.status !== "acquired") {
+      throw new Error("Expected assistant lease");
+    }
 
     const acquiring = registry.acquireDictation("review-input");
     expect(registry.state()).toEqual({
@@ -33,7 +35,9 @@ describe("V1MicrophoneLeaseRegistry", () => {
     });
     paused.resolve();
     const dictation = await acquiring;
-    if (dictation.status !== "acquired") throw new Error("Expected dictation lease");
+    if (dictation.status !== "acquired") {
+      throw new Error("Expected dictation lease");
+    }
     expect(registry.state()).toEqual({
       assistant: { activationId: "activation", kind: "globalSupervisor" },
       dictation: { kind: "dictation", scope: "review-input" },
@@ -67,10 +71,14 @@ describe("V1MicrophoneLeaseRegistry", () => {
       resumeAfterDictation,
     });
     const first = await registry.acquireDictation("first");
-    if (first.status !== "acquired") throw new Error("Expected first dictation lease");
+    if (first.status !== "acquired") {
+      throw new Error("Expected first dictation lease");
+    }
 
     const second = registry.replaceDictation(first.lease, "second");
-    if (second.status !== "acquired") throw new Error("Expected replacement dictation lease");
+    if (second.status !== "acquired") {
+      throw new Error("Expected replacement dictation lease");
+    }
 
     expect(registry.state()).toEqual({
       assistant: { activationId: "activation", kind: "globalSupervisor" },
@@ -113,9 +121,13 @@ describe("V1MicrophoneLeaseRegistry", () => {
       pauseForDictation: vi.fn(async () => undefined),
       resumeAfterDictation,
     });
-    if (assistant.status !== "acquired") throw new Error("Expected assistant lease");
+    if (assistant.status !== "acquired") {
+      throw new Error("Expected assistant lease");
+    }
     const dictation = await registry.acquireDictation("composer");
-    if (dictation.status !== "acquired") throw new Error("Expected dictation lease");
+    if (dictation.status !== "acquired") {
+      throw new Error("Expected dictation lease");
+    }
 
     expect(await assistant.lease.release()).toBe(true);
     expect(registry.state()).toEqual({
@@ -132,10 +144,14 @@ describe("V1MicrophoneLeaseRegistry", () => {
     let sequence = 0;
     const registry = createV1MicrophoneLeaseRegistry(() => `lease-${String(++sequence)}`);
     const first = await registry.acquireDictation("composer");
-    if (first.status !== "acquired") throw new Error("Expected first lease");
+    if (first.status !== "acquired") {
+      throw new Error("Expected first lease");
+    }
     expect(await first.lease.release()).toBe(true);
     const second = registry.acquireGlobalSupervisor("activation");
-    if (second.status !== "acquired") throw new Error("Expected second lease");
+    if (second.status !== "acquired") {
+      throw new Error("Expected second lease");
+    }
     expect(await first.lease.release()).toBe(false);
     expect(registry.currentOwner()).toEqual({
       activationId: "activation",

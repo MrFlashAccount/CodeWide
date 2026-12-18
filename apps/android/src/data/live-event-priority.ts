@@ -24,6 +24,7 @@ const IMMEDIATE_EVENT_METHODS = new Set([
 export function shouldFlushLiveEventsImmediately(events: SyncEvent[]): boolean {
   return events.some(
     (event) =>
-      typeof event.payload.method === "string" && IMMEDIATE_EVENT_METHODS.has(event.payload.method),
+      typeof event.payload["method"] === "string" &&
+      IMMEDIATE_EVENT_METHODS.has(event.payload["method"]),
   );
 }

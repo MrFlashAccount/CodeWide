@@ -11,8 +11,7 @@
     "target": "ES2024",
     "lib": ["ES2024"],
     "module": "Preserve",
-    "moduleResolution": "Bundler",
-    "noPropertyAccessFromIndexSignature": false
+    "moduleResolution": "Bundler"
   },
   "include": ["app/**/*.tsx", "src/**/*.ts", "src/**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

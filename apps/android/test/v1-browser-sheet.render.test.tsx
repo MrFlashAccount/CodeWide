@@ -1,6 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { Dimensions, Text, View } from "react-native";
-import { Gesture, State } from "react-native-gesture-handler";
+import type { Gesture } from "react-native-gesture-handler";
+import { State } from "react-native-gesture-handler";
 import * as Reanimated from "react-native-reanimated";
 import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-handler/jest-utils";
 import { BrowserSheet } from "../src/features/browser/BrowserSheet";
@@ -42,7 +43,7 @@ jest.mock("react-native-webview", () => {
 });
 
 function drag(distance: number, state = State.END, velocityY = 0): void {
-  act(() =>
+  act(() => {
     fireGestureHandler<ReturnType<typeof Gesture.Pan>>(
       getByGestureTestId("browser-sheet-grip-pan"),
       [
@@ -56,18 +57,20 @@ function drag(distance: number, state = State.END, velocityY = 0): void {
         },
         { numberOfPointers: 1, state, translationX: 0, translationY: distance, velocityY },
       ],
-    ),
-  );
+    );
+  });
 }
 function setViewport(width: number, height: number): void {
-  act(() =>
+  act(() => {
     Dimensions.set({
       screen: { fontScale: 1, height, scale: 1, width },
       window: { fontScale: 1, height, scale: 1, width },
-    }),
-  );
+    });
+  });
 }
-beforeEach(() => setViewport(390, 800));
+beforeEach(() => {
+  setViewport(390, 800);
+});
 afterEach(() => {
   browserPresentation.clear();
   disposeAllRouteSessions();
@@ -166,14 +169,18 @@ it("retains the same mounted pages through the tab manager, layout changes and t
   fireEvent.press(view.getByLabelText("Show tabs as list"));
   fireEvent.press(view.getByLabelText("Select browser tab: First page · first.example"));
   const selected = tabs.state$.peek();
-  if (selected.kind !== "tabs") throw new Error("No tab selected");
+  if (selected.kind !== "tabs") {
+    throw new Error("No tab selected");
+  }
   expect(selected.selected.id).toBe(first.id);
   expect(view.queryByTestId("browser-tabs-overview")).toBeNull();
   setViewport(800, 390);
   expect(view.getByLabelText("Select browser tab: First page · first.example")).toBeVisible();
   expect(view.getByLabelText("Forward")).toBeVisible();
   expect(mockMounts.size).toBe(mounts.length);
-  mounts.forEach((identity) => expect(mockMounts.has(identity)).toBe(true));
+  mounts.forEach((identity) => {
+    expect(mockMounts.has(identity)).toBe(true);
+  });
 });
 
 it("returns Home after closing the last tab and opens local Home tabs without a WebView", () => {
@@ -205,7 +212,9 @@ it("returns Home after closing the last tab and opens local Home tabs without a 
 
 it("opening an empty browser starts Home without inventing a network page", () => {
   const parsed = v1ThreadRouteParams({ connectionId: "server", threadId: "chat" });
-  if (parsed.status !== "valid") throw new Error("Invalid test identity");
+  if (parsed.status !== "valid") {
+    throw new Error("Invalid test identity");
+  }
   const session = browserRouteSessions.openTabs(workspaceRouteSessionOwner, parsed.value);
   expect(session.tabs.state$.peek().kind).toBe("tabs");
   const view = render(
@@ -213,15 +222,15 @@ it("opening an empty browser starts Home without inventing a network page", () =
       <BrowserWorkspaceHost />
     </AppFullscreenOverlayProvider>,
   );
-  act(() =>
+  act(() => {
     browserPresentation.show({
       initialView: session.initialView,
       onDismiss: jest.fn(),
       sessionId: session.id,
       tabs: session.tabs,
       thread: session.thread,
-    }),
-  );
+    });
+  });
   expect(view.getByTestId("browser-tabs-overview")).toBeVisible();
   expect(view.queryByText("No tabs yet")).toBeNull();
   expect(mockMounts.size).toBe(0);
@@ -242,9 +251,9 @@ it("the wide plus selects a new Home page even when an empty catalog was opened 
   expect(view.getByLabelText("Browser address")).toBeVisible();
   expect(view.queryByTestId("browser-tabs-overview")).toBeNull();
   expect(tabs.state$.peek()).toMatchObject({
-    kind: "tabs",
-    before: [],
     after: [],
+    before: [],
+    kind: "tabs",
     selected: { destination: null },
   });
   expect(mockMounts.size).toBe(0);
@@ -252,7 +261,9 @@ it("the wide plus selects a new Home page even when an empty catalog was opened 
 
 it("the Browser entry resumes the selected page without opening Tabs or creating a tab", () => {
   const parsed = v1ThreadRouteParams({ connectionId: "server", threadId: "chat" });
-  if (parsed.status !== "valid") throw new Error("Invalid test identity");
+  if (parsed.status !== "valid") {
+    throw new Error("Invalid test identity");
+  }
   const first = browserRouteSessions.open(
     workspaceRouteSessionOwner,
     { title: "Page", url: "https://example.com/" },
@@ -278,7 +289,9 @@ it("the Browser entry resumes the selected page without opening Tabs or creating
 
 it("collapses without unmounting and reopens completely with the same selected page", () => {
   const parsed = v1ThreadRouteParams({ connectionId: "server", threadId: "chat" });
-  if (parsed.status !== "valid") throw new Error("Invalid test identity");
+  if (parsed.status !== "valid") {
+    throw new Error("Invalid test identity");
+  }
   const session = browserRouteSessions.open(
     workspaceRouteSessionOwner,
     { title: "Page", url: "https://example.com/" },
@@ -294,31 +307,33 @@ it("collapses without unmounting and reopens completely with the same selected p
       <BrowserWorkspaceHost />
     </AppFullscreenOverlayProvider>,
   );
-  act(() =>
+  act(() => {
     browserPresentation.show({
       onDismiss: dismiss,
       sessionId: session.id,
       tabs: session.tabs,
       thread: session.thread,
-    }),
-  );
+    });
+  });
   const mounts = Array.from(mockMounts);
   drag(120);
   expect(collapse).toHaveBeenCalledTimes(1);
   expect(
     view.getByTestId("browser-workspace-host", { includeHiddenElements: true }),
   ).not.toBeVisible();
-  act(() =>
+  act(() => {
     browserPresentation.show({
       onDismiss: dismiss,
       sessionId: "second",
       tabs: session.tabs,
       thread: session.thread,
-    }),
-  );
+    });
+  });
   expect(view.getByTestId("browser-sheet")).toBeVisible();
   expect(mockMounts.size).toBe(mounts.length);
-  mounts.forEach((identity) => expect(mockMounts.has(identity)).toBe(true));
+  mounts.forEach((identity) => {
+    expect(mockMounts.has(identity)).toBe(true);
+  });
 });
 
 it("opens a first page in the same Home tab and retains it while browsing other tabs", () => {
@@ -347,7 +362,9 @@ it("opens a first page in the same Home tab and retains it while browsing other 
     tabs.select(home.id);
   });
   expect(view.queryByTestId("browser-home")).toBeNull();
-  mounts.forEach((identity) => expect(mockMounts.has(identity)).toBe(true));
+  mounts.forEach((identity) => {
+    expect(mockMounts.has(identity)).toBe(true);
+  });
 });
 
 it("keeps navigation controls on wide Home and opens the manager from the menu without a duplicate tab counter", () => {

@@ -13,8 +13,10 @@ export function validPinCursor(value: unknown): value is number {
 
 /** Rejects malformed pin metadata; missing server state means unpinned. */
 export function threadPinFromSnapshot(thread: unknown): ThreadPinState {
-  const pin = unknownRecord(unknownRecord(unknownRecord(thread)?.codewide)?.threadPin);
-  return pin?.version === 1 && typeof pin.pinned === "boolean" && validPinCursor(pin.cursor)
-    ? { cursor: pin.cursor, pinned: pin.pinned }
+  const pin = unknownRecord(unknownRecord(unknownRecord(thread)?.["codewide"])?.["threadPin"]);
+  return pin?.["version"] === 1 &&
+    typeof pin["pinned"] === "boolean" &&
+    validPinCursor(pin["cursor"])
+    ? { cursor: pin["cursor"], pinned: pin["pinned"] }
     : { cursor: 0, pinned: false };
 }

@@ -5,20 +5,22 @@ import { liveTurnPlanProgress, selectLiveTurnPlan } from "../src/rendering/live-
 
 function threadWithPlan(status: "inProgress" | "completed" = "inProgress"): Thread {
   return {
-    turns: [{
-      id: "turn-1",
-      status,
-      codewide: {
-        plan: {
-          explanation: "Ship safely",
-          steps: [
-            { step: "Inspect", status: "completed" },
-            { step: "Implement", status: "inProgress" },
-            { step: "Verify", status: "pending" },
-          ],
+    turns: [
+      {
+        codewide: {
+          plan: {
+            explanation: "Ship safely",
+            steps: [
+              { status: "completed", step: "Inspect" },
+              { status: "inProgress", step: "Implement" },
+              { status: "pending", step: "Verify" },
+            ],
+          },
         },
+        id: "turn-1",
+        status,
       },
-    }],
+    ],
   } as unknown as Thread;
 }
 
@@ -36,7 +38,7 @@ describe("live turn plan", () => {
     expect(plan).not.toBeNull();
     expect(liveTurnPlanProgress(plan!)).toEqual({
       completed: 1,
-      current: { step: "Implement", status: "inProgress" },
+      current: { status: "inProgress", step: "Implement" },
     });
   });
 });

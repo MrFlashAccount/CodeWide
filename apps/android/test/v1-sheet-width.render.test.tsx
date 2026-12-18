@@ -40,7 +40,7 @@ it.each([true, false])(
         </View>
       </AppSheet>
     );
-    Dimensions.set({ window: { width: 936, height: 844, scale: 2, fontScale: 1 } });
+    Dimensions.set({ window: { fontScale: 1, height: 844, scale: 2, width: 936 } });
     const view = render(sheet);
     // 640dp is the standard Material sheet maximum, not the unfolded window.
     for (const [windowWidth, expectedWidth] of [
@@ -50,7 +50,7 @@ it.each([true, false])(
       [1000, 640],
     ]) {
       act(() => {
-        Dimensions.set({ window: { width: windowWidth, height: 844, scale: 2, fontScale: 1 } });
+        Dimensions.set({ window: { fontScale: 1, height: 844, scale: 2, width: windowWidth } });
       });
       view.rerender(
         <AppSheet contentProps={contentProps} isOpen onOpenChange={jest.fn()}>
@@ -60,10 +60,10 @@ it.each([true, false])(
           </View>
         </AppSheet>,
       );
-      expect(StyleSheet.flatten(view.getByTestId("yoga-sheet-root").props.style).width).toBe(
+      expect(StyleSheet.flatten(view.getByTestId("yoga-sheet-root").props["style"]).width).toBe(
         expectedWidth,
       );
-      expect(view.getByTestId("material-sheet").props.modifiers).toContainEqual({
+      expect(view.getByTestId("material-sheet").props["modifiers"]).toContainEqual({
         $type: "width",
         width: expectedWidth,
       });

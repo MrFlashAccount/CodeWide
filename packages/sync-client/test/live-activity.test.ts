@@ -4,11 +4,17 @@ import { threadProjectionPatchFromEvent, type ThreadProjectionPatchV1 } from "..
 
 function patch(operation: Record<string, unknown>): ThreadProjectionPatchV1 {
   const parsed = threadProjectionPatchFromEvent({
+    codewideThreadPatch: {
+      operation: { kind: "itemUpsert", ...operation },
+      threadId: "thread",
+      version: 1,
+    },
     method: "item/started",
-    params: { threadId: "thread", turnId: "turn", item: { id: "item", type: "webSearch" } },
-    codewideThreadPatch: { version: 1, threadId: "thread", operation: { kind: "itemUpsert", ...operation } },
+    params: { item: { id: "item", type: "webSearch" }, threadId: "thread", turnId: "turn" },
   });
-  if (parsed === null) throw new Error("patch must parse");
+  if (parsed === null) {
+    throw new Error("patch must parse");
+  }
   return parsed;
 }
 
@@ -17,15 +23,18 @@ describe("live activity patch field", () => {
     const activities = [
       { kind: "reasoning", title: "Inspecting tests" },
       { kind: "planStep", step: "Fixing the parser" },
-      { kind: "command", command: "cargo test" },
-      { kind: "fileEdit", path: "src/vcs.rs", more: 2 },
+      { command: "cargo test", kind: "command" },
+      { kind: "fileEdit", more: 2, path: "src/vcs.rs" },
       { kind: "tool", server: "github", tool: "search" },
       { kind: "tool", server: null, tool: "Read" },
       { kind: "webSearch" },
       { kind: "compacting" },
     ];
     for (const activity of activities) {
-      expect(liveActivityChangeFromPatch(patch({ liveActivity: activity }))).toEqual({ type: "set", activity });
+      expect(liveActivityChangeFromPatch(patch({ liveActivity: activity }))).toEqual({
+        activity,
+        type: "set",
+      });
     }
   });
 
@@ -35,8 +44,15 @@ describe("live activity patch field", () => {
   });
 
   it("clears instead of keeping a stale label when the value is unreadable", () => {
-    for (const value of [{ kind: "future" }, { kind: "command", command: " " }, { kind: "fileEdit", path: "a", more: -1 }, "text"]) {
-      expect(liveActivityChangeFromPatch(patch({ liveActivity: value }))).toEqual({ type: "cleared" });
+    for (const value of [
+      { kind: "future" },
+      { command: " ", kind: "command" },
+      { kind: "fileEdit", more: -1, path: "a" },
+      "text",
+    ]) {
+      expect(liveActivityChangeFromPatch(patch({ liveActivity: value }))).toEqual({
+        type: "cleared",
+      });
     }
   });
 });

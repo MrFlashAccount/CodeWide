@@ -105,6 +105,7 @@ function timelineSurface(turn: TurnItem) {
             placement={row.placement}
             presentation={projectTurnPresentation(row.item, null, false, false)}
             requestPrompt={null}
+            trailingTasks={row.trailingTasks}
             turn={row.item}
           />
         ),

@@ -47,20 +47,20 @@ export async function captureBrowserScreenshot(websocketUrl: string): Promise<st
     socket.onmessage = (event) => {
       try {
         const response: unknown = JSON.parse(String(event.data));
-        if (!isRecord(response) || response.id !== 1) {
+        if (!isRecord(response) || response["id"] !== 1) {
           return;
         }
         if (
-          !isRecord(response.result) ||
-          typeof response.result.data !== "string" ||
-          response.result.data.length === 0 ||
-          response.result.data.length > 32 * 1024 * 1024 ||
-          !/^[A-Za-z0-9+/]+={0,2}$/u.test(response.result.data)
+          !isRecord(response["result"]) ||
+          typeof response["result"]["data"] !== "string" ||
+          response["result"]["data"].length === 0 ||
+          response["result"]["data"].length > 32 * 1024 * 1024 ||
+          !/^[A-Za-z0-9+/]+={0,2}$/u.test(response["result"]["data"])
         ) {
           fail(new Error("Browser did not return a screenshot"));
           return;
         }
-        succeed(response.result.data);
+        succeed(response["result"]["data"]);
       } catch {
         fail(new Error("Invalid screenshot response"));
       }

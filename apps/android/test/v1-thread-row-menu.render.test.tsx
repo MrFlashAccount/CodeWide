@@ -6,7 +6,10 @@ import { fireGestureHandler, getByGestureTestId } from "react-native-gesture-han
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 
 import { SidebarProjectRow } from "../src/features/projects/SidebarProjectViews";
-import type { SidebarProject, SidebarProjectActions } from "../src/features/projects/sidebarProjects";
+import type {
+  SidebarProject,
+  SidebarProjectActions,
+} from "../src/features/projects/sidebarProjects";
 import { getAppDialogRequest, resetAppDialog } from "./mocks/AppDialog";
 import { ThreadRow } from "../src/features/threadList/ThreadRow";
 import type { ThreadListItem } from "../src/features/threadList/threadListTypes";
@@ -15,7 +18,7 @@ import { AppNoticeContext } from "../src/ui/appNoticeContext";
 // WHY: Node cannot compose Android popups. Keep the real row and CodeWideMenu;
 // expose only the native host, popup dismissal and menu-item selection boundary.
 jest.mock("@expo/ui/jetpack-compose", () => {
-  const { View, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { Text, View } = jest.requireActual<typeof import("react-native")>("react-native");
   const Container = ({ children }: { children?: ReactNode }) => <View>{children}</View>;
   const Host = ({ children }: { children?: ReactNode }) => (
     <View testID="compose-host">{children}</View>
@@ -27,23 +30,23 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     children?: ReactNode;
     onDismissRequest(): void;
   }) => (
-    <View testID="native-popup" onTouchCancel={onDismissRequest}>
+    <View onTouchCancel={onDismissRequest} testID="native-popup">
       {children}
     </View>
   );
   const Item = ({
     children,
-    onClick,
     enabled,
+    onClick,
   }: {
     children?: ReactNode;
-    onClick(): void;
     enabled: boolean;
+    onClick(): void;
   }) => (
     <View
-      accessible
       accessibilityRole="menuitem"
       accessibilityState={{ disabled: !enabled }}
+      accessible
       onTouchEnd={onClick}
     >
       {children}
@@ -56,15 +59,16 @@ jest.mock("@expo/ui/jetpack-compose", () => {
     HorizontalDivider: Container,
     Icon: Container,
     Text,
-    DropdownMenu: Object.assign(Popup, { Trigger: Container, Items: Container }),
+    DropdownMenu: Object.assign(Popup, { Items: Container, Trigger: Container }),
     DropdownMenuItem: Object.assign(Item, {
-      Text: Container,
       LeadingIcon: Container,
+      Text: Container,
       TrailingIcon: Container,
     }),
   };
 });
 jest.mock("@expo/ui/jetpack-compose/modifiers", () => ({
+  fillMaxSize: () => ({}),
   width: jest.fn(),
   height: jest.fn(),
   padding: jest.fn(),
@@ -85,10 +89,10 @@ const node = {
 
 const thread: ThreadListItem = {
   id: "first",
+  pinned: false,
+  preview: "Preview",
   serverId: "server",
   title: "First chat",
-  preview: "Preview",
-  pinned: false,
   unread: 0,
 };
 const press = jest.fn();
@@ -108,8 +112,8 @@ function row(item = thread, onPin = pin, onToggleRead?: () => Promise<void>) {
         link={{
           dismissTo: false,
           href: {
-            pathname: "/threads/[connectionId]/[threadId]",
             params: { connectionId: "server", threadId: "first" },
+            pathname: "/threads/[connectionId]/[threadId]",
           },
         }}
         onNavigate={press}
@@ -136,8 +140,12 @@ it("offers mark as unread in the native menu and swipe for a read thread", () =>
   act(longPressRow);
   fireEvent.press(view.getByRole("menuitem", { name: "Mark as unread" }));
   expect(toggleRead).toHaveBeenCalledTimes(1);
-  const unreadSwipe = render(view.UNSAFE_getByType(Swipeable).props.renderRightActions());
+  const unreadSwipe = within(view.getByTestId("thread-swipe-actions"));
+  expect(unreadSwipe.queryByRole("button", { name: "Unread thread" })).toBeNull();
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableOpenStartDrag"]());
   fireEvent.press(unreadSwipe.getByRole("button", { name: "Unread thread" }));
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableClose"]());
+  expect(unreadSwipe.queryByRole("button", { name: "Unread thread" })).toBeNull();
   expect(toggleRead).toHaveBeenCalledTimes(2);
 });
 
@@ -147,8 +155,12 @@ it("offers mark as read in the native menu and swipe for an unread thread", () =
   act(longPressRow);
   fireEvent.press(view.getByRole("menuitem", { name: "Mark as read" }));
   expect(toggleRead).toHaveBeenCalledTimes(1);
-  const readSwipe = render(view.UNSAFE_getByType(Swipeable).props.renderRightActions());
+  const readSwipe = within(view.getByTestId("thread-swipe-actions"));
+  expect(readSwipe.queryByRole("button", { name: "Read thread" })).toBeNull();
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableOpenStartDrag"]());
   fireEvent.press(readSwipe.getByRole("button", { name: "Read thread" }));
+  act(() => view.UNSAFE_getByType(Swipeable).props["onSwipeableClose"]());
+  expect(readSwipe.queryByRole("button", { name: "Read thread" })).toBeNull();
   expect(toggleRead).toHaveBeenCalledTimes(2);
 });
 
@@ -159,11 +171,12 @@ it("mounts no Compose hosts or popup items for idle rows, including overscan", (
         {Array.from({ length: 24 }, (_, index) => (
           <ThreadRow
             key={index}
+            onTogglePin={pin}
             link={{
               dismissTo: false,
               href: {
-                pathname: "/threads/[connectionId]/[threadId]",
                 params: { connectionId: "server", threadId: "first" },
+                pathname: "/threads/[connectionId]/[threadId]",
               },
             }}
             onNavigate={press}
@@ -178,6 +191,10 @@ it("mounts no Compose hosts or popup items for idle rows, including overscan", (
   // The idle-row native-host budget is zero regardless of the virtualizer's pool size.
   expect(view.queryAllByTestId("compose-host")).toHaveLength(0);
   expect(view.queryAllByRole("menuitem")).toHaveLength(0);
+  expect(view.getAllByTestId("thread-swipe-actions")).toHaveLength(24);
+  expect(view.queryAllByRole("button", { name: /thread$/ })).toHaveLength(0);
+  act(() => view.UNSAFE_getAllByType(Swipeable)[0]?.props["onSwipeableOpenStartDrag"]());
+  expect(view.getAllByRole("button", { name: /thread$/ })).toHaveLength(3);
 });
 
 it("opens from the real row, preserves its instance, selects and removes the popup", () => {
@@ -247,10 +264,14 @@ it("rejects scroll displacement and cancelled taps, but retains accessible activ
   const trigger = view.getByRole("link", { name: "Thread actions" });
   const tap = getByGestureTestId("thread-row-tap");
   const longPress = getByGestureTestId("thread-row-long-press");
-  expect(tap.config.maxDist).toBe(8);
-  expect(longPress.config.maxDist).toBe(8);
-  act(() => fireGestureHandler(tap, [{ state: State.FAILED, x: 0, y: 12 }]));
-  act(() => fireGestureHandler(tap, [{ state: State.CANCELLED }]));
+  expect(tap.config["maxDist"]).toBe(8);
+  expect(longPress.config["maxDist"]).toBe(8);
+  act(() => {
+    fireGestureHandler(tap, [{ state: State.FAILED, x: 0, y: 12 }]);
+  });
+  act(() => {
+    fireGestureHandler(tap, [{ state: State.CANCELLED }]);
+  });
   expect(press).not.toHaveBeenCalled();
   fireEvent(trigger, "accessibilityAction", { nativeEvent: { actionName: "activate" } });
   expect(press).toHaveBeenCalledTimes(1);
@@ -281,17 +302,27 @@ it("opens the same transient native menu for a project, with exactly unpin and m
   const view = render(<SidebarProjectRow actions={actions} onPress={press} project={project} />);
   const trigger = view.getByRole("button", { name: "Open project Repo, unread chats" });
   expect(view.queryByTestId("compose-host")).toBeNull();
-  act(() => fireGestureHandler(getByGestureTestId("project-row-tap"), [{ state: State.END }]));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-tap"), [{ state: State.END }]);
+  });
   expect(press).toHaveBeenCalledTimes(1);
-  act(() => fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]);
+  });
   expect(press).toHaveBeenCalledTimes(1);
   expect(view.getAllByRole("menuitem")).toHaveLength(2);
-  await act(async () => fireEvent.press(view.getByRole("menuitem", { name: "Mark all as read" })));
+  await act(async () => {
+    fireEvent.press(view.getByRole("menuitem", { name: "Mark all as read" }));
+  });
   expect(actions.markAllRead).toHaveBeenCalledWith(project);
   expect(actions.unpin).not.toHaveBeenCalled();
   expect(view.queryByTestId("compose-host")).toBeNull();
-  act(() => fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]));
-  await act(async () => fireEvent.press(view.getByRole("menuitem", { name: "Unpin" })));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]);
+  });
+  await act(async () => {
+    fireEvent.press(view.getByRole("menuitem", { name: "Unpin" }));
+  });
   expect(actions.unpin).toHaveBeenCalledWith(project);
 });
 
@@ -301,9 +332,17 @@ it("retires a project menu when its row is recycled for the same path on another
     unpin: jest.fn(async () => undefined),
   };
   const view = render(<SidebarProjectRow actions={actions} onPress={press} project={project} />);
-  act(() => fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]);
+  });
   const staleItem = view.getByRole("menuitem", { name: "Unpin" });
-  view.rerender(<SidebarProjectRow actions={actions} onPress={press} project={{ ...project, connectionId: "other", key: "other\u0000/repo" }} />);
+  view.rerender(
+    <SidebarProjectRow
+      actions={actions}
+      onPress={press}
+      project={{ ...project, connectionId: "other", key: "other\u0000/repo" }}
+    />,
+  );
   expect(view.queryByTestId("compose-host")).toBeNull();
   view.rerender(<SidebarProjectRow actions={actions} onPress={press} project={project} />);
   expect(view.queryByTestId("compose-host")).toBeNull();
@@ -314,12 +353,18 @@ it("retires a project menu when its row is recycled for the same path on another
 it("reports a failed project command without clearing unread or hiding the shortcut", async () => {
   resetAppDialog();
   const actions: SidebarProjectActions = {
-    markAllRead: async () => { throw new Error("Read checkpoint failed"); },
+    markAllRead: async () => {
+      throw new Error("Read checkpoint failed");
+    },
     unpin: async () => undefined,
   };
   const view = render(<SidebarProjectRow actions={actions} onPress={press} project={project} />);
-  act(() => fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]));
-  await act(async () => fireEvent.press(view.getByRole("menuitem", { name: "Mark all as read" })));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]);
+  });
+  await act(async () => {
+    fireEvent.press(view.getByRole("menuitem", { name: "Mark all as read" }));
+  });
   expect(getAppDialogRequest()?.message).toBe("Read checkpoint failed");
   expect(view.getByTestId(`project-unread:${project.key}`)).toBeVisible();
 });
@@ -329,16 +374,23 @@ it("gives project and session rows identical long-press thresholds and scroll ca
     markAllRead: jest.fn(async () => undefined),
     unpin: jest.fn(async () => undefined),
   };
-  const view = render(<View>{row()}<SidebarProjectRow actions={actions} onPress={press} project={project} /></View>);
+  const view = render(
+    <View>
+      {row()}
+      <SidebarProjectRow actions={actions} onPress={press} project={project} />
+    </View>,
+  );
   const sessionTap = getByGestureTestId("thread-row-tap");
   const projectTap = getByGestureTestId("project-row-tap");
   const sessionHold = getByGestureTestId("thread-row-long-press");
   const projectHold = getByGestureTestId("project-row-long-press");
-  expect(projectTap.config.maxDist).toBe(sessionTap.config.maxDist);
-  expect(projectHold.config.maxDist).toBe(sessionHold.config.maxDist);
-  expect(projectHold.config.minDurationMs).toBe(sessionHold.config.minDurationMs);
-  expect(projectHold.config.minDurationMs).toBe(350);
-  act(() => fireGestureHandler(projectTap, [{ state: State.FAILED, x: 0, y: 12 }]));
+  expect(projectTap.config["maxDist"]).toBe(sessionTap.config["maxDist"]);
+  expect(projectHold.config["maxDist"]).toBe(sessionHold.config["maxDist"]);
+  expect(projectHold.config["minDurationMs"]).toBe(sessionHold.config["minDurationMs"]);
+  expect(projectHold.config["minDurationMs"]).toBe(350);
+  act(() => {
+    fireGestureHandler(projectTap, [{ state: State.FAILED, x: 0, y: 12 }]);
+  });
   expect(press).not.toHaveBeenCalled();
   expect(view.queryByTestId("compose-host")).toBeNull();
   const projectTrigger = view.getByRole("button", { name: "Open project Repo, unread chats" });
@@ -356,15 +408,21 @@ it("keeps the project title while a command is pending and blocks duplicate sele
   };
   const view = render(<SidebarProjectRow actions={actions} onPress={press} project={project} />);
   const title = view.getByText("Repo");
-  act(() => fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]);
+  });
   fireEvent.press(view.getByRole("menuitem", { name: "Mark all as read" }));
   expect(view.getByText("Repo")).toBe(title);
-  act(() => fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]));
+  act(() => {
+    fireGestureHandler(getByGestureTestId("project-row-long-press"), [{ state: State.ACTIVE }]);
+  });
   fireEvent.press(view.getByRole("menuitem", { name: "Mark all as read" }));
   fireEvent.press(view.getByRole("menuitem", { name: "Unpin" }));
   expect(actions.markAllRead).toHaveBeenCalledTimes(1);
   expect(actions.unpin).not.toHaveBeenCalled();
-  await act(async () => pending.resolve());
+  await act(async () => {
+    pending.resolve();
+  });
   fireEvent(view.getByTestId("native-popup"), "touchCancel");
   expect(view.getByText("Repo")).toBe(title);
 });

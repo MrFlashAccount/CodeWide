@@ -1,5 +1,5 @@
 import { projectCompleteMarkdown } from "@codewide/rendering-core";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   createContext,
   createElement,
@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 
 import {
@@ -24,25 +24,21 @@ import {
 } from "../theme";
 import {
   privateAssetCacheKey,
+  readCompletePrivateAssetText,
   readPrivateAssetText,
-  type GetTransferAccess,
-  type PrivateAssetSource,
 } from "../data/private-transfer";
 import { documentReadingWidth, type DocumentLayoutMode } from "../data/user-preferences";
-import {
-  openDownloadedFile,
-  pickDownloadDirectory,
-  startDownload,
-  startPreviewDownload,
-  type RunningTransfer,
-  type SelectedDirectory,
-} from "../native/file-transfer";
+import { useDownloadManager } from "../data/downloadManagerContext";
+import type { DownloadSettlement } from "../data/downloadManager";
+import type { DownloadSource } from "../data/downloadRecords";
+import { openDownloadedFile } from "../native/file-transfer";
 import { useEvent } from "../react/useEvent";
 import {
   useAppFullscreenOverlay,
   type AppFullscreenOverlayController,
 } from "../ui/AppFullscreenOverlay";
-import { ActionMenu, type ActionMenuItem } from "../ui/ActionMenu";
+import type { ActionMenuItem } from "../ui/ActionMenu";
+import { OverflowMenu } from "../ui/OverflowMenu";
 import { useAppDialog } from "../ui/AppDialog";
 import { useAppNotice } from "../ui/useAppNotice";
 import { AppText as Text } from "../ui/Typography";
@@ -52,9 +48,12 @@ import {
   remoteDocumentDirectory,
   resolvePreviewableDocumentLink,
   type DocumentPreviewKind,
+  type DocumentPreviewRequest,
 } from "./document-preview";
 import { MarkdownLocalLinkProvider } from "./MarkdownLinkHandler";
 import { useImagePreview } from "./ImagePreviewHost";
+import { CsvDocumentPreview } from "./CsvDocumentPreview";
+import { PerfettoPreview } from "./PerfettoPreview";
 import { materializePrivateAsset } from "./private-asset";
 import { RichMarkdownTextScaleProvider } from "./RichMarkdown";
 import type { ContentReviewTarget } from "./content-review";
@@ -67,40 +66,20 @@ import {
   useDiagramPreviewViewportController,
 } from "./DiagramPreviewViewport";
 
-type DocumentPreviewRequestBase = {
-  column?: number;
-  getTransferAccess: GetTransferAccess;
-  line?: number;
-  name: string;
-  path: string;
-  source?: PrivateAssetSource;
-};
+export type { DocumentPreviewRequest } from "./document-preview";
 
-export type DocumentPreviewRequest = {
-  [Kind in DocumentPreviewKind]: DocumentPreviewRequestBase & { readonly kind: Kind };
-}[DocumentPreviewKind];
-
-function startDocumentDownload(
-  request: DocumentPreviewRequest,
-  directory: SelectedDirectory,
-): RunningTransfer {
+/** Only host paths and configured roots have a direct download route. */
+function documentDownloadSource(request: DocumentPreviewRequest): DownloadSource | null {
   const source = request.source ?? { kind: "path" as const, path: request.path };
   if (source.kind === "scoped") {
-    return startDownload(
-      request.getTransferAccess,
-      directory,
-      source.rootId,
-      source.path,
-      () => undefined,
-    );
+    return { kind: "scoped", path: source.path, rootId: source.rootId };
   }
   if (source.kind === "path") {
-    return startPreviewDownload(request.getTransferAccess, directory, source.path, () => undefined);
+    return { kind: "path", path: source.path };
   }
-  throw new Error("This attachment cannot be downloaded directly");
+  return null;
 }
 
-type CompletedTransfer = Awaited<RunningTransfer["promise"]>;
 type DocumentPreviewResult =
   | { phase: "loading" }
   | { phase: "ready"; segments: string[]; source: string; truncated: boolean }
@@ -113,24 +92,6 @@ type DocumentPreviewController = {
 };
 
 const DocumentPreviewContext = createContext<DocumentPreviewController | null>(null);
-
-async function runDocumentDownload(
-  request: DocumentPreviewRequest,
-  onComplete: (request: DocumentPreviewRequest, completed: CompletedTransfer) => void,
-  onFailure: (error: unknown, retry: () => void) => void,
-): Promise<void> {
-  try {
-    const directory = await pickDownloadDirectory();
-    const transfer = startDocumentDownload(request, directory);
-    const completed = await transfer.promise;
-    onComplete(request, completed);
-  } catch (error) {
-    if (isPickerCancellation(error)) {
-      return;
-    }
-    onFailure(error, () => void runDocumentDownload(request, onComplete, onFailure));
-  }
-}
 
 function loadImagePreviewWithRetry(
   request: DocumentPreviewRequest,
@@ -195,40 +156,61 @@ export function DocumentPreviewHost({ children }: { children: ReactNode }): Reac
   const openImagePreview = useImagePreview();
   const previewLoadRef = useRef<AbortController | null>(null);
   const revisionRef = useRef(0);
-  const showDownloadComplete = (request: DocumentPreviewRequest, completed: CompletedTransfer) => {
-    const common = {
-      description: request.name,
+  const downloads = useDownloadManager();
+  const showDownloadComplete = (
+    completed: Extract<DownloadSettlement, { readonly status: "completed" | "alreadySaved" }>,
+  ) => {
+    notice.show({
+      actionLabel: "Open",
+      description: completed.name,
       duration: 6000,
       icon: <Ionicons color={colors.green} name="checkmark-circle" size={iconSize.navigation} />,
-      label: "File saved",
-      variant: "success" as const,
-    };
-    if (completed.uri === undefined) {
-      notice.show(common);
-      return;
-    }
-    const uri = completed.uri;
-    notice.show({
-      ...common,
-      actionLabel: "Open",
+      label: completed.status === "alreadySaved" ? "Already downloaded" : "File saved",
       onActionPress: () => {
-        void openDownloadedFile(uri, completed.mimeType).catch((error: unknown) => {
-          dialog.alert(
-            "Could not open file",
-            error instanceof Error ? error.message : "No installed app can open this file",
-          );
-        });
+        openDownloadedFile(completed.uri, completed.mimeType ?? undefined).catch(
+          (error: unknown) => {
+            dialog.alert(
+              "Could not open file",
+              error instanceof Error ? error.message : "No installed app can open this file",
+            );
+          },
+        );
       },
+      variant: "success",
     });
   };
-  const downloadFile = useEvent(async (request: DocumentPreviewRequest): Promise<void> =>
-    runDocumentDownload(request, showDownloadComplete, (error, retryDownload) => {
-      dialog.error("Download failed", error, [
-        { style: "cancel", text: "Cancel" },
-        { onPress: retryDownload, text: "Retry" },
-      ]);
-    }),
-  );
+  const showDownloadFailure = (error: unknown): void => {
+    dialog.error("Download failed", error);
+  };
+  const handleDownloadSettlement = (settlement: DownloadSettlement): void => {
+    if (settlement.status === "completed" || settlement.status === "alreadySaved") {
+      showDownloadComplete(settlement);
+      return;
+    }
+    if (settlement.status !== "failed") {
+      return;
+    }
+    const { id } = settlement;
+    dialog.error("Download failed", settlement.error, [
+      { style: "cancel", text: "Cancel" },
+      {
+        onPress: () => {
+          downloads.retry(id).then(handleDownloadSettlement, showDownloadFailure);
+        },
+        text: "Retry",
+      },
+    ]);
+  };
+  const downloadFile = useEvent(async (request: DocumentPreviewRequest): Promise<void> => {
+    const source = documentDownloadSource(request);
+    if (source === null) {
+      dialog.alert("Download failed", "This attachment cannot be downloaded directly");
+      return;
+    }
+    await downloads
+      .start({ getAccess: request.getTransferAccess, name: request.name, source })
+      .then(handleDownloadSettlement, showDownloadFailure);
+  });
   const beginImagePreviewLoad = (
     request: DocumentPreviewRequest,
     revision: number,
@@ -276,6 +258,12 @@ export function DocumentPreviewHost({ children }: { children: ReactNode }): Reac
           });
           return;
         }
+        if (currentRequest.kind === "perfetto") {
+          fullscreen.present(({ close }) => (
+            <PerfettoDocument onClose={close} request={currentRequest} />
+          ));
+          return;
+        }
         if (currentRequest.kind === "image") {
           beginImagePreviewLoad(currentRequest, revision, fullscreen);
           return;
@@ -297,9 +285,30 @@ export function DocumentPreviewHost({ children }: { children: ReactNode }): Reac
   );
 }
 
+/** Binds the native trace surface to the existing private-download capability. */
+export function PerfettoDocument({
+  onClose,
+  request,
+}: {
+  readonly onClose: () => void;
+  readonly request: Extract<DocumentPreviewRequest, { readonly kind: "perfetto" }>;
+}): React.JSX.Element {
+  const download = useDocumentDownload();
+  const save = useEvent((): void => {
+    void download(request).catch(() => undefined);
+  });
+  return (
+    <PerfettoPreview
+      onClose={onClose}
+      onDownload={documentDownloadSource(request) === null ? null : save}
+      request={request}
+    />
+  );
+}
+
 export type DocumentPagePreviewRequest = Extract<
   DocumentPreviewRequest,
-  { readonly kind: "html" | "markdown" | "text" }
+  { readonly kind: "csv" | "html" | "markdown" | "text" }
 >;
 
 /** Renders text-backed attachments as a full page shared by Router and timeline previews. */
@@ -408,6 +417,9 @@ export function DocumentPagePreview({
           </Pressable>
         </View>
       )}
+      {result.phase === "ready" && request.kind === "csv" && (
+        <CsvDocumentPreview source={result.source} truncated={result.truncated} />
+      )}
       {result.phase === "ready" && request.kind === "html" && (
         <HtmlDocumentPreview source={result.source} />
       )}
@@ -478,7 +490,12 @@ function DocumentHeader({
   title,
 }: {
   close: () => void;
-  icon: "document-text-outline" | "globe-outline" | "image-outline" | "download-outline";
+  icon:
+    | "grid-outline"
+    | "document-text-outline"
+    | "globe-outline"
+    | "image-outline"
+    | "download-outline";
   layoutMode?: DocumentLayoutMode;
   onDecreaseText?: () => void;
   onDownload?: () => void;
@@ -564,19 +581,12 @@ function DocumentHeader({
         {title}
       </Text>
       {actions.length > 0 && (
-        <ActionMenu
+        <OverflowMenu
           accessibilityLabel={`Document actions for ${title}`}
           actions={actions}
           onSelect={onSelect}
-        >
-          <Pressable
-            accessibilityLabel={`Document actions for ${title}`}
-            accessibilityRole="button"
-            style={styles.iconButton}
-          >
-            <Ionicons color={colors.text} name="ellipsis-vertical" size={iconSize.action} />
-          </Pressable>
-        </ActionMenu>
+          size="regular"
+        />
       )}
     </View>
   );
@@ -607,7 +617,51 @@ export function useDocumentDownload(): (request: DocumentPreviewRequest) => Prom
 
 type HtmlDocumentPreviewProps = { source: string; testID?: string };
 
+// Large loadDataWithBaseURL navigations can silently leave Android on about:blank.
+// Send plain strings to the empty page and parse only once the final part arrives.
+const HTML_MESSAGE_CHARS = 512_000;
+const HTML_RECEIVER = {
+  baseUrl: "about:blank",
+  html: `<!doctype html><script>
+    (() => {
+      const parts = [];
+      document.addEventListener("message", function receive(event) {
+        if (event.data !== "") {
+          parts.push(event.data);
+          return;
+        }
+        document.removeEventListener("message", receive);
+        document.open();
+        document.write(parts.join(""));
+        document.close();
+      });
+    })();
+  </script>`,
+};
+
 export function HtmlDocumentPreview(props: HtmlDocumentPreviewProps) {
+  const view = useRef<WebView>(null);
+  const sent = useRef(false);
+  const html = interactiveHtmlDocument(props.source);
+  const chunked = Platform.OS === "android" && html.length > HTML_MESSAGE_CHARS;
+  const sendDocument = useEvent(() => {
+    const target = view.current;
+    if (!chunked || sent.current || target === null) {
+      return;
+    }
+    sent.current = true;
+    let start = 0;
+    while (start < html.length) {
+      let end = Math.min(start + HTML_MESSAGE_CHARS, html.length);
+      // Each message crosses the native boundary as an independent UTF-8 string.
+      if (end < html.length && /[\uD800-\uDBFF]/u.test(html.charAt(end - 1))) {
+        end -= 1;
+      }
+      target.postMessage(html.slice(start, end));
+      start = end;
+    }
+    target.postMessage("");
+  });
   return (
     <WebView
       allowFileAccess
@@ -618,9 +672,11 @@ export function HtmlDocumentPreview(props: HtmlDocumentPreviewProps) {
       javaScriptEnabled
       mixedContentMode="always"
       nestedScrollEnabled
+      onLoad={sendDocument}
       originWhitelist={["*"]}
+      ref={view}
       setSupportMultipleWindows
-      source={{ baseUrl: "about:blank", html: interactiveHtmlDocument(props.source) }}
+      source={chunked ? HTML_RECEIVER : { baseUrl: "about:blank", html }}
       style={styles.webView}
       testID={props.testID ?? "html-document-preview"}
     />
@@ -629,7 +685,15 @@ export function HtmlDocumentPreview(props: HtmlDocumentPreviewProps) {
 
 function previewIcon(
   kind: DocumentPreviewKind | undefined,
-): "document-text-outline" | "globe-outline" | "image-outline" | "download-outline" {
+):
+  | "grid-outline"
+  | "document-text-outline"
+  | "globe-outline"
+  | "image-outline"
+  | "download-outline" {
+  if (kind === "csv") {
+    return "grid-outline";
+  }
   if (kind === "html") {
     return "globe-outline";
   }
@@ -646,20 +710,25 @@ export async function loadDocumentPreview(
   request: DocumentPreviewRequest,
   signal: AbortSignal,
 ): Promise<{ source: string; truncated: boolean }> {
-  const loaded = await readPrivateAssetText(
-    request.source ?? { kind: "path", path: request.path },
-    request.getTransferAccess,
-    {
-      accept:
-        request.kind === "markdown"
-          ? "text/markdown, text/plain;q=0.9, */*;q=0.1"
-          : request.kind === "text"
-            ? "text/plain, application/json;q=0.9, application/xml;q=0.8, */*;q=0.1"
-            : "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.5, */*;q=0.1",
-      limit: MAX_DOCUMENT_PREVIEW_BYTES,
+  const asset = request.source ?? { kind: "path" as const, path: request.path };
+  if (request.kind === "html") {
+    // The WebView must never execute a partial document.
+    const source = await readCompletePrivateAssetText(asset, request.getTransferAccess, {
+      accept: "text/html, application/xhtml+xml;q=0.9, text/plain;q=0.5, */*;q=0.1",
       signal,
-    },
-  );
+    });
+    return { source, truncated: false };
+  }
+  const loaded = await readPrivateAssetText(asset, request.getTransferAccess, {
+    accept:
+      request.kind === "csv"
+        ? "text/csv, text/plain;q=0.9, */*;q=0.1"
+        : request.kind === "markdown"
+          ? "text/markdown, text/plain;q=0.9, */*;q=0.1"
+          : "text/plain, application/json;q=0.9, application/xml;q=0.8, */*;q=0.1",
+    limit: MAX_DOCUMENT_PREVIEW_BYTES,
+    signal,
+  });
   return { source: loaded.text, truncated: loaded.truncated };
 }
 
@@ -752,7 +821,3 @@ const styles = StyleSheet.create({
     width: "100%",
   },
 });
-
-function isPickerCancellation(error: unknown): boolean {
-  return error instanceof Error && /cancel(?:led|ed)?/iu.test(error.message);
-}

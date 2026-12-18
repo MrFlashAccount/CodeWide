@@ -1,4 +1,5 @@
 import { cachedAttachmentFetch } from "../native/attachment-cache/cached-transfer";
+import { checkAborted } from "../native/check-aborted";
 import type {
   CompanionConnectionTransport,
   CompanionTransport,
@@ -27,7 +28,8 @@ export type PrivateAssetSource =
 
 export type PrivateAssetImageVariant = "detail" | "original" | "preview";
 
-type MediaAssetSource = { id: string; kind: "media" };
+type MediaId = string & { readonly __mediaId: unique symbol };
+type MediaAssetSource = { readonly id: MediaId; readonly kind: "media" };
 type ResolvedPrivateAssetSource =
   | Exclude<PrivateAssetSource, { kind: "direct" | "remote" }>
   | MediaAssetSource;
@@ -43,6 +45,7 @@ export type PrivateAssetTextResult = {
 type TransferRequest = { init?: CompanionTransportInit; uri: string };
 
 const MAX_PRIVATE_ASSET_TEXT_PAGE_BYTES = Number("2097152");
+const PARTIAL_CONTENT = 206;
 const UNSUPPORTED_MEDIA_STATUS = 415;
 
 /** The authenticated text endpoint rejected bytes that cannot be shown as text. */
@@ -121,6 +124,20 @@ export async function fetchPrivateAsset(
   throw new Error("Private attachment authorization did not recover");
 }
 
+/** Sends a device file directly to the authenticated PR attachment endpoint. */
+export async function fetchForgeAttachmentUpload(
+  target: { readonly name: string; readonly pullRequest: string },
+  getAccess: GetTransferAccess,
+  init: CompanionTransportInit,
+): Promise<Response> {
+  return fetchAuthenticatedTransfer(getAccess, (access) => {
+    const uri = new URL(companionHttpUrl(access.baseUrl, "/v1/forge/comment-attachment"));
+    uri.searchParams.set("pullRequest", target.pullRequest);
+    uri.searchParams.set("name", target.name);
+    return { init, uri: uri.toString() };
+  });
+}
+
 export async function fetchScopedUpload(
   rootId: string,
   path: string,
@@ -131,6 +148,69 @@ export async function fetchScopedUpload(
     init,
     uri: scopedTransferUrl(access, "/v1/files/upload", rootId, path),
   }));
+}
+
+type TextRequest = {
+  readonly accept: string | undefined;
+  readonly getAccess: GetTransferAccess | null;
+  readonly signal: AbortSignal | undefined;
+  readonly source: PrivateAssetSource;
+};
+
+type TextPage = { readonly limit: number; readonly offset: number };
+type CompleteTextOptions = { readonly accept: string; readonly signal: AbortSignal };
+
+/** Read a single revision to completion, following the Companion's UTF-8 byte boundaries. */
+export async function readCompletePrivateAssetText(
+  source: PrivateAssetSource,
+  getAccess: GetTransferAccess | null,
+  options: CompleteTextOptions,
+): Promise<string> {
+  const request = { ...options, getAccess, source };
+  const { signal } = options;
+  checkAborted(signal);
+  // HTTP ranges can split a UTF-8 character. Only Companion text routes align pages.
+  if (source.kind === "direct" || source.kind === "remote") {
+    const response = await fetchPrivateTextResponse(request, null);
+    if (response.status === PARTIAL_CONTENT) {
+      throw new Error("Incomplete document response");
+    }
+    const text = await response.text();
+    checkAborted(signal);
+    return text;
+  }
+
+  async function readPage(offset: number) {
+    const response = await fetchPrivateTextResponse(request, {
+      limit: MAX_PRIVATE_ASSET_TEXT_PAGE_BYTES,
+      offset,
+    });
+    const text = await response.text();
+    checkAborted(signal);
+    const { headers } = response;
+    const page = companionTextResult(headers, text, offset);
+    // Standalone reads can skip a partial character. The previous page already
+    // ended on a character boundary, so any gap here would lose document bytes.
+    if (
+      requiredIntegerHeader(headers, "x-content-offset") !== offset ||
+      (page.truncated && page.nextOffset <= offset)
+    ) {
+      throw new Error("Incomplete document response");
+    }
+    return { ...page, revision: headers.get("etag") };
+  }
+
+  let page = await readPage(0);
+  const { revision, totalBytes } = page;
+  const chunks = [page.text];
+  while (page.truncated) {
+    page = await readPage(page.nextOffset);
+    if (page.totalBytes !== totalBytes || page.revision !== revision) {
+      throw new Error("Document changed during download");
+    }
+    chunks.push(page.text);
+  }
+  return chunks.join("");
 }
 
 export async function readPrivateAssetText(
@@ -148,36 +228,12 @@ export async function readPrivateAssetText(
     MAX_PRIVATE_ASSET_TEXT_PAGE_BYTES,
     Math.max(1, Math.floor(options.limit ?? MAX_PRIVATE_ASSET_TEXT_PAGE_BYTES)),
   );
-  const resolved =
-    source.kind === "remote"
-      ? await materializeRemoteAsset(source.url, requireTransferAccess(getAccess))
-      : source;
-  const response = await fetchPrivateTextResponse({
-    accept: options.accept,
-    getAccess,
-    limit,
-    offset,
-    signal: options.signal,
-    source: resolved,
-  });
-  if (!response.ok) {
-    if (response.status === 404 && source.kind === "path") {
-      throw new Error("File was deleted");
-    }
-    if (
-      response.status === UNSUPPORTED_MEDIA_STATUS &&
-      resolved.kind !== "direct" &&
-      resolved.kind !== "media"
-    ) {
-      throw new UnsupportedPrivateTextFormatError();
-    }
-    const detail = (await response.text()).slice(0, 240).trim();
-    throw new Error(
-      `Private content unavailable (${String(response.status)})${detail === "" ? "" : `: ${detail}`}`,
-    );
-  }
+  const response = await fetchPrivateTextResponse(
+    { accept: options.accept, getAccess, signal: options.signal, source },
+    { limit, offset },
+  );
   const text = await response.text();
-  if (resolved.kind !== "direct" && resolved.kind !== "media") {
+  if (source.kind !== "direct" && source.kind !== "remote") {
     return companionTextResult(response.headers, text, offset);
   }
   const encodedBytes = utf8Length(text);
@@ -193,22 +249,36 @@ export async function readPrivateAssetText(
   };
 }
 
-async function fetchPrivateTextResponse({
-  accept,
-  getAccess,
-  limit,
-  offset,
-  signal,
-  source,
-}: {
-  accept: string | undefined;
-  getAccess: GetTransferAccess | null;
-  limit: number;
-  offset: number;
-  signal: AbortSignal | undefined;
-  source: Extract<PrivateAssetSource, { kind: "direct" }> | ResolvedPrivateAssetSource;
-}): Promise<Response> {
-  const range = `bytes=${String(offset)}-${String(offset + limit - 1)}`;
+async function fetchPrivateTextResponse(
+  request: TextRequest,
+  page: TextPage | null,
+): Promise<Response> {
+  const response = await requestPrivateText(request, page);
+  if (response.ok) {
+    return response;
+  }
+  const { source } = request;
+  if (response.status === 404 && source.kind === "path") {
+    throw new Error("File was deleted");
+  }
+  if (
+    response.status === UNSUPPORTED_MEDIA_STATUS &&
+    source.kind !== "direct" &&
+    source.kind !== "remote"
+  ) {
+    throw new UnsupportedPrivateTextFormatError();
+  }
+  throw new Error(`Private content unavailable (${String(response.status)})`);
+}
+
+async function requestPrivateText(request: TextRequest, page: TextPage | null): Promise<Response> {
+  const { accept, getAccess, signal } = request;
+  const range =
+    page === null ? null : `bytes=${String(page.offset)}-${String(page.offset + page.limit - 1)}`;
+  const source =
+    request.source.kind === "remote"
+      ? await materializeRemoteAsset(request.source.url, requireTransferAccess(getAccess))
+      : request.source;
   if (source.kind === "direct") {
     return urlTransport.fetch(source.uri, {
       headers: mergeHeaders(source.headers, textRequestHeaders(accept, range)),
@@ -223,7 +293,12 @@ async function fetchPrivateTextResponse({
     uri:
       source.kind === "media"
         ? privateAssetUrl(source, access)
-        : privateAssetTextUrl({ access, limit, offset, source }),
+        : privateAssetTextUrl({
+            access,
+            limit: page?.limit ?? MAX_PRIVATE_ASSET_TEXT_PAGE_BYTES,
+            offset: page?.offset ?? 0,
+            source,
+          }),
   }));
 }
 
@@ -359,13 +434,10 @@ function privateAssetUrl(source: ResolvedPrivateAssetSource, access: TransferAcc
     return url.toString();
   }
   if (source.kind === "content") {
-    if (!/^[a-f0-9]{64}$/u.test(source.id)) {
-      throw new Error("Private asset reference is invalid");
-    }
+    validateContentDigest(source.id);
     return companionUrl(access, `/v1/content/${source.id}`).toString();
   }
   if (source.kind === "media") {
-    validateAssetId(source.id);
     return companionUrl(access, `/v1/media/${source.id}`).toString();
   }
   const url = new URL(scopedTransferUrl(access, "/v1/files/download", source.rootId, source.path));
@@ -388,10 +460,9 @@ function privateAssetImageUrl(
     url = companionUrl(access, "/v1/image-previews/host-file");
     url.searchParams.set("path", source.path);
   } else if (source.kind === "content") {
-    validateAssetId(source.id);
+    validateContentDigest(source.id);
     url = companionUrl(access, `/v1/image-previews/content/${source.id}`);
   } else if (source.kind === "media") {
-    validateAssetId(source.id);
     url = companionUrl(access, `/v1/image-previews/media/${source.id}`);
   } else {
     validateScopedPath(source.rootId, source.path);
@@ -453,10 +524,10 @@ async function materializeRemoteAsset(
     throw new Error(`Private asset materialization failed (${String(response.status)})`);
   }
   const body = unknownRecord(await response.json());
-  if (body === null || typeof body.id !== "string" || !/^[a-f0-9]{64}$/u.test(body.id)) {
+  if (body === null || !isMediaId(body["id"])) {
     throw new Error("Private asset response is invalid");
   }
-  return { id: body.id, kind: "media" };
+  return { id: body["id"], kind: "media" };
 }
 
 function resolvedPrivateAssetCacheKey(source: ResolvedPrivateAssetSource): string {
@@ -466,7 +537,12 @@ function resolvedPrivateAssetCacheKey(source: ResolvedPrivateAssetSource): strin
   return privateAssetCacheKey(source);
 }
 
-function validateAssetId(id: string): void {
+// Companion encodes 24 random bytes as an unpadded base64url media handle.
+function isMediaId(value: unknown): value is MediaId {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{32}$/u.test(value);
+}
+
+function validateContentDigest(id: string): void {
   if (!/^[a-f0-9]{64}$/u.test(id)) {
     throw new Error("Private asset reference is invalid");
   }

@@ -48,7 +48,7 @@ export function useComposerEditing({
     composerPreferences,
     composerSession,
     composerUploadScope,
-    draft,
+    draftKind,
     draftSelectionRef,
     uploadsBlockSend,
   } = useComposerDraftState(composerScope, composerState, queuedComposerEdit, editingGoal);
@@ -135,7 +135,7 @@ export function useComposerEditing({
     controlError,
     controls$,
     currentControlsResource,
-    draft,
+    draftKind,
     draftSelectionRef,
     handleComposerTextChange,
     insertSkillInvocation,

@@ -113,7 +113,7 @@ describe("a conversation another app is running", () => {
 function Wrapper(props: { readonly children: ReactNode }) {
   return (
     // WHY: the header reads the notice controller only for copy feedback, which these tests do not use.
-    <AppNoticeContext.Provider value={{ show: jest.fn() } as never}>
+    <AppNoticeContext.Provider value={{ show: jest.fn() }}>
       <View>{props.children}</View>
     </AppNoticeContext.Provider>
   );
@@ -137,7 +137,7 @@ describe("the thread menu of a conversation another app is running", () => {
     );
     fireEvent.press(screen.getAllByLabelText("Thread menu")[0]!);
     const state = (label: string) =>
-      screen.getByLabelText(`Thread menu: ${label}`).props.accessibilityState?.disabled === true;
+      screen.getByLabelText(`Thread menu: ${label}`).props["accessibilityState"]?.disabled === true;
     expect(state("Compact context")).toBe(true);
     expect(state("Delete thread")).toBe(true);
     expect(state("Rename")).toBe(false);

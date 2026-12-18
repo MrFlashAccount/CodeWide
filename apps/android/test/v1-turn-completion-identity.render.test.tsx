@@ -95,6 +95,7 @@ function responseSurface(
           placement={row.placement}
           presentation={presentation}
           requestPrompt={null}
+          trailingTasks={row.trailingTasks}
           turn={turn}
           {...(row.placement === "start" || row.placement === "single"
             ? { latestAgentRef, onLatestAgentLayout }
@@ -116,7 +117,7 @@ it.each([true, false])(
 
     view.rerender(responseSurface(completed, { animateLiveUpdates }));
     expect(view.getByText("Rendered Markdown block") === displayedText).toBe(true);
-    expect(view.UNSAFE_getByType(StreamingRevealSurface).props.animateNew).toBe(false);
+    expect(view.UNSAFE_getByType(StreamingRevealSurface).props["animateNew"]).toBe(false);
 
     view.rerender(
       responseSurface(completed, {
@@ -196,7 +197,7 @@ it("keeps unread measurement callbacks attached only while observation is reques
   expect(typeof latestAgentRef.mock.calls.at(-1)?.[0]?.measureInWindow).toBe("function");
   const measurementView = view
     .UNSAFE_getAllByType(View)
-    .find((node) => node.props.onLayout === onLatestAgentLayout);
+    .find((node) => node.props["onLayout"] === onLatestAgentLayout);
   if (measurementView === undefined) {
     throw new Error("Expected the unread measurement view");
   }
@@ -207,7 +208,7 @@ it("keeps unread measurement callbacks attached only while observation is reques
 
   expect(latestAgentRef.mock.calls.at(-1)?.[0] === null).toBe(true);
   expect(
-    view.UNSAFE_getAllByType(View).some((node) => node.props.onLayout === onLatestAgentLayout),
+    view.UNSAFE_getAllByType(View).some((node) => node.props["onLayout"] === onLatestAgentLayout),
   ).toBe(false);
 });
 
@@ -221,4 +222,26 @@ it("does not retain a response node across a genuinely different turn", () => {
 
   expect(view.getByText("Rendered Markdown block") === firstDisplayedText).toBe(false);
   expect(view.getByText("Rendered Markdown block")).toBeVisible();
+});
+
+it("keeps a referenced answer out of the inline Markdown and Copy paths through completion", () => {
+  const live = liveTurn("start … [24779 bytes; full content available] end");
+  const byteLength = 24_779;
+  const digestLength = 64;
+  const reference = {
+    byteLength,
+    contentType: "text/markdown; charset=utf-8",
+    encoding: "utf8",
+    id: "d".repeat(digestLength),
+  };
+  live.turn.items = live.turn.items.map((item) =>
+    item.type === "agentMessage"
+      ? { ...item, codewideContent: { fields: { "/text": reference }, version: 1 } }
+      : item,
+  );
+  for (const turn of [live, completedTurn(live)]) {
+    const parts = responseRows(turn).flatMap((row) => row.parts);
+    expect(parts.map((part) => part.kind)).toEqual(["externalMarkdown"]);
+    expect(projectTurnPresentation(turn, null, false, false).copyText).toBe("");
+  }
 });

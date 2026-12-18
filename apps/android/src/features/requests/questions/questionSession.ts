@@ -1,5 +1,6 @@
 import { observable, type Observable } from "@legendapp/state";
 import { readQuestionDraft, writeQuestionDraft } from "../../../data/questionDraftStorage";
+import { readQuestionFiles } from "./questionFiles";
 import { unknownRecord } from "../../../data/unknownRecord";
 import {
   answerText,
@@ -30,7 +31,7 @@ export async function loadQuestionSession(
 ): Promise<QuestionSession> {
   const stored = await readQuestionDraft(interaction.key);
   const row = stored === null ? null : unknownRecord(JSON.parse(stored));
-  const saved = Array.isArray(row?.drafts) ? row.drafts : [];
+  const saved = Array.isArray(row?.["drafts"]) ? row["drafts"] : [];
   const drafts = interaction.questions.map((question, index) =>
     restoreDraft(question, saved[index]),
   );
@@ -122,7 +123,8 @@ export async function loadQuestionSession(
       if (
         interaction.questions.some(
           (question, index) =>
-            answerText(question, current.drafts[index] ?? { custom: "", selected: null }) === "",
+            answerText(question, current.drafts[index] ?? { custom: "", selected: null }) === "" &&
+            (current.drafts[index]?.attachments?.length ?? 0) === 0,
         )
       ) {
         return;
@@ -161,8 +163,9 @@ function restoreDraft(question: Question, value: unknown): AnswerDraft {
   }
   const row = unknownRecord(value);
   return {
-    custom: typeof row?.custom === "string" ? row.custom : "",
-    selected: restoreSelection(question, row?.selected),
+    ...readQuestionFiles(row?.["attachments"]),
+    custom: typeof row?.["custom"] === "string" ? row["custom"] : "",
+    selected: restoreSelection(question, row?.["selected"]),
   };
 }
 function restoreSelection(question: Question, value: unknown): number | null {
@@ -179,11 +182,11 @@ function restoredDelivery(
   row: Record<string, unknown> | null,
   hasSecret: boolean,
 ): QuestionDelivery {
-  if (row?.delivered === true) {
+  if (row?.["delivered"] === true) {
     return {
-      reply: typeof row.deliveredReply === "string" ? row.deliveredReply : null,
+      reply: typeof row["deliveredReply"] === "string" ? row["deliveredReply"] : null,
       status: "delivered",
     };
   }
-  return row?.submitted === true && !hasSecret ? { status: "failed" } : { status: "editing" };
+  return row?.["submitted"] === true && !hasSecret ? { status: "failed" } : { status: "editing" };
 }

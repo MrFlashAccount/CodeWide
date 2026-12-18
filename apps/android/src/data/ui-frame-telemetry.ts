@@ -32,16 +32,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Only explicitly allowed numeric fields cross the native diagnostics boundary. */
 export function publishFrameIncidents(input: unknown): void {
-  if (!isRecord(input) || !Array.isArray(input.windows)) {
+  if (!isRecord(input) || !Array.isArray(input["windows"])) {
     return;
   }
-  for (const raw of input.windows.slice(0, 120)) {
+  for (const raw of input["windows"].slice(0, 120)) {
     const sample = parseWindowFrameSample(raw);
     if (sample === null) {
       continue;
     }
     const { values } = sample;
-    const endAt = values.windowEndUnixMs;
+    const endAt = values["windowEndUnixMs"];
     if (endAt === undefined) {
       continue;
     }
@@ -49,9 +49,9 @@ export function publishFrameIncidents(input: unknown): void {
     if (context === undefined) {
       continue;
     }
-    values.deliveryDelayMs = Math.max(0, Date.now() - endAt);
+    values["deliveryDelayMs"] = Math.max(0, Date.now() - endAt);
     if (sample.appBuild !== null) {
-      values.appBuild = sample.appBuild;
+      values["appBuild"] = sample.appBuild;
     }
     recordOperationalTelemetryEvent(context.connectionId, {
       connectionId: context.connectionId,
@@ -70,13 +70,13 @@ export function publishFrameIncidents(input: unknown): void {
   const context = contexts.at(-1);
   if (
     context !== undefined &&
-    typeof input.droppedWindows === "number" &&
-    Number.isSafeInteger(input.droppedWindows) &&
-    input.droppedWindows > 0
+    typeof input["droppedWindows"] === "number" &&
+    Number.isSafeInteger(input["droppedWindows"]) &&
+    input["droppedWindows"] > 0
   ) {
     recordOperationalTelemetryEvent(context.connectionId, {
       name: "ui.frame_reports_dropped",
-      values: { windows: input.droppedWindows },
+      values: { windows: input["droppedWindows"] },
     });
   }
 }

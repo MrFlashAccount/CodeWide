@@ -14,7 +14,9 @@ import {
 
 function thread(connectionId: string, threadId: string): V1ThreadRouteParams {
   const parsed = v1ThreadRouteParams({ connectionId, threadId });
-  if (parsed.status === "invalid") throw new Error("Expected valid test route parameters");
+  if (parsed.status === "invalid") {
+    throw new Error("Expected valid test route parameters");
+  }
   return parsed.value;
 }
 
@@ -24,7 +26,7 @@ afterEach(() => {
 
 describe("V1 route-session ownership", () => {
   it("preserves opaque external identifiers while keeping local session ids strict", () => {
-    const opaque = `${"x".repeat(1_100)}/segment\u0001`;
+    const opaque = `${"x".repeat(1100)}/segment\u0001`;
     expect(connectionIdParam(opaque)).toEqual({
       status: "valid",
       value: { kind: "connectionId", value: opaque },
@@ -74,7 +76,9 @@ describe("V1 route-session ownership", () => {
     expect(mismatched).toBeNull();
     expect(startReview).not.toHaveBeenCalled();
     const matching = composerToolRouteSessions.get(session.id, owner);
-    if (matching?.request.kind !== "review") throw new Error("Expected matching review session");
+    if (matching?.request.kind !== "review") {
+      throw new Error("Expected matching review session");
+    }
     await matching.request.startReview?.({ type: "uncommittedChanges" }, { type: "inline" });
     expect(startReview).toHaveBeenCalledTimes(1);
   });

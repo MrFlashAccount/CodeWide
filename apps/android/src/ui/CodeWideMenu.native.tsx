@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { DropdownMenu, Host, RNHostView } from "@expo/ui/jetpack-compose";
-import { width } from "@expo/ui/jetpack-compose/modifiers";
+import { fillMaxSize, width } from "@expo/ui/jetpack-compose/modifiers";
 import type { ReactElement } from "react";
 import {
   Image,
@@ -52,72 +52,37 @@ type CodeWideMenuProps = {
   triggerSize?: { readonly height: number; readonly width: number };
 };
 
-/**
- * CodeWide's visual skin over Expo UI's native Compose DropdownMenu.
- *
- * The React Native trigger is hosted inside Compose exactly as prescribed by
- * Expo UI. That makes the real trigger bounds the source of truth for popup
- * placement instead of attempting to reconstruct an anchor from touch coordinates.
- */
-export function CodeWideMenu({
-  actions,
-  children,
-  expanded,
-  menuWidth = DEFAULT_MENU_WIDTH,
-  onDismiss,
-  onSelect,
-  style,
-  triggerSize,
-}: CodeWideMenuProps): ReactElement {
-  const dismiss = useEvent(onDismiss);
+/** Keeps the real trigger in Yoga. Compose anchors the open popup to the same bounds. */
+export function CodeWideMenu(props: CodeWideMenuProps): ReactElement {
+  const triggerStyle: StyleProp<ViewStyle> = StyleSheet.compose(props.style, props.triggerSize);
   return (
-    <Host
-      colorScheme="dark"
-      matchContents={triggerSize === undefined}
-      pointerEvents="box-none"
-      style={[style, triggerSize]}
-    >
-      <MenuPopup
-        actions={actions}
-        expanded={expanded}
-        menuWidth={menuWidth}
-        onDismiss={dismiss}
-        onSelect={onSelect}
-        trigger={children}
-      />
-    </Host>
+    <View collapsable={false} pointerEvents="box-none" style={triggerStyle}>
+      {props.expanded && <OpenMenuPopup {...props} />}
+      {props.children}
+    </View>
   );
 }
 
-function MenuPopup({
-  actions,
-  expanded,
-  menuWidth,
-  onDismiss,
-  onSelect,
-  trigger,
-}: {
-  readonly actions: readonly CodeWideMenuAction[];
-  readonly expanded: boolean;
-  readonly menuWidth: number;
-  readonly onDismiss: () => void;
-  readonly onSelect: (id: string) => void;
-  readonly trigger: ReactElement;
-}): ReactElement {
+function OpenMenuPopup(props: CodeWideMenuProps): ReactElement {
+  const items = (
+    <MenuBody
+      actions={props.actions}
+      menuWidth={props.menuWidth ?? DEFAULT_MENU_WIDTH}
+      onSelect={props.onSelect}
+    />
+  );
   return (
-    <DropdownMenu
-      color={colors.menuSurface}
-      cornerRadius={radii.menu}
-      expanded={expanded}
-      onDismissRequest={onDismiss}
-    >
-      <DropdownMenu.Trigger>
-        <RNHostView matchContents>{trigger}</RNHostView>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Items>
-        <MenuBody actions={actions} menuWidth={menuWidth} onSelect={onSelect} />
-      </DropdownMenu.Items>
-    </DropdownMenu>
+    <Host colorScheme="dark" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <DropdownMenu
+        color={colors.menuSurface}
+        cornerRadius={radii.menu}
+        expanded
+        modifiers={[fillMaxSize()]}
+        onDismissRequest={props.onDismiss}
+      >
+        <DropdownMenu.Items>{items}</DropdownMenu.Items>
+      </DropdownMenu>
+    </Host>
   );
 }
 

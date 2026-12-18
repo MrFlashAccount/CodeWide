@@ -25,7 +25,6 @@ function sessionFixture(): WorkspaceSyncSession {
   const value = { connectionId: "home", rpc: vi.fn(), stop: vi.fn() };
   // WHY: RpcClient is an external concrete class, while this runtime test exercises only the
   // WorkspaceSyncSession methods consumed by the injected RPC adapter.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return value as WorkspaceSyncSession;
 }
 
@@ -58,12 +57,12 @@ describe("GlobalSupervisorRuntime", () => {
     const session = sessionFixture();
     const rpcAfterAttach = vi.fn(async () => REALTIME_VOICES);
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => ({
         bind: vi.fn(async () => HOME),
         invalidateDeletedConnections: vi.fn(async () => undefined),
@@ -72,12 +71,12 @@ describe("GlobalSupervisorRuntime", () => {
         reset: vi.fn(async () => undefined),
         restoreDeletedHome: vi.fn(async () => null),
       }),
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
       getSupervisor: () => null,
       ingress: createGlobalSupervisorRuntimeIngress(),
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => false,
       microphoneLeases: createV1MicrophoneLeaseRegistry(() => "native-token"),
       now: () => 0,
@@ -110,12 +109,12 @@ describe("GlobalSupervisorRuntime", () => {
       throw new RpcResponseError(-32_072, "realtimeVoice is not supported by this thread's agent");
     });
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => ({
         bind: vi.fn(async () => HOME),
         invalidateDeletedConnections: vi.fn(async () => undefined),
@@ -124,12 +123,12 @@ describe("GlobalSupervisorRuntime", () => {
         reset: vi.fn(async () => undefined),
         restoreDeletedHome: vi.fn(async () => null),
       }),
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
       getSupervisor: () => null,
       ingress: createGlobalSupervisorRuntimeIngress(),
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: createV1MicrophoneLeaseRegistry(() => "native-token"),
       now: () => 0,
@@ -177,13 +176,14 @@ describe("GlobalSupervisorRuntime", () => {
     let connected = false;
     const reattachRuntime = vi.fn(async () => undefined);
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => binding,
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -196,7 +196,6 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive: vi.fn(async () => undefined),
       }),
       ingress: createGlobalSupervisorRuntimeIngress(),
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => connected,
       microphoneLeases: createV1MicrophoneLeaseRegistry(() => "native-token"),
       now: () => 0,
@@ -345,17 +344,18 @@ describe("GlobalSupervisorRuntime", () => {
     });
     let uuidIndex = 0;
     const runtime = createGlobalSupervisorRuntime({
+      acquireForegroundLease: async () => ({
+        release: foregroundRelease,
+        setPlaybackLevel,
+      }),
       attention,
       backgroundSettings: async () => ({
         effort: "high",
         model: "gpt-background",
         status: "selected" as const,
       }),
-      acquireForegroundLease: async () => ({
-        release: foregroundRelease,
-        setPlaybackLevel,
-      }),
       binding: () => binding,
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -368,7 +368,6 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive,
       }),
       ingress,
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases,
       now: () => now,
@@ -481,8 +480,12 @@ describe("GlobalSupervisorRuntime", () => {
 
     const stopping = activation.stop();
     expect(runtime.isActive()).toBe(false);
-    await vi.waitFor(() => expect(stopWebRtc).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(microphoneLeases.currentOwner()).toBeNull());
+    await vi.waitFor(() => {
+      expect(stopWebRtc).toHaveBeenCalledOnce();
+    });
+    await vi.waitFor(() => {
+      expect(microphoneLeases.currentOwner()).toBeNull();
+    });
     expect(foregroundRelease).toHaveBeenCalledOnce();
     expect(unsubscribeLive).not.toHaveBeenCalled();
     finishAttentionStop.resolve();
@@ -542,7 +545,9 @@ describe("GlobalSupervisorRuntime", () => {
       ingress.publishLive("home", { channelId, event: "terminal", reason: "unsubscribed" });
     });
     const rpcAfterAttach = vi.fn(async (_session, method: string, params: unknown) => {
-      if (method === "thread/realtime/listVoices") return REALTIME_VOICES;
+      if (method === "thread/realtime/listVoices") {
+        return REALTIME_VOICES;
+      }
       if (method === "thread/realtime/start") {
         realtimeStarts.push(params);
         ingress.publishLive("home", {
@@ -592,12 +597,12 @@ describe("GlobalSupervisorRuntime", () => {
       pendingAttention = pendingAttention.filter((event) => event.eventId !== eventId);
     });
     const runtime = createGlobalSupervisorRuntime({
-      attention,
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: foregroundRelease,
         setPlaybackLevel: vi.fn(),
       }),
+      attention,
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => ({
         bind: vi.fn(async () => HOME),
         invalidateDeletedConnections: vi.fn(async () => undefined),
@@ -606,6 +611,7 @@ describe("GlobalSupervisorRuntime", () => {
         reset: vi.fn(async () => undefined),
         restoreDeletedHome: vi.fn(async () => null),
       }),
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -618,14 +624,13 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive,
       }),
       ingress,
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: createV1MicrophoneLeaseRegistry(() => "microphone-lease"),
       now: () => 0,
       personality: async () => ({ character: "", communicationStyle: "", rules: "" }),
       preferredVoice: async () => "cove",
       randomUUID: () => identifiers.shift() ?? "unexpected-id",
-      reconnectPolicy: { stableConnectionMs: 10_000, retryBaseMs: 0, maxRetryMs: 30_000 },
+      reconnectPolicy: { maxRetryMs: 30_000, retryBaseMs: 0, stableConnectionMs: 10_000 },
       recordStartupStage: vi.fn(),
       requestMicrophonePermission: vi.fn(async () => "granted"),
       rpcAfterAttach,
@@ -678,7 +683,9 @@ describe("GlobalSupervisorRuntime", () => {
     ];
     terminalCallbacks[0]?.();
 
-    await vi.waitFor(() => expect(realtimeStarts).toHaveLength(2));
+    await vi.waitFor(() => {
+      expect(realtimeStarts).toHaveLength(2);
+    });
     expect(activation).toMatchObject({ activationId: "logical-activation", home: HOME });
     expect(runtime.isActive()).toBe(true);
     expect(published.map((event) => event.event)).toContain("reconnecting");
@@ -701,7 +708,9 @@ describe("GlobalSupervisorRuntime", () => {
         threadId: "supervisor",
       }),
     ]);
-    await vi.waitFor(() => expect(realtimeAppends).toHaveLength(2));
+    await vi.waitFor(() => {
+      expect(realtimeAppends).toHaveLength(2);
+    });
     expect(realtimeAppends[0]).toMatchObject({
       role: "developer",
       text: expect.stringMatching(/greet the user briefly[\s\S]*anything interesting/),
@@ -723,7 +732,9 @@ describe("GlobalSupervisorRuntime", () => {
       sequence: nextSequence++,
       threadId: HOME.threadId,
     });
-    await vi.waitFor(() => expect(realtimeAppends).toHaveLength(3));
+    await vi.waitFor(() => {
+      expect(realtimeAppends).toHaveLength(3);
+    });
     expect(realtimeAppends[2]).toMatchObject({
       role: "developer",
       text: expect.stringMatching(/already present in startup context[\s\S]*worker-completed/),
@@ -749,12 +760,16 @@ describe("GlobalSupervisorRuntime", () => {
       sequence: nextSequence++,
       threadId: HOME.threadId,
     });
-    await vi.waitFor(() => expect(attention.acknowledge).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(attention.acknowledge).toHaveBeenCalledOnce();
+    });
 
     mediaStateCallbacks[1]?.(false);
     mediaStateCallbacks[1]?.(true);
     mediaStateCallbacks[1]?.(true);
-    await vi.waitFor(() => expect(realtimeAppends).toHaveLength(4));
+    await vi.waitFor(() => {
+      expect(realtimeAppends).toHaveLength(4);
+    });
     expect(realtimeAppends[3]).toMatchObject({
       text: expect.stringContaining("session has recovered"),
     });
@@ -786,7 +801,9 @@ describe("GlobalSupervisorRuntime", () => {
       ingress.publishLive("home", { channelId, event: "terminal", reason: "unsubscribed" });
     });
     const rpcAfterAttach = vi.fn(async (_session, method: string, params: unknown) => {
-      if (method === "thread/realtime/listVoices") return REALTIME_VOICES;
+      if (method === "thread/realtime/listVoices") {
+        return REALTIME_VOICES;
+      }
       if (method === "thread/realtime/start") {
         if (
           typeof params === "object" &&
@@ -837,15 +854,16 @@ describe("GlobalSupervisorRuntime", () => {
       "channel-after-dictation",
     ];
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: foregroundRelease,
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => {
         throw new Error("unused");
       },
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => [],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -858,7 +876,6 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive,
       }),
       ingress,
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: leases,
       now: () => 0,
@@ -877,7 +894,9 @@ describe("GlobalSupervisorRuntime", () => {
           offerSdp: "v=0\r\no=offer",
           setMicrophoneMuted: vi.fn(async () => undefined),
           stop: vi.fn(async () => {
-            if (stopped) return;
+            if (stopped) {
+              return;
+            }
             stopped = true;
             activeTransports -= 1;
           }),
@@ -887,7 +906,9 @@ describe("GlobalSupervisorRuntime", () => {
 
     const activation = await runtime.start(HOME, vi.fn());
     const dictation = await leases.acquireDictation("composer");
-    if (dictation.status !== "acquired") throw new Error("Expected dictation lease");
+    if (dictation.status !== "acquired") {
+      throw new Error("Expected dictation lease");
+    }
     expect(activeTransports).toBe(0);
     expect(leases.state()).toMatchObject({ phase: "dictationOwned" });
 
@@ -991,13 +1012,14 @@ describe("GlobalSupervisorRuntime", () => {
     });
     const identifiers = ["activation-old", "channel-old", "activation-new", "channel-new"];
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => binding,
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -1010,7 +1032,6 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive,
       }),
       ingress,
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: createV1MicrophoneLeaseRegistry(() => "native-token"),
       now: () => 0,
@@ -1093,7 +1114,7 @@ describe("GlobalSupervisorRuntime", () => {
       }
       if (method === "thread/realtime/appendText") {
         appendTextPayloads.push(params);
-        if (JSON.stringify(params).includes("Rules:\\nAlways answer in Russian")) {
+        if (JSON.stringify(params).includes(String.raw`Rules:\nAlways answer in Russian`)) {
           compactionReasserted.resolve();
         }
       }
@@ -1113,13 +1134,14 @@ describe("GlobalSupervisorRuntime", () => {
     });
     const identifiers = ["activation-1", "channel-1", "activation-2", "channel-2"];
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => binding,
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => ["home"],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -1132,7 +1154,6 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive,
       }),
       ingress,
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: createV1MicrophoneLeaseRegistry(() => "native-token"),
       now: () => 0,
@@ -1248,15 +1269,16 @@ describe("GlobalSupervisorRuntime", () => {
     }
     const session = sessionFixture();
     const runtime = createGlobalSupervisorRuntime({
-      attention: attentionFixture(),
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention: attentionFixture(),
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => {
         throw new Error("unused");
       },
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => [],
       ensureStarted: async () => undefined,
       getSession: () => session,
@@ -1269,7 +1291,6 @@ describe("GlobalSupervisorRuntime", () => {
         unsubscribeLive: vi.fn(async () => undefined),
       }),
       ingress: createGlobalSupervisorRuntimeIngress(),
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: leases,
       now: () => 0,
@@ -1300,21 +1321,21 @@ describe("GlobalSupervisorRuntime", () => {
     const rpcAfterAttach = vi.fn(async () => REALTIME_VOICES);
     const attention = attentionFixture();
     const runtime = createGlobalSupervisorRuntime({
-      attention,
-      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       acquireForegroundLease: async () => ({
         release: vi.fn(async () => undefined),
         setPlaybackLevel: vi.fn(),
       }),
+      attention,
+      backgroundSettings: async () => ({ status: "serverDefault" as const }),
       binding: () => {
         throw new Error("unused");
       },
+      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       enabledConnectionIds: () => [],
       ensureStarted: async () => undefined,
       getSession: () => session,
       getSupervisor: () => null,
       ingress: createGlobalSupervisorRuntimeIngress(),
-      connectionReadiness: () => ({ read: () => "ready", subscribe: () => () => undefined }),
       isRpcAvailable: () => true,
       microphoneLeases: leases,
       now: () => 0,

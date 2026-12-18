@@ -1,3 +1,4 @@
+import { markdownListEntries } from "../src/rendering/markdownListEntries";
 import { describe, expect, it, vi } from "vitest";
 import { parseRichMarkdown } from "@codewide/rendering-core";
 import type { ProjectedTurnMetadata } from "@codewide/sync-client";
@@ -218,9 +219,9 @@ describe("wake turns", () => {
       ["next", "single", true],
     ]);
     // Every turn keeps its own answer outside; nothing folds into a neighbour.
-    expect(
-      slices.every((row) => row.parts.every((part) => part.kind === "markdownBlock")),
-    ).toBe(true);
+    expect(slices.every((row) => row.parts.every((part) => part.kind === "markdownBlock"))).toBe(
+      true,
+    );
     expect(timelineResponseStartRow(rows, "wake")?.key).toBe(timelineRowKey(slices[1]!));
   });
 
@@ -233,11 +234,36 @@ describe("wake turns", () => {
     );
 
     expect(live.slice(0, alone.length)).toEqual(alone);
-    expect(live.at(-1)).toMatchObject({ followsLead: false, kind: "turnSlice", placement: "single" });
+    expect(live.at(-1)).toMatchObject({
+      followsLead: false,
+      kind: "turnSlice",
+      placement: "single",
+    });
   });
 });
 
 describe("feature-flagged conversation rows", () => {
+  it("prepends the confirmed boundary once and preserves response anchors as pages arrive", () => {
+    const first = turnRow("first", "One");
+    const last = turnRow("last", "Two");
+    const items = [first, last];
+    const partial = projectTimelineRows(items, enabled);
+    const complete = { ...enabled, containsBeginning: true };
+    const rows = projectTimelineRows(items, complete);
+    expect(rows[0]).toMatchObject({ item: first, kind: "historyBeginning" });
+    expect(rows.slice(1)).toEqual(partial);
+    expect(projectTimelineRows(items, complete)).toBe(rows);
+    const target = timelineResponseStartRow(rows, last.id)!;
+    expect(rows[target.index]).toBe(partial.at(-1));
+    expect(
+      projectTimelineRows(items, { ...complete, threadSearchActive: true }).some(
+        (row) => row.kind === "historyBeginning",
+      ),
+    ).toBe(false);
+    expect(projectTimelineRows(items, enabled)).toEqual(partial);
+    expect(projectTimelineRows([], complete)).toEqual([]);
+  });
+
   it("uses the measured cold-row mean as the dynamic fallback", () => {
     expect(timelineRowSizeEstimate()).toBe(115);
   });
@@ -274,6 +300,184 @@ describe("feature-flagged conversation rows", () => {
     expect(rows[0]).toMatchObject({ item, kind: "turnSlice", placement: "start" });
     expect(rows.at(-1)).toMatchObject({ item, kind: "turnSlice", placement: "end" });
     expect(new Set(rows.map((row) => row.timelineIndex))).toEqual(new Set([0]));
+  });
+
+  describe("native list slices", () => {
+    const itemCount = 10;
+    const startNumber = 4;
+    const rowsPerItem = 2;
+    const numberedSource = Array.from(
+      { length: itemCount },
+      (_, i) =>
+        `${String(i + startNumber)}. Station ${String(i + 1)}\n${" ".repeat(String(i + startNumber).length + 2)}- [x] Check 😀`,
+    ).join("\n");
+    const items = [turnRow("native-list", numberedSource)];
+    const options = { ...enabled, nativeLists: true, packMarkdown: true };
+    const blocks = (rows: ReturnType<typeof projectTimelineRows>) =>
+      rows.flatMap((row) =>
+        row.kind === "turnSlice"
+          ? row.parts.flatMap((part) => (part.kind === "markdownBlock" ? [part.block] : []))
+          : [],
+      );
+    it("keeps numbered items, nested tasks and original review addresses across native groups", () => {
+      const grouped = blocks(projectTimelineRows(items, options));
+      const lines = grouped.flatMap((block) =>
+        block.node.type === "list"
+          ? markdownListEntries(
+              block.node,
+              `${block.reviewPathPrefix}/${block.path}`,
+              block.listGroup?.firstItem ?? 0,
+            ).flatMap((entry) => (entry.kind === "text" ? entry.rows : []))
+          : [],
+      );
+      expect(grouped.length).toBeGreaterThan(1);
+      expect(lines).toHaveLength(itemCount * rowsPerItem);
+      for (let i = 0; i < itemCount; i++) {
+        const path = `segment-0/list-0/item-${String(i)}`;
+        expect(lines[i * rowsPerItem]).toMatchObject({
+          depth: 0,
+          marker: `${String(i + startNumber)}.`,
+          paragraph: { children: [{ type: "text", value: `Station ${String(i + 1)}` }] },
+          path: `${path}-0`,
+        });
+        expect(lines[i * rowsPerItem + 1]).toMatchObject({
+          depth: 1,
+          marker: "checked",
+          paragraph: { children: [{ type: "text", value: "Check 😀" }] },
+          path: `${path}-1/item-0-0`,
+        });
+      }
+      for (const row of grouped) {
+        expect(row.node.type === "list" && row.node.start).toBe(
+          (row.listGroup?.firstItem ?? 0) + startNumber,
+        );
+      }
+    });
+
+    it("slices formatted history but keeps a single block for streaming and search", () => {
+      const rich = numberedSource.replace("Station 9", "[Link](https://example.org)");
+      const longItemLength = 3000;
+      const oversized = numberedSource.replace("Station 9", "x".repeat(longItemLength));
+      for (const text of [rich, oversized]) {
+        const sliced = blocks(projectTimelineRows([turnRow("formatted", text)], options));
+        expect(
+          sliced.flatMap((block) => (block.node.type === "list" ? block.node.children : [])),
+        ).toHaveLength(itemCount);
+        expect(sliced.at(-1)?.listGroup?.firstItem).toBe(itemCount - 1);
+      }
+      for (const untouched of [
+        projectTimelineRows(items, { ...options, nativeLists: false }),
+        projectTimelineRows(items, { ...options, threadSearchActive: true }),
+        projectTimelineRows([turnRow("stream", numberedSource, "inProgress")], options),
+      ]) {
+        expect(blocks(untouched)).toHaveLength(1);
+        expect(blocks(untouched)[0]?.listGroup).toBeUndefined();
+      }
+    });
+  });
+
+  it("keeps image, code and table viewers between selectable list paragraphs", () => {
+    const source = [
+      "- **First**",
+      "",
+      "  ![screenshot](/img.png)",
+      "",
+      "  ```ts",
+      "  const x = 1",
+      "  ```",
+      "",
+      "  | A | B |",
+      "  |---|---|",
+      "  | 1 | 2 |",
+      "",
+      "  Tail",
+      "- [ ] Next",
+    ].join("\n");
+    const list = parseRichMarkdown(source).root.children[0];
+    if (list?.type !== "list") {
+      throw new Error("Expected a list");
+    }
+    const entries = markdownListEntries(list, "list-0", 0);
+    expect(
+      entries.map((entry) => (entry.kind === "block" ? entry.node.type : "text")),
+    ).toStrictEqual(["text", "paragraph", "code", "table", "text"]);
+    const first = entries[0];
+    const last = entries.at(-1);
+    expect(first?.kind === "text" && first.rows[0]).toMatchObject({
+      marker: "•",
+      paragraph: { children: [{ type: "strong" }] },
+      path: "list-0/item-0-0",
+    });
+    expect(
+      last?.kind === "text" && last.rows.map(({ marker, path }) => [marker, path]),
+    ).toStrictEqual([
+      ["", "list-0/item-0-4"],
+      ["unchecked", "list-0/item-1-0"],
+    ]);
+  });
+
+  it("lets Fabric determine the final height of native lists, including inside quotes", () => {
+    const geometry = {
+      fontScale: 1,
+      hiddenImageReferences: new Set<string>(),
+      nativeListLayout: true,
+      width: 150,
+    };
+    for (const source of ["1000. wraps at narrow widths", "> - nested text"]) {
+      const node = parseRichMarkdown(source).root.children[0];
+      if (node === undefined) {
+        throw new Error("Expected a Markdown block");
+      }
+      expect(measureRichMarkdownBlock(node, geometry)).toStrictEqual({
+        reason: "measurement-unavailable",
+        status: "dynamic",
+      });
+      expect(estimateDynamicRichMarkdownBlock(node, geometry)).toBeGreaterThan(0);
+    }
+  });
+
+  it("packs nearby text while preserving review addresses, media rows and the response anchor", () => {
+    const item = turnRow(
+      "mixed",
+      "## Heading\n\nShort paragraph.\n\n![Photo](photo.png)\n\n" +
+        "long ".repeat(650) +
+        "\n\nFinal paragraph.",
+    );
+    const original = projectTimelineRows([item], enabled);
+    const packed = projectTimelineRows([item], { ...enabled, packMarkdown: true });
+    const blocks = (rows: typeof packed) =>
+      rows.flatMap((row) =>
+        row.kind === "turnSlice"
+          ? row.parts.flatMap((part) =>
+              part.kind === "markdownBlock"
+                ? [[part.block.reviewPathPrefix, part.block.path, part.block.node]]
+                : [],
+            )
+          : [],
+      );
+    expect(blocks(packed)).toEqual(blocks(original));
+    expect(packed.length).toBeLessThan(original.length);
+    expect(packed.length).toBeGreaterThan(1);
+    for (const row of packed) {
+      if (row.kind !== "turnSlice") {
+        continue;
+      }
+      for (const part of row.parts) {
+        if (part.kind !== "markdownBlock" || part.block.node.type !== "paragraph") {
+          continue;
+        }
+        const first = part.block.node.children[0];
+        if (
+          first?.type === "image" ||
+          (first?.type === "text" && first.value.startsWith("long "))
+        ) {
+          expect(row.parts).toHaveLength(1);
+        }
+      }
+    }
+    expect(timelineResponseStartRow(packed, item.id)).toEqual(
+      timelineResponseStartRow(original, item.id),
+    );
   });
 
   it("uses the same model for search and streaming turns", () => {
@@ -573,12 +777,12 @@ describe("feature-flagged conversation rows", () => {
   });
 
   it.each([
-    { itemsView: "summary", kinds: ["commandExecution"], expected: "dynamic" },
-    { itemsView: "summary", kinds: ["reasoning"], expected: "exact" },
-    { itemsView: "full", kinds: ["commandExecution"], expected: "exact" },
+    { expected: "dynamic", itemsView: "summary", kinds: ["commandExecution"] },
+    { expected: "exact", itemsView: "summary", kinds: ["reasoning"] },
+    { expected: "exact", itemsView: "full", kinds: ["commandExecution"] },
   ] as const)(
     "uses visible history authority for $itemsView / $kinds instead of fixing unloaded history",
-    ({ itemsView, kinds, expected }) => {
+    ({ expected, itemsView, kinds }) => {
       const base = completedConversationTurnRow("summary-history", "Final answer");
       const turn: TurnRow["turn"] & { readonly codewide: ProjectedTurnMetadata } = {
         ...base.turn,

@@ -43,10 +43,10 @@ export function projectIncludesDirectory(project: RemoteProject, path: string): 
 
 export function parseRemoteProjects(value: unknown): RemoteProject[] {
   const source = record(value);
-  if (!Array.isArray(source?.data)) {
+  if (!Array.isArray(source?.["data"])) {
     throw new Error("Companion returned an invalid project list");
   }
-  return source.data.map((item) => parseRemoteProject(item));
+  return source["data"].map((item) => parseRemoteProject(item));
 }
 
 /** Journaled when a project is added, pinned or unpinned; its params carry the project. */
@@ -54,12 +54,12 @@ export const PROJECT_CHANGED_METHOD = "companion/project/changed";
 
 export function parseAddedRemoteProject(value: unknown): RemoteProject {
   const source = record(value);
-  return parseRemoteProject(source?.project);
+  return parseRemoteProject(source?.["project"]);
 }
 
 /** The server resolves Home; history paths and the phone's user directory are not substitutes. */
 export function parseProjectHome(value: unknown): string {
-  const path = record(value)?.path;
+  const path = record(value)?.["path"];
   if (typeof path !== "string" || path.includes("\0") || !/^(?:\/|[A-Za-z]:[\\/])/u.test(path)) {
     throw new Error("Companion returned an invalid home directory");
   }
@@ -77,23 +77,25 @@ export function directoryCrumbs(path: string, home: string | null): PathCrumb[] 
 
 export function parseRemoteDirectory(value: unknown): RemoteDirectoryEntry[] {
   const source = record(value);
-  if (!Array.isArray(source?.entries)) {
+  if (!Array.isArray(source?.["entries"])) {
     throw new Error("Companion returned an invalid directory listing");
   }
-  return source.entries.flatMap((item) => {
+  return source["entries"].flatMap((item) => {
     const entry = record(item);
     if (
       entry === null ||
-      typeof entry.fileName !== "string" ||
-      typeof entry.isDirectory !== "boolean" ||
-      typeof entry.isFile !== "boolean" ||
-      entry.fileName === "." ||
-      entry.fileName === ".." ||
-      /[\\/]/u.test(entry.fileName)
+      typeof entry["fileName"] !== "string" ||
+      typeof entry["isDirectory"] !== "boolean" ||
+      typeof entry["isFile"] !== "boolean" ||
+      entry["fileName"] === "." ||
+      entry["fileName"] === ".." ||
+      /[\\/]/u.test(entry["fileName"])
     ) {
       return [];
     }
-    return [{ fileName: entry.fileName, isDirectory: entry.isDirectory, isFile: entry.isFile }];
+    return [
+      { fileName: entry["fileName"], isDirectory: entry["isDirectory"], isFile: entry["isFile"] },
+    ];
   });
 }
 
@@ -163,19 +165,19 @@ function parseRemoteProject(value: unknown): RemoteProject {
   const project = record(value);
   if (
     project === null ||
-    typeof project.path !== "string" ||
-    typeof project.name !== "string" ||
-    typeof project.addedAt !== "number" ||
-    typeof project.lastUsedAt !== "number"
+    typeof project["path"] !== "string" ||
+    typeof project["name"] !== "string" ||
+    typeof project["addedAt"] !== "number" ||
+    typeof project["lastUsedAt"] !== "number"
   ) {
     throw new Error("Companion returned an invalid project");
   }
   return {
-    addedAt: project.addedAt,
-    lastUsedAt: project.lastUsedAt,
-    name: project.name,
-    path: normalizeDirectoryPath(project.path),
-    pinned: project.pinned !== false,
+    addedAt: project["addedAt"],
+    lastUsedAt: project["lastUsedAt"],
+    name: project["name"],
+    path: normalizeDirectoryPath(project["path"]),
+    pinned: project["pinned"] !== false,
   };
 }
 

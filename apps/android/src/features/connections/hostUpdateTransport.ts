@@ -215,11 +215,11 @@ async function responseError(response: Response, subject: string): Promise<HostU
     const body: unknown = await response.json();
     if (isRecord(body)) {
       const row = body;
-      if (typeof row.error === "string" && typeof row.message === "string") {
+      if (typeof row["error"] === "string" && typeof row["message"] === "string") {
         return new HostUpdateHttpError(
           response.status,
-          row.error,
-          sanitizeMessage(row.message, subject),
+          row["error"],
+          sanitizeMessage(row["message"], subject),
         );
       }
     }

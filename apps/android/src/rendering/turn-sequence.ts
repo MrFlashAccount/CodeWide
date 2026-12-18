@@ -216,7 +216,7 @@ export function completedTurnContent(blocks: RenderBlock[]): CompletedTurnConten
     if (block?.kind !== "agentMessage" || (block.body ?? "").trim() === "") {
       continue;
     }
-    const phase = typeof block.raw.phase === "string" ? block.raw.phase : block.status;
+    const phase = typeof block.raw["phase"] === "string" ? block.raw["phase"] : block.status;
     if (phase === "final_answer") {
       finalIndex = index;
       break;

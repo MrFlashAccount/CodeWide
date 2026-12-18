@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
@@ -74,6 +75,8 @@ import { createThreadListStream } from "./threadListStream";
 import { createThreadSyncReconnect } from "./thread-sync-reconnect";
 import { createThreadSyncRemoteLoader } from "./thread-sync-remote-loader";
 import { createThreadSyncRuntime } from "./thread-sync-runtime";
+import { hydratePeleDiagramRendererPreference } from "./peleDiagramRendererPreference";
+import { hydratePaneSplitPreferences } from "./paneSplitPreferences";
 import { hydrateTimelineRowPremeasurementPreference } from "./timelineRowPremeasurementPreference";
 import {
   createThreadUiStateDatabase,
@@ -99,6 +102,7 @@ import {
 import { createVoiceAssistantModelCatalog } from "./voiceAssistantModelCatalog";
 import { hostDeclaresCapability } from "./agentProviders";
 import { createAgentProvidersResource } from "./agentProvidersResource";
+import { forgeSnapshotCache } from "./forgeSnapshotCache";
 import {
   createWorkspaceResourceDatabase,
   type WorkspaceResourceDatabase,
@@ -176,6 +180,9 @@ class WorkspaceRuntime {
   }
 }
 
+/** One client for process-owned workspace queries, mounted by the application provider. */
+export const workspaceQueryClient = new QueryClient();
+
 async function ensureWorkspaceRuntimeStarted(): Promise<void> {
   if (!workspaceRuntime.native) {
     return;
@@ -216,7 +223,7 @@ async function startWorkspaceRuntime(): Promise<void> {
     createdThreadDetails = details;
     const pendingRequests = createPendingRequestDatabase();
     const threadUiState = createThreadUiStateDatabase();
-    const resources = createWorkspaceResourceDatabase();
+    const resources = createWorkspaceResourceDatabase(workspaceQueryClient);
     const accountRateLimits = createAccountRateLimitsDatabase();
     workspaceRuntime.voiceController = new VoiceInputController(resources, v1MicrophoneLeases);
     workspaceRuntime.fileTransferController = new FileTransferController(resources);
@@ -244,6 +251,8 @@ async function startWorkspaceRuntime(): Promise<void> {
     await Promise.all([
       globalSupervisorAttention.ready,
       hydrateGlobalVoiceOrbStylePreference(),
+      hydratePeleDiagramRendererPreference(),
+      hydratePaneSplitPreferences(),
       hydrateTimelineRowPremeasurementPreference(),
       hydrateVoiceHandoffPreference(),
       details.prepare(),
@@ -397,6 +406,7 @@ async function startWorkspaceRuntime(): Promise<void> {
         connectionState.rows$.peek().find((row) => row.connectionId === connectionId),
       refreshAccountRateLimits,
       refreshAgentProviders: async (connectionId) => agentProviders.refresh(connectionId),
+      refreshGoals: resources.threadGoals.refreshConnection,
       sync: workspaceThreadSync,
     });
     reconnect = reconnectOwner;
@@ -489,6 +499,7 @@ export async function deleteLocalConnectionData(connectionId: string): Promise<v
   await snapshot.resources?.deleteConnection(connectionId);
   await deleteConnectionQuestionDrafts(connectionId);
   await purgeCachedConnectionAttachments(connectionId);
+  await forgeSnapshotCache.deleteConnection(connectionId);
 }
 
 function requireConnectionDataReady(snapshot: WorkspaceRuntimeSnapshot): void {
@@ -639,7 +650,6 @@ const workspaceThreadSync = createThreadSyncRuntime({
   getDetails: () => workspaceRuntime.snapshot.threadDetails,
   getSession: (connectionId) => workspaceRuntime.supervisor?.session(connectionId),
   getSummaries: () => workspaceRuntime.snapshot.threadSummaries,
-  loadTurnControls: async (connectionId, cwd) => loadTurnControls(connectionId, cwd),
   readInvalidationArchived: (key) => workspaceCatalog.readInvalidationArchived(key),
   refreshSubagents: async (connectionId, threadId) =>
     workspaceCatalog.refreshSubagents(connectionId, threadId),

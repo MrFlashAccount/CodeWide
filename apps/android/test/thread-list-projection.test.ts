@@ -4,15 +4,19 @@ import { ThreadListProjection } from "../src/features/threadList/summaryProjecti
 import type { PendingServerRequest } from "../src/data/pending-request-types";
 import type { StoredThreadSummary } from "../src/data/thread-summary-types";
 
-function summary(id: string, recencyAt: number, overrides: Partial<StoredThreadSummary> = {}): StoredThreadSummary {
+function summary(
+  id: string,
+  recencyAt: number,
+  overrides: Partial<StoredThreadSummary> = {},
+): StoredThreadSummary {
   return {
     connectionId: "server",
-    remoteThreadId: id,
-    pendingRequestCount: 0,
-    recencyAt,
-    updatedAt: recencyAt,
-    pinned: false,
     deleteCommandId: null,
+    pendingRequestCount: 0,
+    pinned: false,
+    recencyAt,
+    remoteThreadId: id,
+    updatedAt: recencyAt,
     ...overrides,
   } as StoredThreadSummary;
 }
@@ -34,7 +38,9 @@ describe("thread list projection", () => {
       summary("visible", 1),
       summary("deleted", 2, { deleteCommandId: "delete-1" }),
     ];
-    const requests = [{ connectionId: "server", params: { threadId: "visible" } }] as PendingServerRequest[];
+    const requests = [
+      { connectionId: "server", params: { threadId: "visible" } },
+    ] as PendingServerRequest[];
 
     const result = projection.project(summaries, requests);
     expect(result).toHaveLength(1);
@@ -44,10 +50,10 @@ describe("thread list projection", () => {
 
   it("does not show subagent threads in the main chat list", () => {
     const projection = new ThreadListProjection();
-    const result = projection.project([
-      summary("root", 1),
-      summary("child", 2, { parentThreadId: "root" }),
-    ], []);
+    const result = projection.project(
+      [summary("root", 1), summary("child", 2, { parentThreadId: "root" })],
+      [],
+    );
 
     expect(result.map((thread) => thread.remoteThreadId)).toEqual(["root"]);
   });

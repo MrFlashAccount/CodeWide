@@ -4,13 +4,13 @@ import type { ThreadChangeResource } from "../src/data/workspace-resource-databa
 import { codeReviewFilesForDocument } from "../src/features/review/resources/reviewFiles";
 
 const change: ThreadChangeResource = {
-  path: "/repo/src/existing.ts",
-  kind: "update",
-  availability: "available",
   additions: 3,
+  availability: "available",
   deletions: 1,
-  turnId: "turn-1",
   itemId: "item-1",
+  kind: "update",
+  path: "/repo/src/existing.ts",
+  turnId: "turn-1",
 };
 
 describe("code review attachment files", () => {
@@ -26,8 +26,8 @@ describe("code review attachment files", () => {
 
     expect(files).toHaveLength(2);
     expect(files[1]).toMatchObject({
-      path: "/tmp/attached.py",
       availability: "available",
+      path: "/tmp/attached.py",
       sourceOnly: true,
     });
   });

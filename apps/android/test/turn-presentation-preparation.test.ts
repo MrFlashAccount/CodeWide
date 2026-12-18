@@ -6,32 +6,32 @@ import * as artifacts from "../src/rendering/agent-artifacts";
 type TurnRow = Extract<TimelineItem, { kind: "turn" }>;
 function message(id: string, text: string): TurnRow["turn"]["items"][number] {
   return {
-    type: "agentMessage",
-    id,
-    text,
-    phase: null,
-    memoryCitation: null,
     delivery: null,
+    id,
+    memoryCitation: null,
+    phase: null,
     questions: null,
+    text,
+    type: "agentMessage",
   };
 }
 function row(status: TurnRow["turn"]["status"] = "completed"): TurnRow {
   return {
     connectionId: "server",
-    threadId: "thread",
     id: "turn",
     key: "server/thread/turn",
     kind: "turn",
     scope: "server/thread",
+    threadId: "thread",
     turn: {
+      completedAt: 2,
+      durationMs: 1000,
+      error: null,
       id: "turn",
       items: [message("earlier", "Earlier answer."), message("latest", "Current answer.")],
       itemsView: "full",
-      status,
-      error: null,
       startedAt: 1,
-      completedAt: 2,
-      durationMs: 1000,
+      status,
     },
   };
 }

@@ -5,7 +5,9 @@ import { richMarkdownLayout } from "../src/rendering/rich-markdown-layout";
 describe("rich markdown layout", () => {
   it("keeps text and text-only containers intrinsic", () => {
     expect(richMarkdownLayout("Done.")).toBe("intrinsic");
-    expect(richMarkdownLayout("Done.\n\n- Companion rebuilt\n- Binary restarted")).toBe("intrinsic");
+    expect(richMarkdownLayout("Done.\n\n- Companion rebuilt\n- Binary restarted")).toBe(
+      "intrinsic",
+    );
     expect(richMarkdownLayout("> A text-only quote")).toBe("intrinsic");
     expect(richMarkdownLayout("1. Parent\n   - Nested text")).toBe("intrinsic");
   });

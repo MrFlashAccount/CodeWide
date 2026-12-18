@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.text.Spanned
 import android.text.SpannableString
 import android.text.SpannedString
+import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.LineBackgroundSpan
 import android.text.style.StyleSpan
@@ -39,14 +40,18 @@ internal object NativeCodeHighlighter {
   private val loadedGrammars = LinkedHashMap<String, IGrammar>()
   private var grammarAssetsByLanguage: Map<String, GrammarAsset>? = null
 
-  fun highlight(context: Context, source: String, language: String, variant: String): NativeCodeHighlight {
+  fun highlight(context: Context, source: String, language: String, variant: String, previous: NativeCodeHighlight? = null): NativeCodeHighlight {
+    if (variant == "code" && previous?.prefix?.language == language && TextUtils.equals(previous.code, source)) {
+      return previous
+    }
     val cacheKey = "${language}\u0000${variant}\u0000${digest(source)}"
     synchronized(cache) {
       cache.get(cacheKey)?.let { return it }
     }
-    val highlighted = buildHighlighted(context.applicationContext, source, language, variant)
+    val highlighted = buildHighlighted(context.applicationContext, source, language, variant, previous)
     synchronized(cache) {
-      cache.put(cacheKey, highlighted)
+      // Only the mounted code block owns a continuation of its lexer.
+      cache.put(cacheKey, if (highlighted.prefix == null) highlighted else highlighted.copy(prefix = null))
     }
     return highlighted
   }
@@ -60,22 +65,40 @@ internal object NativeCodeHighlighter {
   private fun estimatedSpannedBytes(value: SpannedString): Int =
     value.length * 2 + value.getSpans(0, value.length, Any::class.java).size * 96
 
-  private fun buildHighlighted(context: Context, source: String, language: String, variant: String): NativeCodeHighlight {
+  private fun buildHighlighted(context: Context, source: String, language: String, variant: String, previous: NativeCodeHighlight?): NativeCodeHighlight {
     if (variant == "terminal") return NativeAnsiRenderer.render(source)
     val diff = if (variant == "diff") NativeDiffProjector.project(source) else null
-    val renderedSource = diff?.code ?: source
+    return highlightSyntax(diff?.code ?: source, language, grammarFor(context, language), previous, diff)
+  }
+
+  fun highlightSyntax(
+    renderedSource: String,
+    language: String,
+    grammar: IGrammar?,
+    previous: NativeCodeHighlight? = null,
+    diff: NativeDiffProjection? = null,
+  ): NativeCodeHighlight {
     val text = SpannableString(renderedSource)
+    val baseColor = ForegroundColorSpan(Palette.TEXT)
     if (text.isNotEmpty()) {
-      text.setSpan(ForegroundColorSpan(Palette.TEXT), 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      text.setSpan(baseColor, 0, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
     if (diff != null) applyDiffBackgrounds(text, diff)
-    val grammar = grammarFor(context, language)
     if (grammar == null) return NativeCodeHighlight(SpannedString(text), diff?.let(::buildDiffGutter))
-    var ruleStack: IStateStack? = null
+    val prefix = if (diff == null) previous?.reusablePrefix(language, renderedSource) else null
+    if (previous != null && prefix != null) {
+      TextUtils.copySpansFrom(previous.code, 0, prefix.end, Any::class.java, text, 0)
+      text.removeSpan(prefix.baseColor)
+    }
+    var ruleStack: IStateStack? = prefix?.state
     var oldDiffRuleStack: IStateStack? = null
     var newDiffRuleStack: IStateStack? = null
-    var offset = 0
-    var tokenizedLines = 0
+    var offset = prefix?.end ?: 0
+    var tokenizedLines = prefix?.lines ?: 0
+    var checkpointEnd = offset
+    var withinTokenBudget = true
+    var completedState = ruleStack
+    var completedLines = tokenizedLines
     synchronized(grammar) {
       while (offset <= renderedSource.length && tokenizedLines < MAX_TOKENIZED_LINES) {
         if (Thread.currentThread().isInterrupted) throw InterruptedException("Native code highlighting superseded")
@@ -98,6 +121,7 @@ internal object NativeCodeHighlighter {
           continue
         }
         val result = grammar.tokenizeLine(line, inputStack, Duration.ofMillis(TOKENIZE_LINE_BUDGET_MS))
+        if (result.isStoppedEarly) withinTokenBudget = false
         when (diffKind) {
           NativeDiffLineKind.DELETION -> oldDiffRuleStack = result.ruleStack
           NativeDiffLineKind.ADDITION -> newDiffRuleStack = result.ruleStack
@@ -121,9 +145,17 @@ internal object NativeCodeHighlighter {
         tokenizedLines += 1
         if (newline < 0) break
         offset = lineEnd + 1
+        if (withinTokenBudget) {
+          checkpointEnd = offset
+          completedState = ruleStack
+          completedLines = tokenizedLines
+        }
       }
     }
-    return NativeCodeHighlight(SpannedString(text), diff?.let(::buildDiffGutter))
+    val continuation = if (diff == null && checkpointEnd > 0) {
+      TokenizedCodePrefix(language, checkpointEnd, completedLines, completedState, baseColor)
+    } else null
+    return NativeCodeHighlight(SpannedString(text), diff?.let(::buildDiffGutter), continuation)
   }
 
   private fun grammarFor(context: Context, language: String): IGrammar? = synchronized(grammarLock) {
@@ -269,6 +301,20 @@ internal object NativeCodeHighlighter {
 internal data class NativeCodeHighlight(
   val code: SpannedString,
   val gutter: SpannedString?,
+  val prefix: TokenizedCodePrefix? = null,
+) {
+  fun reusablePrefix(language: String, source: String): TokenizedCodePrefix? =
+    prefix?.takeIf { it.language == language && source.length >= it.end &&
+      code.regionMatches(0, source, 0, it.end) }
+}
+
+/** Lexer state immediately after a complete line, before the mutable final line. */
+internal data class TokenizedCodePrefix(
+  val language: String,
+  val end: Int,
+  val lines: Int,
+  val state: IStateStack?,
+  val baseColor: ForegroundColorSpan,
 )
 
 /** BackgroundColorSpan only paints behind glyphs, producing ragged diff rows.

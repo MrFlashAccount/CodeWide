@@ -10,8 +10,8 @@ import {
 } from "../src";
 
 type Row = {
-  id: string;
   groupId: string;
+  id: string;
   ordinal: number;
   sealed: boolean;
   tag?: string | null;
@@ -20,7 +20,9 @@ type Row = {
 const databases: DatabaseSync[] = [];
 
 afterEach(() => {
-  while (databases.length > 0) databases.pop()?.close();
+  while (databases.length > 0) {
+    databases.pop()?.close();
+  }
 });
 
 function createDatabase(recordedSelects: string[] = []): SqliteDatabase {
@@ -31,9 +33,9 @@ function createDatabase(recordedSelects: string[] = []): SqliteDatabase {
       const statement = database.prepare(sql);
       if (/^\s*(?:SELECT|PRAGMA|WITH)\b/i.test(sql)) {
         recordedSelects.push(sql);
-        return { rows: statement.all(...params as never[]) as Record<string, SqliteValue>[] };
+        return { rows: statement.all(...(params as never[])) as Record<string, SqliteValue>[] };
       }
-      statement.run(...params as never[]);
+      statement.run(...(params as never[]));
       return { rows: [] };
     },
   };
@@ -45,9 +47,9 @@ function createDatabase(recordedSelects: string[] = []): SqliteDatabase {
         const result = await operation(executor);
         database.exec("COMMIT");
         return result;
-      } catch (cause) {
+      } catch (error) {
         database.exec("ROLLBACK");
-        throw cause;
+        throw error;
       }
     },
   };
@@ -55,25 +57,30 @@ function createDatabase(recordedSelects: string[] = []): SqliteDatabase {
 
 function createRuntime(database: SqliteDatabase) {
   return createSqliteSyncRuntime<Row, string>({
-    id: "test-rows",
-    tableName: "test_rows",
-    schemaVersion: 1,
+    checkpointDelayMs: 1,
+    columns: [
+      { column: "group_id", property: "groupId", type: "TEXT" },
+      { column: "ordinal", property: "ordinal", type: "INTEGER" },
+      { column: "sealed", encode: (value) => (value ? 1 : 0), property: "sealed", type: "INTEGER" },
+      { column: "tag", nullable: true, property: "tag", type: "TEXT" },
+    ],
     database,
     getKey: (row) => row.id,
-    columns: [
-      { property: "groupId", column: "group_id", type: "TEXT" },
-      { property: "ordinal", column: "ordinal", type: "INTEGER" },
-      { property: "sealed", column: "sealed", type: "INTEGER", encode: (value) => value ? 1 : 0 },
-      { property: "tag", column: "tag", type: "TEXT", nullable: true },
-    ],
+    id: "test-rows",
     indexes: [["groupId", "sealed", "ordinal"]],
-    checkpointDelayMs: 1,
+    schemaVersion: 1,
+    tableName: "test_rows",
   });
 }
 
-async function seed(runtime: ReturnType<typeof createRuntime>, rows: readonly Row[]): Promise<void> {
+async function seed(
+  runtime: ReturnType<typeof createRuntime>,
+  rows: readonly Row[],
+): Promise<void> {
   runtime.begin();
-  for (const row of rows) runtime.write({ type: "insert", value: row });
+  for (const row of rows) {
+    runtime.write({ type: "insert", value: row });
+  }
   await runtime.commit({ durable: true });
 }
 
@@ -81,41 +88,59 @@ describe("SQLite-backed TanStack sync runtime", () => {
   it("hydrates eager collections before ready and persists direct mutations", async () => {
     const database = createDatabase();
     const seedRuntime = createRuntime(database);
-    const seedCollection = createCollection({ id: "eager-seed", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: seedRuntime.sync });
+    const seedCollection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "eager-seed",
+      sync: seedRuntime.sync,
+      syncMode: "on-demand",
+    });
     seedCollection.startSyncImmediate();
-    await seed(seedRuntime, [{ id: "row-1", groupId: "a", ordinal: 1, sealed: true, tag: null }]);
+    await seed(seedRuntime, [{ groupId: "a", id: "row-1", ordinal: 1, sealed: true, tag: null }]);
     await seedRuntime.close();
     seedCollection.cleanup();
 
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "test-rows",
-      tableName: "test_rows",
-      schemaVersion: 1,
+      checkpointDelayMs: 1,
+      columns: [
+        { column: "group_id", property: "groupId", type: "TEXT" },
+        { column: "ordinal", property: "ordinal", type: "INTEGER" },
+        {
+          column: "sealed",
+          encode: (value) => (value ? 1 : 0),
+          property: "sealed",
+          type: "INTEGER",
+        },
+        { column: "tag", nullable: true, property: "tag", type: "TEXT" },
+      ],
       database,
       getKey: (row) => row.id,
-      columns: [
-        { property: "groupId", column: "group_id", type: "TEXT" },
-        { property: "ordinal", column: "ordinal", type: "INTEGER" },
-        { property: "sealed", column: "sealed", type: "INTEGER", encode: (value) => value ? 1 : 0 },
-        { property: "tag", column: "tag", type: "TEXT", nullable: true },
-      ],
+      id: "test-rows",
       initialSync: "all",
-      checkpointDelayMs: 1,
+      schemaVersion: 1,
+      tableName: "test_rows",
     });
     const collection = createCollection({
-      id: "eager-runtime",
       getKey: (row: Row) => row.id,
-      syncMode: "eager",
+      id: "eager-runtime",
       sync: runtime.sync,
+      syncMode: "eager",
       ...runtime.mutations,
     });
 
     await collection.preload();
     expect(collection.toArray.map(({ id }) => id)).toEqual(["row-1"]);
-    const transaction = collection.insert({ id: "row-2", groupId: "b", ordinal: 2, sealed: true, tag: null });
+    const transaction = collection.insert({
+      groupId: "b",
+      id: "row-2",
+      ordinal: 2,
+      sealed: true,
+      tag: null,
+    });
     await transaction.isPersisted.promise;
     expect((await runtime.query({})).map(({ id }) => id).sort()).toEqual(["row-1", "row-2"]);
-    const update = collection.update("row-2", (draft) => { draft.ordinal = 3; });
+    const update = collection.update("row-2", (draft) => {
+      draft.ordinal = 3;
+    });
     await update.isPersisted.promise;
     expect((await runtime.query({})).find(({ id }) => id === "row-2")?.ordinal).toBe(3);
     const deletion = collection.delete("row-1");
@@ -130,39 +155,47 @@ describe("SQLite-backed TanStack sync runtime", () => {
     const base = createDatabase();
     let failWrites = false;
     let observeFailure!: () => void;
-    const failureObserved = new Promise<void>((resolve) => { observeFailure = resolve; });
+    const failureObserved = new Promise<void>((resolve) => {
+      observeFailure = resolve;
+    });
     const database: SqliteDatabase = {
       execute: base.execute,
       async transaction<T>(operation: (executor: SqliteExecutor) => Promise<T>) {
-        if (failWrites) throw new Error("disk unavailable");
-        return await base.transaction(operation);
+        if (failWrites) {
+          throw new Error("disk unavailable");
+        }
+        return base.transaction(operation);
       },
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "eager-mutation-retry",
-      tableName: "eager_mutation_retry_rows",
-      schemaVersion: 1,
+      checkpointRetry: { maxAttempts: 1 },
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
+      id: "eager-mutation-retry",
       initialSync: "all",
-      checkpointRetry: { maxAttempts: 1 },
+      onBackgroundError: () => {
+        observeFailure();
+      },
+      schemaVersion: 1,
       subsetRetry: { baseDelayMs: 10, maxDelayMs: 10 },
-      onBackgroundError: () => observeFailure(),
+      tableName: "eager_mutation_retry_rows",
     });
     const collection = createCollection({
-      id: "eager-mutation-retry",
       getKey: (row: Row) => row.id,
-      syncMode: "eager",
+      id: "eager-mutation-retry",
       sync: runtime.sync,
+      syncMode: "eager",
       ...runtime.mutations,
     });
     await collection.preload();
     failWrites = true;
 
-    const transaction = collection.insert({ id: "row", groupId: "a", ordinal: 1, sealed: true });
+    const transaction = collection.insert({ groupId: "a", id: "row", ordinal: 1, sealed: true });
     let persisted = false;
-    void transaction.isPersisted.promise.then(() => { persisted = true; });
+    void transaction.isPersisted.promise.then(() => {
+      persisted = true;
+    });
     await failureObserved;
     expect(persisted).toBe(false);
     expect(collection.get("row")?.ordinal).toBe(1);
@@ -178,30 +211,41 @@ describe("SQLite-backed TanStack sync runtime", () => {
   it("runs bootstrap exactly once before the first resident snapshot", async () => {
     const database = createDatabase();
     let bootstrapCalls = 0;
-    const createBootstrappedRuntime = () => createSqliteSyncRuntime<Row, string>({
-      id: "bootstrapped-rows",
-      tableName: "bootstrapped_rows",
-      schemaVersion: 1,
-      database,
-      getKey: (row) => row.id,
-      columns: [
-        { property: "groupId", column: "group_id", type: "TEXT" },
-        { property: "ordinal", column: "ordinal", type: "INTEGER" },
-        { property: "sealed", column: "sealed", type: "INTEGER", encode: (value) => value ? 1 : 0 },
-        { property: "tag", column: "tag", type: "TEXT", nullable: true },
-      ],
-      initialSync: "all",
-      bootstrap: {
-        id: "legacy-v1",
-        load: async () => {
-          bootstrapCalls += 1;
-          return [{ id: "legacy", groupId: "a", ordinal: 1, sealed: true, tag: null }];
+    const createBootstrappedRuntime = () =>
+      createSqliteSyncRuntime<Row, string>({
+        bootstrap: {
+          id: "legacy-v1",
+          load: async () => {
+            bootstrapCalls += 1;
+            return [{ groupId: "a", id: "legacy", ordinal: 1, sealed: true, tag: null }];
+          },
         },
-      },
-    });
+        columns: [
+          { column: "group_id", property: "groupId", type: "TEXT" },
+          { column: "ordinal", property: "ordinal", type: "INTEGER" },
+          {
+            column: "sealed",
+            encode: (value) => (value ? 1 : 0),
+            property: "sealed",
+            type: "INTEGER",
+          },
+          { column: "tag", nullable: true, property: "tag", type: "TEXT" },
+        ],
+        database,
+        getKey: (row) => row.id,
+        id: "bootstrapped-rows",
+        initialSync: "all",
+        schemaVersion: 1,
+        tableName: "bootstrapped_rows",
+      });
 
     const firstRuntime = createBootstrappedRuntime();
-    const firstCollection = createCollection({ id: "bootstrap-first", getKey: (row: Row) => row.id, syncMode: "eager", sync: firstRuntime.sync });
+    const firstCollection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "bootstrap-first",
+      sync: firstRuntime.sync,
+      syncMode: "eager",
+    });
     await firstCollection.preload();
     expect(firstCollection.toArray.map(({ id }) => id)).toEqual(["legacy"]);
     await firstRuntime.close();
@@ -209,7 +253,12 @@ describe("SQLite-backed TanStack sync runtime", () => {
 
     await database.execute("DELETE FROM bootstrapped_rows");
     const secondRuntime = createBootstrappedRuntime();
-    const secondCollection = createCollection({ id: "bootstrap-second", getKey: (row: Row) => row.id, syncMode: "eager", sync: secondRuntime.sync });
+    const secondCollection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "bootstrap-second",
+      sync: secondRuntime.sync,
+      syncMode: "eager",
+    });
     await secondCollection.preload();
     expect(secondCollection.toArray).toEqual([]);
     expect(bootstrapCalls).toBe(1);
@@ -220,23 +269,33 @@ describe("SQLite-backed TanStack sync runtime", () => {
   it("pushes filtering, ordering and pagination into SQLite", async () => {
     const selects: string[] = [];
     const runtime = createRuntime(createDatabase(selects));
-    const collection = createCollection({ id: "sql-pushdown", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "sql-pushdown",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await runtime.prepare();
-    await seed(runtime, Array.from({ length: 100 }, (_, ordinal) => ({
-      id: `row-${ordinal}`,
-      groupId: ordinal % 2 === 0 ? "a" : "b",
-      ordinal,
-      sealed: true,
-      tag: null,
-    })));
+    await seed(
+      runtime,
+      Array.from({ length: 100 }, (_, ordinal) => ({
+        groupId: ordinal % 2 === 0 ? "a" : "b",
+        id: `row-${ordinal}`,
+        ordinal,
+        sealed: true,
+        tag: null,
+      })),
+    );
 
     const rows = await runtime.query({
       where: new IR.Func("eq", [new IR.PropRef(["groupId"]), new IR.Value("a")]),
-      orderBy: [{
-        expression: new IR.PropRef(["ordinal"]),
-        compareOptions: { direction: "desc", nulls: "last" },
-      }],
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
       limit: 5,
       offset: 3,
     });
@@ -249,79 +308,130 @@ describe("SQLite-backed TanStack sync runtime", () => {
 
   it("keeps the hot collection equal to the active subset union", async () => {
     const runtime = createRuntime(createDatabase());
-    const collection = createCollection({ id: "resident-union", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "resident-union",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, Array.from({ length: 12 }, (_, ordinal) => ({
-      id: `row-${ordinal}`,
-      groupId: "a",
-      ordinal,
-      sealed: true,
-      tag: null,
-    })));
+    await seed(
+      runtime,
+      Array.from({ length: 12 }, (_, ordinal) => ({
+        groupId: "a",
+        id: `row-${ordinal}`,
+        ordinal,
+        sealed: true,
+        tag: null,
+      })),
+    );
     const first = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 4,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
     const second = {
       where: new IR.Func("lte", [new IR.PropRef(["ordinal"]), new IR.Value(7)]),
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
       limit: 4,
     } satisfies LoadSubsetOptions;
 
     await collection._sync.loadSubset(first);
-    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([11, 10, 9, 8]);
+    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([
+      11, 10, 9, 8,
+    ]);
     await collection._sync.loadSubset(second);
-    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([11, 10, 9, 8, 7, 6, 5, 4]);
+    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([
+      11, 10, 9, 8, 7, 6, 5, 4,
+    ]);
 
     collection._sync.unloadSubset(first);
     await Promise.resolve();
-    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([7, 6, 5, 4]);
+    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([
+      7, 6, 5, 4,
+    ]);
     await runtime.close();
     collection.cleanup();
   });
 
   it("keeps independently requested pages from the same subscription resident", async () => {
     const runtime = createRuntime(createDatabase());
-    const collection = createCollection({ id: "resident-pages", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "resident-pages",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, Array.from({ length: 8 }, (_, ordinal) => ({
-      id: `row-${ordinal}`,
-      groupId: "a",
-      ordinal,
-      sealed: true,
-      tag: null,
-    })));
+    await seed(
+      runtime,
+      Array.from({ length: 8 }, (_, ordinal) => ({
+        groupId: "a",
+        id: `row-${ordinal}`,
+        ordinal,
+        sealed: true,
+        tag: null,
+      })),
+    );
     const subscription = {} as NonNullable<LoadSubsetOptions["subscription"]>;
     const newest = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 4,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
       subscription,
     } satisfies LoadSubsetOptions;
     const older = {
       where: new IR.Func("lte", [new IR.PropRef(["ordinal"]), new IR.Value(3)]),
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
       limit: 4,
       subscription,
     } satisfies LoadSubsetOptions;
 
     await collection._sync.loadSubset(newest);
     await collection._sync.loadSubset(older);
-    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([7, 6, 5, 4, 3, 2, 1, 0]);
+    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([
+      7, 6, 5, 4, 3, 2, 1, 0,
+    ]);
 
     collection._sync.unloadSubset(older);
     await Promise.resolve();
-    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([7, 6, 5, 4]);
+    expect(collection.toArray.map(({ ordinal }) => ordinal).sort((a, b) => b - a)).toEqual([
+      7, 6, 5, 4,
+    ]);
     await runtime.close();
     collection.cleanup();
   });
 
   it("uses the column encoder for query values", async () => {
     const runtime = createRuntime(createDatabase());
-    const collection = createCollection({ id: "encoded-filter", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "encoded-filter",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await seed(runtime, [
-      { id: "open", groupId: "a", ordinal: 1, sealed: false, tag: null },
-      { id: "closed", groupId: "a", ordinal: 2, sealed: true, tag: null },
+      { groupId: "a", id: "open", ordinal: 1, sealed: false, tag: null },
+      { groupId: "a", id: "closed", ordinal: 2, sealed: true, tag: null },
     ]);
 
     const rows = await runtime.query({
@@ -340,16 +450,23 @@ describe("SQLite-backed TanStack sync runtime", () => {
       schemaVersion: 1,
       database: createDatabase(),
       getKey: (row) => row.id,
-      columns: [{
-        property: "tag",
-        column: "tag",
-        type: "TEXT",
-        encode: (value) => typeof value === "string" ? value.toLowerCase() : value ?? null,
-      }],
+      columns: [
+        {
+          column: "tag",
+          encode: (value) => (typeof value === "string" ? value.toLowerCase() : (value ?? null)),
+          property: "tag",
+          type: "TEXT",
+        },
+      ],
     });
-    const collection = createCollection({ id: "encoded-hot-membership", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "encoded-hot-membership",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, [{ id: "first", groupId: "a", ordinal: 1, sealed: true, tag: "Apple" }]);
+    await seed(runtime, [{ groupId: "a", id: "first", ordinal: 1, sealed: true, tag: "Apple" }]);
     const apples = {
       where: new IR.Func("eq", [new IR.PropRef(["tag"]), new IR.Value("apple")]),
     } satisfies LoadSubsetOptions;
@@ -359,7 +476,7 @@ describe("SQLite-backed TanStack sync runtime", () => {
     runtime.begin();
     runtime.write({
       type: "insert",
-      value: { id: "second", groupId: "a", ordinal: 2, sealed: true, tag: "APPLE" },
+      value: { groupId: "a", id: "second", ordinal: 2, sealed: true, tag: "APPLE" },
     });
     await runtime.commit({ durable: true });
     expect(collection.toArray.map(({ id }) => id).sort()).toEqual(["first", "second"]);
@@ -377,13 +494,15 @@ describe("SQLite-backed TanStack sync runtime", () => {
       schemaVersion: 1,
       database: createDatabase(),
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER", encode: () => "1" }],
+      columns: [{ column: "ordinal", encode: () => "1", property: "ordinal", type: "INTEGER" }],
     });
     numericRuntime.begin();
-    expect(() => numericRuntime.write({
-      type: "insert",
-      value: { id: "numeric", groupId: "a", ordinal: 1, sealed: true },
-    })).toThrow("must return a finite number");
+    expect(() => {
+      numericRuntime.write({
+        type: "insert",
+        value: { groupId: "a", id: "numeric", ordinal: 1, sealed: true },
+      });
+    }).toThrow("must return a finite number");
 
     const binaryRuntime = createSqliteSyncRuntime<Row, string>({
       id: "invalid-binary-encoder",
@@ -391,13 +510,17 @@ describe("SQLite-backed TanStack sync runtime", () => {
       schemaVersion: 1,
       database: createDatabase(),
       getKey: (row) => row.id,
-      columns: [{ property: "tag", column: "tag", type: "TEXT", encode: () => new Uint8Array([1, 2]) }],
+      columns: [
+        { column: "tag", encode: () => new Uint8Array([1, 2]), property: "tag", type: "TEXT" },
+      ],
     });
     binaryRuntime.begin();
-    expect(() => binaryRuntime.write({
-      type: "insert",
-      value: { id: "binary", groupId: "a", ordinal: 1, sealed: true, tag: "value" },
-    })).toThrow("must return string or null");
+    expect(() => {
+      binaryRuntime.write({
+        type: "insert",
+        value: { groupId: "a", id: "binary", ordinal: 1, sealed: true, tag: "value" },
+      });
+    }).toThrow("must return string or null");
 
     await numericRuntime.close();
     await binaryRuntime.close();
@@ -405,23 +528,29 @@ describe("SQLite-backed TanStack sync runtime", () => {
 
   it("keeps SQL three-valued predicate membership stable before and after reload", async () => {
     const runtime = createRuntime(createDatabase());
-    const collection = createCollection({ id: "nullish-filter", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "nullish-filter",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await seed(runtime, [
-      { id: "null", groupId: "a", ordinal: 1, sealed: true, tag: null },
-      { id: "excluded", groupId: "a", ordinal: 2, sealed: true, tag: "x" },
-      { id: "present", groupId: "a", ordinal: 3, sealed: true, tag: "value" },
+      { groupId: "a", id: "null", ordinal: 1, sealed: true, tag: null },
+      { groupId: "a", id: "excluded", ordinal: 2, sealed: true, tag: "x" },
+      { groupId: "a", id: "present", ordinal: 3, sealed: true, tag: "value" },
     ]);
     const notExcluded = {
-      where: new IR.Func("not", [
-        new IR.Func("eq", [new IR.PropRef(["tag"]), new IR.Value("x")]),
-      ]),
+      where: new IR.Func("not", [new IR.Func("eq", [new IR.PropRef(["tag"]), new IR.Value("x")])]),
     } satisfies LoadSubsetOptions;
     await collection._sync.loadSubset(notExcluded);
     expect(collection.toArray.map(({ id }) => id).sort()).toEqual(["present"]);
 
     runtime.begin();
-    runtime.write({ type: "insert", value: { id: "later-null", groupId: "a", ordinal: 4, sealed: true, tag: null } });
+    runtime.write({
+      type: "insert",
+      value: { groupId: "a", id: "later-null", ordinal: 4, sealed: true, tag: null },
+    });
     await runtime.commit({ durable: true });
     // A new write remains briefly resident for optimistic consumers, but it
     // must not become a member of the active SQL subset.
@@ -429,48 +558,71 @@ describe("SQLite-backed TanStack sync runtime", () => {
     await collection._sync.loadSubset(notExcluded);
     expect(collection.toArray.map(({ id }) => id).sort()).toEqual(["present"]);
     expect((await runtime.query(notExcluded)).map(({ id }) => id)).toEqual(["present"]);
-    expect((await runtime.query({
-      where: new IR.Func("isNull", [new IR.PropRef(["tag"])]),
-    })).map(({ id }) => id).sort()).toEqual(["later-null", "null"]);
-    await expect(runtime.query({
-      where: new IR.Func("isUndefined", [new IR.PropRef(["tag"])]),
-    })).rejects.toThrow("explicit null");
-    await expect(runtime.query({
-      where: new IR.Func("in", [new IR.PropRef(["tag"]), new IR.Value([null, "value"])]),
-    })).rejects.toThrow("does not support nullish values");
+    expect(
+      (
+        await runtime.query({
+          where: new IR.Func("isNull", [new IR.PropRef(["tag"])]),
+        })
+      )
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual(["later-null", "null"]);
+    await expect(
+      runtime.query({
+        where: new IR.Func("isUndefined", [new IR.PropRef(["tag"])]),
+      }),
+    ).rejects.toThrow("explicit null");
+    await expect(
+      runtime.query({
+        where: new IR.Func("in", [new IR.PropRef(["tag"]), new IR.Value([null, "value"])]),
+      }),
+    ).rejects.toThrow("does not support nullish values");
 
     runtime.begin();
-    expect(() => runtime.write({
-      type: "insert",
-      value: { id: "missing", groupId: "a", ordinal: 5, sealed: true },
-    })).toThrow("explicit null");
+    expect(() => {
+      runtime.write({
+        type: "insert",
+        value: { groupId: "a", id: "missing", ordinal: 5, sealed: true },
+      });
+    }).toThrow("explicit null");
     await runtime.close();
     collection.cleanup();
   });
 
   it("rejects text operations whose SQLite collation differs from TanStack DB", async () => {
     const runtime = createRuntime(createDatabase());
-    const collection = createCollection({ id: "text-collation", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "text-collation",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await seed(runtime, [
-      { id: "ascii", groupId: "a", ordinal: 1, sealed: true, tag: "Apple" },
-      { id: "unicode", groupId: "a", ordinal: 2, sealed: true, tag: "ä" },
+      { groupId: "a", id: "ascii", ordinal: 1, sealed: true, tag: "Apple" },
+      { groupId: "a", id: "unicode", ordinal: 2, sealed: true, tag: "ä" },
     ]);
 
     const unsupportedLike = {
       where: new IR.Func("like", [new IR.PropRef(["tag"]), new IR.Value("a%")]),
     } satisfies LoadSubsetOptions;
     expect(() => collection._sync.loadSubset(unsupportedLike)).toThrow("case sensitivity differs");
-    await expect(runtime.query({
-      where: new IR.Func("lt", [new IR.PropRef(["tag"]), new IR.Value("z")]),
-    })).rejects.toThrow("collation differs");
-    await expect(runtime.query({
-      orderBy: [{
-        expression: new IR.PropRef(["tag"]),
-        compareOptions: { direction: "asc", nulls: "last" },
-      }],
-      limit: 1,
-    })).rejects.toThrow("collation differs");
+    await expect(
+      runtime.query({
+        where: new IR.Func("lt", [new IR.PropRef(["tag"]), new IR.Value("z")]),
+      }),
+    ).rejects.toThrow("collation differs");
+    await expect(
+      runtime.query({
+        limit: 1,
+        orderBy: [
+          {
+            expression: new IR.PropRef(["tag"]),
+            compareOptions: { direction: "asc", nulls: "last" },
+          },
+        ],
+      }),
+    ).rejects.toThrow("collation differs");
 
     const supported = {
       where: new IR.Func("eq", [new IR.PropRef(["tag"]), new IR.Value("Apple")]),
@@ -479,7 +631,7 @@ describe("SQLite-backed TanStack sync runtime", () => {
     runtime.begin();
     runtime.write({
       type: "insert",
-      value: { id: "later", groupId: "a", ordinal: 3, sealed: true, tag: "Apple" },
+      value: { groupId: "a", id: "later", ordinal: 3, sealed: true, tag: "Apple" },
     });
     await expect(runtime.commit({ durable: true })).resolves.toBeUndefined();
     expect(collection.toArray.map(({ id }) => id).sort()).toEqual(["ascii", "later"]);
@@ -490,23 +642,39 @@ describe("SQLite-backed TanStack sync runtime", () => {
 
   it("reloads a bounded page when an update changes its ordering", async () => {
     const runtime = createRuntime(createDatabase());
-    const collection = createCollection({ id: "ordered-update", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "ordered-update",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, Array.from({ length: 5 }, (_, ordinal) => ({
-      id: `row-${ordinal}`,
-      groupId: "a",
-      ordinal,
-      sealed: true,
-      tag: null,
-    })));
+    await seed(
+      runtime,
+      Array.from({ length: 5 }, (_, ordinal) => ({
+        groupId: "a",
+        id: `row-${ordinal}`,
+        ordinal,
+        sealed: true,
+        tag: null,
+      })),
+    );
     const newest = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 2,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
     await collection._sync.loadSubset(newest);
 
     runtime.begin();
-    runtime.write({ type: "update", value: { id: "row-4", groupId: "a", ordinal: 0, sealed: true, tag: null } });
+    runtime.write({
+      type: "update",
+      value: { groupId: "a", id: "row-4", ordinal: 0, sealed: true, tag: null },
+    });
     await runtime.commit({ durable: true });
     await Promise.resolve();
     await Promise.resolve();
@@ -523,17 +691,23 @@ describe("SQLite-backed TanStack sync runtime", () => {
     let signalFailure!: () => void;
     let signalRecoveryStarted!: () => void;
     let releaseRecovery!: () => void;
-    const failureObserved = new Promise<void>((resolve) => { signalFailure = resolve; });
-    const recoveryStarted = new Promise<void>((resolve) => { signalRecoveryStarted = resolve; });
-    const recoveryGate = new Promise<void>((resolve) => { releaseRecovery = resolve; });
+    const failureObserved = new Promise<void>((resolve) => {
+      signalFailure = resolve;
+    });
+    const recoveryStarted = new Promise<void>((resolve) => {
+      signalRecoveryStarted = resolve;
+    });
+    const recoveryGate = new Promise<void>((resolve) => {
+      releaseRecovery = resolve;
+    });
     const database: SqliteDatabase = {
       async execute(sql, params) {
-        if (/^SELECT "__payload"/.test(sql) && failRefresh) {
+        if (sql.startsWith('SELECT "__payload"') && failRefresh) {
           failRefresh = false;
           throw new Error("refresh read failed");
         }
         const result = await base.execute(sql, params);
-        if (/^SELECT "__payload"/.test(sql) && holdRecovery) {
+        if (sql.startsWith('SELECT "__payload"') && holdRecovery) {
           holdRecovery = false;
           signalRecoveryStarted();
           await recoveryGate;
@@ -543,26 +717,41 @@ describe("SQLite-backed TanStack sync runtime", () => {
       transaction: base.transaction,
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "bounded-refresh-retry",
-      tableName: "bounded_refresh_retry_rows",
-      schemaVersion: 1,
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
+      id: "bounded-refresh-retry",
+      onBackgroundError: () => {
+        signalFailure();
+      },
+      schemaVersion: 1,
       subsetRetry: { baseDelayMs: 1, maxDelayMs: 1 },
-      onBackgroundError: () => signalFailure(),
+      tableName: "bounded_refresh_retry_rows",
     });
-    const collection = createCollection({ id: "bounded-refresh-retry", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "bounded-refresh-retry",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, Array.from({ length: 5 }, (_, ordinal) => ({
-      id: `row-${ordinal}`,
-      groupId: "a",
-      ordinal,
-      sealed: true,
-    })));
+    await seed(
+      runtime,
+      Array.from({ length: 5 }, (_, ordinal) => ({
+        groupId: "a",
+        id: `row-${ordinal}`,
+        ordinal,
+        sealed: true,
+      })),
+    );
     const newest = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 2,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
     await collection._sync.loadSubset(newest);
     expect(collection.toArray.map(({ id }) => id).sort()).toEqual(["row-3", "row-4"]);
@@ -570,10 +759,15 @@ describe("SQLite-backed TanStack sync runtime", () => {
     failRefresh = true;
     holdRecovery = true;
     runtime.begin();
-    runtime.write({ type: "update", value: { id: "row-4", groupId: "a", ordinal: 0, sealed: true } });
+    runtime.write({
+      type: "update",
+      value: { groupId: "a", id: "row-4", ordinal: 0, sealed: true },
+    });
     const committing = runtime.commit({ durable: true });
     let commitResolved = false;
-    void committing.then(() => { commitResolved = true; });
+    void committing.then(() => {
+      commitResolved = true;
+    });
     await failureObserved;
     await recoveryStarted;
     expect(commitResolved).toBe(false);
@@ -590,12 +784,16 @@ describe("SQLite-backed TanStack sync runtime", () => {
     let holdNextPayloadSelect = false;
     let releaseSelect!: () => void;
     let signalSelectStarted!: () => void;
-    const selectGate = new Promise<void>((resolve) => { releaseSelect = resolve; });
-    const selectStarted = new Promise<void>((resolve) => { signalSelectStarted = resolve; });
+    const selectGate = new Promise<void>((resolve) => {
+      releaseSelect = resolve;
+    });
+    const selectStarted = new Promise<void>((resolve) => {
+      signalSelectStarted = resolve;
+    });
     const database: SqliteDatabase = {
       async execute(sql, params) {
         const result = await base.execute(sql, params);
-        if (holdNextPayloadSelect && /^SELECT "__payload"/.test(sql)) {
+        if (holdNextPayloadSelect && sql.startsWith('SELECT "__payload"')) {
           holdNextPayloadSelect = false;
           signalSelectStarted();
           await selectGate;
@@ -605,27 +803,39 @@ describe("SQLite-backed TanStack sync runtime", () => {
       transaction: base.transaction,
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "stale-select",
-      tableName: "stale_select_rows",
-      schemaVersion: 1,
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
+      id: "stale-select",
+      schemaVersion: 1,
+      tableName: "stale_select_rows",
     });
-    const collection = createCollection({ id: "stale-select", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "stale-select",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, [{ id: "row", groupId: "a", ordinal: 1, sealed: true }]);
+    await seed(runtime, [{ groupId: "a", id: "row", ordinal: 1, sealed: true }]);
     const subset = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 1,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
     holdNextPayloadSelect = true;
     const loading = collection._sync.loadSubset(subset);
-    if (loading === true) throw new Error("Expected asynchronous subset load");
+    if (loading === true) {
+      throw new Error("Expected asynchronous subset load");
+    }
     await selectStarted;
 
     runtime.begin();
-    runtime.write({ type: "update", value: { id: "row", groupId: "a", ordinal: 2, sealed: true } });
+    runtime.write({ type: "update", value: { groupId: "a", id: "row", ordinal: 2, sealed: true } });
     await runtime.commit({ durable: true });
     releaseSelect();
     await loading;
@@ -647,17 +857,31 @@ describe("SQLite-backed TanStack sync runtime", () => {
     let releaseFirst!: () => void;
     let releaseSecond!: () => void;
     let releaseRetry!: () => void;
-    const firstStarted = new Promise<void>((resolve) => { signalFirstStarted = resolve; });
-    const secondStarted = new Promise<void>((resolve) => { signalSecondStarted = resolve; });
-    const retryStarted = new Promise<void>((resolve) => { signalRetryStarted = resolve; });
-    const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
-    const secondGate = new Promise<void>((resolve) => { releaseSecond = resolve; });
-    const retryGate = new Promise<void>((resolve) => { releaseRetry = resolve; });
+    const firstStarted = new Promise<void>((resolve) => {
+      signalFirstStarted = resolve;
+    });
+    const secondStarted = new Promise<void>((resolve) => {
+      signalSecondStarted = resolve;
+    });
+    const retryStarted = new Promise<void>((resolve) => {
+      signalRetryStarted = resolve;
+    });
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    const retryGate = new Promise<void>((resolve) => {
+      releaseRetry = resolve;
+    });
     const failures: unknown[] = [];
     const database: SqliteDatabase = {
       async execute(sql, params) {
         const result = await base.execute(sql, params);
-        if (!intercept || !/^SELECT "__payload"/.test(sql)) return result;
+        if (!intercept || !sql.startsWith('SELECT "__payload"')) {
+          return result;
+        }
         interceptedSelect += 1;
         if (interceptedSelect === 1) {
           signalFirstStarted();
@@ -678,34 +902,50 @@ describe("SQLite-backed TanStack sync runtime", () => {
       transaction: base.transaction,
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "concurrent-load-rollback",
-      tableName: "concurrent_load_rows",
-      schemaVersion: 1,
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
+      id: "concurrent-load-rollback",
       onBackgroundError: (cause) => failures.push(cause),
+      schemaVersion: 1,
       subsetRetry: { baseDelayMs: 0, maxDelayMs: 0 },
+      tableName: "concurrent_load_rows",
     });
-    const collection = createCollection({ id: "concurrent-load-rollback", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "concurrent-load-rollback",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
-    await seed(runtime, [{ id: "row-1", groupId: "a", ordinal: 1, sealed: true }]);
+    await seed(runtime, [{ groupId: "a", id: "row-1", ordinal: 1, sealed: true }]);
     const subset = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 1,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
 
     intercept = true;
     const first = collection._sync.loadSubset(subset);
-    if (first === true) throw new Error("Expected first asynchronous subset load");
+    if (first === true) {
+      throw new Error("Expected first asynchronous subset load");
+    }
     await firstStarted;
     const second = collection._sync.loadSubset(subset);
-    if (second === true) throw new Error("Expected second asynchronous subset load");
+    if (second === true) {
+      throw new Error("Expected second asynchronous subset load");
+    }
     await secondStarted;
     releaseFirst();
     await first;
     let secondResolved = false;
-    void second.then(() => { secondResolved = true; });
+    void second.then(() => {
+      secondResolved = true;
+    });
     releaseSecond();
     await retryStarted;
     expect(secondResolved).toBe(false);
@@ -714,7 +954,10 @@ describe("SQLite-backed TanStack sync runtime", () => {
     expect(failures).toHaveLength(1);
 
     runtime.begin();
-    runtime.write({ type: "insert", value: { id: "row-2", groupId: "a", ordinal: 2, sealed: true } });
+    runtime.write({
+      type: "insert",
+      value: { groupId: "a", id: "row-2", ordinal: 2, sealed: true },
+    });
     await runtime.commit({ durable: true });
     expect(collection.toArray.map(({ id }) => id)).toEqual(["row-2"]);
     await runtime.close();
@@ -729,25 +972,37 @@ describe("SQLite-backed TanStack sync runtime", () => {
       execute: base.execute,
       async transaction<T>(operation: (executor: SqliteExecutor) => Promise<T>) {
         prepareAttempts += 1;
-        if (prepareAttempts === 1) throw new Error("schema temporarily unavailable");
-        return await base.transaction(operation);
+        if (prepareAttempts === 1) {
+          throw new Error("schema temporarily unavailable");
+        }
+        return base.transaction(operation);
       },
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "prepare-retry",
-      tableName: "prepare_retry_rows",
-      schemaVersion: 1,
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
-      subsetRetry: { baseDelayMs: 0, maxDelayMs: 0 },
+      id: "prepare-retry",
       onBackgroundError: (cause) => failures.push(cause),
+      schemaVersion: 1,
+      subsetRetry: { baseDelayMs: 0, maxDelayMs: 0 },
+      tableName: "prepare_retry_rows",
     });
-    const collection = createCollection({ id: "prepare-retry", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "prepare-retry",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     const subset = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 1,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
 
     await collection._sync.loadSubset(subset);
@@ -755,7 +1010,7 @@ describe("SQLite-backed TanStack sync runtime", () => {
     expect(failures).toHaveLength(1);
 
     runtime.begin();
-    runtime.write({ type: "insert", value: { id: "row", groupId: "a", ordinal: 1, sealed: true } });
+    runtime.write({ type: "insert", value: { groupId: "a", id: "row", ordinal: 1, sealed: true } });
     await runtime.commit({ durable: true });
     expect(collection.toArray.map(({ id }) => id)).toEqual(["row"]);
     await runtime.close();
@@ -766,42 +1021,62 @@ describe("SQLite-backed TanStack sync runtime", () => {
     const base = createDatabase();
     let payloadSelects = 0;
     let signalFailure!: () => void;
-    const failureObserved = new Promise<void>((resolve) => { signalFailure = resolve; });
+    const failureObserved = new Promise<void>((resolve) => {
+      signalFailure = resolve;
+    });
     const database: SqliteDatabase = {
       async execute(sql, params) {
-        if (/^SELECT "__payload"/.test(sql)) {
+        if (sql.startsWith('SELECT "__payload"')) {
           payloadSelects += 1;
-          if (payloadSelects === 1) throw new Error("initial read failed");
+          if (payloadSelects === 1) {
+            throw new Error("initial read failed");
+          }
         }
-        return await base.execute(sql, params);
+        return base.execute(sql, params);
       },
       transaction: base.transaction,
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "write-during-subset-retry",
-      tableName: "write_during_subset_retry_rows",
-      schemaVersion: 1,
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
+      id: "write-during-subset-retry",
+      onBackgroundError: () => {
+        signalFailure();
+      },
+      schemaVersion: 1,
       subsetRetry: { baseDelayMs: 100, maxDelayMs: 100 },
-      onBackgroundError: () => signalFailure(),
+      tableName: "write_during_subset_retry_rows",
     });
-    const collection = createCollection({ id: "write-during-subset-retry", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "write-during-subset-retry",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await runtime.prepare();
     const subset = {
-      orderBy: [{ expression: new IR.PropRef(["ordinal"]), compareOptions: { direction: "desc", nulls: "last" } }],
       limit: 1,
+      orderBy: [
+        {
+          expression: new IR.PropRef(["ordinal"]),
+          compareOptions: { direction: "desc", nulls: "last" },
+        },
+      ],
     } satisfies LoadSubsetOptions;
     const loading = collection._sync.loadSubset(subset);
-    if (loading === true) throw new Error("Expected asynchronous subset load");
+    if (loading === true) {
+      throw new Error("Expected asynchronous subset load");
+    }
     let loadResolved = false;
-    void loading.then(() => { loadResolved = true; });
+    void loading.then(() => {
+      loadResolved = true;
+    });
     await failureObserved;
 
     runtime.begin();
-    runtime.write({ type: "insert", value: { id: "row", groupId: "a", ordinal: 1, sealed: true } });
+    runtime.write({ type: "insert", value: { groupId: "a", id: "row", ordinal: 1, sealed: true } });
     await runtime.commit({ durable: true });
     expect(loadResolved).toBe(false);
     expect(payloadSelects).toBe(1);
@@ -828,20 +1103,28 @@ describe("SQLite-backed TanStack sync runtime", () => {
       schemaVersion: 1,
       database: createDatabase(),
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       checkpointDelayMs: 100,
       onCheckpoint(sample) {
         checkpoints += 1;
         transactions += sample.transactions;
       },
     });
-    const collection = createCollection({ id: "checkpoint-runtime", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "checkpoint-runtime",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     runtime.begin();
-    runtime.write({ type: "insert", value: { id: "row", groupId: "a", ordinal: 1, sealed: false } });
+    runtime.write({
+      type: "insert",
+      value: { groupId: "a", id: "row", ordinal: 1, sealed: false },
+    });
     const first = runtime.commit();
     runtime.begin();
-    runtime.write({ type: "update", value: { id: "row", groupId: "a", ordinal: 2, sealed: true } });
+    runtime.write({ type: "update", value: { groupId: "a", id: "row", ordinal: 2, sealed: true } });
     const second = runtime.commit();
 
     expect(collection.get("row")?.ordinal).toBe(2);
@@ -866,24 +1149,29 @@ describe("SQLite-backed TanStack sync runtime", () => {
           failedAttempts += 1;
           throw new Error("temporary busy");
         }
-        return await base.transaction(operation);
+        return base.transaction(operation);
       },
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "checkpoint-retry",
-      tableName: "checkpoint_retry_rows",
-      schemaVersion: 1,
+      checkpointRetry: { baseDelayMs: 0, maxAttempts: 2 },
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
-      checkpointRetry: { maxAttempts: 2, baseDelayMs: 0 },
+      id: "checkpoint-retry",
+      schemaVersion: 1,
+      tableName: "checkpoint_retry_rows",
     });
-    const collection = createCollection({ id: "checkpoint-retry", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "checkpoint-retry",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await runtime.prepare();
     failNextTransaction = true;
 
-    await seed(runtime, [{ id: "row", groupId: "a", ordinal: 1, sealed: true }]);
+    await seed(runtime, [{ groupId: "a", id: "row", ordinal: 1, sealed: true }]);
 
     expect(failedAttempts).toBe(1);
     expect(collection.get("row")?.ordinal).toBe(1);
@@ -898,25 +1186,32 @@ describe("SQLite-backed TanStack sync runtime", () => {
     const database: SqliteDatabase = {
       execute: base.execute,
       async transaction<T>(operation: (executor: SqliteExecutor) => Promise<T>) {
-        if (failTransactions) throw new Error("disk unavailable");
-        return await base.transaction(operation);
+        if (failTransactions) {
+          throw new Error("disk unavailable");
+        }
+        return base.transaction(operation);
       },
     };
     const runtime = createSqliteSyncRuntime<Row, string>({
-      id: "checkpoint-requeue",
-      tableName: "checkpoint_requeue_rows",
-      schemaVersion: 1,
+      checkpointRetry: { maxAttempts: 1 },
+      columns: [{ column: "ordinal", property: "ordinal", type: "INTEGER" }],
       database,
       getKey: (row) => row.id,
-      columns: [{ property: "ordinal", column: "ordinal", type: "INTEGER" }],
-      checkpointRetry: { maxAttempts: 1 },
+      id: "checkpoint-requeue",
+      schemaVersion: 1,
+      tableName: "checkpoint_requeue_rows",
     });
-    const collection = createCollection({ id: "checkpoint-requeue", getKey: (row: Row) => row.id, syncMode: "on-demand", sync: runtime.sync });
+    const collection = createCollection({
+      getKey: (row: Row) => row.id,
+      id: "checkpoint-requeue",
+      sync: runtime.sync,
+      syncMode: "on-demand",
+    });
     collection.startSyncImmediate();
     await runtime.prepare();
     failTransactions = true;
     runtime.begin();
-    runtime.write({ type: "insert", value: { id: "row", groupId: "a", ordinal: 1, sealed: true } });
+    runtime.write({ type: "insert", value: { groupId: "a", id: "row", ordinal: 1, sealed: true } });
     await expect(runtime.commit({ durable: true })).rejects.toThrow("disk unavailable");
     expect(collection.get("row")?.ordinal).toBe(1);
 

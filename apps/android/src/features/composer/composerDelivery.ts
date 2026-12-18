@@ -17,8 +17,8 @@ export function useComposerDelivery({
   continuation,
   conversationOwner,
   currentTurnId,
-  draft,
   draftConnectionId,
+  draftKind,
   draftSelectionRef,
   draftThreadId,
   goalSubmission,
@@ -69,8 +69,8 @@ export function useComposerDelivery({
   continuation: Parameters<typeof useComposerDeliveryActions>[0]["continuation"];
   conversationOwner: Parameters<typeof useComposerSubmission>[0]["conversationOwner"];
   currentTurnId: Parameters<typeof useComposerDeliveryActions>[0]["currentTurnId"];
-  draft: Parameters<typeof useComposerDeliveryActions>[0]["draft"];
   draftConnectionId: Parameters<typeof useComposerSubmission>[0]["draftConnectionId"];
+  draftKind: Parameters<typeof useComposerDeliveryActions>[0]["draftKind"];
   draftSelectionRef: Parameters<typeof useVoiceBinding>[0]["draftSelectionRef"];
   draftThreadId: Parameters<typeof useComposerSubmission>[0]["draftThreadId"];
   goalSubmission: Parameters<typeof useComposerSubmission>[0]["goalSubmission"];
@@ -167,7 +167,7 @@ export function useComposerDelivery({
     continuation,
     currentTurnId,
     discardVoice,
-    draft,
+    draftKind,
     finishVoice,
     goalSubmissionActive: goalSubmission !== null,
     onEditQueued,
@@ -178,6 +178,7 @@ export function useComposerDelivery({
     queuedComposerEditBusy,
     saveQueuedComposerEdit,
     send,
+    sendAvailable: onSend !== undefined,
     threadLifecycleActive,
     uploadsBlockSend,
     voiceError,

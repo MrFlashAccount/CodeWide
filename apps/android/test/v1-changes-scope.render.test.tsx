@@ -9,7 +9,6 @@ import { ThreadResourceContextChips } from "../src/features/changes/ThreadResour
 import type { ChangesPreferences } from "../src/features/changes/changePresentation";
 import { threadAgentActions } from "../src/features/conversation/threadAgentActions";
 import { colors } from "../src/theme";
-import { getAppDialogRequest, resetAppDialog } from "./mocks/AppDialog";
 
 const SCOPES: ThreadChangeScope[] = ["session", "uncommitted", "branch"];
 
@@ -20,12 +19,16 @@ function preferences(scope: ThreadChangeScope): ChangesPreferences {
 it("reloads and displays the selected Changes scope without remounting", async () => {
   const model = createThreadResourcesModel();
   const calls: Array<ThreadChangeScope | undefined> = [];
-  const load = async (scope?: ThreadChangeScope): Promise<ThreadResourcesValue> => {
+  const load = async (
+    scope?: ThreadChangeScope,
+    kind?: "all" | "changes" | "attachments",
+  ): Promise<ThreadResourcesValue> => {
+    if (kind === "attachments") {
+      throw new Error("Thread rollout was not found");
+    }
     calls.push(scope);
     const value: ThreadResourcesValue = {
       attachments: [],
-      changeScope: scope ?? "branch",
-      changeScopes: SCOPES,
       changes:
         scope === "session"
           ? [
@@ -50,6 +53,8 @@ it("reloads and displays the selected Changes scope without remounting", async (
               },
             ]
           : [],
+      changeScope: scope ?? "branch",
+      changeScopes: SCOPES,
       revision: `${scope ?? "branch"}-r1`,
       threadId: "thread",
     };
@@ -76,7 +81,9 @@ it("reloads and displays the selected Changes scope without remounting", async (
     <ThreadResourceContextChips {...common} preferences={preferences("branch")} />,
   );
 
-  await waitFor(() => expect(calls).toEqual(["branch"]));
+  await waitFor(() => {
+    expect(calls).toEqual(["branch"]);
+  });
   expect(
     view.getByRole("button", {
       name: "Changes, Branch · 0. Long press to choose changes scope.",
@@ -85,7 +92,9 @@ it("reloads and displays the selected Changes scope without remounting", async (
 
   view.rerender(<ThreadResourceContextChips {...common} preferences={preferences("session")} />);
 
-  await waitFor(() => expect(calls).toEqual(["branch", "session"]));
+  await waitFor(() => {
+    expect(calls).toEqual(["branch", "session"]);
+  });
   expect(
     view.getByRole("button", {
       name: "Changes, Session · 1. Long press to choose changes scope.",
@@ -96,7 +105,9 @@ it("reloads and displays the selected Changes scope without remounting", async (
     <ThreadResourceContextChips {...common} preferences={preferences("uncommitted")} />,
   );
 
-  await waitFor(() => expect(calls).toEqual(["branch", "session", "uncommitted"]));
+  await waitFor(() => {
+    expect(calls).toEqual(["branch", "session", "uncommitted"]);
+  });
   expect(
     view.getByRole("button", {
       name: "Changes, Uncommitted · 0. Long press to choose changes scope.",
@@ -107,12 +118,16 @@ it("reloads and displays the selected Changes scope without remounting", async (
 it("does not send a restored scope until this provider advertises it", async () => {
   const model = createThreadResourcesModel();
   const calls: Array<ThreadChangeScope | undefined> = [];
-  const load = async (scope?: ThreadChangeScope): Promise<ThreadResourcesValue> => {
+  const load = async (
+    scope?: ThreadChangeScope,
+    kind?: "all" | "changes" | "attachments",
+  ): Promise<ThreadResourcesValue> => {
+    if (kind === "attachments") {
+      throw new Error("Thread rollout was not found");
+    }
     calls.push(scope);
     const value: ThreadResourcesValue = {
       attachments: [],
-      changeScope: "branch",
-      changeScopes: ["session", "branch"],
       changes: [
         {
           additions: 1,
@@ -124,6 +139,8 @@ it("does not send a restored scope until this provider advertises it", async () 
           turnId: "turn-1",
         },
       ],
+      changeScope: "branch",
+      changeScopes: ["session", "branch"],
       revision: "arc-branch-r1",
       threadId: "thread",
     };
@@ -151,18 +168,18 @@ it("does not send a restored scope until this provider advertises it", async () 
     />,
   );
 
-  await waitFor(() =>
+  await waitFor(() => {
     expect(
       view.getByRole("button", {
         name: "Changes, Branch · 1. Long press to choose changes scope.",
       }),
-    ).toBeVisible(),
-  );
+    ).toBeVisible();
+  });
   expect(calls).toEqual([undefined]);
 });
 
 it("keeps a failed Changes chip visible and red without hiding healthy attachments", () => {
-  resetAppDialog();
+  const open = jest.fn();
   const model = createThreadResourcesModel();
   model.put({
     connectionId: "server",
@@ -187,9 +204,9 @@ it("keeps a failed Changes chip visible and red without hiding healthy attachmen
           url: null,
         },
       ],
+      changes: [],
       changeScope: "branch",
       changeScopes: ["session", "branch"],
-      changes: [],
       revision: "previous",
       threadId: "thread",
     },
@@ -198,9 +215,9 @@ it("keeps a failed Changes chip visible and red without hiding healthy attachmen
     <ThreadResourceContextChips
       load={async () => new Promise<ThreadResourcesValue>(() => undefined)}
       model={model}
-      onOpen={jest.fn()}
+      onOpen={open}
       onPreferencesChange={jest.fn()}
-      preferences={preferences("uncommitted")}
+      preferences={preferences("session")}
       resourceId={"server\u0000thread"}
       revision="live"
     />,
@@ -213,10 +230,7 @@ it("keeps a failed Changes chip visible and red without hiding healthy attachmen
   expect(view.getByText("Changes unavailable")).toHaveStyle({ color: colors.red });
   expect(view.getByRole("button", { name: "Attachments · 1" })).toBeVisible();
   fireEvent.press(changes);
-  expect(getAppDialogRequest()).toMatchObject({
-    message: "Arc plugin rejected the change scope",
-    title: "Changes unavailable",
-  });
+  expect(open).toHaveBeenCalledWith("changes");
 });
 
 it("offers the repository scopes in the Changes chip of a Claude thread", async () => {
@@ -231,13 +245,17 @@ it("offers the repository scopes in the Changes chip of a Claude thread", async 
   };
   const model = createThreadResourcesModel();
   const calls: Array<ThreadChangeScope | undefined> = [];
-  const loadThreadResources = async (scope?: ThreadChangeScope): Promise<ThreadResourcesValue> => {
+  const loadThreadResources = async (
+    scope?: ThreadChangeScope,
+    kind?: "all" | "changes" | "attachments",
+  ): Promise<ThreadResourcesValue> => {
+    if (kind === "attachments") {
+      throw new Error("Thread rollout was not found");
+    }
     calls.push(scope);
     // `companion/threadChanges/read` of a Claude thread whose cwd is a git repository.
     const value: ThreadResourcesValue = {
       attachments: [],
-      changeScope: scope ?? "branch",
-      changeScopes: ["session", "uncommitted", "branch"],
       changes: [
         {
           additions: 1,
@@ -249,6 +267,8 @@ it("offers the repository scopes in the Changes chip of a Claude thread", async 
           turnId: "",
         },
       ],
+      changeScope: scope ?? "branch",
+      changeScopes: ["session", "uncommitted", "branch"],
       revision: "vcs.snapshot.attachments",
       threadId: "claude-thread",
     };
@@ -298,5 +318,7 @@ it("offers the repository scopes in the Changes chip of a Claude thread", async 
     scope: "uncommitted",
     wrapLines: false,
   });
-  await waitFor(() => expect(calls).toEqual([undefined, "uncommitted"]));
+  await waitFor(() => {
+    expect(calls).toEqual([undefined, "uncommitted"]);
+  });
 });

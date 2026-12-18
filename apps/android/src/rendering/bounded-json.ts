@@ -38,7 +38,7 @@ function boundedValue(
   if (typeof value === "bigint") {
     return value.toString();
   }
-  if (typeof value === "undefined") {
+  if (value === undefined) {
     return null;
   }
   if (typeof value === "symbol") {
@@ -79,7 +79,7 @@ function boundedValue(
     result[key] = boundedValue(child, budget, seen, depth + 1);
   }
   if (Object.keys(result).length < entries.length) {
-    result.__truncated__ = true;
+    result["__truncated__"] = true;
   }
   return result;
 }

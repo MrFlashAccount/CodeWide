@@ -1,14 +1,20 @@
 import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
 
-import type { RemoteConnectionState, SyncCache, SyncEvent, SyncServerRequest, SyncSnapshotThread } from "./types";
+import type {
+  RemoteConnectionState,
+  SyncCache,
+  SyncEvent,
+  SyncServerRequest,
+  SyncSnapshotThread,
+} from "./types";
 import { applyThreadEvent } from "./thread-events";
 
 type ConnectionData = {
   cursor: number | null;
-  state: RemoteConnectionState;
   diagnostic: string | null;
-  threads: Map<string, Thread>;
   pendingServerRequests: Map<string, SyncServerRequest>;
+  state: RemoteConnectionState;
+  threads: Map<string, Thread>;
 };
 
 export class MemorySyncCache implements SyncCache {
@@ -24,19 +30,32 @@ export class MemorySyncCache implements SyncCache {
     return this.#data(connectionId).cursor;
   }
 
-  async applySnapshot(connectionId: string, threads: SyncSnapshotThread[], cursor: number): Promise<void> {
+  async applySnapshot(
+    connectionId: string,
+    threads: SyncSnapshotThread[],
+    cursor: number,
+  ): Promise<void> {
     const data = this.#data(connectionId);
-    data.threads = new Map(threads.filter(({ thread }) => !thread.ephemeral).map(({ thread }) => {
-      const cached = data.threads.get(thread.id);
-      const merged = preserveCachedTurns(thread, cached);
-      return [thread.id, structuredClone(merged)];
-    }));
+    data.threads = new Map(
+      threads
+        .filter(({ thread }) => !thread.ephemeral)
+        .map(({ thread }) => {
+          const cached = data.threads.get(thread.id);
+          const merged = preserveCachedTurns(thread, cached);
+          return [thread.id, structuredClone(merged)];
+        }),
+    );
     data.cursor = cursor;
     this.#emit();
   }
 
-  async replacePendingServerRequests(connectionId: string, requests: SyncServerRequest[]): Promise<void> {
-    this.#data(connectionId).pendingServerRequests = new Map(requests.map((request) => [requestKey(request.id), structuredClone(request)]));
+  async replacePendingServerRequests(
+    connectionId: string,
+    requests: SyncServerRequest[],
+  ): Promise<void> {
+    this.#data(connectionId).pendingServerRequests = new Map(
+      requests.map((request) => [requestKey(request.id), structuredClone(request)]),
+    );
     this.#emit();
   }
 
@@ -48,20 +67,33 @@ export class MemorySyncCache implements SyncCache {
     const data = this.#data(connectionId);
     let changed = false;
     for (const event of events) {
-      if (data.cursor !== null && event.cursor <= data.cursor) continue;
-      if (data.cursor !== null && event.cursor !== data.cursor + 1) throw new Error("Non-contiguous sync cursor");
+      if (data.cursor !== null && event.cursor <= data.cursor) {
+        continue;
+      }
+      if (data.cursor !== null && event.cursor !== data.cursor + 1) {
+        throw new Error("Non-contiguous sync cursor");
+      }
       applyPayload(data.threads, data.pendingServerRequests, event.payload);
       data.cursor = event.cursor;
       changed = true;
     }
-    if (changed) this.#emit();
+    if (changed) {
+      this.#emit();
+    }
   }
 
-  async setConnectionState(connectionId: string, state: RemoteConnectionState, diagnostic?: string | null): Promise<void> {
+  async setConnectionState(
+    connectionId: string,
+    state: RemoteConnectionState,
+    diagnostic?: string | null,
+  ): Promise<void> {
     const data = this.#data(connectionId);
     data.state = state;
-    if (state === "live") data.diagnostic = null;
-    else if (diagnostic !== undefined) data.diagnostic = diagnostic;
+    if (state === "live") {
+      data.diagnostic = null;
+    } else if (diagnostic !== undefined) {
+      data.diagnostic = diagnostic;
+    }
     this.#emit();
   }
 
@@ -86,14 +118,22 @@ export class MemorySyncCache implements SyncCache {
   #data(connectionId: string): ConnectionData {
     let data = this.#connections.get(connectionId);
     if (data === undefined) {
-      data = { cursor: null, state: "offline", diagnostic: null, threads: new Map(), pendingServerRequests: new Map() };
+      data = {
+        cursor: null,
+        state: "offline",
+        diagnostic: null,
+        threads: new Map(),
+        pendingServerRequests: new Map(),
+      };
       this.#connections.set(connectionId, data);
     }
     return data;
   }
 
   #emit(): void {
-    for (const listener of this.#listeners) listener();
+    for (const listener of this.#listeners) {
+      listener();
+    }
   }
 }
 
@@ -102,7 +142,9 @@ function requestKey(id: string | number): string {
 }
 
 export function preserveCachedTurns(summary: Thread, cached: Thread | undefined): Thread {
-  if (summary.turns.length !== 0 || cached === undefined || cached.turns.length === 0) return summary;
+  if (summary.turns.length !== 0 || cached === undefined || cached.turns.length === 0) {
+    return summary;
+  }
   return { ...summary, turns: cached.turns };
 }
 
@@ -119,31 +161,48 @@ function applyPayload(
   pendingServerRequests: Map<string, SyncServerRequest>,
   payload: Record<string, unknown>,
 ): void {
-  const method = payload.method;
-  const params = asObject(payload.params);
-  if (typeof method !== "string" || params === null) return;
-  if (method === "serverRequest/resolved") {
-    const id = params.requestId;
-    if (typeof id === "string" || typeof id === "number") pendingServerRequests.delete(requestKey(id));
+  const method = payload["method"];
+  const params = asObject(payload["params"]);
+  if (typeof method !== "string" || params === null) {
     return;
   }
-  const requestId = payload.id;
-  if (USER_SERVER_REQUESTS.has(method) && (typeof requestId === "string" || typeof requestId === "number")) {
-    pendingServerRequests.set(requestKey(requestId), { id: requestId, method, params: structuredClone(params) });
+  if (method === "serverRequest/resolved") {
+    const id = params["requestId"];
+    if (typeof id === "string" || typeof id === "number") {
+      pendingServerRequests.delete(requestKey(id));
+    }
+    return;
+  }
+  const requestId = payload["id"];
+  if (
+    USER_SERVER_REQUESTS.has(method) &&
+    (typeof requestId === "string" || typeof requestId === "number")
+  ) {
+    pendingServerRequests.set(requestKey(requestId), {
+      id: requestId,
+      method,
+      params: structuredClone(params),
+    });
   }
   if (method === "thread/started") {
-    const thread = asThread(params.thread);
-    if (thread !== null && !thread.ephemeral) threads.set(thread.id, structuredClone(thread));
+    const thread = asThread(params["thread"]);
+    if (thread !== null && !thread.ephemeral) {
+      threads.set(thread.id, structuredClone(thread));
+    }
     return;
   }
-  const threadId = typeof params.threadId === "string" ? params.threadId : null;
-  if (threadId === null) return;
+  const threadId = typeof params["threadId"] === "string" ? params["threadId"] : null;
+  if (threadId === null) {
+    return;
+  }
   if (method === "thread/deleted" || method === "thread/archived") {
     threads.delete(threadId);
     return;
   }
   const thread = threads.get(threadId);
-  if (thread === undefined) return;
+  if (thread === undefined) {
+    return;
+  }
   applyThreadEvent(thread, payload);
 }
 
@@ -155,5 +214,5 @@ function asObject(value: unknown): Record<string, unknown> | null {
 
 function asThread(value: unknown): Thread | null {
   const object = asObject(value);
-  return object !== null && typeof object.id === "string" ? (object as Thread) : null;
+  return object !== null && typeof object["id"] === "string" ? (object as Thread) : null;
 }

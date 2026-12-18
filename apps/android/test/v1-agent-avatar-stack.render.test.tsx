@@ -14,7 +14,7 @@ const subjects: readonly AgentAvatarSubject[] = [
 /** The z-order of the stack slot holding an avatar: its nearest ancestor with a zIndex. */
 function stackLayer(avatar: ReactTestInstance): number {
   for (let node = avatar.parent; node !== null; node = node.parent) {
-    const zIndex = StyleSheet.flatten(node.props.style)?.zIndex;
+    const zIndex = StyleSheet.flatten(node.props["style"])?.zIndex;
     if (typeof zIndex === "number") {
       return zIndex;
     }

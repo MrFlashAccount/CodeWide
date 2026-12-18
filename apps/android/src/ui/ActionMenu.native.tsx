@@ -1,24 +1,18 @@
 import * as Haptics from "expo-haptics";
 import { cloneElement, useState } from "react";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type GestureResponderEvent,
+} from "react-native";
 
-import type { ActionMenuItem, ActionMenuProps } from "./ActionMenu.types";
-import { CodeWideMenu, type CodeWideMenuAction } from "./CodeWideMenu.native";
+import { useEvent } from "../react/useEvent";
+import type { ActionMenuProps } from "./ActionMenu.types";
+import { CodeWideMenu } from "./CodeWideMenu.native";
 
 export type { ActionMenuItem } from "./ActionMenu.types";
-
-function nativeActions(actions: readonly ActionMenuItem[]): readonly CodeWideMenuAction[] {
-  return actions.map((action) => ({
-    id: action.id,
-    label: action.label,
-    ...(action.section === undefined ? {} : { section: action.section }),
-    ...(action.description === undefined ? {} : { description: action.description }),
-    ...(action.icon === undefined ? {} : { icon: action.icon }),
-    ...(action.disabled === undefined ? {} : { disabled: action.disabled }),
-    ...(action.destructive === undefined ? {} : { destructive: action.destructive }),
-    ...(action.selected === undefined ? {} : { selected: action.selected }),
-  }));
-}
 
 export function ActionMenu({
   accessibilityLabel,
@@ -32,34 +26,27 @@ export function ActionMenu({
   triggerSize,
 }: ActionMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const { width } = useWindowDimensions();
   const triggerAccessibilityLabel = children.props.accessibilityLabel ?? accessibilityLabel;
-  const setOpen = (open: boolean) => {
+  const setOpen = useEvent((open: boolean) => {
     setIsOpen(open);
     onOpenChange?.(open);
-  };
-  const open = () => {
+  });
+  const press = useEvent((event: GestureResponderEvent) => {
+    children.props.onPress?.(event);
     setOpen(true);
-  };
-  const triggerElement = cloneElement(
-    children,
-    trigger === "long-press"
-      ? {
-          accessibilityLabel: triggerAccessibilityLabel,
-          onLongPress: (event) => {
-            children.props.onLongPress?.(event);
-            open();
-          },
-        }
-      : {
-          accessibilityLabel: triggerAccessibilityLabel,
-          onPress: (event) => {
-            children.props.onPress?.(event);
-            open();
-          },
-        },
-  );
-  const select = (id: string) => {
+  });
+  const longPress = useEvent((event: GestureResponderEvent) => {
+    children.props.onLongPress?.(event);
+    setOpen(true);
+  });
+  const dismiss = useEvent(() => {
+    setOpen(false);
+  });
+  const triggerElement = cloneElement(children, {
+    accessibilityLabel: triggerAccessibilityLabel,
+    ...(trigger === "long-press" ? { onLongPress: longPress } : { onPress: press }),
+  });
+  const select = useEvent((id: string) => {
     const action = actions.find((candidate) => candidate.id === id);
     if (action === undefined || action.disabled === true) {
       return;
@@ -69,22 +56,61 @@ export function ActionMenu({
     }
     void Haptics.selectionAsync().catch(() => undefined);
     onSelect(id);
-  };
+  });
 
   return (
-    <View style={[styles.root, style]}>
-      <CodeWideMenu
-        actions={nativeActions(actions)}
-        expanded={isOpen}
-        menuWidth={Math.min(menuWidth, width - 24)}
-        onDismiss={() => {
-          setOpen(false);
-        }}
-        onSelect={select}
-        {...(triggerSize === undefined ? {} : { triggerSize })}
-      >
-        {triggerElement}
-      </CodeWideMenu>
+    <View style={[styles.root, style, triggerSize]}>
+      {triggerElement}
+      {isOpen && (
+        <OpenMenuAnchor
+          actions={actions}
+          fixedSize={triggerSize}
+          menuWidth={menuWidth}
+          onDismiss={dismiss}
+          onSelect={select}
+        />
+      )}
+    </View>
+  );
+}
+
+type MenuSize = NonNullable<ActionMenuProps["triggerSize"]>;
+
+type OpenMenuAnchorProps = {
+  readonly actions: ActionMenuProps["actions"];
+  readonly fixedSize: MenuSize | undefined;
+  readonly menuWidth: number;
+  readonly onDismiss: () => void;
+  readonly onSelect: ActionMenuProps["onSelect"];
+};
+
+function OpenMenuAnchor(props: OpenMenuAnchorProps) {
+  const { actions, fixedSize, menuWidth, onDismiss, onSelect } = props;
+  const { width } = useWindowDimensions();
+  const [measured, setMeasured] = useState<MenuSize | null>(null);
+  const measure = useEvent((event: LayoutChangeEvent) => {
+    const { height, width: anchorWidth } = event.nativeEvent.layout;
+    setMeasured(height > 0 && anchorWidth > 0 ? { height, width: anchorWidth } : null);
+  });
+  const size = fixedSize ?? measured;
+  return (
+    <View
+      onLayout={fixedSize === undefined ? measure : undefined}
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+    >
+      {size !== null && (
+        <CodeWideMenu
+          actions={actions}
+          expanded
+          menuWidth={Math.min(menuWidth, width - 24)}
+          onDismiss={onDismiss}
+          onSelect={onSelect}
+          triggerSize={size}
+        >
+          <View pointerEvents="none" style={size} />
+        </CodeWideMenu>
+      )}
     </View>
   );
 }

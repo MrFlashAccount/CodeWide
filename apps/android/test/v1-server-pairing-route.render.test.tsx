@@ -29,7 +29,9 @@ it.each(["/", "/settings"])(
   "dismisses pairing to its %s origin and allows opening it again",
   (origin) => {
     resetMockRouter(origin);
-    act(() => router.push("/settings/servers/new"));
+    act(() => {
+      router.push("/settings/servers/new");
+    });
     const first = render(<V1NewServerRoute />);
 
     fireEvent.press(first.getByTestId("dismiss-pairing"));
@@ -39,7 +41,9 @@ it.each(["/", "/settings"])(
     expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual([origin]);
     first.unmount();
 
-    act(() => router.push("/settings/servers/new"));
+    act(() => {
+      router.push("/settings/servers/new");
+    });
     const second = render(<V1NewServerRoute />);
     fireEvent.press(second.getByTestId("dismiss-pairing"));
     expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual([origin]);

@@ -11,7 +11,7 @@ import {
 
 import { controlSize, iconSize, layoutSize, spacing, typeScale } from "../theme";
 import { productFonts } from "../ui/product-fonts";
-import { looksLikeAsciiDiagram } from "./ascii-diagram";
+import { isExplicitAsciiDiagram } from "./ascii-diagram";
 import { isRemoteFileHref, remoteFileKind } from "./document-preview";
 import { safeImageUri } from "./image-source";
 import {
@@ -19,6 +19,7 @@ import {
   MAX_INLINE_DIAGRAM_SOURCE_CHARS,
 } from "./inlineMediaGeometry";
 import { nativeCodeHeight, nativeCodePreview } from "./native-code-block";
+import { fallbackText } from "./markdownNodeIdentity";
 import { markdownTableLayout } from "./markdown-table-layout";
 
 /** Renderer-owned dimensions consumed by both React Native views and their premeasurement. */
@@ -81,6 +82,7 @@ export type RichMarkdownBlockHeight =
 export type RichMarkdownHeightGeometry = Readonly<{
   fontScale: number;
   hiddenImageReferences: ReadonlySet<string>;
+  nativeListLayout?: boolean;
   width: number;
 }>;
 
@@ -157,6 +159,7 @@ type InlineFlowBuilder = {
 
 type InlineProjectionContext = Readonly<{
   builder: InlineFlowBuilder;
+  nativeInline: Readonly<{ localFiles: boolean }> | null;
   typography: InlineTypography;
 }>;
 
@@ -189,6 +192,12 @@ export function estimateDynamicRichMarkdownBlock(
   const width = Math.max(1, geometry.width);
   if (node.type === "table") {
     return estimateTableHeight(node, geometry.fontScale, width);
+  }
+  if (node.type === "list") {
+    const estimate = measureList(node, geometry);
+    if (estimate.status === "exact") {
+      return estimate.height;
+    }
   }
   if (node.type === "html") {
     return estimateHtmlHeight(node.value, geometry.fontScale, width);
@@ -273,7 +282,9 @@ function measureBlock(
     case "blockquote":
       return measureBlockquote(node, geometry);
     case "list":
-      return measureList(node, geometry);
+      return geometry.nativeListLayout === true
+        ? dynamicHeight("measurement-unavailable")
+        : measureList(node, geometry);
     case "code":
       return measureCode(node.value, node.lang, geometry.fontScale);
     case "thematicBreak":
@@ -406,7 +417,7 @@ function measureCode(
 ): RichMarkdownBlockHeight {
   const resolvedLanguage = language ?? "text";
   const diagram =
-    resolvedLanguage.toLocaleLowerCase() === "mermaid" || looksLikeAsciiDiagram(value, language);
+    resolvedLanguage.toLocaleLowerCase() === "mermaid" || isExplicitAsciiDiagram(language);
   if (diagram) {
     if (value.length <= MAX_INLINE_DIAGRAM_SOURCE_CHARS) {
       return exactHeight(
@@ -559,13 +570,39 @@ function buildInlineLines(
   return lines;
 }
 
+/** Native Markdown hosts consume the same styled runs as Pretext, before any text measurement. */
+export function nativeInlineRuns(
+  nodes: readonly PhrasingContent[],
+  role: "list" | "cell" | "header",
+  localFiles: boolean,
+): readonly (readonly RichMarkdownInlineRun[])[] {
+  const typography =
+    role === "list"
+      ? bodyTypography(1)
+      : {
+          ...typeScale.label,
+          fontFamily: role === "header" ? productFonts.semibold : productFonts.medium,
+          fontScale: 1,
+        };
+  const builder: InlineFlowBuilder = { groups: [[]] };
+  appendInlineNodes(
+    { builder, nativeInline: { localFiles }, typography },
+    nodes,
+    inlineRootStyle(typography),
+  );
+  return builder.groups;
+}
+
 function projectInlineFlow(
   nodes: readonly PhrasingContent[],
   typography: InlineTypography,
 ): InlineFlowProjection {
   const builder: InlineFlowBuilder = { groups: [[]] };
-  const context = { builder, typography };
-  const result = appendInlineNodes(context, nodes, inlineRootStyle(typography));
+  const result = appendInlineNodes(
+    { builder, nativeInline: null, typography },
+    nodes,
+    inlineRootStyle(typography),
+  );
   return result === null ? { groups: builder.groups, status: "exact" } : dynamicInline(result);
 }
 
@@ -657,7 +694,7 @@ function appendInlineNodes(
         if (reason !== null) {
           return reason;
         }
-        const icon = inlineLinkIcon(node.url);
+        const icon = inlineLinkIcon(node.url, context.nativeInline?.localFiles ?? true);
         if (icon !== null) {
           appendInlineText(context.builder, {
             presentation: linkState.presentation,
@@ -723,7 +760,14 @@ function appendInlineNodes(
         });
         break;
       default:
-        return "unsupported-node";
+        if (context.nativeInline === null) {
+          return "unsupported-node";
+        }
+        appendInlineText(context.builder, {
+          presentation: state.presentation,
+          style: pretextStyle(state),
+          text: fallbackText(node),
+        });
     }
   }
   return null;
@@ -759,11 +803,11 @@ function appendInlineItem(builder: InlineFlowBuilder, item: RichMarkdownInlineRu
   }
 }
 
-function inlineLinkIcon(url: string): string | null {
+function inlineLinkIcon(url: string, localFiles: boolean): string | null {
   if (isSafeLink(url)) {
     return OPEN_LINK_GLYPH;
   }
-  return isRemoteFileHref(url) && remoteFileKind(url, url) === "download"
+  return localFiles && isRemoteFileHref(url) && remoteFileKind(url, url) === "download"
     ? DOWNLOAD_LINK_GLYPH
     : null;
 }

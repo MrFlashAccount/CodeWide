@@ -1,5 +1,5 @@
 import { useSelector } from "@legendapp/state/react";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image, StyleSheet } from "react-native";
 import { useEvent } from "../../react/useEvent";
 import type { BrowserTabsModel } from "../../services/browser/browserTabsModel";

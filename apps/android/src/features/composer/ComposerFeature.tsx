@@ -1,5 +1,5 @@
-import { Ionicons } from "@expo/vector-icons";
-import type { ReactElement } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { ComposerDock } from "./ComposerDock";
 import { Pressable, View } from "react-native";
 import { ComposerAttachmentTray } from "../../rendering/ComposerAttachmentTray";
 import { colors, controlHitSlop, iconSize } from "../../theme";
@@ -8,7 +8,8 @@ import { InlineIcon } from "../../ui/InlineIcon";
 import { AppText as Text } from "../../ui/Typography";
 import { ComposerAccessoryTray } from "./ComposerAccessoryTray";
 import { ComposerContextStrip } from "./ComposerContextStrip";
-import { ComposerEditor } from "./ComposerEditor";
+import { useComposerValue } from "./composerSession";
+import { SessionComposerEditor } from "./ComposerEditor";
 import { styles } from "./ComposerFeature.styles";
 import type { ComposerFeatureProps } from "./ComposerFeatureContract";
 import { ComposerMicrophone } from "./ComposerMicrophone";
@@ -17,31 +18,41 @@ import { ComposerGoalAttachment } from "../goal/ComposerGoalAttachment";
 
 /** Composes the V1 message editor, context controls, and submission actions. */
 export function ComposerFeature(props: ComposerFeatureProps) {
+  const restoringDraft = props.restoringDraft === true;
+  const catalogControls = props.catalogControls ?? null;
   return (
-    <View style={styles.composerDock} testID="composer-dock">
-      <ComposerContextStrip
-        applyModelSettings={props.applyModelSettings}
-        closeQuickControlMenu={props.closeQuickControlMenu}
-        controlError={props.controlError}
-        controls$={props.controls$}
-        controlsResourceId={props.controlsResourceId}
-        cwd={props.cwd}
-        leadingContextChips={props.leadingContextChips}
-        newChat={props.newChat}
-        onLoadControls={props.onLoadControls}
-        openControls={props.openControls}
-        openQuickControlMenu={props.openQuickControlMenu}
-        readOnly={props.readOnly}
-        remoteThread={props.remoteThread}
-        selectedEffort={props.selectedEffort}
-        selectedModel={props.selectedModel}
-        selectedPermissions={props.selectedPermissions}
-        selectedPersonality={props.selectedPersonality}
-        selectedServiceTier={props.selectedServiceTier}
-        selectPermissions={props.selectPermissions}
-        toolContextChips={props.toolContextChips}
-        workspaceResources={props.workspaceResources}
-      />
+    <ComposerDock
+      controls={
+        (!restoringDraft || catalogControls !== null) && (
+          <ComposerContextStrip
+            applyModelSettings={props.applyModelSettings}
+            catalogControls={catalogControls}
+            closeQuickControlMenu={props.closeQuickControlMenu}
+            controlError={props.controlError}
+            controls$={props.controls$}
+            controlsResourceId={props.controlsResourceId}
+            cwd={props.cwd}
+            detailCursor={props.detailCursor ?? 0}
+            leadingContextChips={restoringDraft ? null : props.leadingContextChips}
+            newChat={props.newChat}
+            onLoadControls={props.onLoadControls}
+            openControls={props.openControls}
+            openQuickControlMenu={props.openQuickControlMenu}
+            readOnly={props.readOnly || restoringDraft}
+            remoteThread={props.remoteThread}
+            selectedEffort={props.selectedEffort}
+            selectedModel={props.selectedModel}
+            selectedPermissions={props.selectedPermissions}
+            selectedPersonality={props.selectedPersonality}
+            selectedServiceTier={props.selectedServiceTier}
+            selectPermissions={props.selectPermissions}
+            toolContextChips={restoringDraft ? null : props.toolContextChips}
+            workspaceResources={props.workspaceResources}
+          />
+        )
+      }
+      restoringDraft={restoringDraft}
+    >
       {!props.readOnly && (
         <>
           {props.queuedComposerEdit !== null && (
@@ -51,7 +62,7 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                 Editing queue
               </Text>
               <Text numberOfLines={1} style={styles.queuedComposerEditPreview}>
-                {props.draft}
+                <QueuedDraftPreview draftSession={props.draftSession} />
               </Text>
               <Pressable
                 accessibilityLabel="Cancel queued message edit"
@@ -135,12 +146,12 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                   />
                 </Pressable>
               )}
-              <ComposerEditor
+              <SessionComposerEditor
                 attachments={props.attachments}
                 composerInputRef={props.composerInputRef}
                 composerScope={props.composerScope}
-                draft={props.draft}
                 draftSelectionRef={props.draftSelectionRef}
+                draftSession={props.draftSession}
                 editingQueuedMessage={props.editingQueuedMessage}
                 fileAttachmentEnabled={props.fileAttachmentEnabled}
                 getStableTransferAccess={props.getStableTransferAccess}
@@ -149,6 +160,7 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                 handleComposerTextChange={props.handleComposerTextChange}
                 pastedAttachmentPending={props.pastedAttachmentPending}
                 pendingVoiceSelection={props.pendingVoiceSelection}
+                questionReplyActive={props.questionReplyActive === true}
                 searchComposerSuggestions={props.searchComposerSuggestions}
                 selectComposerMention={props.selectComposerMention}
                 voiceBackend={props.voiceBackend}
@@ -157,7 +169,7 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                 voiceResource={props.voiceResource}
               />
               <ComposerMicrophone
-                editingQueuedMessage={props.editingQueuedMessage}
+                disabled={props.editingQueuedMessage}
                 finishVoice={props.finishVoice}
                 microphoneAccess={props.microphoneAccess}
                 microphoneButtonRef={props.microphoneButtonRef}
@@ -177,6 +189,7 @@ export function ComposerFeature(props: ComposerFeatureProps) {
                 editingQueuedMessage={props.editingQueuedMessage}
                 goalAttachmentVisible={props.goalAttachmentVisible}
                 handleDeliveryAction={props.handleDeliveryAction}
+                questionReplyActive={props.questionReplyActive === true}
                 queuedComposerEditBusy={props.queuedComposerEditBusy}
                 resumeAction={props.resumeAction}
                 sendDisabled={props.sendDisabled}
@@ -189,17 +202,10 @@ export function ComposerFeature(props: ComposerFeatureProps) {
           </View>
         </>
       )}
-    </View>
+    </ComposerDock>
   );
 }
 
-/** Reserves the resting composer geometry while its persisted draft is restored. */
-export function ComposerLoadingPlaceholder(): ReactElement {
-  return (
-    <View style={styles.composerDock} testID="composer-loading-placeholder">
-      <View style={styles.composer}>
-        <View style={styles.composerInputShell} />
-      </View>
-    </View>
-  );
+function QueuedDraftPreview(props: Pick<ComposerFeatureProps, "draftSession">) {
+  return useComposerValue(props.draftSession, (state) => state.plainText);
 }

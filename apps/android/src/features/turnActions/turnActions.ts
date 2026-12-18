@@ -1,3 +1,4 @@
+import { appLogger } from "../../observability/logger";
 import { useEvent } from "../../react/useEvent";
 /** V1 turnActions owner, extracted without changing interaction or resource lifetime. */
 import * as Clipboard from "expo-clipboard";
@@ -13,7 +14,7 @@ export async function copySessionId(
 
 import type { ThreadForkOptions } from "../../data/thread-fork";
 import { threadSelectionKey } from "../../services/threads/threadRouteParams";
-import type { ActiveThreadMutations } from "./turnActionCapabilities";
+import type { ActiveThreadMutations, ThreadMutations } from "./turnActionCapabilities";
 export function useActiveThreadActions(
   remote: ActiveThreadMutations,
   hasActiveThread: boolean,
@@ -33,13 +34,18 @@ export function useActiveThreadActions(
     if (!remote.native || activeConnectionId === "" || activeRemoteThreadId === null) {
       return;
     }
-    void remote.markThreadRead(activeConnectionId, activeRemoteThreadId).catch(() => undefined);
+    void remote.markThreadRead(activeConnectionId, activeRemoteThreadId).catch((error: unknown) => {
+      appLogger.errorCaught({
+        error,
+        event: "thread.mark_read.failed",
+        fields: { connectionId: activeConnectionId, threadId: activeRemoteThreadId },
+      });
+    });
   });
   return { forkCurrentThread, markActiveThreadRead };
 }
 
 import type { SelectWorkspaceThread } from "../../services/threads/threadRouteParams";
-import type { ThreadMutations } from "./turnActionCapabilities";
 export function useThreadMutationActions(
   remote: ThreadMutations,
   activeConnectionId: string,

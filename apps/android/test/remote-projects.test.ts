@@ -25,8 +25,14 @@ function project(path: string, lastUsedAt: number): RemoteProject {
 describe("remote projects", () => {
   it("accepts only a server-provided absolute Home path", () => {
     expect(parseProjectHome({ path: "/srv/users/custom/" })).toBe("/srv/users/custom");
-    expect(parseProjectHome({ path: "C:\\Users\\remote" })).toBe("C:\\Users\\remote");
-    for (const value of [null, {}, { path: "~" }, { path: "relative/path" }, { path: "/home/\0user" }]) {
+    expect(parseProjectHome({ path: "C:\\Users\\remote" })).toBe(String.raw`C:\Users\remote`);
+    for (const value of [
+      null,
+      {},
+      { path: "~" },
+      { path: "relative/path" },
+      { path: "/home/\0user" },
+    ]) {
       expect(() => parseProjectHome(value)).toThrow("invalid home directory");
     }
   });
@@ -37,15 +43,21 @@ describe("remote projects", () => {
       { label: "projects", path: "/srv/custom/projects" },
       { label: "app", path: "/srv/custom/projects/app" },
     ]);
-    expect(directoryCrumbs("/srv/custom-other", "/srv/custom")).toEqual(pathCrumbs("/srv/custom-other"));
+    expect(directoryCrumbs("/srv/custom-other", "/srv/custom")).toEqual(
+      pathCrumbs("/srv/custom-other"),
+    );
     expect(directoryCrumbs("/", "/srv/custom")).toEqual([{ label: "/", path: "/" }]);
   });
 
   it("accepts companion-owned pinned and discovered projects", () => {
-    expect(parseRemoteProjects({ data: [
-      { path: "/work/pinned", name: "pinned", addedAt: 1, lastUsedAt: 2, pinned: true },
-      { path: "/work/recent", name: "recent", addedAt: 3, lastUsedAt: 4, pinned: false },
-    ] })).toEqual([
+    expect(
+      parseRemoteProjects({
+        data: [
+          { addedAt: 1, lastUsedAt: 2, name: "pinned", path: "/work/pinned", pinned: true },
+          { addedAt: 3, lastUsedAt: 4, name: "recent", path: "/work/recent", pinned: false },
+        ],
+      }),
+    ).toEqual([
       { ...project("/work/pinned", 2), addedAt: 1 },
       { ...project("/work/recent", 4), addedAt: 3, pinned: false },
     ]);
@@ -79,7 +91,7 @@ describe("remote projects", () => {
   });
 
   it("builds navigable Windows breadcrumbs", () => {
-    expect(pathCrumbs("C:\\Users\\sergey\\Projects")).toEqual([
+    expect(pathCrumbs(String.raw`C:\Users\sergey\Projects`)).toEqual([
       { label: "C:\\", path: "C:\\" },
       { label: "Users", path: "C:\\Users" },
       { label: "sergey", path: "C:\\Users\\sergey" },

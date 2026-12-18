@@ -22,22 +22,22 @@ export type AndroidReleaseUpdate = {
 /** Extracts the Android APK version from the public multi-product release inventory. */
 export function parseAndroidReleaseVersion(value: unknown): string {
   const manifest = record(value, "release manifest");
-  if (!Array.isArray(manifest.products)) {
+  if (!Array.isArray(manifest["products"])) {
     throw new Error("Release manifest products are required");
   }
-  const matches = manifest.products.filter(
-    (candidate) => record(candidate, "release product").id === "android-apk",
+  const matches = manifest["products"].filter(
+    (candidate) => record(candidate, "release product")["id"] === "android-apk",
   );
   if (matches.length !== 1) {
     throw new Error("Release manifest must contain one Android APK product");
   }
   const product = record(matches[0], "Android APK product");
-  const version = stableVersion(product.version, "Android APK version");
+  const version = stableVersion(product["version"], "Android APK version");
   if (
-    !Array.isArray(product.assets) ||
-    !product.assets.some((candidate) => {
+    !Array.isArray(product["assets"]) ||
+    !product["assets"].some((candidate) => {
       const asset = record(candidate, "Android APK asset");
-      return typeof asset.name === "string" && asset.name.endsWith(".apk");
+      return typeof asset["name"] === "string" && asset["name"].endsWith(".apk");
     })
   ) {
     throw new Error("Android APK product does not contain an APK asset");
@@ -103,9 +103,9 @@ function stableVersionParts(version: string): readonly [number, number, number] 
     throw new Error("Release version must contain three components");
   }
   return [
-    safeVersionComponent(groups.major),
-    safeVersionComponent(groups.minor),
-    safeVersionComponent(groups.patch),
+    safeVersionComponent(groups["major"]),
+    safeVersionComponent(groups["minor"]),
+    safeVersionComponent(groups["patch"]),
   ];
 }
 

@@ -10,15 +10,15 @@ export function toolRichItemIdentity(value: unknown, index: number): string {
   if (!isProtocolRecord(value)) {
     return `${typeof value}:index:${String(index)}`;
   }
-  const type = typeof value.type === "string" ? value.type : "record";
+  const type = typeof value["type"] === "string" ? value["type"] : "record";
   for (const field of ["id", "uri", "url", "imageUrl", "image_url", "name"] as const) {
     const fieldValue = value[field];
     if (typeof fieldValue === "string") {
       return `${type}:${field}:${textFingerprint(fieldValue)}`;
     }
   }
-  const asset = recordValue(value.codewideAsset);
-  return typeof asset.id === "string"
-    ? `${type}:asset:${asset.id}`
+  const asset = recordValue(value["codewideAsset"]);
+  return typeof asset["id"] === "string"
+    ? `${type}:asset:${asset["id"]}`
     : `${type}:index:${String(index)}`;
 }

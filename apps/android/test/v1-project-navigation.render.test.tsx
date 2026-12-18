@@ -1,4 +1,3 @@
-import { LegendList } from "@legendapp/list/react-native";
 import { act, render, renderHook, waitFor } from "@testing-library/react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 
@@ -15,6 +14,7 @@ import {
 } from "../src/services/threads/threadRouteParams";
 import { useThreadNavigationService } from "../src/services/threads/threadNavigationService";
 import { useConversationOwner } from "../src/ui/use-conversation-owner";
+import { AppList } from "../src/ui/AppList";
 
 function pending() {
   let resolve: () => void = () => undefined;
@@ -26,7 +26,9 @@ function pending() {
 
 function routeParams(connectionId: string, threadId: string): V1ThreadRouteParams {
   const parsed = v1ThreadRouteParams({ connectionId, threadId });
-  if (parsed.status === "invalid") throw new Error("Expected valid route parameters");
+  if (parsed.status === "invalid") {
+    throw new Error("Expected valid route parameters");
+  }
   return parsed.value;
 }
 
@@ -59,7 +61,7 @@ it("records project-picker navigation direction without animating its initial pa
     current: { connectionId: "server", cwd: "/workspace" },
     choices: [],
     initialConnectionId: "server",
-    servers: [{ id: "server", iconId: "desktop" as const, name: "Server", available: true }],
+    servers: [{ available: true, iconId: "desktop" as const, id: "server", name: "Server" }],
     error: null,
     onAddProject: jest.fn(async (_connectionId: string, path: string) => ({
       addedAt: 1,
@@ -78,11 +80,15 @@ it("records project-picker navigation direction without animating its initial pa
   expect(result.current.mode).toBe("projects");
   expect(result.current.navigationDirection).toBeNull();
 
-  act(() => result.current.openDirectoryPicker("server"));
+  act(() => {
+    result.current.openDirectoryPicker("server");
+  });
   expect(result.current.mode).toBe("directory");
   expect(result.current.navigationDirection).toBe("forward");
 
-  act(() => result.current.showProjects());
+  act(() => {
+    result.current.showProjects();
+  });
   expect(result.current.mode).toBe("projects");
   expect(result.current.navigationDirection).toBe("back");
 });
@@ -98,7 +104,9 @@ it("publishes an acknowledged project mutation without remounting the project ro
   };
   const { result } = renderHook(() => useRemoteProjectCatalog(false, [], async () => []));
 
-  act(() => result.current.mergeProject(connectionId, updated));
+  act(() => {
+    result.current.mergeProject(connectionId, updated);
+  });
 
   expect(result.current.projectsByConnection[connectionId]).toEqual([updated]);
 });
@@ -120,7 +128,9 @@ it("notifies another mounted project catalog consumer after an acknowledged muta
   });
   const initialRenders = readerRenders;
 
-  act(() => writer.result.current.mergeProject(connectionId, updated));
+  act(() => {
+    writer.result.current.mergeProject(connectionId, updated);
+  });
 
   expect(readerRenders).toBeGreaterThan(initialRenders);
   expect(reader.result.current.projectsByConnection[connectionId]).toEqual([updated]);
@@ -144,19 +154,23 @@ it("replaces an already loaded project immediately after a pin acknowledgement",
     ),
   );
 
-  await waitFor(() => expect(result.current.projectsByConnection[connectionId]).toEqual([initial]));
-  act(() => result.current.mergeProject(connectionId, updated));
+  await waitFor(() => {
+    expect(result.current.projectsByConnection[connectionId]).toEqual([initial]);
+  });
+  act(() => {
+    result.current.mergeProject(connectionId, updated);
+  });
 
   expect(result.current.projectsByConnection[connectionId]).toEqual([updated]);
 });
 
-it("invalidates the recycled management list when a pin acknowledgement changes rows", () => {
+it("updates the management list when a pin acknowledgement changes rows", () => {
   const view = render(
     <SidebarProjectsSheet {...projectManagementProps} projects={[managedProject]} />,
   );
-  const initialList = view.UNSAFE_getByType(LegendList);
-  const initialVersion = initialList.props.dataVersion;
-  expect(initialList.props.extraData).toBe(initialVersion);
+  const initialList = view.UNSAFE_getByType(AppList);
+  expect(initialList.props["virtualized"]).toBe(true);
+  expect(view.getByText("Recent")).toBeVisible();
 
   view.rerender(
     <SidebarProjectsSheet
@@ -166,10 +180,7 @@ it("invalidates the recycled management list when a pin acknowledgement changes 
   );
 
   expect(view.getByText("Pinned")).toBeVisible();
-  const pinnedList = view.UNSAFE_getByType(LegendList);
-  const pinnedVersion = pinnedList.props.dataVersion;
-  expect(pinnedVersion).not.toBe(initialVersion);
-  expect(pinnedList.props.extraData).toBe(pinnedVersion);
+  expect(view.queryByText("Recent")).toBeNull();
 
   view.rerender(
     <SidebarProjectsSheet
@@ -188,9 +199,11 @@ it("invalidates the recycled management list when a pin acknowledgement changes 
   );
 
   expect(view.getByText("Added")).toBeVisible();
-  const addedList = view.UNSAFE_getByType(LegendList);
-  expect(addedList.props.dataVersion).not.toBe(pinnedVersion);
-  expect(addedList.props.extraData).toBe(addedList.props.dataVersion);
+  expect(
+    view
+      .UNSAFE_getByType(AppList)
+      .props["data"].filter((item: { kind: string }) => item.kind === "project"),
+  ).toHaveLength(2);
 });
 
 it("publishes the qualified route before observer hydration settles and keeps stable intents", async () => {
@@ -214,32 +227,36 @@ it("publishes the qualified route before observer hydration settles and keeps st
     dismissToAll: jest.fn(),
   };
   const dismiss = jest.spyOn(KeyboardController, "dismiss");
-  const { result, rerender } = renderHook(() =>
+  const { rerender, result } = renderHook(() =>
     useThreadNavigationService(
       {
         observeThread,
-        searchConversation: async () => ({ messages: [], turns: [], older: null, newer: null }),
+        searchConversation: async () => ({ messages: [], newer: null, older: null, turns: [] }),
       },
       router,
     ),
   );
   const select = result.current.selectThread;
-  act(() => select(threadSelectionKey({ serverId: "server", id: "chat" })));
+  act(() => {
+    select(threadSelectionKey({ id: "chat", serverId: "server" }));
+  });
   expect(push).toHaveBeenCalledWith({
-    pathname: "/threads/[connectionId]/[threadId]",
     params: { connectionId: "server", threadId: "chat" },
+    pathname: "/threads/[connectionId]/[threadId]",
   });
   expect(observeThread).toHaveBeenCalledWith("server", "chat");
   expect(dismiss).toHaveBeenCalledWith({ animated: false, keepFocus: false });
   rerender({});
   expect(result.current.selectThread).toBe(select);
-  await act(async () => observation.resolve());
+  await act(async () => {
+    observation.resolve();
+  });
 });
 
 it("ignores project completion from a replaced conversation activation", async () => {
   const change = pending();
   const onChange = jest.fn(() => change.promise);
-  const { result, rerender } = renderHook(
+  const { rerender, result } = renderHook(
     ({ scope }) => {
       const owner = useConversationOwner(scope);
       return useComposerProjectSelection(scope, onChange, jest.fn(), owner);
@@ -267,7 +284,7 @@ it("ignores project completion from a replaced conversation activation", async (
 
 it("keeps a replacement picker's activation open after a qualified change completes", async () => {
   const change = pending();
-  const { result, rerender } = renderHook(
+  const { rerender, result } = renderHook(
     ({ scope }) => {
       const owner = useConversationOwner(scope);
       return useComposerProjectSelection(scope, async () => undefined, jest.fn(), owner);

@@ -1,3 +1,5 @@
+import type { VisibleHistoryTurns } from "../../../data/thread-pagination";
+import type { Observable } from "@legendapp/state";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from "react";
 import type { View } from "react-native";
@@ -32,6 +34,7 @@ export type TimelineViewportProps = {
     isCovered: () => boolean;
     willOpen: (id: string) => void;
   };
+  gestureActive$: Observable<boolean>;
   historyViewport: ThreadHistoryViewport;
   inlineQueueExpanded: boolean;
   jumpVisibility: TimelineJumpVisibility;
@@ -57,13 +60,12 @@ export type TimelineViewportProps = {
   /** Changes whenever `renderTimelineItem` would render a row differently for the same row data. */
   renderTimelineItemRevision: string;
   reportHistoryViewport: () => void;
-  schedulePaginationWindowTrim: () => void;
+  schedulePaginationWindowTrim: (readVisible: () => VisibleHistoryTurns | null) => void;
   scheduleUnreadAgentVisibilityCheck: () => void;
   scrollGestureStartedAtRef: { current: number | null };
   scrollOffsetRef: { current: number };
   searchMessageItemId: string | null;
   setAwayFromLatest: Dispatch<SetStateAction<boolean>>;
-  setTimelineGestureActive: Dispatch<SetStateAction<boolean>>;
   threadSearch: string;
   threadSearchActive: boolean;
   threadSearchMatch: number;
@@ -76,7 +78,6 @@ export type TimelineViewportProps = {
   timelineRef: RefObject<ThreadTimelineListRef | null>;
   timelineViewportHeightRef: { current: number };
   timelineViewportRef: RefObject<View | null>;
-  trimPaginationWindow: () => void;
 
   windowLayout: Readonly<{
     desktop: boolean;

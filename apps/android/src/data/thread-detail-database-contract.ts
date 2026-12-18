@@ -5,6 +5,7 @@ import type {
   PendingTimelineMutation,
   ThreadDetailRow,
 } from "./thread-detail-projection";
+import type { HistoryTrimRequest } from "./thread-pagination";
 import type { HostQueuedPrompt } from "./queue-event";
 import type { NativeCommandDelivery } from "../native/native-transport-contract";
 import type { ThreadEventProjection } from "./thread-projection-store";
@@ -80,6 +81,7 @@ export type ThreadDetailDatabase = {
     historyCursor: string | null,
     isCurrent?: () => boolean,
   ) => Promise<void>;
+  needsHostQueueSnapshot: (connectionId: string, threadId: string) => boolean;
   // WHY: This signature mirrors an established storage or native compatibility contract; parameter order is part of every current implementation and caller.
   // oxlint-disable-next-line eslint/max-params
   planQueuedEdit: (
@@ -107,6 +109,7 @@ export type ThreadDetailDatabase = {
     turns: Turn[],
     nextCursor: string | null,
     isCurrent?: () => boolean,
+    publication?: HistoryPagePublication,
   ) => Promise<ThreadHistoryPrependResult>;
   // WHY: This signature mirrors an established storage or native compatibility contract; parameter order is part of every current implementation and caller.
   // oxlint-disable-next-line eslint/max-params
@@ -171,7 +174,7 @@ export type ThreadDetailDatabase = {
   trimRange: (
     connectionId: string,
     threadId: string,
-    direction: "older" | "newer",
+    request: HistoryTrimRequest,
   ) => Promise<boolean>;
   windowCoverage: (
     request: ThreadChatWindowRequest,
@@ -222,6 +225,7 @@ export type ThreadRemoteLoader = {
     connectionId: string;
     cursor: string;
     historyEpoch: number;
+    publication: HistoryPagePublication;
     threadId: string;
   }) => Promise<void>;
   observe?: (input: { connectionId: string; threadId: string }) => () => void;
@@ -231,6 +235,9 @@ export type ThreadRemoteLoader = {
   repairProjection: (input: { connectionId: string; threadId: string }) => Promise<void>;
   shouldRepairProjection?: (input: { connectionId: string; threadId: string }) => boolean;
 };
+
+/** Cursor pages used to find an opening bookmark become visible with the selected window. */
+type HistoryPagePublication = "extend-window" | "locate-anchor";
 
 /** Result of attempting to persist a newer remote timeline page. */
 export type ThreadRemoteNewerResult =

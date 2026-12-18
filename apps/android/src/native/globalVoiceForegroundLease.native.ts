@@ -21,7 +21,7 @@ export type GlobalVoiceForegroundLease = {
 function requireBridge(): GlobalVoiceForegroundBridge {
   // WHY: React Native owns this same-binary registry and exposes no generated TypeScript contract for the registered module.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const bridge = NativeModules.CodeWideGlobalVoiceForeground as
+  const bridge = NativeModules["CodeWideGlobalVoiceForeground"] as
     | GlobalVoiceForegroundBridge
     | undefined;
   if (bridge === undefined) {

@@ -1,5 +1,5 @@
 import type { Thread } from "@codewide/codex-protocol/v0.155.1/v2";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import type { LoadTurnControls } from "../../data/turn-controls-types";

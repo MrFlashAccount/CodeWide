@@ -7,7 +7,9 @@ const child = "0199a3c4-7a8e-7b2c-9d1e-2f3a4b5c6d81";
 
 function projected(raw: Record<string, unknown>, status: string | null) {
   const call = orchestrationToolCall(raw, status);
-  if (call === null) throw new Error("not an orchestration tool");
+  if (call === null) {
+    throw new Error("not an orchestration tool");
+  }
   return call;
 }
 
@@ -16,7 +18,12 @@ const spawn = projected(
     arguments: { name: "reviewer", prompt: "Review the diff", provider: "codex" },
     contentItems: [
       {
-        text: JSON.stringify({ agentThreadId: child, model: "gpt-5.5", provider: "codex", status: "running" }),
+        text: JSON.stringify({
+          agentThreadId: child,
+          model: "gpt-5.5",
+          provider: "codex",
+          status: "running",
+        }),
         type: "inputText",
       },
     ],
@@ -43,7 +50,9 @@ it("renders a spawn call as a compact row that opens the child agent", () => {
   expect(screen.getByText("gpt-5.5")).toBeTruthy();
   // The spawned agent's provider is marked with its brand icon.
   expect(screen.getByTestId("provider-icon-codex", { includeHiddenElements: true })).toBeTruthy();
-  fireEvent.press(screen.getByRole("button", { name: "Spawned Codex agent “reviewer”. Open agent" }));
+  fireEvent.press(
+    screen.getByRole("button", { name: "Spawned Codex agent “reviewer”. Open agent" }),
+  );
   expect(open).toHaveBeenCalledWith(child);
 });
 

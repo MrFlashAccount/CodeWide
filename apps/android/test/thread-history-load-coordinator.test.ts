@@ -19,6 +19,6 @@ describe("thread history load coordinator", () => {
     coordinator.begin("older");
     coordinator.begin("latest");
     expect(coordinator.fail("older", cause)).toEqual({ status: "pending" });
-    expect(coordinator.succeed("latest")).toEqual({ status: "failed", cause });
+    expect(coordinator.succeed("latest")).toEqual({ cause, status: "failed" });
   });
 });

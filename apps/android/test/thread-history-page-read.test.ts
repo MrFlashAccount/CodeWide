@@ -7,9 +7,12 @@ import { ThreadHistoryReadAuthority } from "../src/data/thread-history-read-auth
 describe("history page recovery", () => {
   it("repairs an invalidated source once without treating it as exhaustion", async () => {
     const repair = vi.fn(async () => undefined);
-    const read = vi.fn(async () => { throw new RpcResponseError(-32021, "History source changed"); });
-    expect(await readThreadHistoryPage({ read, repair, isCurrent: () => true }))
-      .toEqual({ status: "superseded" });
+    const read = vi.fn(async () => {
+      throw new RpcResponseError(-32_021, "History source changed");
+    });
+    expect(await readThreadHistoryPage({ isCurrent: () => true, read, repair })).toEqual({
+      status: "superseded",
+    });
     expect(read).toHaveBeenCalledOnce();
     expect(repair).toHaveBeenCalledOnce();
   });
@@ -17,13 +20,20 @@ describe("history page recovery", () => {
   it("preserves an offline failure so the next intent can retry", async () => {
     const offline = new Error("offline");
     const repair = vi.fn(async () => undefined);
-    await expect(readThreadHistoryPage({
-      read: async () => { throw offline; }, repair, isCurrent: () => true,
-    })).rejects.toBe(offline);
+    await expect(
+      readThreadHistoryPage({
+        isCurrent: () => true,
+        read: async () => {
+          throw offline;
+        },
+        repair,
+      }),
+    ).rejects.toBe(offline);
     expect(repair).not.toHaveBeenCalled();
-    const page = { turns: [], hasMore: false, sourceWitness: "current" };
-    expect(await readThreadHistoryPage({ read: async () => page, repair, isCurrent: () => true }))
-      .toEqual({ status: "page", page });
+    const page = { hasMore: false, sourceWitness: "current", turns: [] };
+    expect(
+      await readThreadHistoryPage({ isCurrent: () => true, read: async () => page, repair }),
+    ).toEqual({ page, status: "page" });
   });
 
   it("discards a successful response from replaced authority", async () => {
@@ -31,11 +41,12 @@ describe("history page recovery", () => {
     const isCurrent = authority.capture("server");
     const repair = vi.fn(async () => undefined);
     const result = await readThreadHistoryPage({
-      isCurrent, repair,
+      isCurrent,
       async read() {
         authority.invalidate("server");
-        return { turns: [], hasMore: false, sourceWitness: "obsolete" };
+        return { hasMore: false, sourceWitness: "obsolete", turns: [] };
       },
+      repair,
     });
     expect(result).toEqual({ status: "superseded" });
     expect(repair).not.toHaveBeenCalled();
@@ -43,10 +54,16 @@ describe("history page recovery", () => {
 
   it("does not hide failure of the authoritative repair", async () => {
     const failure = new Error("repair failed");
-    await expect(readThreadHistoryPage({
-      isCurrent: () => true,
-      read: async () => { throw new RpcResponseError(-32021, "expired anchor"); },
-      repair: async () => { throw failure; },
-    })).rejects.toBe(failure);
+    await expect(
+      readThreadHistoryPage({
+        isCurrent: () => true,
+        read: async () => {
+          throw new RpcResponseError(-32_021, "expired anchor");
+        },
+        repair: async () => {
+          throw failure;
+        },
+      }),
+    ).rejects.toBe(failure);
   });
 });

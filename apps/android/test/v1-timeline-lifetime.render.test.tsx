@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import {
   COMPLETE_STATIC_THREAD_HISTORY,
+  useThreadHistoryController,
   type ThreadHistoryViewport,
 } from "../src/data/use-thread-history-controller";
 import {
@@ -21,6 +22,7 @@ const saveOffset = jest.fn(async () => undefined);
 const dismissScope = jest.fn();
 const loadNewer = jest.fn(async () => undefined);
 const loadOlder = jest.fn(async () => undefined);
+const readVisibleTurns = () => ({ firstTurnId: "first-visible", lastTurnId: "last-visible" });
 const trimAfterGesture = jest.fn(async () => undefined);
 const overlayOwnership = createFullscreenScrollOwnership(() => undefined);
 const markThreadReadOnOpen = jest.fn();
@@ -42,19 +44,20 @@ function useTimelineSession(
   const actions = useHistoryAnchorActions({
     ...anchor,
     ...viewport,
+    acknowledgeUnreadReceipt: () => undefined,
     draftConnectionId: "server",
     draftThreadId: scope,
-    saveScrollOffset: saveOffset,
-    timeline: [],
     latestUnreadReceiptKey: null,
     markThreadReadOnOpen,
-    acknowledgeUnreadReceipt: () => undefined,
+    saveScrollOffset: saveOffset,
+    timeline: [],
   });
   const trim = usePaginationTrim({
-    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
-    paginationEdgeLockRef: viewport.paginationEdgeLockRef,
+    composerScope: scope,
     fullscreenScrollOwnership: overlayOwnership,
     historyViewport: selectedHistoryViewport,
+    paginationEdgeLockRef: viewport.paginationEdgeLockRef,
+    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
   });
   const pagingActions = useTimelineViewportActions({
     displayedTimeline: [],
@@ -73,16 +76,16 @@ function useTimelineSession(
   });
   useTimelineCleanup({
     composerScope: scope,
-    scrollSaveTimerRef: anchor.scrollSaveTimerRef,
-    mountedConversationScopeRef: anchor.mountedConversationScopeRef,
-    scrollOffsetRef: viewport.scrollOffsetRef,
-    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
-    unreadVisibilityFrameRef: unread.unreadVisibilityFrameRef,
-    latestUnreadAgentRef: unread.latestUnreadAgentRef,
-    timelineIndexRetryTimerRef: search.timelineIndexRetryTimerRef,
     fullscreenOverlay: { dismissScope },
+    latestUnreadAgentRef: unread.latestUnreadAgentRef,
+    mountedConversationScopeRef: anchor.mountedConversationScopeRef,
+    paginationTrimTimerRef: viewport.paginationTrimTimerRef,
+    scrollOffsetRef: viewport.scrollOffsetRef,
+    scrollSaveTimerRef: anchor.scrollSaveTimerRef,
+    timelineIndexRetryTimerRef: search.timelineIndexRetryTimerRef,
+    unreadVisibilityFrameRef: unread.unreadVisibilityFrameRef,
   });
-  return { anchor, viewport, actions, pagingActions, trim };
+  return { actions, anchor, pagingActions, trim, viewport };
 }
 
 beforeEach(() => {
@@ -98,12 +101,14 @@ it("flushes the outgoing offset to its own thread and cancels its deferred trim"
   act(() => {
     hook.result.current.actions.persistTimelineOffset(190);
     hook.result.current.viewport.paginationEdgeLockRef.current = "older";
-    hook.result.current.trim.schedulePaginationWindowTrim();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
   });
   hook.rerender("second");
   expect(saveOffset).toHaveBeenCalledWith("server", "first", 190, null, null);
   expect(dismissScope).toHaveBeenCalledWith("first");
-  act(() => jest.runOnlyPendingTimers());
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
   expect(trimAfterGesture).not.toHaveBeenCalled();
   expect(saveOffset).toHaveBeenCalledTimes(1);
   expect(hook.result.current.viewport.scrollOffsetRef.current).toBe(0);
@@ -113,18 +118,43 @@ it("settles a slow drag once, retaining its edge until the next gesture", () => 
   const hook = renderHook(() => useTimelineSession("first"));
   act(() => {
     hook.result.current.viewport.paginationEdgeLockRef.current = "older";
-    hook.result.current.trim.schedulePaginationWindowTrim();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
     jest.runOnlyPendingTimers();
   });
-  expect(trimAfterGesture).toHaveBeenCalledWith("older");
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: readVisibleTurns() }),
+  );
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("older");
   act(() => {
     overlayOwnership.willOpen("overlay");
     hook.result.current.viewport.paginationEdgeLockRef.current = "newer";
-    hook.result.current.trim.trimPaginationWindow();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
   });
   expect(trimAfterGesture).toHaveBeenCalledTimes(1);
   overlayOwnership.didClose("overlay");
+});
+
+it("keeps a pending trim across flings and reads the final visible turns only at rest", () => {
+  const hook = renderHook(() => useTimelineSession("return-from-history"));
+  const stale = jest.fn(readVisibleTurns);
+  const settled = jest.fn(() => ({ firstTurnId: "turn-32", lastTurnId: "turn-35" }));
+  act(() => {
+    hook.result.current.viewport.paginationEdgeLockRef.current = "older";
+    hook.result.current.trim.schedulePaginationWindowTrim(stale);
+    const pauseBetweenFlingsMs = 200;
+    jest.advanceTimersByTime(pauseBetweenFlingsMs);
+    hook.result.current.trim.cancelScheduledPaginationTrim();
+    hook.result.current.viewport.paginationEdgeLockRef.current = null;
+    hook.result.current.trim.schedulePaginationWindowTrim(settled);
+    jest.runOnlyPendingTimers();
+  });
+  expect(stale).not.toHaveBeenCalled();
+  expect(settled).toHaveBeenCalledTimes(1);
+  expect(trimAfterGesture).toHaveBeenCalledTimes(1);
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: { firstTurnId: "turn-32", lastTurnId: "turn-35" } }),
+  );
 });
 
 it("ignores the transient opposite edge while a trimmed window settles", () => {
@@ -136,11 +166,14 @@ it("ignores the transient opposite edge while a trimmed window settles", () => {
   const hook = renderHook(() => useTimelineSession("sliding-window", selectedHistoryViewport));
   act(() => {
     hook.result.current.viewport.paginationEdgeLockRef.current = "newer";
-    hook.result.current.trim.trimPaginationWindow();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
     hook.result.current.pagingActions.loadOlderAtTimelineStart();
   });
 
-  expect(trimAfterGesture).toHaveBeenCalledWith("newer");
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: readVisibleTurns() }),
+  );
   expect(loadOlder).not.toHaveBeenCalled();
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("newer");
 });
@@ -153,11 +186,15 @@ it("keeps genuine older paging authoritative for the gesture", () => {
   };
   const hook = renderHook(() => useTimelineSession("older-page", selectedHistoryViewport));
 
-  act(() => hook.result.current.pagingActions.loadOlderAtTimelineStart());
+  act(() => {
+    hook.result.current.pagingActions.loadOlderAtTimelineStart();
+  });
   expect(loadOlder).toHaveBeenCalledTimes(1);
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("older");
 
-  act(() => hook.result.current.pagingActions.loadNewerAtTimelineEnd());
+  act(() => {
+    hook.result.current.pagingActions.loadNewerAtTimelineEnd();
+  });
   expect(loadNewer).not.toHaveBeenCalled();
 });
 
@@ -169,16 +206,45 @@ it("does not let a reached beginning block newer history in the same gesture", (
   };
   const hook = renderHook(() => useTimelineSession("at-beginning", selectedHistoryViewport));
 
-  act(() => hook.result.current.pagingActions.loadOlderAtTimelineStart());
+  act(() => {
+    hook.result.current.pagingActions.loadOlderAtTimelineStart();
+  });
   expect(loadOlder).not.toHaveBeenCalled();
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBeNull();
 
-  act(() => hook.result.current.pagingActions.loadNewerAtTimelineEnd());
+  act(() => {
+    hook.result.current.pagingActions.loadNewerAtTimelineEnd();
+  });
   expect(loadNewer).toHaveBeenCalledTimes(1);
   expect(hook.result.current.viewport.paginationEdgeLockRef.current).toBe("newer");
 
-  act(() => hook.result.current.trim.trimPaginationWindow());
-  expect(trimAfterGesture).toHaveBeenCalledWith("newer");
+  act(() => {
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
+  });
+  expect(trimAfterGesture).toHaveBeenCalledWith(
+    expect.objectContaining({ visible: readVisibleTurns() }),
+  );
+});
+
+it("keeps the window intact when a drag pushes past the latest message", () => {
+  const hook = renderHook(() =>
+    useTimelineSession("at-end", { ...historyViewport, containsBeginning: false }),
+  );
+  act(() => {
+    hook.result.current.pagingActions.loadNewerAtTimelineEnd();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
+    hook.result.current.trim.schedulePaginationWindowTrim(readVisibleTurns);
+    jest.runOnlyPendingTimers();
+  });
+  expect(loadNewer).not.toHaveBeenCalled();
+  expect(trimAfterGesture).not.toHaveBeenCalled();
+
+  act(() => {
+    hook.result.current.pagingActions.loadOlderAtTimelineStart();
+  });
+  expect(loadOlder).toHaveBeenCalledTimes(1);
 });
 
 it("publishes the LegendList initial load without overwriting a user scroll", () => {
@@ -188,7 +254,9 @@ it("publishes the LegendList initial load without overwriting a user scroll", ()
     hook.result.current.anchor.setAwayFromLatest(true);
   });
 
-  act(() => hook.result.current.actions.commitInitialTimelineLoad());
+  act(() => {
+    hook.result.current.actions.commitInitialTimelineLoad();
+  });
 
   expect(hook.result.current.viewport.timelineDidLoad).toBe(true);
   expect(hook.result.current.anchor.awayFromLatest).toBe(true);
@@ -207,6 +275,35 @@ it("marks each opened thread read once after its initial list draw", () => {
   expect(markThreadReadOnOpen).toHaveBeenCalledTimes(1);
 
   hook.rerender("second");
-  act(() => hook.result.current.actions.commitInitialTimelineLoad());
+  act(() => {
+    hook.result.current.actions.commitInitialTimelineLoad();
+  });
   expect(markThreadReadOnOpen).toHaveBeenCalledTimes(2);
+});
+
+it("does not load or publish a loading state beyond either known history boundary", async () => {
+  const pullRange = jest.fn(async () => false);
+  const putState = jest.fn();
+  const hook = renderHook(() =>
+    useThreadHistoryController({
+      bounds: { completeTurnHeaders: true, containsBeginning: true, containsLatest: true },
+      connectionId: "server",
+      enabled: true,
+      historyEpoch: 0,
+      pullRange,
+      putState,
+      readHistoryCursor: () => null,
+      readRangeRevision: () => 1,
+      readState: () => ({ error: null, historyEpoch: 0, nextCursor: null, status: "ready" }),
+      threadId: "short-thread",
+      trimRange: async () => false,
+    }),
+  );
+  await act(async () => {
+    await hook.result.current.reportViewport(600, 120);
+    await hook.result.current.loadOlder();
+    await hook.result.current.loadNewer();
+  });
+  expect(pullRange).not.toHaveBeenCalled();
+  expect(putState).not.toHaveBeenCalled();
 });

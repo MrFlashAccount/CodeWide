@@ -14,7 +14,7 @@ export type GlobalVoiceOrbLaunchOrigin = {
 };
 
 function bridgeOrNull(): GlobalVoiceOverlayBridge | null {
-  const candidate: unknown = NativeModules.CodeWideGlobalVoiceForeground;
+  const candidate: unknown = NativeModules["CodeWideGlobalVoiceForeground"];
   if (typeof candidate !== "object" || candidate === null) {
     return null;
   }
@@ -56,7 +56,7 @@ export function stageGlobalVoiceOrbLaunchOrigin(origin: GlobalVoiceOrbLaunchOrig
   if (origin === null) {
     return;
   }
-  const candidate: unknown = NativeModules.CodeWideGlobalVoiceForeground;
+  const candidate: unknown = NativeModules["CodeWideGlobalVoiceForeground"];
   if (typeof candidate !== "object" || candidate === null) {
     return;
   }
@@ -68,7 +68,7 @@ export function stageGlobalVoiceOrbLaunchOrigin(origin: GlobalVoiceOrbLaunchOrig
 
 /** Clears a stale header target when the owning top-bar action leaves the viewport tree. */
 export function clearGlobalVoiceOrbLaunchOrigin(): void {
-  const candidate: unknown = NativeModules.CodeWideGlobalVoiceForeground;
+  const candidate: unknown = NativeModules["CodeWideGlobalVoiceForeground"];
   if (typeof candidate !== "object" || candidate === null) {
     return;
   }

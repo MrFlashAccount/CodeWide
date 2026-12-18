@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { colors, controlSize, radii, spacing, typeScale, typeWeight } from "../../../theme";
+import { colors, controlSize, radii, spacing, typeScale } from "../../../theme";
 
 export const styles = StyleSheet.create({
   attachmentChip: {
@@ -61,22 +61,8 @@ export const styles = StyleSheet.create({
     gap: spacing.compact,
     minWidth: 0,
   },
-  userMessageExpandButton: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: spacing.xxs,
-    justifyContent: "flex-end",
-    minHeight: controlSize.compact,
-    paddingTop: spacing.xxs,
-  },
-  userMessageExpandText: {
-    color: colors.textMuted,
-    ...typeScale.label,
-    fontWeight: typeWeight.semibold,
-  },
   userMessageMediaContent: {
     maxWidth: "100%",
     width: 320,
   },
-  userMessageTextBlock: { minWidth: 0 },
 });

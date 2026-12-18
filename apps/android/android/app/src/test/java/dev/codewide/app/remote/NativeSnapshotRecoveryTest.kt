@@ -43,6 +43,35 @@ class NativeSnapshotRecoveryTest {
     }
   }
 
+  @Test fun coldRestoreReplaysLargePayloadsAndSkipsAnAcknowledgedSnapshot() {
+    val context = RuntimeEnvironment.getApplication()
+    val connection = "large-checkpoint"
+    val writer = NativeFrameStore(context)
+    // Each TEXT value alone exceeds a device's usual 2 MiB CursorWindow.
+    val text = "Большой каталог 🧵".repeat(90_000)
+    writer.storeSnapshot(connection, 11, JSONArray().put(JSONObject().put("title", text)).toString())
+    writer.storePendingRequests(connection, JSONArray().put(JSONObject().put("question", text)).toString())
+    writer.appendEvents(connection, listOf(IncomingJournalEntry.Advance(cursor = 15, afterCursor = 11)))
+
+    val reader = NativeFrameStore(context)
+    val restored = reader.checkpoint(connection)
+    assertEquals(11L, restored.snapshotCursor)
+    assertEquals(text, JSONArray(restored.snapshotJson).getJSONObject(0).getString("title"))
+    assertEquals(15L, restored.journalHeadCursor)
+    assertEquals(text, JSONArray(restored.pendingRequestsJson).getJSONObject(0).getString("question"))
+
+    reader.acknowledgeThrough(connection, 11)
+    val journalOnly = reader.checkpoint(connection)
+    assertNull(journalOnly.snapshotCursor)
+    assertNull(journalOnly.snapshotJson)
+    assertEquals(15L, journalOnly.journalHeadCursor)
+    reader.acknowledgeThrough(connection, 15)
+    val caughtUp = reader.checkpoint(connection)
+    assertNull(caughtUp.snapshotJson)
+    assertNull(caughtUp.journalHeadCursor)
+    assertEquals(text, JSONArray(caughtUp.pendingRequestsJson).getJSONObject(0).getString("question"))
+  }
+
   @Test fun closingAnInFlightSnapshotDoesNotRequestAnotherTransportReset() {
     val fixture = Fixture()
     try {

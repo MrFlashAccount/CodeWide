@@ -1,5 +1,5 @@
 import type { TurnControlsValue } from "./turn-controls-types";
-import { primaryProviderModels } from "./turnControlsAgentProviders";
+import { defaultProviderModels } from "./turnControlsAgentProviders";
 import { unknownRecord } from "./unknownRecord";
 
 export const VOICE_ASSISTANT_BACKGROUND_MODEL_PREFERENCE_ID = "voice-assistant-background-model";
@@ -91,18 +91,18 @@ function decodeStoredVoiceAssistantBackgroundModel(
   value: unknown,
 ): VoiceAssistantBackgroundModelPreference {
   const parsed = unknownRecord(value);
-  if (parsed === null || parsed.status !== "selected") {
+  if (parsed === null || parsed["status"] !== "selected") {
     return DEFAULT_VOICE_ASSISTANT_BACKGROUND_MODEL;
   }
-  const model = parseVoiceAssistantBackgroundModelId(parsed.model);
+  const model = parseVoiceAssistantBackgroundModelId(parsed["model"]);
   if (model === null) {
     return DEFAULT_VOICE_ASSISTANT_BACKGROUND_MODEL;
   }
-  if (parsed.schemaVersion === 1) {
+  if (parsed["schemaVersion"] === 1) {
     return { model, status: "legacySelected" };
   }
-  const effort = parseVoiceAssistantBackgroundEffort(parsed.effort);
-  return parsed.schemaVersion === BACKGROUND_MODEL_PREFERENCE_SCHEMA_VERSION && effort !== null
+  const effort = parseVoiceAssistantBackgroundEffort(parsed["effort"]);
+  return parsed["schemaVersion"] === BACKGROUND_MODEL_PREFERENCE_SCHEMA_VERSION && effort !== null
     ? { effort, model, status: "selected" }
     : DEFAULT_VOICE_ASSISTANT_BACKGROUND_MODEL;
 }
@@ -187,7 +187,7 @@ export function resolveVoiceAssistantBackgroundModel(
   if (preference.status === "serverDefault") {
     return { status: "serverDefault" };
   }
-  const supervisorModels = primaryProviderModels(models);
+  const supervisorModels = defaultProviderModels(models);
   const selected = selectedAvailableModel(preference, supervisorModels);
   if (selected !== null) {
     return selected;

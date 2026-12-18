@@ -11,7 +11,7 @@ const destination = path.join(destinationDirectory, "speedscope");
 const speedscopeRoot = path.dirname(require.resolve("speedscope/package.json"));
 
 await mkdir(destinationDirectory, { recursive: true });
-await rm(destination, { recursive: true, force: true });
+await rm(destination, { force: true, recursive: true });
 await cp(path.join(speedscopeRoot, "dist/release"), destination, { recursive: true });
 await writeFile(
   path.join(destination, "codewide-loader.js"),

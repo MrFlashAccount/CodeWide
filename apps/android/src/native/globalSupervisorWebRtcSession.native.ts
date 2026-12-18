@@ -292,7 +292,7 @@ function acceptConnectionChange(owner: WebRtcOwner, onTerminal: () => void): voi
 }
 
 function bindCaptureHealth(owner: WebRtcOwner, onTerminal: () => void): NativeEventSubscription {
-  const candidate: unknown = NativeModules.CodeWideGlobalVoiceForeground;
+  const candidate: unknown = NativeModules["CodeWideGlobalVoiceForeground"];
   if (candidate === null || typeof candidate !== "object") {
     throw new Error("Global Voice foreground health bridge is unavailable");
   }

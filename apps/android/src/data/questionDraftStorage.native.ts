@@ -31,9 +31,9 @@ export async function readQuestionDraft(key: string): Promise<string | null> {
   const result = unknownRecord(
     await db.execute("SELECT value FROM codewide_question_drafts WHERE id = ?", [key]),
   );
-  const rows: unknown = result?.rows;
+  const rows: unknown = result?.["rows"];
   const row = Array.isArray(rows) ? unknownRecord(rows[0]) : null;
-  return typeof row?.value === "string" ? row.value : null;
+  return typeof row?.["value"] === "string" ? row["value"] : null;
 }
 /** Persists only the feature's sanitized draft, independently of the main composer. */
 export async function writeQuestionDraft(key: string, value: string): Promise<void> {

@@ -14,14 +14,14 @@ describe("streaming protocol item identity", () => {
   });
 
   it("does not remount an id-less text result when its body grows", () => {
-    expect(toolRichItemIdentity({ type: "text", text: "partial" }, 2)).toBe(
-      toolRichItemIdentity({ type: "text", text: "partial result" }, 2),
+    expect(toolRichItemIdentity({ text: "partial", type: "text" }, 2)).toBe(
+      toolRichItemIdentity({ text: "partial result", type: "text" }, 2),
     );
   });
 
   it("prefers protocol identity over position", () => {
-    expect(toolRichItemIdentity({ id: "result-1", type: "text", text: "first" }, 0)).toBe(
-      toolRichItemIdentity({ id: "result-1", type: "text", text: "updated" }, 3),
+    expect(toolRichItemIdentity({ id: "result-1", text: "first", type: "text" }, 0)).toBe(
+      toolRichItemIdentity({ id: "result-1", text: "updated", type: "text" }, 3),
     );
   });
 });

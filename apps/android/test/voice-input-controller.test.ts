@@ -13,15 +13,15 @@ vi.mock("../src/native/native-transport", () => ({
   startPcmCapture: vi.fn(async (_lease: unknown, onChunk: (chunk: CapturedAudioChunk) => void) => {
     capture.onChunk = onChunk;
     return {
-      stop: capture.stop,
       info: {
         acousticEchoCancelerEnabled: true,
         acousticEchoCancelerSupported: true,
+        automaticGainControl: true,
+        noiseSuppressor: true,
         sampleRate: 24_000,
         source: "voice_communication" as const,
-        noiseSuppressor: true,
-        automaticGainControl: true,
       },
+      stop: capture.stop,
     };
   }),
 }));
@@ -42,14 +42,14 @@ import type {
 function resources(): { database: WorkspaceResourceDatabase; rows: Map<string, VoiceInputRow> } {
   const rows = new Map<string, VoiceInputRow>();
   return {
-    rows,
     database: {
+      putVoiceInput: (row) => rows.set(row.id, { ...row, updatedAt: Date.now() }),
       voiceInputs: {
         get: (id: string) => rows.get(id),
         has: (id: string) => rows.has(id),
       },
-      putVoiceInput: (row) => rows.set(row.id, { ...row, updatedAt: Date.now() }),
     } as unknown as WorkspaceResourceDatabase,
+    rows,
   };
 }
 
@@ -64,8 +64,10 @@ function remoteSession(
     cancel: vi.fn(async () => undefined),
     finish: vi.fn(async () => {
       attempts += 1;
-      if (attempts <= failures) throw new RetryableVoiceTranscriptionError("Rate limited", 1_000);
-      listener({ type: "done", text: transcripts.shift() ?? "" });
+      if (attempts <= failures) {
+        throw new RetryableVoiceTranscriptionError("Rate limited", 1000);
+      }
+      listener({ text: transcripts.shift() ?? "", type: "done" });
     }),
   };
 }
@@ -73,10 +75,10 @@ function remoteSession(
 function emitAudio(): void {
   capture.onChunk?.({
     data: "pcm",
-    sampleRate: 24_000,
-    numChannels: 1,
-    samplesPerChannel: 6_000,
     level: 0.4,
+    numChannels: 1,
+    sampleRate: 24_000,
+    samplesPerChannel: 6000,
   });
 }
 
@@ -104,14 +106,14 @@ describe("VoiceInputController", () => {
     controller.bind({
       scope: "composer",
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      selection: () => ({ end: 0, start: 0 }),
       thread: null,
       updateDraft: vi.fn(),
       send,
       startRemote: async (listener) => remoteSession(listener, ["Recovered dictation"]),
     });
     await expect(controller.toggle("composer")).resolves.toBeUndefined();
-    expect(rows.get("composer")).toMatchObject({ phase: "idle", error: "Capture handoff failed" });
+    expect(rows.get("composer")).toMatchObject({ error: "Capture handoff failed", phase: "idle" });
     expect(leases.state().phase).toBe("assistantOwned");
     await controller.toggle("composer");
     expect(rows.get("composer")?.phase).toBe("recording");
@@ -128,16 +130,17 @@ describe("VoiceInputController", () => {
     vi.spyOn(leases, "acquireDictation").mockImplementationOnce(() => pending.promise);
     const controller = new VoiceInputController(database, leases);
     const send = vi.fn();
-    const bind = (scope: string) =>
+    const bind = (scope: string) => {
       controller.bind({
         scope,
         source: () => "",
-        selection: () => ({ start: 0, end: 0 }),
+        selection: () => ({ end: 0, start: 0 }),
         thread: null,
         updateDraft: vi.fn(),
         send,
         startRemote: async (listener) => remoteSession(listener, ["New recording"]),
       });
+    };
     bind("first");
     const oldStart = controller.toggle("first");
     await controller.discard("first");
@@ -145,8 +148,8 @@ describe("VoiceInputController", () => {
     await controller.toggle("second");
     pending.reject(new Error("Old handoff failed"));
     await expect(oldStart).resolves.toBeUndefined();
-    expect(rows.get("first")).toMatchObject({ phase: "idle", error: null });
-    expect(rows.get("second")).toMatchObject({ phase: "recording", error: null });
+    expect(rows.get("first")).toMatchObject({ error: null, phase: "idle" });
+    expect(rows.get("second")).toMatchObject({ error: null, phase: "recording" });
     emitAudio();
     await controller.finish("second", true);
     expect(send).toHaveBeenCalledExactlyOnceWith("New recording");
@@ -161,7 +164,9 @@ describe("VoiceInputController", () => {
       pauseForDictation: vi.fn(() => paused.promise),
       resumeAfterDictation: vi.fn(() => resumed.promise),
     });
-    if (assistant.status !== "acquired") throw new Error("Expected assistant lease");
+    if (assistant.status !== "acquired") {
+      throw new Error("Expected assistant lease");
+    }
     const controller = new VoiceInputController(database, leases);
     const updateDraft = vi.fn();
     controller.bind({
@@ -175,7 +180,9 @@ describe("VoiceInputController", () => {
     });
 
     const starting = controller.toggle("review-comment");
-    await vi.waitFor(() => expect(leases.state().phase).toBe("handoffToDictation"));
+    await vi.waitFor(() => {
+      expect(leases.state().phase).toBe("handoffToDictation");
+    });
     expect(startPcmCapture).not.toHaveBeenCalled();
     paused.resolve();
     await starting;
@@ -184,13 +191,17 @@ describe("VoiceInputController", () => {
 
     emitAudio();
     const finishing = controller.finish("review-comment", false);
-    await vi.waitFor(() => expect(leases.state().phase).toBe("handoffBack"));
+    await vi.waitFor(() => {
+      expect(leases.state().phase).toBe("handoffBack");
+    });
     await finishing;
 
     expect(updateDraft).toHaveBeenCalledWith("Prefix dictated text");
     expect(leases.state().phase).toBe("handoffBack");
     resumed.resolve();
-    await vi.waitFor(() => expect(leases.state().phase).toBe("assistantOwned"));
+    await vi.waitFor(() => {
+      expect(leases.state().phase).toBe("assistantOwned");
+    });
     expect(leases.state()).toEqual({
       assistant: { activationId: "activation", kind: "globalSupervisor" },
       phase: "assistantOwned",
@@ -206,7 +217,9 @@ describe("VoiceInputController", () => {
       pauseForDictation: vi.fn(async () => undefined),
       resumeAfterDictation: vi.fn(() => resumed.promise),
     });
-    if (assistant.status !== "acquired") throw new Error("Expected assistant lease");
+    if (assistant.status !== "acquired") {
+      throw new Error("Expected assistant lease");
+    }
     const controller = new VoiceInputController(database, leases);
     const send = vi.fn();
     controller.bind({
@@ -227,7 +240,9 @@ describe("VoiceInputController", () => {
     expect(rows.get("composer")?.phase).toBe("idle");
     expect(leases.state().phase).toBe("handoffBack");
     resumed.resolve();
-    await vi.waitFor(() => expect(leases.state().phase).toBe("assistantOwned"));
+    await vi.waitFor(() => {
+      expect(leases.state().phase).toBe("assistantOwned");
+    });
     await assistant.lease.release();
   });
 
@@ -237,7 +252,9 @@ describe("VoiceInputController", () => {
       const { database, rows } = resources();
       const leases = createV1MicrophoneLeaseRegistry(() => "microphone-token");
       const occupied = await leases.acquireDictation("other-input");
-      if (occupied.status !== "acquired") throw new Error("Expected occupied microphone");
+      if (occupied.status !== "acquired") {
+        throw new Error("Expected occupied microphone");
+      }
       const controller = new VoiceInputController(database, leases);
       controller.bind({
         scope: "composer",
@@ -269,7 +286,9 @@ describe("VoiceInputController", () => {
       pauseForDictation: vi.fn(async () => undefined),
       resumeAfterDictation,
     });
-    if (assistant.status !== "acquired") throw new Error("Expected assistant lease");
+    if (assistant.status !== "acquired") {
+      throw new Error("Expected assistant lease");
+    }
     vi.mocked(startPcmCapture).mockRejectedValueOnce(new Error("microphone permission denied"));
     const controller = new VoiceInputController(database, leases);
     const startRemote = vi.fn();
@@ -311,7 +330,7 @@ describe("VoiceInputController", () => {
     controller.bind({
       scope: "thread",
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      selection: () => ({ end: 0, start: 0 }),
       thread: null,
       updateDraft: vi.fn(),
       send: vi.fn(),
@@ -337,14 +356,14 @@ describe("VoiceInputController", () => {
     const send = vi.fn();
     controller.bind({
       scope: "thread",
-      source: () => draft,
       selection: () => ({ end: draft.length, start: draft.length }),
+      send,
+      source: () => draft,
+      startRemote: async (listener) => remoteSession(listener, ["protected transcript"]),
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send,
-      startRemote: async (listener) => remoteSession(listener, ["protected transcript"]),
     });
     await controller.toggle("thread");
     emitAudio();
@@ -360,14 +379,14 @@ describe("VoiceInputController", () => {
 
     controller.bind({
       scope: "thread",
-      source: () => draft,
       selection: () => ({ end: draft.length, start: draft.length }),
+      send,
+      source: () => draft,
+      startRemote: async (listener) => remoteSession(listener, ["continued transcript"]),
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send,
-      startRemote: async (listener) => remoteSession(listener, ["continued transcript"]),
     });
     expect(startPcmCapture).toHaveBeenCalledTimes(captureStartsBeforeUnlock);
     await controller.resumeAfterAppUnlock();
@@ -387,24 +406,24 @@ describe("VoiceInputController", () => {
     const startOther = vi.fn();
     controller.bind({
       scope: "review-line-a",
+      selection: () => ({ end: 0, start: 0 }),
+      send: sendOwner,
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      startRemote: async (listener) => remoteSession(listener, ["original input transcript"]),
       thread: null,
       updateDraft: updateOwner,
-      send: sendOwner,
-      startRemote: async (listener) => remoteSession(listener, ["original input transcript"]),
     });
     await controller.toggle("review-line-a");
     emitAudio();
     controller.unbind("review-line-a");
     controller.bind({
       scope: "composer-b",
+      selection: () => ({ end: 0, start: 0 }),
+      send: sendOther,
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      startRemote: startOther,
       thread: null,
       updateDraft: updateOther,
-      send: sendOther,
-      startRemote: startOther,
     });
     await controller.toggle("composer-b");
     await controller.finish("composer-b", true, sendOther);
@@ -446,15 +465,15 @@ describe("VoiceInputController", () => {
       };
       controller.bind({
         scope: "first",
-        source: () => "",
         selection: () => ({ end: 0, start: 0 }),
-        thread: null,
-        updateDraft: firstDraft,
         send: firstSend,
+        source: () => "",
         startRemote: async (listener) => {
           firstListener = listener;
           return firstSession;
         },
+        thread: null,
+        updateDraft: firstDraft,
       });
       await controller.toggle("first");
       emitAudio();
@@ -475,7 +494,9 @@ describe("VoiceInputController", () => {
       expect(rows.get("second")?.phase).toBe("recording");
       expect(firstSession.finish).toHaveBeenCalledOnce();
       firstFinished.resolve();
-      await vi.waitFor(() => expect(rows.get("first")?.phase).toBe("idle"));
+      await vi.waitFor(() => {
+        expect(rows.get("first")?.phase).toBe("idle");
+      });
       if (sends) {
         expect(firstSend).toHaveBeenCalledExactlyOnceWith("first transcript");
         expect(firstDraft).not.toHaveBeenCalled();
@@ -508,7 +529,7 @@ describe("VoiceInputController", () => {
     controller.bind({
       scope: "first",
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      selection: () => ({ end: 0, start: 0 }),
       thread: null,
       updateDraft: vi.fn(),
       send: sendFirst,
@@ -520,13 +541,15 @@ describe("VoiceInputController", () => {
     await controller.toggle("first");
     emitAudio();
     const finishingFirst = controller.finish("first", true);
-    await vi.waitFor(() => expect(firstSession.finish).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(firstSession.finish).toHaveBeenCalledOnce();
+    });
     expect(rows.get("first")?.phase).toBe("finishing");
 
     controller.bind({
       scope: "second",
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      selection: () => ({ end: 0, start: 0 }),
       thread: null,
       updateDraft: vi.fn(),
       send: sendSecond,
@@ -551,13 +574,13 @@ describe("VoiceInputController", () => {
     const ready = Promise.withResolvers<void>();
     vi.mocked(startPcmCapture).mockImplementationOnce(async () => {
       await ready.promise;
-      return { stop: capture.stop, info: null };
+      return { info: null, stop: capture.stop };
     });
     const startRemote = vi.fn();
     controller.bind({
       scope: "thread",
       source: () => "draft",
-      selection: () => ({ start: 5, end: 5 }),
+      selection: () => ({ end: 5, start: 5 }),
       thread: null,
       updateDraft: vi.fn(),
       send: vi.fn(),
@@ -565,7 +588,9 @@ describe("VoiceInputController", () => {
     });
     const starting = controller.toggle("thread");
     expect(rows.get("thread")?.phase).toBe("starting");
-    await vi.waitFor(() => expect(startPcmCapture).toHaveBeenCalled());
+    await vi.waitFor(() => {
+      expect(startPcmCapture).toHaveBeenCalled();
+    });
     await controller.finish("thread", false);
     ready.resolve();
     await starting;
@@ -581,7 +606,7 @@ describe("VoiceInputController", () => {
     controller.bind({
       scope: "thread",
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      selection: () => ({ end: 0, start: 0 }),
       thread: null,
       updateDraft: vi.fn(),
       send: sendOwner,
@@ -598,7 +623,7 @@ describe("VoiceInputController", () => {
     controller.bind({
       scope: "other",
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      selection: () => ({ end: 0, start: 0 }),
       thread: null,
       updateDraft: vi.fn(),
       send: sendOther,
@@ -632,38 +657,40 @@ describe("VoiceInputController", () => {
       };
       controller.bind({
         scope: "thread",
-        source: () => draft,
-        selection: () => ({ start: draft.length, end: draft.length }),
-        thread: null,
-        updateDraft: (text) => {
-          draft = text;
-        },
+        selection: () => ({ end: draft.length, start: draft.length }),
         send,
+        source: () => draft,
         startRemote: async (listener) => {
           listeners.push(listener);
           return session;
+        },
+        thread: null,
+        updateDraft: (text) => {
+          draft = text;
         },
       });
       await controller.toggle("thread");
       emitAudio();
       const finishing = controller.finish("thread", sendAfter);
-      await vi.waitFor(() => expect(session.finish).toHaveBeenCalledOnce());
+      await vi.waitFor(() => {
+        expect(session.finish).toHaveBeenCalledOnce();
+      });
       const discarding = controller.discard("thread");
       expect(rows.get("thread")?.phase).toBe("idle");
       expect(session.cancel).toHaveBeenCalledOnce();
       // The server can finish while its cancellation acknowledgement is still pending.
-      listeners[0]?.({ type: "delta", text: "late partial" });
-      listeners[0]?.({ type: "error", message: "late error" });
-      listeners[0]?.({ type: "closed", reason: "late close" });
-      listeners[0]?.({ type: "done", text: "late transcript" });
+      listeners[0]?.({ text: "late partial", type: "delta" });
+      listeners[0]?.({ message: "late error", type: "error" });
+      listeners[0]?.({ reason: "late close", type: "closed" });
+      listeners[0]?.({ text: "late transcript", type: "done" });
       finished.resolve();
       cancelled.resolve();
       await Promise.all([finishing, discarding]);
       expect(draft).toBe("original");
       expect(send).not.toHaveBeenCalled();
       expect(rows.get("thread")).toMatchObject({
-        phase: "idle",
         error: null,
+        phase: "idle",
         retryAvailable: false,
       });
     },
@@ -687,34 +714,39 @@ describe("VoiceInputController", () => {
       const newSession = remoteSession((event) => listeners[1]?.(event), ["new transcript"]);
       controller.bind({
         scope: "thread",
-        source: () => draft,
-        selection: () => ({ start: draft.length, end: draft.length }),
-        thread: null,
-        updateDraft: (text) => {
-          draft = text;
-        },
+        selection: () => ({ end: draft.length, start: draft.length }),
         send,
+        source: () => draft,
         startRemote: async (listener) => {
           listeners.push(listener);
           return listeners.length === 1 ? oldSession : newSession;
+        },
+        thread: null,
+        updateDraft: (text) => {
+          draft = text;
         },
       });
       await controller.toggle("thread");
       emitAudio();
       const finishing = controller.finish("thread", true);
-      await vi.waitFor(() => expect(oldSession.finish).toHaveBeenCalledOnce());
+      await vi.waitFor(() => {
+        expect(oldSession.finish).toHaveBeenCalledOnce();
+      });
       const discarding = controller.discard("thread");
       await controller.toggle("thread");
       emitAudio();
       expect(listeners).toHaveLength(2);
-      listeners[0]?.({ type: "done", text: "stale" });
-      if (reject) oldFinish.reject(new Error("old failure"));
-      else oldFinish.resolve();
+      listeners[0]?.({ text: "stale", type: "done" });
+      if (reject) {
+        oldFinish.reject(new Error("old failure"));
+      } else {
+        oldFinish.resolve();
+      }
       oldCancel.resolve();
       await Promise.all([finishing, discarding]);
       expect(rows.get("thread")).toMatchObject({
-        phase: "recording",
         error: null,
+        phase: "recording",
         retryAvailable: false,
       });
       expect(draft).toBe("original");
@@ -743,33 +775,38 @@ describe("VoiceInputController", () => {
       };
       controller.bind({
         scope: "thread",
-        source: () => draft,
-        selection: () => ({ start: draft.length, end: draft.length }),
-        thread: null,
-        updateDraft: (text) => {
-          draft = text;
-        },
+        selection: () => ({ end: draft.length, start: draft.length }),
         send,
+        source: () => draft,
         startRemote: async (listener) => {
           listeners.push(listener);
           return session;
+        },
+        thread: null,
+        updateDraft: (text) => {
+          draft = text;
         },
       });
       await controller.toggle("thread");
       emitAudio();
       await controller.finish("thread", true);
       const retrying = controller.retry("thread");
-      await vi.waitFor(() => expect(session.finish).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => {
+        expect(session.finish).toHaveBeenCalledTimes(2);
+      });
       await controller.discard("thread");
-      listeners[0]?.({ type: "done", text: "stale retry" });
-      if (reject) retried.reject(new Error("late failure"));
-      else retried.resolve();
+      listeners[0]?.({ text: "stale retry", type: "done" });
+      if (reject) {
+        retried.reject(new Error("late failure"));
+      } else {
+        retried.resolve();
+      }
       await retrying;
       expect(draft).toBe("original");
       expect(send).not.toHaveBeenCalled();
       expect(rows.get("thread")).toMatchObject({
-        phase: "idle",
         error: null,
+        phase: "idle",
         retryAvailable: false,
       });
     },
@@ -781,19 +818,21 @@ describe("VoiceInputController", () => {
     const controller = new VoiceInputController(database);
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: 0, start: 0 }),
+      send: () => undefined,
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      startRemote: async (listener) => remoteSession(listener, ["done"]),
       thread: null,
       updateDraft: () => undefined,
-      send: () => undefined,
-      startRemote: async (listener) => remoteSession(listener, ["done"]),
     });
 
     await controller.toggle("thread");
     putVoiceInput.mockClear();
     const levelChanged = vi.fn();
     const unsubscribe = controller.subscribeLevel("thread", levelChanged);
-    for (let index = 0; index < 100; index += 1) emitAudio();
+    for (let index = 0; index < 100; index += 1) {
+      emitAudio();
+    }
 
     expect(putVoiceInput).not.toHaveBeenCalled();
     expect(controller.level("thread")).toBe(0.4);
@@ -811,14 +850,14 @@ describe("VoiceInputController", () => {
     const sent: string[] = [];
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: draft.length, start: draft.length }),
+      send: (text) => sent.push(text),
       source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
+      startRemote: async (listener) => remoteSession(listener, ["second transcript"]),
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send: (text) => sent.push(text),
-      startRemote: async (listener) => remoteSession(listener, ["second transcript"]),
     });
 
     await controller.toggle("thread");
@@ -835,25 +874,25 @@ describe("VoiceInputController", () => {
     let session: VoiceTranscriptionSession | null = null;
     capture.stop.mockImplementationOnce(async () => {
       capture.onChunk?.({
-        encoding: "opus",
         data: "framed-opus-tail",
-        sampleRate: 48_000,
-        numChannels: 1,
-        samplesPerChannel: 960,
+        encoding: "opus",
         level: 0.1,
+        numChannels: 1,
+        sampleRate: 48_000,
+        samplesPerChannel: 960,
       });
     });
     controller.bind({
       scope: "thread",
-      source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
-      thread: null,
-      updateDraft: () => undefined,
+      selection: () => ({ end: 0, start: 0 }),
       send: () => undefined,
+      source: () => "",
       startRemote: async (listener) => {
         session = remoteSession(listener, ["tail preserved"]);
         return session;
       },
+      thread: null,
+      updateDraft: () => undefined,
     });
 
     await controller.toggle("thread");
@@ -861,8 +900,8 @@ describe("VoiceInputController", () => {
 
     expect(session?.appendAudio).toHaveBeenCalledWith(
       expect.objectContaining({
-        encoding: "opus",
         data: "framed-opus-tail",
+        encoding: "opus",
       }),
     );
     expect(session?.finish).toHaveBeenCalledOnce();
@@ -876,14 +915,14 @@ describe("VoiceInputController", () => {
     const steered: string[] = [];
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: draft.length, start: draft.length }),
+      send: (text) => defaultSent.push(text),
       source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
+      startRemote: async (listener) => remoteSession(listener, ["voice command"]),
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send: (text) => defaultSent.push(text),
-      startRemote: async (listener) => remoteSession(listener, ["voice command"]),
     });
 
     await controller.toggle("thread");
@@ -902,29 +941,29 @@ describe("VoiceInputController", () => {
     const sent: string[] = [];
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: draft.length, start: draft.length }),
+      send: (text) => sent.push(text),
       source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
+      startRemote: async (listener) => remoteSession(listener, ["recovered transcript"], 1),
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send: (text) => sent.push(text),
-      startRemote: async (listener) => remoteSession(listener, ["recovered transcript"], 1),
     });
 
     await controller.toggle("thread");
     emitAudio();
     await controller.finish("thread", true);
     expect(rows.get("thread")).toMatchObject({
+      error: "Rate limited",
       phase: "idle",
       retryAvailable: true,
-      error: "Rate limited",
     });
 
     await controller.retry("thread");
     expect(draft).toBe("");
     expect(sent).toEqual(["recovered transcript"]);
-    expect(rows.get("thread")).toMatchObject({ phase: "idle", retryAvailable: false, error: null });
+    expect(rows.get("thread")).toMatchObject({ error: null, phase: "idle", retryAvailable: false });
   });
 
   it("preserves a custom delivery action across a transcription retry", async () => {
@@ -935,14 +974,14 @@ describe("VoiceInputController", () => {
     const queued: string[] = [];
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: draft.length, start: draft.length }),
+      send: (text) => defaultSent.push(text),
       source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
+      startRemote: async (listener) => remoteSession(listener, ["recovered queue transcript"], 1),
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send: (text) => defaultSent.push(text),
-      startRemote: async (listener) => remoteSession(listener, ["recovered queue transcript"], 1),
     });
 
     await controller.toggle("thread");
@@ -965,46 +1004,50 @@ describe("VoiceInputController", () => {
       let starts = 0;
       const session = remoteSession(
         (event) => {
-          if (event.type === "done") draft = event.text;
+          if (event.type === "done") {
+            draft = event.text;
+          }
         },
         ["recovered startup transcript"],
       );
       controller.bind({
         scope: "thread",
+        selection: () => ({ end: draft.length, start: draft.length }),
+        send: () => undefined,
         source: () => draft,
-        selection: () => ({ start: draft.length, end: draft.length }),
+        startRemote: async (listener) => {
+          starts += 1;
+          if (starts <= 4) {
+            throw new Error("Connection unavailable");
+          }
+          return remoteSession(listener, ["recovered startup transcript"]);
+        },
         thread: null,
         updateDraft: (next) => {
           draft = next;
-        },
-        send: () => undefined,
-        startRemote: async (listener) => {
-          starts += 1;
-          if (starts <= 4) throw new Error("Connection unavailable");
-          return remoteSession(listener, ["recovered startup transcript"]);
         },
       });
 
       const starting = controller.toggle("thread");
       await Promise.resolve();
       emitAudio();
-      await vi.advanceTimersByTimeAsync(1_750);
+      await vi.advanceTimersByTimeAsync(1750);
       await starting;
 
       expect(starts).toBe(4);
       expect(rows.get("thread")).toMatchObject({
+        error: "OpenAI transcription: Connection unavailable",
         phase: "idle",
         retryAvailable: true,
-        error: "OpenAI transcription: Connection unavailable",
       });
 
       await controller.retry("thread");
       expect(starts).toBe(5);
       expect(draft).toContain("recovered startup transcript");
       expect(rows.get("thread")).toMatchObject({
+        error: null,
         phase: "idle",
         retryAvailable: false,
-        error: null,
       });
       expect(session.finish).not.toHaveBeenCalled();
     } finally {
@@ -1022,34 +1065,36 @@ describe("VoiceInputController", () => {
       cancel: vi.fn(async () => undefined),
       finish: vi.fn(async () => {
         attempts += 1;
-        if (attempts === 1) throw new Error("Socket timed out");
+        if (attempts === 1) {
+          throw new Error("Socket timed out");
+        }
         draft = "recovered";
       }),
     };
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: draft.length, start: draft.length }),
+      send: () => undefined,
       source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
+      startRemote: async () => session,
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send: () => undefined,
-      startRemote: async () => session,
     });
 
     await controller.toggle("thread");
     emitAudio();
     await controller.finish("thread", false);
     expect(rows.get("thread")).toMatchObject({
+      error: "Socket timed out",
       phase: "idle",
       retryAvailable: true,
-      error: "Socket timed out",
     });
 
     await controller.retry("thread");
     expect(session.finish).toHaveBeenCalledTimes(2);
-    expect(rows.get("thread")).toMatchObject({ phase: "idle", retryAvailable: false, error: null });
+    expect(rows.get("thread")).toMatchObject({ error: null, phase: "idle", retryAvailable: false });
   });
 
   it("discards retryable audio and restores the draft from before recording", async () => {
@@ -1061,40 +1106,40 @@ describe("VoiceInputController", () => {
       appendAudio: vi.fn(),
       cancel: vi.fn(async () => undefined),
       finish: vi.fn(async () => {
-        throw new RetryableVoiceTranscriptionError("Try again", 1_000);
+        throw new RetryableVoiceTranscriptionError("Try again", 1000);
       }),
     };
     controller.bind({
       scope: "thread",
-      source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
-      thread: null,
-      updateDraft: (next) => {
-        draft = next;
-      },
+      selection: () => ({ end: draft.length, start: draft.length }),
       send: () => undefined,
+      source: () => draft,
       startRemote: async (nextListener) => {
         listener = nextListener;
         return session;
+      },
+      thread: null,
+      updateDraft: (next) => {
+        draft = next;
       },
     });
 
     await controller.toggle("thread");
     emitAudio();
-    listener?.({ type: "delta", text: " temporary transcript" });
+    listener?.({ text: " temporary transcript", type: "delta" });
     expect(draft).toContain("temporary transcript");
     await controller.finish("thread", false);
     expect(rows.get("thread")).toMatchObject({
+      error: "Try again",
       phase: "idle",
       retryAvailable: true,
-      error: "Try again",
     });
 
     await controller.discard("thread");
 
     expect(session.cancel).toHaveBeenCalledOnce();
     expect(draft).toBe("keep this");
-    expect(rows.get("thread")).toMatchObject({ phase: "idle", retryAvailable: false, error: null });
+    expect(rows.get("thread")).toMatchObject({ error: null, phase: "idle", retryAvailable: false });
   });
 
   it("cancels an active recording without accepting its partial transcript", async () => {
@@ -1105,26 +1150,26 @@ describe("VoiceInputController", () => {
     const session = remoteSession((event) => listener?.(event), []);
     controller.bind({
       scope: "thread",
-      source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
-      thread: null,
-      updateDraft: (next) => {
-        draft = next;
-      },
+      selection: () => ({ end: draft.length, start: draft.length }),
       send: () => undefined,
+      source: () => draft,
       startRemote: async (nextListener) => {
         listener = nextListener;
         return session;
       },
+      thread: null,
+      updateDraft: (next) => {
+        draft = next;
+      },
     });
 
     await controller.toggle("thread");
-    listener?.({ type: "delta", text: " partial" });
+    listener?.({ text: " partial", type: "delta" });
     await controller.discard("thread");
 
     expect(session.cancel).toHaveBeenCalledOnce();
     expect(draft).toBe("original");
-    expect(rows.get("thread")).toMatchObject({ phase: "idle", retryAvailable: false, error: null });
+    expect(rows.get("thread")).toMatchObject({ error: null, phase: "idle", retryAvailable: false });
   });
 
   it("does not offer retry when the session has already discarded its audio", async () => {
@@ -1139,12 +1184,12 @@ describe("VoiceInputController", () => {
     };
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: 0, start: 0 }),
+      send: () => undefined,
       source: () => "",
-      selection: () => ({ start: 0, end: 0 }),
+      startRemote: async () => session,
       thread: null,
       updateDraft: () => undefined,
-      send: () => undefined,
-      startRemote: async () => session,
     });
 
     await controller.toggle("thread");
@@ -1152,9 +1197,9 @@ describe("VoiceInputController", () => {
     await controller.finish("thread", false);
 
     expect(rows.get("thread")).toMatchObject({
+      error: "Invalid microphone audio",
       phase: "idle",
       retryAvailable: false,
-      error: "Invalid microphone audio",
     });
     expect(session.cancel).toHaveBeenCalledOnce();
   });
@@ -1165,18 +1210,19 @@ describe("VoiceInputController", () => {
     let draft = "";
     const sent: string[] = [];
     const transcripts = ["first transcript", "second transcript"];
-    const bind = () =>
+    const bind = () => {
       controller.bind({
         scope: "thread",
+        selection: () => ({ end: draft.length, start: draft.length }),
+        send: (text) => sent.push(text),
         source: () => draft,
-        selection: () => ({ start: draft.length, end: draft.length }),
+        startRemote: async (listener) => remoteSession(listener, transcripts),
         thread: null,
         updateDraft: (next) => {
           draft = next;
         },
-        send: (text) => sent.push(text),
-        startRemote: async (listener) => remoteSession(listener, transcripts),
       });
+    };
 
     bind();
     await controller.toggle("thread");
@@ -1199,14 +1245,14 @@ describe("VoiceInputController", () => {
     const session = remoteSession(() => undefined, []);
     controller.bind({
       scope: "thread",
+      selection: () => ({ end: draft.length, start: draft.length }),
+      send: (text) => sent.push(text),
       source: () => draft,
-      selection: () => ({ start: draft.length, end: draft.length }),
+      startRemote: async () => session,
       thread: null,
       updateDraft: (next) => {
         draft = next;
       },
-      send: (text) => sent.push(text),
-      startRemote: async () => session,
     });
 
     await controller.toggle("thread");
@@ -1217,9 +1263,9 @@ describe("VoiceInputController", () => {
     expect(sent).toEqual([]);
     expect(draft).toBe("keep me");
     expect(rows.get("thread")).toMatchObject({
+      error: "Recording was too short · hold the microphone and try again",
       phase: "idle",
       retryAvailable: false,
-      error: "Recording was too short · hold the microphone and try again",
     });
   });
 });

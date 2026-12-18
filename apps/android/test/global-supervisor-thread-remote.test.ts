@@ -10,7 +10,6 @@ function sessionFixture(): WorkspaceSyncSession {
   const value = { connectionId: "home", rpc: vi.fn(), stop: vi.fn() };
   // WHY: RpcClient is an external concrete class, while this boundary test exercises only the
   // WorkspaceSyncSession identity passed to the injected app-server RPC adapter.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return value as WorkspaceSyncSession;
 }
 
@@ -83,7 +82,7 @@ it("reconciles through the server's exact-source catalog, including an empty con
   expect(rpcAfterAttach).toHaveBeenCalledWith(
     session,
     "companion/supervisor/threadList",
-    expect.objectContaining({ threadSource: "codewide-global-supervisor:token", cursor: "next" }),
+    expect.objectContaining({ cursor: "next", threadSource: "codewide-global-supervisor:token" }),
   );
   expect(
     rpcAfterAttach.mock.calls.every((call) => call[1] === "companion/supervisor/threadList"),

@@ -4,7 +4,10 @@ import { connectionId, normalizeThreadItem } from "@codewide/domain";
 import { toRenderBlock, type RenderBlock } from "@codewide/renderers";
 import { projectedQuestionHistory, projectedTurnMetadata } from "@codewide/sync-client";
 import { turnTaskNotifications } from "../../../rendering/taskNotifications";
-import { selectTurnRenderWindow } from "../../../rendering/thread-render-window";
+import {
+  selectTurnRenderWindow,
+  isAgentMessageStillStreaming,
+} from "../../../rendering/thread-render-window";
 import type { TurnSequencePart } from "../../../rendering/turn-sequence";
 import { isToolActivityKind } from "../protocol/protocolKind";
 import type { TimelineItem } from "../timeline/timelineTypes";
@@ -179,7 +182,7 @@ export function turnActivityLabel(
   count?: number,
 ): string {
   const labels: string[] = [];
-  if (kinds.some((kind) => kind === "fileChange" || kind === "turnDiff" || kind === "diff")) {
+  if (kinds.some((kind) => kind === "fileChange" || kind === "diff")) {
     labels.push("Edited files");
   }
   if (kinds.some((kind) => kind === "commandExecution" || kind === "terminal")) {
@@ -240,26 +243,12 @@ export function turnMetadataBlocks(scope: string, turn: Thread["turns"][number])
       tone: "info",
     });
   }
-  if (metadata.diff !== undefined) {
-    blocks.push({
-      body: metadata.diff,
-      collapsible: true,
-      content: null,
-      durationMs: null,
-      key: `${scope}/${turn.id}/live-diff`,
-      kind: "turnDiff",
-      raw: { diff: metadata.diff, id: "codewide:turnDiff" },
-      status: null,
-      title: "Turn diff",
-      tone: "neutral",
-    });
-  }
   return blocks;
 }
 
 import { projectAgentArtifacts } from "../../../rendering/agent-artifacts";
 import {
-  attachmentSourceKey,
+  attachmentRenderKey,
   type UserMessageAttachment,
 } from "../../../rendering/user-message-attachments";
 import type { ContentReviewTarget } from "../../../rendering/content-review";
@@ -267,8 +256,10 @@ import {
   projectCachedLiveMarkdown,
   type LiveMarkdownProjection,
 } from "../../../rendering/live-text-stream";
-import { richMarkdownLayout } from "../../../rendering/rich-markdown-layout";
-import { isAgentMessageStillStreaming } from "../../../rendering/thread-render-window";
+import {
+  completeMarkdownLayout,
+  richMarkdownLayout,
+} from "../../../rendering/rich-markdown-layout";
 import { activeTurnSequence } from "../../../rendering/turn-sequence";
 
 const agentArtifactCache = new Map<string, UserMessageAttachment[]>();
@@ -337,7 +328,7 @@ function searchAgentBlock(
     (item) => item.id === searchFocus.itemId && item.type === "agentMessage",
   );
   const item = turn.turn.items[index];
-  if (item === undefined || item.id === latestAgentBlock?.raw.id) {
+  if (item === undefined || item.id === latestAgentBlock?.raw["id"]) {
     return null;
   }
   return projectThreadItem(turn, item, index);
@@ -366,10 +357,10 @@ function prepareTurnPresentation(turn: TurnRow) {
       : [];
   const liveMarkdownProjections = new Map<string, LiveMarkdownProjection>();
   const visibleLiveActivitySequence = liveActivitySequence.map((part) => {
-    if (part.kind !== "agent") {
+    if (part.kind !== "agent" || part.block.content?.fields["/text"] !== undefined) {
       return part;
     }
-    const itemId = typeof part.block.raw.id === "string" ? part.block.raw.id : null;
+    const itemId = typeof part.block.raw["id"] === "string" ? part.block.raw["id"] : null;
     const projection = projectCachedLiveMarkdown(
       part.block.key,
       part.block.body ?? "",
@@ -378,19 +369,21 @@ function prepareTurnPresentation(turn: TurnRow) {
     liveMarkdownProjections.set(part.block.key, projection);
     return visibleAgentPart(part, projection.visibleSource);
   });
+  const latestAgentTextReference = latestAgentBlock?.content?.fields["/text"];
   const latestAgentProjection =
-    rawTurn.status === "inProgress" && latestAgentBlock !== null
+    rawTurn.status === "inProgress" &&
+    latestAgentBlock !== null &&
+    latestAgentTextReference === undefined
       ? (liveMarkdownProjections.get(latestAgentBlock.key) ??
         projectCachedLiveMarkdown(latestAgentBlock.key, latestAgentBlock.body ?? ""))
       : null;
   if (latestAgentProjection !== null && latestAgentBlock !== null) {
     liveMarkdownProjections.set(latestAgentBlock.key, latestAgentProjection);
   }
-  const latestAgentTextReference = latestAgentBlock?.content?.fields["/text"];
   const hasGeneratedAgentResponse =
     (latestAgentBlock?.body ?? "").trim().length > 0 ||
     (latestAgentTextReference?.byteLength ?? 0) > 0;
-  const copyText = latestAgentBlock?.body ?? "";
+  const copyText = latestAgentTextReference === undefined ? (latestAgentBlock?.body ?? "") : "";
   const agentReviewTarget: ContentReviewTarget | null =
     latestAgentBlock === null || !hasGeneratedAgentResponse
       ? null
@@ -458,13 +451,15 @@ function prepareTurnPresentation(turn: TurnRow) {
         (block) => block.kind === "collabAgentToolCall" || block.kind === "subAgentActivity",
       ),
   );
+  const responseLayout =
+    rawTurn.status === "inProgress" ? richMarkdownLayout : completeMarkdownLayout;
   const agentBubbleFill =
     hasQuestions ||
     artifacts.length > 0 ||
     hasDisclosedBubbleActivity ||
     hasSubagentRows ||
     (latestAgentTextReference?.byteLength ?? 0) > 0 ||
-    (hasGeneratedAgentResponse && richMarkdownLayout(latestAgentBlock?.body ?? "") === "fill");
+    (hasGeneratedAgentResponse && responseLayout(copyText) === "fill");
   const hasAgentContent =
     hasQuestions ||
     (rawTurn.status !== "inProgress"
@@ -487,6 +482,7 @@ function prepareTurnPresentation(turn: TurnRow) {
     isCompactionOnly,
     isEmptyWake,
     latestAgentBlock,
+    latestAgentTextReference,
     leadCompactionBlocks,
     liveMarkdownProjections,
     preTurnBlocks,
@@ -544,7 +540,7 @@ function sameAttachments(
         candidate !== undefined &&
         value.kind === candidate.kind &&
         value.name === candidate.name &&
-        attachmentSourceKey(value.source) === attachmentSourceKey(candidate.source)
+        attachmentRenderKey(value.source) === attachmentRenderKey(candidate.source)
       );
     })
   );

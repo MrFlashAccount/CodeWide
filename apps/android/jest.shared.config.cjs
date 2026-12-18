@@ -4,7 +4,10 @@ module.exports = {
   resolver: "react-native-worklets/jest/resolver.js",
   rootDir: ".",
   setupFiles: ["react-native-gesture-handler/jestSetup.js"],
-  setupFilesAfterEnv: ["<rootDir>/test/setup-render-console.cjs"],
+  setupFilesAfterEnv: [
+    "<rootDir>/test/setup-render-console.cjs",
+    "<rootDir>/test/setup-legend-list.cjs",
+  ],
   // WHY: Shared UI keeps its original platform environment; V1 owns every suite matched by its config.
   testMatch: [
     "<rootDir>/test/**/*.render.test.tsx",
@@ -24,13 +27,14 @@ module.exports = {
     "<rootDir>/test/skill-picker-row.native.test.tsx",
   ],
   testPathIgnorePatterns: [
-    "<rootDir>/test/v1-.*\\.render\\.test\\.tsx$",
-    "<rootDir>/test/workspace-navigation\\.render\\.test\\.tsx$",
-    "<rootDir>/test/root-keyboard-geometry\\.render\\.test\\.tsx$",
-    "<rootDir>/test/global-search\\.render\\.test\\.tsx$",
-    "<rootDir>/test/image-preview\\.native\\.test\\.tsx$",
-    "<rootDir>/test/settings-sheet\\.native\\.test\\.tsx$",
-    "<rootDir>/test/app-popover\\.native\\.test\\.tsx$",
+    String.raw`<rootDir>/test/settings-version\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/v1(?:-|[A-Z]).*\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/workspace-navigation\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/root-keyboard-geometry\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/global-search\.render\.test\.tsx$`,
+    String.raw`<rootDir>/test/image-preview\.native\.test\.tsx$`,
+    String.raw`<rootDir>/test/settings-sheet\.native\.test\.tsx$`,
+    String.raw`<rootDir>/test/app-popover\.native\.test\.tsx$`,
   ],
   moduleNameMapper: {
     "^@expo/vector-icons$": "<rootDir>/test/mocks/ExpoVectorIcons.tsx",
@@ -38,9 +42,10 @@ module.exports = {
     "^expo-clipboard$": "<rootDir>/test/mocks/ExpoClipboard.ts",
     "^expo-crypto$": "<rootDir>/test/mocks/ExpoCrypto.ts",
     "^expo-haptics$": "<rootDir>/test/mocks/ExpoHaptics.ts",
+    "^expo-image-picker$": "<rootDir>/test/mocks/ExpoImagePicker.ts",
     "^expo-router$": "<rootDir>/test/mocks/ExpoRouter.ts",
-    "^@legendapp/list/react-native$": "<rootDir>/test/mocks/LegendNativeList.tsx",
     "^@legendapp/list/keyboard$": "<rootDir>/test/mocks/LegendKeyboardList.tsx",
+    "^@legendapp/list/reanimated$": "<rootDir>/test/mocks/LegendKeyboardList.tsx",
     "^@quickdrawjs/react-native$": "<rootDir>/test/mocks/QuickdrawReactNative.tsx",
     "^react-native-webview$": "<rootDir>/test/mocks/ReactNativeWebView.tsx",
     "^react-native-gesture-handler/ReanimatedSwipeable$":
@@ -66,10 +71,14 @@ module.exports = {
         babelrc: false,
         configFile: false,
         presets: ["module:@react-native/babel-preset"],
-        plugins: [[
-          require.resolve("babel-plugin-react-compiler", { paths: [require.resolve("babel-preset-expo")] }),
-          require("./react-compiler.config.cjs"),
-        ]],
+        plugins: [
+          [
+            require.resolve("babel-plugin-react-compiler", {
+              paths: [require.resolve("babel-preset-expo")],
+            }),
+            require("./react-compiler.config.cjs"),
+          ],
+        ],
       },
     ],
   },

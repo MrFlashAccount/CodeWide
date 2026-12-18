@@ -41,7 +41,7 @@ export async function readBackgroundTaskOutput(
 }
 
 function parsePage(raw: Record<string, unknown> | null): BackgroundTaskOutputPage | null {
-  const command = parseCommand(raw?.command);
+  const command = parseCommand(raw?.["command"]);
   return command === undefined ? null : parsePageFields(raw, command);
 }
 
@@ -49,24 +49,24 @@ function parsePageFields(
   raw: Record<string, unknown> | null,
   command: string | null,
 ): BackgroundTaskOutputPage | null {
-  const status = STATUSES.find((candidate) => candidate === raw?.status);
+  const status = STATUSES.find((candidate) => candidate === raw?.["status"]);
   if (
     raw === null ||
-    typeof raw.taskId !== "string" ||
-    typeof raw.text !== "string" ||
-    !isByteCount(raw.sizeBytes) ||
-    !(raw.nextOffset === null || isByteCount(raw.nextOffset)) ||
+    typeof raw["taskId"] !== "string" ||
+    typeof raw["text"] !== "string" ||
+    !isByteCount(raw["sizeBytes"]) ||
+    !(raw["nextOffset"] === null || isByteCount(raw["nextOffset"])) ||
     status === undefined
   ) {
     return null;
   }
   return {
     command,
-    nextOffset: raw.nextOffset,
-    sizeBytes: raw.sizeBytes,
+    nextOffset: raw["nextOffset"],
+    sizeBytes: raw["sizeBytes"],
     status,
-    taskId: raw.taskId,
-    text: raw.text,
+    taskId: raw["taskId"],
+    text: raw["text"],
   };
 }
 

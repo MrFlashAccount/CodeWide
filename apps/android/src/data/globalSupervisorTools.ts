@@ -79,20 +79,20 @@ function parseWorkerSourcePage(value: unknown): {
   readonly nextCursor: string | null;
 } {
   const page = unknownRecord(value);
-  if (page === null || !Array.isArray(page.data)) {
+  if (page === null || !Array.isArray(page["data"])) {
     throw new Error("Worker recovery received an invalid catalog page");
   }
-  if (page.nextCursor !== null && typeof page.nextCursor !== "string") {
+  if (page["nextCursor"] !== null && typeof page["nextCursor"] !== "string") {
     throw new Error("Worker recovery received an invalid catalog cursor");
   }
-  const data = page.data.map((candidate) => {
+  const data = page["data"].map((candidate) => {
     const thread = unknownRecord(candidate);
-    if (typeof thread?.id !== "string" || thread.id.length === 0) {
+    if (typeof thread?.["id"] !== "string" || thread["id"].length === 0) {
       throw new Error("Worker recovery received invalid thread metadata");
     }
-    return thread.id;
+    return thread["id"];
   });
-  return { data, nextCursor: page.nextCursor };
+  return { data, nextCursor: page["nextCursor"] };
 }
 
 async function findWorkerBySource(
@@ -132,8 +132,8 @@ async function findWorkerBySource(
 
 function requestTarget(request: PendingServerRequest): GlobalSupervisorQualifiedChatRef | null {
   const params = unknownRecord(request.params);
-  return typeof params?.threadId === "string" && params.threadId.length > 0
-    ? globalSupervisorQualifiedChatRef(request.connectionId, params.threadId)
+  return typeof params?.["threadId"] === "string" && params["threadId"].length > 0
+    ? globalSupervisorQualifiedChatRef(request.connectionId, params["threadId"])
     : null;
 }
 
@@ -188,11 +188,11 @@ async function createWorkerChat(
         : { cwd: request.cwd, threadSource: request.source },
     ),
   );
-  const thread = unknownRecord(response?.thread);
-  if (typeof thread?.id !== "string" || thread.id.length === 0) {
+  const thread = unknownRecord(response?.["thread"]);
+  if (typeof thread?.["id"] !== "string" || thread["id"].length === 0) {
     throw new Error("Worker chat creation returned an invalid thread");
   }
-  return globalSupervisorQualifiedChatRef(request.connectionId, thread.id);
+  return globalSupervisorQualifiedChatRef(request.connectionId, thread["id"]);
 }
 
 async function createOrRecoverWorkerChat(

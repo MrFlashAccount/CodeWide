@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { fileBasename, fileExtension, fileMediaKind, isHtmlFile, isKnownCodeOrTextFile, isMarkdownFile } from "../src/index.js";
+import {
+  fileBasename,
+  fileExtension,
+  fileMediaKind,
+  isHtmlFile,
+  isKnownCodeOrTextFile,
+  isMarkdownFile,
+} from "../src/index.js";
 
 describe("file type registry", () => {
   it("recognizes language extensions and special source filenames", () => {

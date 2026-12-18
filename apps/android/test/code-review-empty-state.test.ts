@@ -10,10 +10,10 @@ import type { CodeReviewDocument } from "../src/features/review/editor/editorBri
 
 function document(overrides: Partial<CodeReviewDocument> = {}): CodeReviewDocument {
   return {
-    path: "/workspace/file.ts",
-    source: "value\n",
     patches: [],
+    path: "/workspace/file.ts",
     revision: "r1",
+    source: "value\n",
     ...overrides,
   };
 }
@@ -21,24 +21,24 @@ function document(overrides: Partial<CodeReviewDocument> = {}): CodeReviewDocume
 describe("code review empty states", () => {
   it("describes an empty scope in both panes", () => {
     expect(EMPTY_CHANGES_STATE).toEqual({
-      title: "No changes",
       message: "Nothing to show in this scope.",
+      title: "No changes",
     });
     expect(EMPTY_CHANGES_TREE_STATE).toEqual({
-      title: "Nothing to show",
       message: "No changed files in this scope.",
+      title: "Nothing to show",
     });
     expect(LOADING_CHANGE_STATE).toEqual({
-      title: "Loading file…",
       message: "Reading the selected file and its diff.",
+      title: "Loading file…",
     });
   });
 
   it("explains deleted files in source mode but preserves a renderable diff", () => {
     const deleted = document({
       displayState: "deleted",
+      patches: [{ diff: "-old", kind: "delete" }],
       source: "",
-      patches: [{ kind: "delete", diff: "-old" }],
     });
     expect(codeReviewDocumentEmptyState(deleted, "source")?.title).toBe("File was deleted");
     expect(codeReviewDocumentEmptyState(deleted, "unified")).toBeNull();
@@ -48,17 +48,17 @@ describe("code review empty states", () => {
     const createdThenDeleted = document({
       displayState: "deleted",
       fullFileDiff: true,
-      source: "",
       patches: [
-        { kind: "add", diff: "initial\n" },
-        { kind: "update", diff: "@@ -1 +1 @@\n-initial\n+later\n" },
-        { kind: "delete", diff: "later\n" },
+        { diff: "initial\n", kind: "add" },
+        { diff: "@@ -1 +1 @@\n-initial\n+later\n", kind: "update" },
+        { diff: "later\n", kind: "delete" },
       ],
+      source: "",
     });
     for (const mode of ["unified", "source"] as const) {
       expect(codeReviewDocumentEmptyState(createdThenDeleted, mode)).toEqual({
-        title: "No net changes",
         message: "This file was created and removed in the selected scope.",
+        title: "No net changes",
       });
     }
   });
@@ -67,8 +67,8 @@ describe("code review empty states", () => {
     expect(
       codeReviewDocumentEmptyState(document({ displayState: "empty", source: "" }), "source"),
     ).toEqual({
-      title: "Nothing to show",
       message: "This file has no content or renderable diff.",
+      title: "Nothing to show",
     });
   });
 

@@ -187,7 +187,7 @@ describe("Global Supervisor attention", () => {
     await attention.enableDelivery(SUPERVISOR);
     await attention.follow(SUPERVISOR, WORKER_A);
     await attention.ingestEvents(WORKER_A.connectionId, [
-      completed({ cursor: 49, observedAt: 9_000, worker: WORKER_A.threadId }),
+      completed({ cursor: 49, observedAt: 9000, worker: WORKER_A.threadId }),
     ]);
 
     await expect(attention.pendingCount(SUPERVISOR)).resolves.toBe(0);
@@ -517,7 +517,9 @@ describe("Global Supervisor attention", () => {
 
     admission.setLifecycleIdle(false);
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(pending).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(pending).toHaveBeenCalledOnce();
+    });
     await Promise.resolve();
     await Promise.resolve();
 
@@ -554,7 +556,9 @@ describe("Global Supervisor attention", () => {
     expect(appendText).not.toHaveBeenCalled();
     admission.completeExchange();
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(appendText).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(appendText).toHaveBeenCalledOnce();
+    });
     await expect(attention.pendingCount(SUPERVISOR)).resolves.toBe(1);
 
     admission.completeExchange();
@@ -589,7 +593,9 @@ describe("Global Supervisor attention", () => {
 
     admission.setLifecycleIdle(false);
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(pendingForSpeech).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(pendingForSpeech).toHaveBeenCalledOnce();
+    });
     admission.setUserSpeaking(true);
     admission.setLifecycleIdle(false);
     firstRead.resolve(await attention.pendingForSpeech(SUPERVISOR, 1));
@@ -601,14 +607,18 @@ describe("Global Supervisor attention", () => {
     expect(appendText).not.toHaveBeenCalled();
     admission.completeExchange();
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(appendText).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(appendText).toHaveBeenCalledOnce();
+    });
 
     admission.setUserSpeaking(true);
     admission.setLifecycleIdle(false);
     admission.setUserSpeaking(false);
     admission.completeExchange();
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(appendText).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => {
+      expect(appendText).toHaveBeenCalledTimes(2);
+    });
     await expect(attention.pendingCount(SUPERVISOR)).resolves.toBe(1);
 
     completeSpeech(admission);

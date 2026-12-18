@@ -7,7 +7,7 @@ import {
 const COMMAND_ACTIVITY_TITLE_CHARS = 120;
 
 export function commandActivityInput(raw: Record<string, unknown>, fallbackTitle: string): string {
-  const command = raw.command;
+  const command = raw["command"];
   return typeof command === "string" && command !== "" ? command : fallbackTitle;
 }
 
@@ -27,7 +27,7 @@ export function commandOutputFootprint(
   raw: Record<string, unknown>,
   metrics: ActivityMetrics | null = null,
 ): ActivityFootprint | null {
-  const id = raw.id;
+  const id = raw["id"];
   const live = typeof id === "string" ? metrics?.commands[id] : null;
-  return live ?? parseActivityFootprint(raw.codewideOutputFootprint);
+  return live ?? parseActivityFootprint(raw["codewideOutputFootprint"]);
 }

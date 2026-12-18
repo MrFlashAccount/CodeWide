@@ -15,10 +15,10 @@ import {
 } from "./release-product-contract.ts";
 
 type ReleasePlan = {
+  readonly affected: readonly string[];
   readonly base: string;
   readonly sourceRevision: string;
   readonly tag: string;
-  readonly affected: readonly string[];
   readonly targets: readonly ReleasePlanTarget[];
 };
 
@@ -27,17 +27,19 @@ type ReleasePlanTarget = ReleaseDelivery & {
 };
 
 export type HostUpdateSigningOptions = {
+  readonly keyId: string;
+  readonly nowMs?: number;
+  readonly previousManifestPaths?: readonly string[];
   readonly privateKeyPem: string;
   readonly publicKeySpki: string;
-  readonly keyId: string;
-  readonly previousManifestPaths?: readonly string[];
-  readonly nowMs?: number;
 };
 
 type Asset = ReleaseProductAsset;
 
 function record(value: unknown, field: string): Readonly<Record<string, unknown>> {
-  if (!isRecord(value)) throw new Error(`${field} must be an object`);
+  if (!isRecord(value)) {
+    throw new Error(`${field} must be an object`);
+  }
   return value;
 }
 
@@ -46,8 +48,9 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 }
 
 function string(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.length === 0)
+  if (typeof value !== "string" || value.length === 0) {
     throw new Error(`${field} must be a non-empty string`);
+  }
   return value;
 }
 
@@ -61,16 +64,19 @@ function stringList(value: unknown, field: string): readonly string[] {
 function readPlan(path: string): ReleasePlan {
   const value: unknown = JSON.parse(readFileSync(path, "utf8"));
   const plan = record(value, "release plan");
-  const tag = releaseTag(plan.tag);
-  const sourceRevision = string(plan.sourceRevision, "sourceRevision");
-  if (!/^[0-9a-f]{40}$/u.test(sourceRevision))
+  const tag = releaseTag(plan["tag"]);
+  const sourceRevision = string(plan["sourceRevision"], "sourceRevision");
+  if (!/^[0-9a-f]{40}$/u.test(sourceRevision)) {
     throw new Error("sourceRevision must be a full Git SHA");
-  if (!Array.isArray(plan.targets)) throw new Error("targets must be an array");
-  const targets = plan.targets.map((value): ReleasePlanTarget => {
+  }
+  if (!Array.isArray(plan["targets"])) {
+    throw new Error("targets must be an array");
+  }
+  const targets = plan["targets"].map((value): ReleasePlanTarget => {
     const target = record(value, "target");
     return {
       ...readReleaseDelivery(target),
-      previousVersion: releaseVersion(target.previousVersion),
+      previousVersion: releaseVersion(target["previousVersion"]),
     };
   });
   if (
@@ -88,18 +94,18 @@ function readPlan(path: string): ReleasePlan {
     }
   }
   return {
-    base: string(plan.base, "base"),
+    base: string(plan["base"], "base"),
     sourceRevision,
     tag,
-    affected: stringList(plan.affected, "affected"),
+    affected: stringList(plan["affected"], "affected"),
     targets,
   };
 }
 
 function signingOptionsFromEnvironment(): HostUpdateSigningOptions {
-  const privateKeyPem = process.env.CODEWIDE_HOST_UPDATE_SIGNING_PRIVATE_KEY;
-  const publicKeySpki = process.env.CODEWIDE_HOST_UPDATE_SIGNING_PUBLIC_KEY_SPKI;
-  const keyId = process.env.CODEWIDE_HOST_UPDATE_SIGNING_KEY_ID;
+  const privateKeyPem = process.env["CODEWIDE_HOST_UPDATE_SIGNING_PRIVATE_KEY"];
+  const publicKeySpki = process.env["CODEWIDE_HOST_UPDATE_SIGNING_PUBLIC_KEY_SPKI"];
+  const keyId = process.env["CODEWIDE_HOST_UPDATE_SIGNING_KEY_ID"];
   if (privateKeyPem === undefined || privateKeyPem.length === 0) {
     throw new Error("CODEWIDE_HOST_UPDATE_SIGNING_PRIVATE_KEY is required");
   }
@@ -111,24 +117,28 @@ function signingOptionsFromEnvironment(): HostUpdateSigningOptions {
   }
   const previousManifestPaths = previousManifestPathsFromEnvironment();
   return {
+    keyId,
     privateKeyPem,
     publicKeySpki,
-    keyId,
     ...(previousManifestPaths === undefined ? {} : { previousManifestPaths }),
   };
 }
 
 function previousManifestPathsFromEnvironment(): readonly string[] | undefined {
-  const manifestPath = process.env.CODEWIDE_PREVIOUS_RELEASE_MANIFEST;
-  const manifestListPath = process.env.CODEWIDE_PREVIOUS_RELEASE_MANIFEST_LIST;
+  const manifestPath = process.env["CODEWIDE_PREVIOUS_RELEASE_MANIFEST"];
+  const manifestListPath = process.env["CODEWIDE_PREVIOUS_RELEASE_MANIFEST_LIST"];
   if (manifestPath !== undefined && manifestListPath !== undefined) {
     throw new Error("Set only one previous release manifest input");
   }
   if (manifestPath !== undefined) {
-    if (manifestPath.length === 0) throw new Error("Previous release manifest path is empty");
+    if (manifestPath.length === 0) {
+      throw new Error("Previous release manifest path is empty");
+    }
     return [manifestPath];
   }
-  if (manifestListPath === undefined) return undefined;
+  if (manifestListPath === undefined) {
+    return undefined;
+  }
   if (manifestListPath.length === 0) {
     throw new Error("Previous release manifest list path is empty");
   }
@@ -146,10 +156,10 @@ function base64Url(bytes: Buffer): string {
 }
 
 type PreviousTarget = {
-  readonly platform: string;
-  readonly version: string;
   readonly digest: string;
+  readonly platform: string;
   readonly rollbackCompatibleFrom: readonly string[];
+  readonly version: string;
 };
 
 type PreviousDescriptor = {
@@ -165,36 +175,40 @@ function verifiedPreviousDescriptor(
 ): PreviousDescriptor {
   const envelopeValue: unknown = JSON.parse(readFileSync(path, "utf8"));
   const envelope = record(envelopeValue, "previous release manifest");
-  if (envelope.schemaVersion !== 1 || envelope.algorithm !== "ES256" || envelope.keyId !== keyId) {
+  if (
+    envelope["schemaVersion"] !== 1 ||
+    envelope["algorithm"] !== "ES256" ||
+    envelope["keyId"] !== keyId
+  ) {
     throw new Error("Previous release manifest uses an unsupported signing contract");
   }
-  const payload = Buffer.from(string(envelope.payload, "previous payload"), "base64url");
-  const signature = Buffer.from(string(envelope.signature, "previous signature"), "base64");
+  const payload = Buffer.from(string(envelope["payload"], "previous payload"), "base64url");
+  const signature = Buffer.from(string(envelope["signature"], "previous signature"), "base64");
   if (!verify("sha256", payload, publicKey, signature)) {
     throw new Error("Previous release manifest signature is invalid");
   }
   const descriptorValue: unknown = JSON.parse(payload.toString("utf8"));
   const descriptor = record(descriptorValue, "previous descriptor");
-  const sequence = descriptor.sequence;
+  const sequence = descriptor["sequence"];
   if (
-    descriptor.schemaVersion !== 1 ||
-    descriptor.channel !== "stable" ||
+    descriptor["schemaVersion"] !== 1 ||
+    descriptor["channel"] !== "stable" ||
     typeof sequence !== "number" ||
     !Number.isSafeInteger(sequence) ||
     sequence <= 0 ||
-    !Array.isArray(descriptor.targets)
+    !Array.isArray(descriptor["targets"])
   ) {
     throw new Error("Previous release manifest descriptor is invalid");
   }
   const targets: PreviousTarget[] = [];
   const platforms = new Set<string>();
-  for (const value of descriptor.targets) {
+  for (const value of descriptor["targets"]) {
     const target = record(value, "previous target");
-    const platform = string(target.platform, "previous target.platform");
-    const digest = string(target.sha256, "previous target.sha256");
-    const version = string(target.version, "previous target.version");
+    const platform = string(target["platform"], "previous target.platform");
+    const digest = string(target["sha256"], "previous target.sha256");
+    const version = string(target["version"], "previous target.version");
     const rollbackCompatibleFrom = stringList(
-      target.rollbackCompatibleFrom,
+      target["rollbackCompatibleFrom"],
       "previous target.rollbackCompatibleFrom",
     );
     if (
@@ -206,7 +220,7 @@ function verifiedPreviousDescriptor(
       throw new Error("Previous release manifest contains an invalid target lineage");
     }
     platforms.add(platform);
-    targets.push({ platform, version, digest, rollbackCompatibleFrom });
+    targets.push({ digest, platform, rollbackCompatibleFrom, version });
   }
   if (platforms.size !== expectedPlatforms.size) {
     throw new Error("Previous release manifest does not contain every host platform");
@@ -215,9 +229,9 @@ function verifiedPreviousDescriptor(
 }
 
 type PreviousLineage = {
+  readonly rollback: ReadonlyMap<string, readonly string[]>;
   /** Sequence for the descriptor being issued: one above every verified predecessor. */
   readonly sequence: number;
-  readonly rollback: ReadonlyMap<string, readonly string[]>;
 };
 
 /**
@@ -230,7 +244,9 @@ function previousTargetLineages(
   keyId: string,
   expectedVersions: ReadonlyMap<string, string>,
 ): PreviousLineage {
-  if (paths === undefined || paths.length === 0) return { sequence: 1, rollback: new Map() };
+  if (paths === undefined || paths.length === 0) {
+    return { rollback: new Map(), sequence: 1 };
+  }
   const expectedPlatforms = new Set(expectedVersions.keys());
   const descriptors = paths
     .map((path) => verifiedPreviousDescriptor(path, publicKey, keyId, expectedPlatforms))
@@ -260,11 +276,15 @@ function previousTargetLineages(
         throw new Error("Previous release manifest contains an unknown host platform");
       }
       platformDigests.add(target.digest);
-      for (const digest of target.rollbackCompatibleFrom) platformDigests.add(digest);
+      for (const digest of target.rollbackCompatibleFrom) {
+        platformDigests.add(digest);
+      }
     }
   }
   const sequence = newest.sequence + 1;
-  if (!Number.isSafeInteger(sequence)) throw new Error("Release manifest sequence is exhausted");
+  if (!Number.isSafeInteger(sequence)) {
+    throw new Error("Release manifest sequence is exhausted");
+  }
   return {
     sequence,
     rollback: new Map(
@@ -279,7 +299,10 @@ function signedHostUpdateManifest(
   options: HostUpdateSigningOptions,
 ): Readonly<Record<string, unknown>> {
   const privateKey = createPrivateKey(options.privateKeyPem);
-  if (privateKey.asymmetricKeyType !== "ec" || privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+  if (
+    privateKey.asymmetricKeyType !== "ec" ||
+    privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1"
+  ) {
     throw new Error("Host-update signing key must be a P-256 private key");
   }
   const publicKey = createPublicKey(privateKey);
@@ -302,7 +325,7 @@ function signedHostUpdateManifest(
     ["macos-universal", requiredPlanTarget(plan, "macos").previousVersion],
     ["relay-linux-x86-64", requiredPlanTarget(plan, "relay").previousVersion],
   ]);
-  const { sequence, rollback } = previousTargetLineages(
+  const { rollback, sequence } = previousTargetLineages(
     options.previousManifestPaths,
     publicKey,
     options.keyId,
@@ -312,7 +335,9 @@ function signedHostUpdateManifest(
   const expiresAt = issuedAt + 180 * 24 * 60 * 60;
   const artifactPrefix = `https://github.com/MrFlashAccount/CodeWide/releases/download/${plan.tag}/`;
   const versionParts = /^(\d+)\.(\d+)\.(\d+)$/u.exec(macos.version);
-  if (versionParts === null) throw new Error("Invalid release version");
+  if (versionParts === null) {
+    throw new Error("Invalid release version");
+  }
   const major = Number(versionParts[1]);
   const minor = Number(versionParts[2]);
   const patch = Number(versionParts[3]);
@@ -338,7 +363,7 @@ function signedHostUpdateManifest(
       {
         platform: "macos-universal",
         version: macos.version,
-        build: `${200000 + major}.${minor}.${patch}`,
+        build: `${200_000 + major}.${minor}.${patch}`,
         sourceRevision: macos.sourceRevision,
         artifactUrl: `${artifactPrefix}${macosAsset.name}`,
         sha256: macosAsset.sha256,
@@ -365,10 +390,10 @@ function signedHostUpdateManifest(
   };
   const payload = Buffer.from(JSON.stringify(descriptor), "utf8");
   return {
-    schemaVersion: 1,
-    keyId: options.keyId,
     algorithm: "ES256",
+    keyId: options.keyId,
     payload: base64Url(payload),
+    schemaVersion: 1,
     signature: sign("sha256", payload, privateKey).toString("base64"),
   };
 }
@@ -378,25 +403,25 @@ function requiredProduct(
   id: ReleaseProduct["id"],
 ): ReleaseProduct {
   const product = products.find((candidate) => candidate.id === id);
-  if (product === undefined) throw new Error(`Release product is missing: ${id}`);
+  if (product === undefined) {
+    throw new Error(`Release product is missing: ${id}`);
+  }
   return product;
 }
 
-function requiredProductAsset(
-  product: ReleaseProduct,
-  matches: (name: string) => boolean,
-): Asset {
+function requiredProductAsset(product: ReleaseProduct, matches: (name: string) => boolean): Asset {
   const asset = product.assets.find(({ name }) => matches(name));
-  if (asset === undefined) throw new Error(`Release product asset is missing: ${product.id}`);
+  if (asset === undefined) {
+    throw new Error(`Release product asset is missing: ${product.id}`);
+  }
   return asset;
 }
 
-function requiredPlanTarget(
-  plan: ReleasePlan,
-  id: ReleaseProduct["id"],
-): ReleasePlanTarget {
+function requiredPlanTarget(plan: ReleasePlan, id: ReleaseProduct["id"]): ReleasePlanTarget {
   const target = plan.targets.find((candidate) => candidate.id === id);
-  if (target === undefined) throw new Error(`Release target is missing: ${id}`);
+  if (target === undefined) {
+    throw new Error(`Release target is missing: ${id}`);
+  }
   return target;
 }
 
@@ -433,14 +458,14 @@ function verifyLinuxBundleProvenance(path: string, target: ReleaseDelivery): voi
     throw new Error("Linux Companion bundle has malformed generation provenance");
   }
   const provenance = record(value, "Linux Companion generation provenance");
-  const version = string(provenance.version, "Linux Companion generation provenance.version");
-  const build = string(provenance.build, "Linux Companion generation provenance.build");
+  const version = string(provenance["version"], "Linux Companion generation provenance.version");
+  const build = string(provenance["build"], "Linux Companion generation provenance.build");
   const sourceRevision = string(
-    provenance.sourceRevision,
+    provenance["sourceRevision"],
     "Linux Companion generation provenance.sourceRevision",
   );
   if (
-    provenance.schemaVersion !== 1 ||
+    provenance["schemaVersion"] !== 1 ||
     Object.keys(provenance).length !== 4 ||
     version !== target.version ||
     build !== target.sourceRevision.slice(0, 12) ||
@@ -469,9 +494,12 @@ function gitLog(base: string, head: string): readonly string[] {
   const result = spawnSync("git", ["log", "--no-merges", "--format=%s", `${base}..${head}`], {
     encoding: "utf8",
   });
-  if (result.error !== undefined) throw result.error;
-  if (result.status !== 0)
+  if (result.error !== undefined) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
     throw new Error(`Could not read release changes: ${result.stderr.trim()}`);
+  }
   return result.stdout.split("\n").filter((line) => line.length > 0);
 }
 
@@ -509,53 +537,56 @@ function releaseNotes(plan: ReleasePlan, assets: readonly Asset[]): string {
 
 function androidAssetName(version: string): string {
   const versionParts = /^(\d+)\.(\d+)\.(\d+)$/u.exec(version);
-  if (versionParts === null) throw new Error("Invalid release version");
+  if (versionParts === null) {
+    throw new Error("Invalid release version");
+  }
   const major = Number(versionParts[1]);
   const minor = Number(versionParts[2]);
   const patch = Number(versionParts[3]);
-  const code = major * 100000000 + minor * 100000 + patch;
-  if (!Number.isSafeInteger(code) || major > 20 || minor > 999 || patch > 99999)
+  const code = major * 100_000_000 + minor * 100_000 + patch;
+  if (!Number.isSafeInteger(code) || major > 20 || minor > 999 || patch > 99_999) {
     throw new Error("Android version cannot be represented as a versionCode");
+  }
   return `CodeWide-${version}-${code}.apk`;
 }
 
 function productFiles(
   target: ReleaseDelivery,
-): readonly { readonly name: string; readonly artifact: string; readonly filename: string }[] {
+): readonly { readonly artifact: string; readonly filename: string; readonly name: string }[] {
   const version = target.version;
   switch (target.id) {
     case "relay":
       return [
         {
-          name: "codewide-relay-x86_64-unknown-linux-musl",
           artifact: `codewide-relay-${version}-linux-x86_64`,
           filename: "codewide-relay-x86_64-unknown-linux-musl",
+          name: "codewide-relay-x86_64-unknown-linux-musl",
         },
         {
-          name: "codewide-relay-x86_64-unknown-linux-musl.tar.gz",
           artifact: `codewide-relay-${version}-linux-x86_64`,
           filename: "codewide-relay-x86_64-unknown-linux-musl.tar.gz",
+          name: "codewide-relay-x86_64-unknown-linux-musl.tar.gz",
         },
       ];
     case "companion-linux": {
       const name = `codewide-companion-${version}-x86_64-unknown-linux-musl.tar.gz`;
-      return [{ name, artifact: `codewide-companion-${version}-linux-x86_64`, filename: name }];
+      return [{ artifact: `codewide-companion-${version}-linux-x86_64`, filename: name, name }];
     }
     case "macos":
       return [
         {
-          name: `CodeWide-${version}.dmg`,
           artifact: `CodeWide-${version}`,
           filename: `CodeWide-${version}.dmg`,
+          name: `CodeWide-${version}.dmg`,
         },
-        { name: "appcast.xml", artifact: `CodeWide-${version}`, filename: "appcast.xml" },
+        { artifact: `CodeWide-${version}`, filename: "appcast.xml", name: "appcast.xml" },
       ];
     case "android-apk":
       return [
         {
-          name: androidAssetName(version),
           artifact: `CodeWide-Android-${version}`,
           filename: "app-release.apk",
+          name: androidAssetName(version),
         },
       ];
   }
@@ -570,12 +601,14 @@ function stageProduct(target: ReleaseDelivery, root: string, output: string): Re
   ) {
     throw new Error(`Reused ${target.id} assets do not match its declared version`);
   }
-  const assets = files.map(({ name, artifact, filename }) => {
+  const assets = files.map(({ artifact, filename, name }) => {
     const path =
       target.delivery === "reuse"
         ? join(root, "reused-products", name)
         : join(root, artifact, filename);
-    if (target.delivery === "build" && target.id !== "macos") verifyChecksum(path);
+    if (target.delivery === "build" && target.id !== "macos") {
+      verifyChecksum(path);
+    }
     if (target.delivery === "reuse") {
       const original = target.assets.find((asset) => asset.name === name);
       if (
@@ -601,11 +634,11 @@ function stageProduct(target: ReleaseDelivery, root: string, output: string): Re
     return stageAsset(path, name, output);
   });
   return {
+    assets,
     id: target.id,
-    version: target.version,
     sourceRevision: target.sourceRevision,
     sourceTag: target.sourceTag,
-    assets,
+    version: target.version,
   };
 }
 

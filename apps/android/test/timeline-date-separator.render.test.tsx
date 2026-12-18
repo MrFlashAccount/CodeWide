@@ -2,9 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import {
-  TimelineDateSeparator,
-} from "../src/rendering/TimelineDateSeparator";
+import { TimelineDateSeparator } from "../src/rendering/TimelineDateSeparator";
 import { TimelineDateSequence } from "../src/presentation/conversation/timelineDates";
 
 describe("timeline date separator", () => {
@@ -41,8 +39,8 @@ describe("timeline date separator", () => {
   it("fills the timeline row width", () => {
     render(<TimelineDateSeparator label="2 January 2024" />);
 
-    expect(StyleSheet.flatten(screen.getByTestId("timeline-date-separator").props.style)).toMatchObject(
-      { width: "100%" },
-    );
+    expect(
+      StyleSheet.flatten(screen.getByTestId("timeline-date-separator").props["style"]),
+    ).toMatchObject({ width: "100%" });
   });
 });

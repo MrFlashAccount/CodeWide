@@ -99,18 +99,22 @@ export function parseHostUpdateStatus(value: unknown): HostUpdateStatus {
   const row = record(value, "host update status");
   return {
     activeOperation:
-      row.activeOperation === null ? null : parseHostUpdateOperation(row.activeOperation),
+      row["activeOperation"] === null ? null : parseHostUpdateOperation(row["activeOperation"]),
     availableTarget:
-      row.availableTarget === null ? null : parseAvailableHostUpdate(row.availableTarget),
-    capability: parseCapability(row.capability),
-    currentBuild: text(row.currentBuild, "currentBuild"),
+      row["availableTarget"] === null ? null : parseAvailableHostUpdate(row["availableTarget"]),
+    capability: parseCapability(row["capability"]),
+    currentBuild: text(row["currentBuild"], "currentBuild"),
     currentDigest:
-      row.currentDigest === null
+      row["currentDigest"] === null
         ? null
-        : hex(row.currentDigest, SHA256_HEX_LENGTH, "currentDigest"),
-    currentSourceRevision: hex(row.currentSourceRevision, SHA1_HEX_LENGTH, "currentSourceRevision"),
-    currentVersion: text(row.currentVersion, "currentVersion"),
-    platform: platform(row.platform),
+        : hex(row["currentDigest"], SHA256_HEX_LENGTH, "currentDigest"),
+    currentSourceRevision: hex(
+      row["currentSourceRevision"],
+      SHA1_HEX_LENGTH,
+      "currentSourceRevision",
+    ),
+    currentVersion: text(row["currentVersion"], "currentVersion"),
+    platform: platform(row["platform"]),
   };
 }
 
@@ -118,16 +122,16 @@ export function parseHostUpdateStatus(value: unknown): HostUpdateStatus {
 export function parseHostUpdateOperation(value: unknown): HostUpdateOperation {
   const row = record(value, "host update operation");
   return {
-    currentVersion: text(row.currentVersion, "currentVersion"),
-    errorCode: nullableText(row.errorCode, "errorCode"),
-    errorMessage: sanitizedNullableText(row.errorMessage, "errorMessage"),
-    operationId: opaqueId(row.operationId, "operationId"),
-    phase: phase(row.phase),
-    progress: parseProgress(row.progress),
-    startedAt: finiteNumber(row.startedAt, "startedAt"),
-    targetFingerprint: hex(row.targetFingerprint, SHA256_HEX_LENGTH, "targetFingerprint"),
-    targetVersion: text(row.targetVersion, "targetVersion"),
-    updatedAt: finiteNumber(row.updatedAt, "updatedAt"),
+    currentVersion: text(row["currentVersion"], "currentVersion"),
+    errorCode: nullableText(row["errorCode"], "errorCode"),
+    errorMessage: sanitizedNullableText(row["errorMessage"], "errorMessage"),
+    operationId: opaqueId(row["operationId"], "operationId"),
+    phase: phase(row["phase"]),
+    progress: parseProgress(row["progress"]),
+    startedAt: finiteNumber(row["startedAt"], "startedAt"),
+    targetFingerprint: hex(row["targetFingerprint"], SHA256_HEX_LENGTH, "targetFingerprint"),
+    targetVersion: text(row["targetVersion"], "targetVersion"),
+    updatedAt: finiteNumber(row["updatedAt"], "updatedAt"),
   };
 }
 
@@ -136,12 +140,12 @@ function parseProgress(value: unknown): HostUpdateProgress | null {
     return null;
   }
   const row = record(value, "progress");
-  switch (row.stage) {
+  switch (row["stage"]) {
     case "downloading":
       return {
-        downloadedBytes: integer(row.downloadedBytes, "downloadedBytes"),
+        downloadedBytes: integer(row["downloadedBytes"], "downloadedBytes"),
         stage: "downloading",
-        totalBytes: row.totalBytes === null ? null : integer(row.totalBytes, "totalBytes"),
+        totalBytes: row["totalBytes"] === null ? null : integer(row["totalBytes"], "totalBytes"),
       };
     case "verifying":
     case "extracting":
@@ -149,7 +153,7 @@ function parseProgress(value: unknown): HostUpdateProgress | null {
     case "checkingHealth":
     case "awaitingReconnect":
     case "rollingBack":
-      return { stage: row.stage };
+      return { stage: row["stage"] };
     default:
       throw new Error("Host update progress stage is invalid");
   }
@@ -158,10 +162,10 @@ function parseProgress(value: unknown): HostUpdateProgress | null {
 /** Parses the durable acknowledgement returned only after journal persistence. */
 export function parseApplyHostUpdateAccepted(value: unknown): ApplyHostUpdateAccepted {
   const row = record(value, "host update acceptance");
-  if (row.phase !== "accepted") {
+  if (row["phase"] !== "accepted") {
     throw new Error("Host update acceptance has an invalid phase");
   }
-  return { operationId: opaqueId(row.operationId, "operationId"), phase: "accepted" };
+  return { operationId: opaqueId(row["operationId"], "operationId"), phase: "accepted" };
 }
 
 export function isTerminalHostUpdatePhase(phaseValue: HostUpdatePhase): boolean {
@@ -170,32 +174,32 @@ export function isTerminalHostUpdatePhase(phaseValue: HostUpdatePhase): boolean 
 
 function parseCapability(value: unknown): HostUpdateCapability {
   const row = record(value, "host update capability");
-  if (typeof row.applySupported !== "boolean") {
+  if (typeof row["applySupported"] !== "boolean") {
     throw new Error("Host update capability applySupported is invalid");
   }
   return {
-    apiVersion: integer(row.apiVersion, "apiVersion"),
-    applySupported: row.applySupported,
-    bootstrapVersion: integer(row.bootstrapVersion, "bootstrapVersion"),
-    guardianContractVersion: integer(row.guardianContractVersion, "guardianContractVersion"),
-    journalVersion: integer(row.journalVersion, "journalVersion"),
-    unavailableReason: nullableText(row.unavailableReason, "unavailableReason"),
+    apiVersion: integer(row["apiVersion"], "apiVersion"),
+    applySupported: row["applySupported"],
+    bootstrapVersion: integer(row["bootstrapVersion"], "bootstrapVersion"),
+    guardianContractVersion: integer(row["guardianContractVersion"], "guardianContractVersion"),
+    journalVersion: integer(row["journalVersion"], "journalVersion"),
+    unavailableReason: nullableText(row["unavailableReason"], "unavailableReason"),
   };
 }
 
 function parseAvailableHostUpdate(value: unknown): AvailableHostUpdate {
   const row = record(value, "available host update");
-  const target = record(row.target, "host update target");
+  const target = record(row["target"], "host update target");
   return {
-    expiresAt: finiteNumber(row.expiresAt, "expiresAt"),
-    releaseSequence: integer(row.releaseSequence, "releaseSequence"),
+    expiresAt: finiteNumber(row["expiresAt"], "expiresAt"),
+    releaseSequence: integer(row["releaseSequence"], "releaseSequence"),
     target: {
-      build: text(target.build, "target.build"),
-      platform: platform(target.platform),
-      sourceRevision: hex(target.sourceRevision, SHA1_HEX_LENGTH, "target.sourceRevision"),
-      version: text(target.version, "target.version"),
+      build: text(target["build"], "target.build"),
+      platform: platform(target["platform"]),
+      sourceRevision: hex(target["sourceRevision"], SHA1_HEX_LENGTH, "target.sourceRevision"),
+      version: text(target["version"], "target.version"),
     },
-    targetFingerprint: hex(row.targetFingerprint, SHA256_HEX_LENGTH, "targetFingerprint"),
+    targetFingerprint: hex(row["targetFingerprint"], SHA256_HEX_LENGTH, "targetFingerprint"),
   };
 }
 

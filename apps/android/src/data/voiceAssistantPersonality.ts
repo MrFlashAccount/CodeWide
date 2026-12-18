@@ -43,13 +43,13 @@ function personalityField(value: unknown): string {
 
 function decodeParsedPersonality(value: unknown): VoiceAssistantPersonality {
   const parsed = unknownRecord(value);
-  if (parsed === null || parsed.schemaVersion !== 1) {
+  if (parsed === null || parsed["schemaVersion"] !== 1) {
     return DEFAULT_VOICE_ASSISTANT_PERSONALITY;
   }
   return normalizeVoiceAssistantPersonality({
-    character: personalityField(parsed.character),
-    communicationStyle: personalityField(parsed.communicationStyle),
-    rules: personalityField(parsed.rules),
+    character: personalityField(parsed["character"]),
+    communicationStyle: personalityField(parsed["communicationStyle"]),
+    rules: personalityField(parsed["rules"]),
   });
 }
 

@@ -4,7 +4,7 @@ import { unknownRecord } from "./unknownRecord";
 
 /** Validates the intentionally loose result shape shared by the native SQLite adapters. */
 export function sqliteRows(result: unknown): readonly Record<string, SqliteValue>[] {
-  const rows = Array.isArray(result) ? result : unknownRecord(result)?.rows;
+  const rows = Array.isArray(result) ? result : unknownRecord(result)?.["rows"];
   return Array.isArray(rows) ? rows.filter(isSqliteRow) : [];
 }
 

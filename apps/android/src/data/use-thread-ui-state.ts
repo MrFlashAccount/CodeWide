@@ -1,5 +1,7 @@
+import { sameComposerAttachments, sameComposerPreferences } from "./threadUiStateEquality";
+import type { Observable } from "@legendapp/state";
 import { useSelector } from "@legendapp/state/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useAsyncResource, type AsyncResourceSnapshot } from "../rendering/async-resource-store";
 import type { ThreadUiStateDatabase } from "./thread-ui-state-database";
@@ -7,7 +9,11 @@ import type { ThreadUiStateRow } from "./thread-ui-state-types";
 
 export type ThreadUiStateRead =
   | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly value: ThreadUiStateRow };
+  | {
+      readonly row$?: Observable<ThreadUiStateRow | null>;
+      readonly status: "ready";
+      readonly value: ThreadUiStateRow;
+    };
 
 type ThreadUiStateLoadResult =
   | { readonly error: Error; readonly status: "error" }
@@ -36,8 +42,52 @@ export function useThreadUiState(
     0,
     async () => loadThreadUiState(database, connectionId, threadId),
   );
-  const current = useSelector(() => database.row$(connectionId, threadId).get());
-  return threadUiStateRead(current ?? resident, resource);
+  const row$ = database.row$(connectionId, threadId);
+  const lastFrame = useRef<ThreadUiStateRow | null>(null);
+  const current = useSelector(() => {
+    const next = row$.get();
+    if (!sameConversationFrame(lastFrame.current, next)) {
+      lastFrame.current = next;
+    }
+    return lastFrame.current;
+  });
+  return threadUiStateRead(current ?? resident, resource, row$);
+}
+
+// Text acknowledgements and their timestamps belong to the editor. Keep the
+// last immutable frame snapshot until its scope, controls or bookmark change.
+function sameConversationFrame(
+  previous: ThreadUiStateRow | null,
+  next: ThreadUiStateRow | null,
+): boolean {
+  if (previous === null || next === null) {
+    return previous === next;
+  }
+  return (
+    previous.id === next.id &&
+    sameComposerAttachments(previous.attachments, next.attachments) &&
+    samePreferences(previous.preferences, next.preferences) &&
+    sameViewport(previous, next)
+  );
+}
+
+function sameViewport(previous: ThreadUiStateRow, next: ThreadUiStateRow): boolean {
+  return (
+    previous.scrollOffset === next.scrollOffset &&
+    previous.historyAnchorTurnId === next.historyAnchorTurnId &&
+    previous.historyAnchorRowKey === next.historyAnchorRowKey &&
+    previous.historyAnchorOffsetPx === next.historyAnchorOffsetPx
+  );
+}
+
+function samePreferences(
+  previous: ThreadUiStateRow["preferences"],
+  next: ThreadUiStateRow["preferences"],
+): boolean {
+  if (previous === null || next === null) {
+    return previous === next;
+  }
+  return sameComposerPreferences(previous, next);
 }
 
 async function loadThreadUiState(
@@ -59,10 +109,11 @@ async function loadThreadUiState(
 function threadUiStateRead(
   resident: ThreadUiStateRow | null,
   resource: AsyncResourceSnapshot<ThreadUiStateLoadResult>,
+  row$: Observable<ThreadUiStateRow | null>,
 ): ThreadUiStateRead {
   const value = resident ?? readyResourceValue(resource.value);
   if (value !== null) {
-    return { status: "ready", value };
+    return { row$, status: "ready", value };
   }
   if (resource.value?.status === "error") {
     throw resource.value.error;

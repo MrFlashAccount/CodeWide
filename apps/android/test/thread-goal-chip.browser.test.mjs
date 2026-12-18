@@ -14,6 +14,57 @@ let script;
 before(async () => {
   const bundle = await build({
     absWorkingDir: androidRoot,
+    alias: { "react-native": "react-native-web" },
+    bundle: true,
+    define: { __DEV__: "false", "process.env.NODE_ENV": '"production"' },
+    format: "iife",
+    jsx: "automatic",
+    platform: "browser",
+    plugins: [
+      {
+        name: "goal-display-boundaries",
+        setup(builder) {
+          // Match Metro's web platform entry, retaining the library's real SVG renderer.
+          builder.onResolve({ filter: /^react-native-svg$/ }, () => ({
+            path: requireAndroid.resolve("react-native-svg/lib/module/ReactNativeSVG.web.js"),
+          }));
+          builder.onResolve({ filter: /\/ui\/Typography$/ }, () => ({
+            path: fileURLToPath(new URL("../src/ui/AppText.tsx", import.meta.url)),
+          }));
+          builder.onResolve({ filter: /^@expo\/vector-icons/ }, () => ({
+            namespace: "probe",
+            path: "icons",
+          }));
+          builder.onResolve({ filter: /\/ui\/WaveText$/ }, () => ({
+            namespace: "wave",
+            path: "wave",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "wave" }, () => ({
+            contents: `import React from "react"; import { Text } from "react-native";
+              export function WaveText({text, style}) { return <Text style={style}>{text}</Text>; }`,
+            loader: "tsx",
+            resolveDir: androidRoot,
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "probe" }, () => ({
+            contents: `import React from "react"; import { View } from "react-native";
+            export default function Icon({ size }) { return <View style={{ height: size, width: size }} />; }`,
+            loader: "tsx",
+            resolveDir: androidRoot,
+          }));
+        },
+      },
+    ],
+    resolveExtensions: [
+      ".web.tsx",
+      ".web.ts",
+      ".web.jsx",
+      ".web.js",
+      ".tsx",
+      ".ts",
+      ".jsx",
+      ".js",
+      ".json",
+    ],
     stdin: {
       contents: `
         import React from "react";
@@ -39,43 +90,6 @@ before(async () => {
       loader: "tsx",
       resolveDir: androidRoot,
     },
-    plugins: [
-      {
-        name: "goal-display-boundaries",
-        setup(builder) {
-          // Match Metro's web platform entry, retaining the library's real SVG renderer.
-          builder.onResolve({ filter: /^react-native-svg$/ }, () => ({
-            path: requireAndroid.resolve("react-native-svg/lib/module/ReactNativeSVG.web.js"),
-          }));
-          builder.onResolve({ filter: /\/ui\/Typography$/ }, () => ({
-            path: fileURLToPath(new URL("../src/ui/AppText.tsx", import.meta.url)),
-          }));
-          builder.onResolve({ filter: /^@expo\/vector-icons/ }, () => ({
-            path: "icons",
-            namespace: "probe",
-          }));
-          builder.onResolve({ filter: /\/ui\/WaveText$/ }, () => ({ path: "wave", namespace: "wave" }));
-          builder.onLoad({ filter: /.*/, namespace: "wave" }, () => ({
-            contents: `import React from "react"; import { Text } from "react-native";
-              export function WaveText({text, style}) { return <Text style={style}>{text}</Text>; }`,
-            loader: "tsx", resolveDir: androidRoot,
-          }));
-          builder.onLoad({ filter: /.*/, namespace: "probe" }, () => ({
-            contents: `import React from "react"; import { View } from "react-native";
-            export default function Icon({ size }) { return <View style={{ height: size, width: size }} />; }`,
-            loader: "tsx",
-            resolveDir: androidRoot,
-          }));
-        },
-      },
-    ],
-    alias: { "react-native": "react-native-web" },
-    resolveExtensions: [".web.tsx", ".web.ts", ".web.jsx", ".web.js", ".tsx", ".ts", ".jsx", ".js", ".json"],
-    bundle: true,
-    define: { "process.env.NODE_ENV": '"production"', __DEV__: "false" },
-    format: "iife",
-    jsx: "automatic",
-    platform: "browser",
     write: false,
   });
   script = bundle.outputFiles[0].text;
@@ -118,7 +132,7 @@ for (const objective of [
             height: bounds.height,
             children: Array.from(node.children, (child) => {
               const rect = child.getBoundingClientRect();
-              return { left: rect.left, right: rect.right, height: rect.height };
+              return { height: rect.height, left: rect.left, right: rect.right };
             }),
           };
         });
@@ -148,18 +162,19 @@ for (const objective of [
 
 test("long goal reader preserves metadata and actions on narrow screens", async () => {
   for (const viewport of [
-    { width: 320, height: 740 },
-    { width: 390, height: 740 },
-    { width: 736, height: 740 },
-    { width: 736, height: 390 },
+    { height: 740, width: 320 },
+    { height: 740, width: 390 },
+    { height: 740, width: 736 },
+    { height: 390, width: 736 },
   ]) {
-    const { width, height } = viewport;
+    const { height, width } = viewport;
     const page = await browser.newPage({ viewport });
     try {
       await page.setContent('<div id="app" style="width:100%;background:#222"></div>');
       await page.evaluate(() => {
         window.probeMenu = true;
-        window.probeObjective = "Довести работу до результата, проверить изменения и сообщить итог. ".repeat(80);
+        window.probeObjective =
+          "Довести работу до результата, проверить изменения и сообщить итог. ".repeat(80);
         window.probeStatus = "active";
       });
       await page.addScriptTag({ content: script });
@@ -171,39 +186,65 @@ test("long goal reader preserves metadata and actions on narrow screens", async 
         const action = page.getByRole("button", { name });
         await expect(action).toBeVisible();
         const box = await action.boundingBox();
-        assert.ok(box.y + box.height <= readerBox.y || box.y >= readerBox.y + readerBox.height, "actions stay outside the text reader");
-        assert.ok(box.height >= 44 && box.y + box.height <= height, "actions fit and remain tappable");
+        assert.ok(
+          box.y + box.height <= readerBox.y || box.y >= readerBox.y + readerBox.height,
+          "actions stay outside the text reader",
+        );
+        assert.ok(
+          box.height >= 44 && box.y + box.height <= height,
+          "actions fit and remain tappable",
+        );
         assert.ok(box.x >= 0 && box.x + box.width <= width, "action fits screen width");
-        assert.ok(box.y + box.height <= readerBox.y, "all actions share the header above the reader");
+        assert.ok(
+          box.y + box.height <= readerBox.y,
+          "all actions share the header above the reader",
+        );
         assert.ok(box.width >= 44, "icon-only actions have full square touch targets");
         await expect(action).toHaveText("");
         const glyph = action.locator("svg");
         await expect(glyph).toBeVisible();
         const glyphBox = await glyph.boundingBox();
-        assert.ok(Math.abs(box.x + box.width / 2 - glyphBox.x - glyphBox.width / 2) <= 1, "real vector glyph is horizontally centered");
-        assert.ok(Math.abs(box.y + box.height / 2 - glyphBox.y - glyphBox.height / 2) <= 1, "real vector glyph has no font-baseline offset");
+        assert.ok(
+          Math.abs(box.x + box.width / 2 - glyphBox.x - glyphBox.width / 2) <= 1,
+          "real vector glyph is horizontally centered",
+        );
+        assert.ok(
+          Math.abs(box.y + box.height / 2 - glyphBox.y - glyphBox.height / 2) <= 1,
+          "real vector glyph has no font-baseline offset",
+        );
       }
-      await reader.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      await reader.evaluate((node) => {
+        node.scrollTop = node.scrollHeight;
+      });
       await expect(page.getByRole("button", { name: "Stop goal" })).toBeVisible();
       await expect(page.getByText("0 ms", { exact: true })).toBeVisible();
-    } finally { await page.close(); }
+    } finally {
+      await page.close();
+    }
   }
 });
 
 test("short goal grows only to its text height without a disclosure or blank reader", async () => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 740 } });
+  const page = await browser.newPage({ viewport: { height: 740, width: 390 } });
   try {
-    await page.setContent('<style>body{margin:0;background:#181818}</style><div id="app" style="width:100%;background:#181818"></div>');
+    await page.setContent(
+      '<style>body{margin:0;background:#181818}</style><div id="app" style="width:100%;background:#181818"></div>',
+    );
     await page.evaluate(() => {
       window.probeMenu = true;
-      window.probeObjective = "Бейбисить PR до результата: отслеживать ревью и CI, разбирать финальные ошибки и выполнять только необходимые безопасные действия.";
+      window.probeObjective =
+        "Бейбисить PR до результата: отслеживать ревью и CI, разбирать финальные ошибки и выполнять только необходимые безопасные действия.";
       window.probeStatus = "blocked";
     });
     await page.addScriptTag({ content: script });
     await page.getByTestId("thread-goal-chip").click();
     const reader = page.getByTestId("goal-objective-reader");
     const text = page.getByTestId("goal-menu-objective");
-    await expect.poll(async () => Math.abs((await reader.boundingBox()).height - (await text.boundingBox()).height)).toBeLessThanOrEqual(1);
+    await expect
+      .poll(async () =>
+        Math.abs((await reader.boundingBox()).height - (await text.boundingBox()).height),
+      )
+      .toBeLessThanOrEqual(1);
     assert.ok((await reader.boundingBox()).height < 200);
     await expect(page.getByText("Collapse", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Status", { exact: true })).toHaveCount(0);
@@ -211,12 +252,16 @@ test("short goal grows only to its text height without a disclosure or blank rea
       await page.waitForFunction(() => {
         let node = document.querySelector('[data-testid="thread-goal-menu"]');
         while (node) {
-          if (Number.parseFloat(getComputedStyle(node).opacity) < 1) return false;
+          if (Number.parseFloat(getComputedStyle(node).opacity) < 1) {
+            return false;
+          }
           node = node.parentElement;
         }
         return true;
       });
       await page.screenshot({ path: process.env.CODEWIDE_GOAL_SCREENSHOT_PATH });
     }
-  } finally { await page.close(); }
+  } finally {
+    await page.close();
+  }
 });

@@ -5,68 +5,80 @@ import { loadSubagentDescendants, subagentRefreshRoot } from "../src/data/subage
 
 function indexedThread(id: string, parentThreadId: string, archived = false) {
   return {
-    environments: null,
-    projectId: null,
-    model: null,
-    reasoningEffort: null,
-    originator: null,
-    daybreakEnabled: null,
-    id,
-    parentThreadId,
-    cwd: "/repo",
-    createdAt: 1,
-    updatedAt: 1,
-    modelProvider: "openai",
-    cliVersion: "0.155.1",
-    source: { subagent: { thread_spawn: { parent_thread_id: parentThreadId } } },
     agentNickname: id,
     agentRole: "worker",
     archived,
+    cliVersion: "0.155.1",
+    createdAt: 1,
+    cwd: "/repo",
+    daybreakEnabled: null,
+    environments: null,
+    id,
+    model: null,
+    modelProvider: "openai",
+    originator: null,
+    parentThreadId,
+    projectId: null,
+    reasoningEffort: null,
+    source: { subagent: { thread_spawn: { parent_thread_id: parentThreadId } } },
+    updatedAt: 1,
   };
 }
 
 describe("subagent descendant loading", () => {
   it("reads a root's descendants again when the Companion invalidates them", () => {
-    expect(subagentRefreshRoot({
-      method: "companion/thread/subagents/invalidated",
-      params: { threadId: "root" },
-    })).toBe("root");
-    expect(subagentRefreshRoot({ method: "companion/thread/subagents/invalidated", params: {} }))
-      .toBeNull();
+    expect(
+      subagentRefreshRoot({
+        method: "companion/thread/subagents/invalidated",
+        params: { threadId: "root" },
+      }),
+    ).toBe("root");
+    expect(
+      subagentRefreshRoot({ method: "companion/thread/subagents/invalidated", params: {} }),
+    ).toBeNull();
   });
 
   it("requests a descendant refresh for completed Codex subagent activity", () => {
-    expect(subagentRefreshRoot({
-      method: "item/completed",
-      params: {
-        threadId: "root",
-        item: { type: "subAgentActivity", kind: "started", agentThreadId: "child" },
-      },
-    })).toBe("root");
-    expect(subagentRefreshRoot({
-      method: "item/started",
-      params: { threadId: "root", item: { type: "subAgentActivity", kind: "started" } },
-    })).toBeNull();
-    expect(subagentRefreshRoot({
-      method: "item/completed",
-      params: { threadId: "root", item: { type: "agentMessage" } },
-    })).toBeNull();
+    expect(
+      subagentRefreshRoot({
+        method: "item/completed",
+        params: {
+          item: { agentThreadId: "child", kind: "started", type: "subAgentActivity" },
+          threadId: "root",
+        },
+      }),
+    ).toBe("root");
+    expect(
+      subagentRefreshRoot({
+        method: "item/started",
+        params: { item: { kind: "started", type: "subAgentActivity" }, threadId: "root" },
+      }),
+    ).toBeNull();
+    expect(
+      subagentRefreshRoot({
+        method: "item/completed",
+        params: { item: { type: "agentMessage" }, threadId: "root" },
+      }),
+    ).toBeNull();
   });
 
   it("refreshes descendants once when a Claude or CodeWide spawning call completes", () => {
     const call = (method: string, item: Record<string, unknown>) => ({
       method,
-      params: { threadId: "root", item },
+      params: { item, threadId: "root" },
     });
-    const claude = { type: "collabAgentToolCall", tool: "spawnAgent", status: "inProgress" };
-    const codewide = { type: "dynamicToolCall", tool: "codewide_spawn_agent" };
+    const claude = { status: "inProgress", tool: "spawnAgent", type: "collabAgentToolCall" };
+    const codewide = { tool: "codewide_spawn_agent", type: "dynamicToolCall" };
     expect(subagentRefreshRoot(call("item/completed", claude))).toBe("root");
     expect(subagentRefreshRoot(call("item/completed", codewide))).toBe("root");
     expect(subagentRefreshRoot(call("item/started", claude))).toBeNull();
     expect(subagentRefreshRoot(call("item/started", codewide))).toBeNull();
-    expect(subagentRefreshRoot(call("item/completed", { ...claude, tool: "sendInput" }))).toBeNull();
-    expect(subagentRefreshRoot(call("item/completed", { ...codewide, tool: "codewide_wait_agent" })))
-      .toBeNull();
+    expect(
+      subagentRefreshRoot(call("item/completed", { ...claude, tool: "sendInput" })),
+    ).toBeNull();
+    expect(
+      subagentRefreshRoot(call("item/completed", { ...codewide, tool: "codewide_wait_agent" })),
+    ).toBeNull();
   });
 
   it("loads the descendant tree from one local parent-index RPC", async () => {
@@ -81,7 +93,7 @@ describe("subagent descendant loading", () => {
 
     const snapshots = await loadSubagentDescendants(session, "root");
 
-    expect(snapshots.map(({ thread: value, archived }) => [value.id, archived])).toEqual([
+    expect(snapshots.map(({ archived, thread: value }) => [value.id, archived])).toEqual([
       ["active-1", false],
       ["active-2", false],
       ["archived", true],
@@ -100,12 +112,16 @@ describe("subagent descendant loading", () => {
     }));
     // WHY: the loader calls only `rpc`; the remaining client surface is not part of this read.
     const session = { rpc } as unknown as RpcClient;
-    const statuses = (await loadSubagentDescendants(session, "root")).map(({ thread }) => thread.status.type);
+    const statuses = (await loadSubagentDescendants(session, "root")).map(
+      ({ thread }) => thread.status.type,
+    );
     expect(statuses).toEqual(["active", "idle", "notLoaded"]);
   });
 
   it("rejects an index answer with a malformed row", async () => {
-    const rpc = vi.fn(async () => ({ threads: [{ ...indexedThread("bad", "root"), archived: "no" }] }));
+    const rpc = vi.fn(async () => ({
+      threads: [{ ...indexedThread("bad", "root"), archived: "no" }],
+    }));
     // WHY: the loader calls only `rpc`; the remaining client surface is not part of this read.
     const session = { rpc } as unknown as RpcClient;
     await expect(loadSubagentDescendants(session, "root")).rejects.toThrow(

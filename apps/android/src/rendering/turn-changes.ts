@@ -42,17 +42,17 @@ export function recordedItemChanges(itemId: string, value: unknown): readonly Tu
     if (!isRecord(entry)) {
       continue;
     }
-    if (typeof entry.path !== "string" || typeof entry.diff !== "string") {
+    if (typeof entry["path"] !== "string" || typeof entry["diff"] !== "string") {
       continue;
     }
-    const projection = projectFileChange(entry.diff, entry.kind);
+    const projection = projectFileChange(entry["diff"], entry["kind"]);
     files.push({
       additions: projection.additions,
       deletions: projection.deletions,
       itemId,
       kind: projection.kind,
       patch: projection.renderSource,
-      path: entry.path,
+      path: entry["path"],
     });
   }
   return files;

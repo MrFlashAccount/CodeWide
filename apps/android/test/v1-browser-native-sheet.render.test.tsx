@@ -26,22 +26,22 @@ it("opens fully at phone and wide-screen widths and keeps the entire body behind
     </BrowserSheet>,
   );
   expect(view.getByTestId("native-browser-sheet").props).toMatchObject({
-    visible: true,
-    skipPartiallyExpanded: true,
-    sheetGesturesEnabled: true,
     properties: { shouldDismissOnClickOutside: false },
+    sheetGesturesEnabled: true,
+    skipPartiallyExpanded: true,
+    visible: true,
   });
   expect(view.getByTestId("browser-sheet").findByProps({ testID: "page" })).toBeTruthy();
   expect(
     view.getByTestId("browser-sheet").findAllByProps({ testID: "browser-sheet-handle" }),
   ).toHaveLength(0);
-  act(() =>
+  act(() => {
     Dimensions.set({
-      window: { width: 1000, height: 600, scale: 1, fontScale: 1 },
-      screen: { width: 1000, height: 600, scale: 1, fontScale: 1 },
-    }),
-  );
-  expect(view.getByTestId("native-browser-sheet").props.maxWidth).toBe(1000);
+      window: { fontScale: 1, height: 600, scale: 1, width: 1000 },
+      screen: { fontScale: 1, height: 600, scale: 1, width: 1000 },
+    });
+  });
+  expect(view.getByTestId("native-browser-sheet").props["maxWidth"]).toBe(1000);
 });
 
 it("collapses and reopens without dropping children, ignores stale dismissals and offers accessible collapse", () => {
@@ -69,7 +69,7 @@ it("collapses and reopens without dropping children, ignores stale dismissals an
       <Page />
     </BrowserSheet>,
   );
-  expect(view.getByTestId("native-browser-sheet").props.visible).toBe(false);
+  expect(view.getByTestId("native-browser-sheet").props["visible"]).toBe(false);
   view.rerender(
     <BrowserSheet active onCollapse={collapse} presentationId="second">
       <Page />

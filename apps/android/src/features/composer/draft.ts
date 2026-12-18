@@ -22,7 +22,12 @@ import type { DraftSelection } from "../../data/voice-draft";
 import { useConversationRef } from "../../ui/use-conversation-scope";
 import type { QueuedComposerEdit } from "./composerTypes";
 import type { ComposerMarkdownInputHandle } from "./input/ComposerMarkdownInput.types";
-import { useComposerSession, type ComposerTextSnapshot } from "./composerSession";
+import {
+  useComposerSession,
+  composerTextKind,
+  useComposerValue,
+  type ComposerTextSnapshot,
+} from "./composerSession";
 
 export function useComposerDraftState(
   composerScope: string,
@@ -31,6 +36,7 @@ export function useComposerDraftState(
   editingGoal: ThreadGoal | null = null,
 ) {
   const readyState = composerState.status === "ready" ? composerState.value : null;
+  const persistedRow$ = composerState.status === "ready" ? composerState.row$ : undefined;
   const storedDraft = readyState?.draftText ?? "";
 
   const storedAttachments = readyState?.attachments ?? EMPTY_COMPOSER_ATTACHMENTS;
@@ -42,11 +48,9 @@ export function useComposerDraftState(
         : `${composerScope}\u0000goal-edit`
       : `${composerScope}\u0000queue-edit:${queuedComposerEdit.commandId}`;
 
-  const draft = queuedComposerEdit?.initialText ?? editingGoal?.objective ?? storedDraft;
+  const draft = queuedComposerEdit?.initialText ?? editingGoal?.objective ?? "";
 
-  const attachments =
-    queuedComposerEdit?.initialAttachments ??
-    (editingGoal === null ? storedAttachments : EMPTY_COMPOSER_ATTACHMENTS);
+  const attachments = queuedComposerEdit?.initialAttachments ?? EMPTY_COMPOSER_ATTACHMENTS;
 
   const uploadsBlockSend = useSelector(() => composerUploads.blocksSend(composerUploadScope));
 
@@ -54,11 +58,15 @@ export function useComposerDraftState(
 
   // The resident message draft keeps its live owner while a goal uses the same
   // native editor. Cancelling an edit must not depend on persistence catching up.
-  const messageSession = useComposerSession(composerScope, {
-    attachments: storedAttachments,
-    plainText: storedDraft,
-    preferences: composerPreferences,
-  });
+  const messageSession = useComposerSession(
+    composerScope,
+    {
+      attachments: storedAttachments,
+      plainText: storedDraft,
+      preferences: composerPreferences,
+    },
+    persistedRow$,
+  );
   const editSession = useComposerSession(`${composerUploadScope}\u0000edit-session`, {
     attachments,
     plainText: draft,
@@ -67,8 +75,15 @@ export function useComposerDraftState(
   const composerSession =
     queuedComposerEdit === null && editingGoal === null ? messageSession : editSession;
 
+  const currentAttachments = useComposerValue(composerSession, (state) => state.attachments);
+  const currentPreferences = useComposerValue(composerSession, (state) => state.preferences);
+  // Retain the normal session through temporary goal and queue editing so a
+  // durable acknowledgement can settle the original draft while it is hidden.
+  const messageKind = useComposerValue(messageSession, composerTextKind);
+  const editKind = useComposerValue(editSession, composerTextKind);
+  const draftKind = composerSession === messageSession ? messageKind : editKind;
   const attachmentCount = useSelector(() =>
-    composerUploads.count(composerUploadScope, composerSession.snapshot.attachments),
+    composerUploads.count(composerUploadScope, currentAttachments),
   );
 
   const draftSelectionRef = useConversationRef<DraftSelection>(composerUploadScope, () => ({
@@ -83,12 +98,12 @@ export function useComposerDraftState(
 
   return {
     attachmentCount,
-    attachments: composerSession.snapshot.attachments,
+    attachments: currentAttachments,
     composerInputRef,
-    composerPreferences: composerSession.snapshot.preferences,
+    composerPreferences: currentPreferences,
     composerSession,
     composerUploadScope,
-    draft: composerSession.snapshot.plainText,
+    draftKind,
     draftSelectionRef,
     uploadsBlockSend,
   };

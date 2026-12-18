@@ -22,7 +22,7 @@ export function safeImageUri(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > MAX_INLINE_IMAGE_CHARS) {
     return null;
   }
-  if (isSafeHttpImageUrl(value)) {
+  if (!value.startsWith("data:") && isSafeHttpImageUrl(value)) {
     return value;
   }
   if (DATA_IMAGE_PATTERN.test(value)) {
@@ -58,15 +58,15 @@ export function privateImageAssetProjection(value: unknown): PrivateImageAssetPr
   if (asset === null) {
     return null;
   }
-  return asset.version === 1 &&
-    typeof asset.id === "string" &&
-    /^[a-f0-9]{64}$/u.test(asset.id) &&
-    typeof asset.byteLength === "number" &&
-    Number.isSafeInteger(asset.byteLength) &&
-    asset.byteLength > 0 &&
-    typeof asset.contentType === "string" &&
-    asset.contentType.startsWith("image/")
-    ? { byteLength: asset.byteLength, contentType: asset.contentType, id: asset.id }
+  return asset["version"] === 1 &&
+    typeof asset["id"] === "string" &&
+    /^[a-f0-9]{64}$/u.test(asset["id"]) &&
+    typeof asset["byteLength"] === "number" &&
+    Number.isSafeInteger(asset["byteLength"]) &&
+    asset["byteLength"] > 0 &&
+    typeof asset["contentType"] === "string" &&
+    asset["contentType"].startsWith("image/")
+    ? { byteLength: asset["byteLength"], contentType: asset["contentType"], id: asset["id"] }
     : null;
 }
 
@@ -75,16 +75,18 @@ export function userImageSourceProjection(value: unknown): UserImageSourceProjec
   if (part === null) {
     return null;
   }
-  if (part.type === "image") {
-    const asset = privateImageAssetProjection(part.codewideAsset);
+  if (part["type"] === "image") {
+    const asset = privateImageAssetProjection(part["codewideAsset"]);
     if (asset !== null) {
       return { asset, kind: "content" };
     }
-    const uri = safeImageUri(part.url);
+    const uri = safeImageUri(part["url"]);
     return uri === null ? null : { kind: "uri", uri };
   }
-  return part.type === "localImage" && typeof part.path === "string" && part.path.length > 0
-    ? { kind: "path", path: part.path }
+  return part["type"] === "localImage" &&
+    typeof part["path"] === "string" &&
+    part["path"].length > 0
+    ? { kind: "path", path: part["path"] }
     : null;
 }
 

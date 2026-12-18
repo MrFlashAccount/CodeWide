@@ -116,7 +116,7 @@ export class ThreadListProjection {
   #regroupRequests(pendingRequests: readonly PendingServerRequest[]): ReadonlySet<string> {
     const groups = new Map<string, PendingServerRequest[]>();
     for (const request of pendingRequests) {
-      const threadId = request.params.threadId;
+      const threadId = request.params["threadId"];
       if (typeof threadId !== "string") {
         continue;
       }

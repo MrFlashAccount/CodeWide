@@ -12,15 +12,15 @@ import { useScopedVoiceInputResource } from "../src/ui/VoiceInputRuntime";
 
 function voiceRow(scope: string, phase: VoiceInputRow["phase"]): VoiceInputRow {
   return {
-    id: scope,
-    scope,
-    phase,
     backend: "remote",
-    level: 0,
-    seconds: 0,
     error: null,
-    retryAvailable: false,
+    id: scope,
+    level: 0,
     pendingSelection: null,
+    phase,
+    retryAvailable: false,
+    scope,
+    seconds: 0,
     updatedAt: 0,
   };
 }
@@ -36,7 +36,7 @@ it("updates recording aura without rerendering its workspace children", async ()
     return <Text>Workspace</Text>;
   }
   const view = render(
-    <WorkspaceVoiceAura resources={resources} controller={null}>
+    <WorkspaceVoiceAura controller={null} resources={resources}>
       <Workspace />
     </WorkspaceVoiceAura>,
   );
@@ -44,26 +44,32 @@ it("updates recording aura without rerendering its workspace children", async ()
   await act(async () => {
     voiceInputs.insert(voiceRow("server\u0000other-thread", "recording"));
   });
-  await waitFor(() => expect(view.UNSAFE_getByType(VoiceAura).props.phase).toBe("recording"));
+  await waitFor(() => {
+    expect(view.UNSAFE_getByType(VoiceAura).props["phase"]).toBe("recording");
+  });
   await act(async () => {
     voiceInputs.update("server\u0000other-thread", (row) => {
       row.phase = "idle";
     });
   });
-  await waitFor(() => expect(view.UNSAFE_getByType(VoiceAura).props.phase).toBe("idle"));
+  await waitFor(() => {
+    expect(view.UNSAFE_getByType(VoiceAura).props["phase"]).toBe("idle");
+  });
   await act(async () => {
     voiceInputs.insert(voiceRow("review:other-thread:file:line", "recording"));
   });
   await waitFor(() => {
-    expect(view.UNSAFE_getByType(VoiceAura).props.phase).toBe("recording");
-    expect(view.UNSAFE_getByType(VoiceAura).props.scope).toBe("review:other-thread:file:line");
+    expect(view.UNSAFE_getByType(VoiceAura).props["phase"]).toBe("recording");
+    expect(view.UNSAFE_getByType(VoiceAura).props["scope"]).toBe("review:other-thread:file:line");
   });
   await act(async () => {
     voiceInputs.update("review:other-thread:file:line", (row) => {
       row.phase = "finishing";
     });
   });
-  await waitFor(() => expect(view.UNSAFE_getByType(VoiceAura).props.phase).toBe("idle"));
+  await waitFor(() => {
+    expect(view.UNSAFE_getByType(VoiceAura).props["phase"]).toBe("idle");
+  });
   expect(workspaceRender).toHaveBeenCalledTimes(baseline);
   view.unmount();
   await voiceInputs.cleanup();
@@ -131,30 +137,30 @@ it("updates account menus without rerendering their workspace owner", async () =
   const baseline = workspaceRender.mock.calls.length;
   await act(async () => {
     collection.insert({
-      id: "server",
-      connectionId: "server",
-      status: "ready",
-      snapshot: null,
       accountPool: null,
+      connectionId: "server",
       error: null,
+      id: "server",
+      snapshot: null,
+      status: "ready",
       updatedAt: 0,
     });
   });
-  await waitFor(() =>
-    expect(view.UNSAFE_getByType(UsageMenu).props.accountSources[0].rateLimits?.status).toBe(
+  await waitFor(() => {
+    expect(view.UNSAFE_getByType(UsageMenu).props["accountSources"][0].rateLimits?.status).toBe(
       "ready",
-    ),
-  );
+    );
+  });
   await act(async () => {
     collection.update("server", (row) => {
       row.status = "loading";
     });
   });
-  await waitFor(() =>
-    expect(view.UNSAFE_getByType(UsageMenu).props.accountSources[0].rateLimits?.status).toBe(
+  await waitFor(() => {
+    expect(view.UNSAFE_getByType(UsageMenu).props["accountSources"][0].rateLimits?.status).toBe(
       "loading",
-    ),
-  );
+    );
+  });
   expect(workspaceRender).toHaveBeenCalledTimes(baseline);
   view.unmount();
   await collection.cleanup();

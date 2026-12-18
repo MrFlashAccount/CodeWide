@@ -90,10 +90,14 @@ it("uses the Ports inventory groups and service icons in both grid and list", ()
     expect(view.getByText("Containers")).toBeVisible();
     expect(view.getByText("Local services")).toBeVisible();
     expect(
-      within(view.getByLabelText("Open Frontend, port 3000")).UNSAFE_getByType(Ionicons).props.name,
+      within(view.getByLabelText("Open Frontend, port 3000")).UNSAFE_getByType(Ionicons).props[
+        "name"
+      ],
     ).toBe("logo-nodejs");
     expect(
-      within(view.getByLabelText("Open Database, port 5432")).UNSAFE_getByType(Ionicons).props.name,
+      within(view.getByLabelText("Open Database, port 5432")).UNSAFE_getByType(Ionicons).props[
+        "name"
+      ],
     ).toBe("cube-outline");
   };
   checkServices();
@@ -159,7 +163,9 @@ it("opens a service inside the existing Home tab instead of creating another tab
   fireEvent.press(view.getByLabelText("Open Frontend, port 3000"));
   const state = tabs.state$.peek();
   expect(state.kind).toBe("tabs");
-  if (state.kind !== "tabs") throw new Error("Expected an opened Home tab");
+  if (state.kind !== "tabs") {
+    throw new Error("Expected an opened Home tab");
+  }
   expect(state.selected).toBe(home);
   expect(state.selected.destination?.url).toBe(first.previewUrl);
   expect(state.before).toHaveLength(0);

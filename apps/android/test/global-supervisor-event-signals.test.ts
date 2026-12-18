@@ -106,7 +106,9 @@ describe("Global Supervisor event signals", () => {
     expect(appendText).not.toHaveBeenCalled();
     admission.completeExchange();
     admission.setLifecycleIdle(true);
-    await vi.waitFor(() => expect(appendText).toHaveBeenCalledOnce());
+    await vi.waitFor(() => {
+      expect(appendText).toHaveBeenCalledOnce();
+    });
     await session.stop();
   });
 });

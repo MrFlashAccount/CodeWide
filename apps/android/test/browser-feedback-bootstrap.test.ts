@@ -15,33 +15,60 @@ describe("injected element picker", () => {
       readonly attributes = attributes;
       readonly outerHTML = "<button>Save</button>";
       readonly style = {};
-      cloneNode() { return new Element(); }
-      querySelectorAll() { return []; }
-      matches() { return false; }
+      cloneNode() {
+        return new Element();
+      }
+      querySelectorAll() {
+        return [];
+      }
+      matches() {
+        return false;
+      }
       removeAttribute() {}
       remove() {}
-      getBoundingClientRect() { return { left: 10, top: 20, width: 100, height: 40 }; }
+      getBoundingClientRect() {
+        return { height: 40, left: 10, top: 20, width: 100 };
+      }
     }
     const window = {
       addEventListener() {},
       fetch: async () => response,
       ReactNativeWebView: { postMessage: (message: string) => messages.push(message) },
     };
-    class Request { open() {} }
-    const context = { window, URL, Element, XMLHttpRequest: Request,
-      location: { href: "https://example.com/page?token=hidden" }, innerWidth: 360, innerHeight: 800, devicePixelRatio: 2,
+    class Request {
+      open() {}
+    }
+    const context = {
       console: { error() {} },
-      document: { addEventListener: (name: string, handler: (event: unknown) => void) => listeners.set(name, handler), createElement: () => new Element(), documentElement: { appendChild() {} } },
+      devicePixelRatio: 2,
+      document: {
+        addEventListener: (name: string, handler: (event: unknown) => void) =>
+          listeners.set(name, handler),
+        createElement: () => new Element(),
+        documentElement: { appendChild() {} },
+      },
+      Element,
+      innerHeight: 800,
+      innerWidth: 360,
+      location: { href: "https://example.com/page?token=hidden" },
+      URL,
+      window,
+      XMLHttpRequest: Request,
     };
     runInNewContext(BROWSER_FEEDBACK_BOOTSTRAP, context);
     expect(await window.fetch()).toBe(response);
-    const click = { target: new Element(), preventDefault() {}, stopImmediatePropagation() {} };
+    const click = { preventDefault() {}, stopImmediatePropagation() {}, target: new Element() };
     listeners.get("click")?.(click);
     expect(messages).toHaveLength(0);
     runInNewContext("window.__codewideFeedback.start()", context);
     listeners.get("click")?.(click);
     expect(messages).toHaveLength(1);
-    expect(JSON.parse(messages[0] ?? "null")).toMatchObject({ type: "codewide.elementSelected", url: "https://example.com/page", selector: "button", html: "<button>Save</button>" });
+    expect(JSON.parse(messages[0] ?? "null")).toMatchObject({
+      html: "<button>Save</button>",
+      selector: "button",
+      type: "codewide.elementSelected",
+      url: "https://example.com/page",
+    });
     expect(messages[0]).not.toContain("hidden");
     listeners.get("click")?.(click);
     expect(messages).toHaveLength(1);

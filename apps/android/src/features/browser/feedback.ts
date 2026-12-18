@@ -63,30 +63,30 @@ function dimension(value: unknown): number {
 
 /** The page is untrusted. A matching bridge envelope is not proof of safe fields. */
 export function parseBrowserElementReport(value: unknown): BrowserElementReport | null {
-  if (!isRecord(value) || value.type !== "codewide.elementSelected") {
+  if (!isRecord(value) || value["type"] !== "codewide.elementSelected") {
     return null;
   }
   if (
-    typeof value.url !== "string" ||
-    typeof value.selector !== "string" ||
-    typeof value.html !== "string" ||
-    !isRecord(value.viewport) ||
-    !Array.isArray(value.errors)
+    typeof value["url"] !== "string" ||
+    typeof value["selector"] !== "string" ||
+    typeof value["html"] !== "string" ||
+    !isRecord(value["viewport"]) ||
+    !Array.isArray(value["errors"])
   ) {
     throw new Error("Invalid browser selection");
   }
   return {
-    errors: value.errors
+    errors: value["errors"]
       .filter((error): error is string => typeof error === "string")
       .slice(-20)
       .map((error) => redactFeedbackText(error.slice(0, 1500))),
-    html: redactFeedbackText(value.html.slice(0, 16_000)),
-    selector: value.selector.slice(0, 2000),
-    url: feedbackUrl(value.url),
+    html: redactFeedbackText(value["html"].slice(0, 16_000)),
+    selector: value["selector"].slice(0, 2000),
+    url: feedbackUrl(value["url"]),
     viewport: {
-      devicePixelRatio: dimension(value.viewport.devicePixelRatio),
-      height: dimension(value.viewport.height),
-      width: dimension(value.viewport.width),
+      devicePixelRatio: dimension(value["viewport"]["devicePixelRatio"]),
+      height: dimension(value["viewport"]["height"]),
+      width: dimension(value["viewport"]["width"]),
     },
   };
 }

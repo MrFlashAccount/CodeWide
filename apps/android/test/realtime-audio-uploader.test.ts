@@ -7,15 +7,15 @@ import {
 
 const chunk = (index: number): RealtimeAudioChunk => ({
   data: `chunk-${index}`,
-  sampleRate: 24_000,
   numChannels: 1,
-  samplesPerChannel: 2_400,
+  sampleRate: 24_000,
+  samplesPerChannel: 2400,
 });
 
 describe("RealtimeAudioUploader", () => {
   it("drains a slow remote link in order without silently dropping chunks", async () => {
     const sent: RealtimeAudioChunk[][] = [];
-    const pending: Array<{ settled: boolean; resolve(): void }> = [];
+    const pending: Array<{ resolve(): void; settled: boolean }> = [];
     const errors: string[] = [];
     let concurrent = 0;
     let maximumConcurrent = 0;
@@ -26,12 +26,14 @@ describe("RealtimeAudioUploader", () => {
         sent.push(audio);
         concurrent += 1;
         maximumConcurrent = Math.max(maximumConcurrent, concurrent);
-        await new Promise<void>((resolve) => pending.push({ settled: false, resolve }));
+        await new Promise<void>((resolve) => pending.push({ resolve, settled: false }));
         concurrent -= 1;
       },
     });
 
-    for (let index = 0; index < 5; index += 1) uploader.append(chunk(index));
+    for (let index = 0; index < 5; index += 1) {
+      uploader.append(chunk(index));
+    }
     expect(sent.map((batch) => batch.map(({ data }) => data))).toEqual([
       ["chunk-0", "chunk-1", "chunk-2"],
     ]);
@@ -39,7 +41,9 @@ describe("RealtimeAudioUploader", () => {
 
     for (let guard = 0; guard < 20 && sent.length < 2; guard += 1) {
       for (const request of pending) {
-        if (request.settled) continue;
+        if (request.settled) {
+          continue;
+        }
         request.settled = true;
         request.resolve();
       }
@@ -47,7 +51,9 @@ describe("RealtimeAudioUploader", () => {
       await Promise.resolve();
     }
     for (const request of pending) {
-      if (!request.settled) request.resolve();
+      if (!request.settled) {
+        request.resolve();
+      }
     }
     await finishing;
 
@@ -78,7 +84,9 @@ describe("RealtimeAudioUploader", () => {
       },
     });
 
-    for (let index = 0; index < 70; index += 1) uploader.append(chunk(index));
+    for (let index = 0; index < 70; index += 1) {
+      uploader.append(chunk(index));
+    }
     await uploader.finish();
 
     expect(errors).toEqual([]);
@@ -135,11 +143,11 @@ describe("RealtimeAudioUploader", () => {
       },
     });
 
-    uploader.append({ ...chunk(0), sampleRate: 48_000, samplesPerChannel: 4_800 });
+    uploader.append({ ...chunk(0), sampleRate: 48_000, samplesPerChannel: 4800 });
     await uploader.finish();
 
     expect(errors).toEqual([]);
-    expect(sent.flat()).toEqual([{ ...chunk(0), sampleRate: 48_000, samplesPerChannel: 4_800 }]);
+    expect(sent.flat()).toEqual([{ ...chunk(0), sampleRate: 48_000, samplesPerChannel: 4800 }]);
 
     const changedErrors: string[] = [];
     const changed = new RealtimeAudioUploader({
@@ -147,7 +155,7 @@ describe("RealtimeAudioUploader", () => {
       send: async () => undefined,
     });
     changed.append(chunk(0));
-    changed.append({ ...chunk(1), sampleRate: 48_000, samplesPerChannel: 4_800 });
+    changed.append({ ...chunk(1), sampleRate: 48_000, samplesPerChannel: 4800 });
     await changed.cancel();
     expect(changedErrors).toEqual(["Microphone audio format changed during recording"]);
   });

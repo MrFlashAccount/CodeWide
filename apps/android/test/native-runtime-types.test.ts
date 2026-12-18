@@ -17,7 +17,7 @@ describe("Android runtime type boundary", () => {
           JSON.stringify({
             extends: `../${config}`,
             files: ["../types/native-runtime.d.ts", "probe.ts"],
-            compilerOptions: { noEmit: true, incremental: false },
+            compilerOptions: { incremental: false, noEmit: true },
           }),
         );
         // Compile with all application imports: a dependency can accidentally
@@ -51,7 +51,9 @@ crypto.subtle.digest("SHA-256", bytes);
             "pnpm",
             ["exec", "tsc", "--project", join(directory, "tsconfig.json"), "--pretty", "false"],
             { cwd: android, maxBuffer: 2 * 1024 * 1024, timeout: 60_000 },
-            (error, stdout, stderr) => resolve({ failed: error !== null, output: stdout + stderr }),
+            (error, stdout, stderr) => {
+              resolve({ failed: error !== null, output: stdout + stderr });
+            },
           );
         });
         expect(result.failed, result.output).toBe(true);
@@ -68,7 +70,7 @@ crypto.subtle.digest("SHA-256", bytes);
           ).toBe(true);
         }
       } finally {
-        await rm(directory, { recursive: true, force: true });
+        await rm(directory, { force: true, recursive: true });
       }
     },
     90_000,

@@ -26,7 +26,9 @@ describe("catalog continuation under live refresh", () => {
     const pending = deferredPage();
     const published: string[][] = [];
     const load = vi.fn(async (request: ThreadCatalogPageRequest) => {
-      if (request.cursor === "older") return pending.promise;
+      if (request.cursor === "older") {
+        return pending.promise;
+      }
       return page("head", "older");
     });
     const window = new ThreadCatalogWindow(
@@ -64,8 +66,12 @@ describe("catalog continuation under live refresh", () => {
     const load = vi.fn(async (request: ThreadCatalogPageRequest) => {
       await Promise.resolve();
       reads += 1;
-      if (reads > 10) throw new Error("refresh starved continuation");
-      if (reads <= 3) refreshes.push(window.refresh());
+      if (reads > 10) {
+        throw new Error("refresh starved continuation");
+      }
+      if (reads <= 3) {
+        refreshes.push(window.refresh());
+      }
       return request.cursor === null
         ? page("a", "b")
         : request.cursor === "b"

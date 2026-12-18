@@ -11,14 +11,14 @@ const native = vi.hoisted(() => ({
 // WHY: React Native's native module registry cannot run in Node. Only the
 // platform boundary is replaced; the real session and projection queues run.
 vi.mock("react-native", () => ({
-  NativeModules: { CodeWideNative: native },
   NativeEventEmitter: class {
     addListener() {
       return { remove() {} };
     }
   },
-  Platform: { OS: "android" },
+  NativeModules: { CodeWideNative: native },
   PermissionsAndroid: {},
+  Platform: { OS: "android" },
 }));
 
 import { NativeEngineSession } from "../src/native/native-engine.native";
@@ -33,33 +33,33 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function setupConnectionModel() {
   const model = createConnectionStateModel();
   models.push(model);
-  model.reconcileProfiles([{ id: "server", connectionId: "server", enabled: true }]);
+  model.reconcileProfiles([{ connectionId: "server", enabled: true, id: "server" }]);
   const session = new NativeEngineSession({
-    connection: { id: "server", endpoint: "https://example.test", token: "test", enabled: true },
+    connection: { enabled: true, endpoint: "https://example.test", id: "server", token: "test" },
     connectionState: {
       setConnectionPath: model.setPath,
       setConnectionState: model.setState,
     },
     projection: {
-      applySnapshot: async () => undefined,
       applyEvents: async () => ({ checkpoint: Promise.resolve(), threads: new Map() }),
+      applySnapshot: async () => undefined,
     },
   });
   sessions.push(session);
   const publish = (state: RemoteConnectionState, network: NetworkObservation) => {
     session.receive({
-      contractVersion: 1,
       connectionId: "server",
-      type: "state",
+      contractVersion: 1,
       data: JSON.stringify({
         state,
         rpcAvailable: state === "live",
         path: {
-          network,
-          companion: state === "live" ? "connected" : "backoff",
           appServer: state === "live" ? "live" : "unknown",
+          companion: state === "live" ? "connected" : "backoff",
+          network,
         },
       }),
+      type: "state",
     });
   };
   return { model, publish };
@@ -69,29 +69,32 @@ function setup() {
   const states: RemoteConnectionState[] = [];
   const applied: number[] = [];
   const session = new NativeEngineSession({
-    connection: { id: "server", endpoint: "https://example.test", token: "test", enabled: true },
+    connection: { enabled: true, endpoint: "https://example.test", id: "server", token: "test" },
     connectionState: {
       setConnectionState: (_id, state) => {
         states.push(state);
       },
     },
     projection: {
-      applySnapshot: async () => undefined,
       applyEvents: async (_id, events: SyncEvent[]) => {
-        for (const event of events) applied.push(event.cursor);
+        for (const event of events) {
+          applied.push(event.cursor);
+        }
         return { checkpoint: Promise.resolve(), threads: new Map() };
       },
+      applySnapshot: async () => undefined,
     },
   });
   sessions.push(session);
-  const state = (value: RemoteConnectionState) =>
+  const state = (value: RemoteConnectionState) => {
     session.receive({
-      contractVersion: 1,
       connectionId: "server",
-      type: "state",
+      contractVersion: 1,
       data: JSON.stringify({ state: value, rpcAvailable: value === "live" }),
+      type: "state",
     });
-  const journal = (cursor: number) =>
+  };
+  const journal = (cursor: number) => {
     session.receive({
       contractVersion: 1,
       connectionId: "server",
@@ -99,13 +102,18 @@ function setup() {
       projectionCursor: cursor,
       data: JSON.stringify({ recovery: true }),
     });
-  return { session, states, applied, state, journal };
+  };
+  return { applied, journal, session, state, states };
 }
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
-  for (const session of sessions.splice(0)) session.stop();
-  for (const model of models.splice(0)) model.close();
+  for (const session of sessions.splice(0)) {
+    session.stop();
+  }
+  for (const model of models.splice(0)) {
+    model.close();
+  }
   vi.useRealTimers();
 });
 
@@ -115,7 +123,9 @@ describe("warm foreground recovery", () => {
     publish("live", { epoch: 1, status: "validated" });
     await settle();
     const authority = new ThreadHistoryReadAuthority();
-    const changes = vi.fn(() => authority.invalidate("server"));
+    const changes = vi.fn(() => {
+      authority.invalidate("server");
+    });
     model.subscribeChanges(changes);
     const readIsCurrent = authority.capture("server");
 
@@ -126,7 +136,7 @@ describe("warm foreground recovery", () => {
 
     expect(readIsCurrent()).toBe(true);
     expect(changes).not.toHaveBeenCalled();
-    expect(model.rows$.peek()[0]).toMatchObject({ state: "live", rpcAvailable: true });
+    expect(model.rows$.peek()[0]).toMatchObject({ rpcAvailable: true, state: "live" });
   });
 
   it("publishes real RPC loss without a phantom live notification from its path metadata", async () => {
@@ -141,13 +151,13 @@ describe("warm foreground recovery", () => {
     expect(changes).toHaveBeenCalledTimes(1);
     expect(changes).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        state: "connecting",
         rpcAvailable: false,
+        state: "connecting",
       }),
     );
     publish("live", { epoch: 3, status: "validated" });
     await settle();
-    expect(model.rows$.peek()[0]).toMatchObject({ state: "live", rpcAvailable: true });
+    expect(model.rows$.peek()[0]).toMatchObject({ rpcAvailable: true, state: "live" });
   });
 
   it("rejects an RPC response when its native session was replaced before delivery", async () => {
@@ -155,8 +165,8 @@ describe("warm foreground recovery", () => {
     const response = Promise.withResolvers<string>();
     native.engineRpc.mockReturnValueOnce(response.promise);
     const pending = test.session.rpc("companion/thread/history/after", {
-      threadId: "thread",
       afterTurnId: "turn",
+      threadId: "thread",
     });
     test.session.stop();
     response.resolve(JSON.stringify({ ok: true, result: { data: [], hasMore: false } }));
@@ -194,10 +204,10 @@ describe("warm foreground recovery", () => {
     test.state("live");
     await settle();
     test.session.receive({
-      contractVersion: 1,
       connectionId: "server",
-      type: "state",
+      contractVersion: 1,
       data: "{}",
+      type: "state",
     });
     test.state("live");
     await settle();
@@ -209,11 +219,11 @@ describe("warm foreground recovery", () => {
     test.state("live");
     await settle();
     test.session.receive({
-      contractVersion: 1,
       connectionId: "server",
-      type: "snapshot",
-      projectionCursor: 20,
+      contractVersion: 1,
       data: JSON.stringify({ cursor: 20, threads: [] }),
+      projectionCursor: 20,
+      type: "snapshot",
     });
     test.state("live");
     await settle();
@@ -226,32 +236,32 @@ describe("warm foreground recovery", () => {
     const states: RemoteConnectionState[] = [];
     const checkpoint = Promise.withResolvers<void>();
     const session = new NativeEngineSession({
-      connection: { id: "server", endpoint: "https://example.test", token: "test", enabled: true },
+      connection: { enabled: true, endpoint: "https://example.test", id: "server", token: "test" },
       connectionState: {
         setConnectionState: (_id, state) => {
           states.push(state);
         },
       },
       projection: {
-        applySnapshot: async () => undefined,
         applyEvents: async () => ({ checkpoint: checkpoint.promise, threads: new Map() }),
+        applySnapshot: async () => undefined,
       },
     });
     sessions.push(session);
     session.receive({
-      contractVersion: 1,
       connectionId: "server",
-      type: "state",
+      contractVersion: 1,
       data: JSON.stringify({ state: "live", rpcAvailable: true }),
+      type: "state",
     });
     session.receive({
-      contractVersion: 1,
       connectionId: "server",
-      type: "events",
-      projectionCursor: 1,
+      contractVersion: 1,
       data: JSON.stringify([
-        { frame: { type: "event", cursor: 1, payload: { method: "turn/completed" } } },
+        { frame: { cursor: 1, payload: { method: "turn/completed" }, type: "event" } },
       ]),
+      projectionCursor: 1,
+      type: "events",
     });
     await vi.advanceTimersByTimeAsync(0);
     checkpoint.reject(new Error("thread/read failed"));
@@ -265,10 +275,9 @@ describe("warm foreground recovery", () => {
 
   it("drains missing background events but does not re-read an already consumed journal head", async () => {
     const test = setup();
-    native.readCommittedFrames.mockResolvedValue({ baseCursor: 10, headCursor: 10, frames: [] });
+    native.readCommittedFrames.mockResolvedValue({ baseCursor: 10, frames: [], headCursor: 10 });
     native.readCommittedFrames.mockResolvedValueOnce({
       baseCursor: 9,
-      headCursor: 10,
       frames: [
         {
           cursor: 10,
@@ -279,6 +288,7 @@ describe("warm foreground recovery", () => {
           }),
         },
       ],
+      headCursor: 10,
     });
     test.state("live");
     await settle();

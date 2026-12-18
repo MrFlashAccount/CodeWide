@@ -11,14 +11,14 @@ const repoRoot = new URL("../../..", import.meta.url);
 const planner = new URL("../../../scripts/release-set-plan.ts", import.meta.url);
 
 type Target = {
+  readonly delivery: string;
   readonly id: string;
   readonly version: string;
-  readonly delivery: string;
 };
 
 type Plan = {
-  readonly tag: string;
   readonly affected: readonly string[];
+  readonly tag: string;
   readonly targets: readonly Target[];
 };
 
@@ -29,10 +29,10 @@ type ProductId = (typeof productIds)[number];
 type Inventory = Readonly<Record<ProductId, string>>;
 
 const defaultInventory: Inventory = {
-  relay: "0.4.0",
+  "android-apk": "0.4.0",
   "companion-linux": "0.4.0",
   macos: "0.4.0",
-  "android-apk": "0.4.0",
+  relay: "0.4.0",
 };
 
 function plan(files: readonly string[], bump = "patch", androidVersion = "0.4.0"): Plan {
@@ -82,31 +82,31 @@ function planJson(
     );
     return JSON.parse(output);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { force: true, recursive: true });
   }
 }
 
 function parsePlan(value: unknown): Plan {
   if (
     !isRecord(value) ||
-    !Array.isArray(value.targets) ||
-    typeof value.tag !== "string" ||
-    !Array.isArray(value.affected)
+    !Array.isArray(value["targets"]) ||
+    typeof value["tag"] !== "string" ||
+    !Array.isArray(value["affected"])
   ) {
     throw new Error("release-set plan is invalid");
   }
-  const targets = value.targets.map((target) => {
+  const targets = value["targets"].map((target) => {
     if (
       !isRecord(target) ||
-      typeof target.id !== "string" ||
-      typeof target.version !== "string" ||
-      typeof target.delivery !== "string"
+      typeof target["id"] !== "string" ||
+      typeof target["version"] !== "string" ||
+      typeof target["delivery"] !== "string"
     ) {
       throw new Error("release-set target is invalid");
     }
-    return { id: target.id, version: target.version, delivery: target.delivery };
+    return { delivery: target["delivery"], id: target["id"], version: target["version"] };
   });
-  return { tag: value.tag, affected: value.affected, targets };
+  return { affected: value["affected"], tag: value["tag"], targets };
 }
 
 /** A product's own previous version line: its latest stable tag, else its configured baseline. */
@@ -118,26 +118,32 @@ function ownPreviousVersion(project: string, tagPrefix: string): string {
   )
     .split("\n")
     .find((candidate) => /^\d+\.\d+\.\d+$/u.test(candidate.slice(tagPrefix.length)));
-  if (tag !== undefined) return tag.slice(tagPrefix.length);
+  if (tag !== undefined) {
+    return tag.slice(tagPrefix.length);
+  }
   const metadata: unknown = JSON.parse(
     readFileSync(new URL(`../../../apps/${project}/project.json`, import.meta.url), "utf8"),
   );
   if (
     !isRecord(metadata) ||
-    !isRecord(metadata.metadata) ||
-    !isRecord(metadata.metadata.codewideRelease) ||
-    typeof metadata.metadata.codewideRelease.baselineVersion !== "string"
+    !isRecord(metadata["metadata"]) ||
+    !isRecord(metadata["metadata"]["codewideRelease"]) ||
+    typeof metadata["metadata"]["codewideRelease"]["baselineVersion"] !== "string"
   ) {
     throw new Error(`${project} has no release baseline`);
   }
-  return metadata.metadata.codewideRelease.baselineVersion;
+  return metadata["metadata"]["codewideRelease"]["baselineVersion"];
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-describe("release-set planner", () => {
+// WHY: every case runs the real planner in a child process over the whole repository
+// (8 s alone); under the full parallel suite that exceeds the 15 s default.
+const PLANNER_PROCESS_TIMEOUT_MS = 60_000;
+
+describe("release-set planner", { timeout: PLANNER_PROCESS_TIMEOUT_MS }, () => {
   it("bumps a product's semantic version", () => {
     expect(bumpVersion("1.2.3", "patch")).toBe("1.2.4");
     expect(bumpVersion("1.2.3", "minor")).toBe("1.3.0");
@@ -148,10 +154,10 @@ describe("release-set planner", () => {
     const result = plan(["crates/companion-core/src/runtime_host.rs"]);
     expect(result.affected).toEqual(["companion-linux", "macos"]);
     expect(result.targets).toEqual([
-      { id: "relay", version: "0.4.0", delivery: "reuse" },
-      { id: "companion-linux", version: "0.4.1", delivery: "build" },
-      { id: "macos", version: "0.4.1", delivery: "build" },
-      { id: "android-apk", version: "0.4.0", delivery: "reuse" },
+      { delivery: "reuse", id: "relay", version: "0.4.0" },
+      { delivery: "build", id: "companion-linux", version: "0.4.1" },
+      { delivery: "build", id: "macos", version: "0.4.1" },
+      { delivery: "reuse", id: "android-apk", version: "0.4.0" },
     ]);
   });
 
@@ -160,7 +166,7 @@ describe("release-set planner", () => {
     expect(result.affected).toEqual(["android-apk"]);
     expect(result.targets).toHaveLength(4);
     expect(result.targets.filter(({ delivery }) => delivery === "build")).toEqual([
-      { id: "android-apk", version: "0.4.1", delivery: "build" },
+      { delivery: "build", id: "android-apk", version: "0.4.1" },
     ]);
     expect(
       result.targets.filter(({ delivery }) => delivery === "reuse").map(({ version }) => version),
@@ -180,10 +186,10 @@ describe("release-set planner", () => {
   it("increments each changed product from its own version, not the newest sibling", () => {
     const result = plan(["crates/companion-core/src/runtime_host.rs"], "patch", "0.8.2");
     expect(result.targets).toEqual([
-      { id: "relay", version: "0.4.0", delivery: "reuse" },
-      { id: "companion-linux", version: "0.4.1", delivery: "build" },
-      { id: "macos", version: "0.4.1", delivery: "build" },
-      { id: "android-apk", version: "0.8.2", delivery: "reuse" },
+      { delivery: "reuse", id: "relay", version: "0.4.0" },
+      { delivery: "build", id: "companion-linux", version: "0.4.1" },
+      { delivery: "build", id: "macos", version: "0.4.1" },
+      { delivery: "reuse", id: "android-apk", version: "0.8.2" },
     ]);
   });
 
@@ -191,31 +197,33 @@ describe("release-set planner", () => {
     const result = parsePlan(planJson(["apps/android/src/ui/Button.tsx"], "minor", undefined));
     expect(result.targets).toEqual([
       {
+        delivery: "build",
         id: "relay",
         version: bumpVersion(ownPreviousVersion("relay", "relay-v"), "minor"),
-        delivery: "build",
       },
       {
+        delivery: "build",
         id: "companion-linux",
         version: bumpVersion(ownPreviousVersion("companion-linux", "companion-linux-v"), "minor"),
-        delivery: "build",
       },
       {
+        delivery: "build",
         id: "macos",
         version: bumpVersion(ownPreviousVersion("companion-macos", "v"), "minor"),
-        delivery: "build",
       },
       {
+        delivery: "build",
         id: "android-apk",
         version: bumpVersion(ownPreviousVersion("android", "android-v"), "minor"),
-        delivery: "build",
       },
     ]);
   });
 
   it("does not carry a shared release version", () => {
     const value = planJson(["apps/android/src/ui/Button.tsx"], "patch", defaultInventory);
-    if (!isRecord(value)) throw new Error("release-set plan is invalid");
+    if (!isRecord(value)) {
+      throw new Error("release-set plan is invalid");
+    }
     expect(value).not.toHaveProperty("version");
     expect(value).not.toHaveProperty("previousVersion");
   });

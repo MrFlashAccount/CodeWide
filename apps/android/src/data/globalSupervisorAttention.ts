@@ -222,11 +222,11 @@ function terminalAttentionSummary(status: TerminalTurnStatus, completedSummary: 
 }
 
 function hasBlockedStatus(value: unknown): boolean {
-  return unknownRecord(value)?.status === "blocked";
+  return unknownRecord(value)?.["status"] === "blocked";
 }
 
 function eventObservedAt(payload: Readonly<Record<string, unknown>>, fallback: number): number {
-  const value = payload.emittedAtMs;
+  const value = payload["emittedAtMs"];
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : fallback;
 }
 
@@ -239,23 +239,23 @@ function turnAttention(
   if (patch?.operation.kind !== "turnCompleted") {
     return null;
   }
-  const turn = unknownRecord(patch.operation.turn);
+  const turn = unknownRecord(patch.operation["turn"]);
   if (turn === null) {
     return null;
   }
-  const status = terminalTurnStatus(turn.status);
-  const turnId = nonEmptyString(turn.id);
+  const status = terminalTurnStatus(turn["status"]);
+  const turnId = nonEmptyString(turn["id"]);
   if (turnId === null || status === null) {
     return null;
   }
-  const summary = unknownRecord(patch.operation.summary);
+  const summary = unknownRecord(patch.operation["summary"]);
   const observedAt = eventObservedAt(event.payload, completedAt(turn) ?? fallbackObservedAt);
   return {
     eventId: `turn:${identity([connectionId, patch.threadId, turnId, status])}`,
     kind: terminalAttentionKind(status),
     observedAt,
     sourceCursor: event.cursor,
-    summary: terminalAttentionSummary(status, summary?.previewText),
+    summary: terminalAttentionSummary(status, summary?.["previewText"]),
     turnId,
   };
 }
@@ -269,12 +269,12 @@ function blockedGoalAttention(
       readonly threadId: string;
     })
   | null {
-  if (event.payload.method !== "thread/goal/updated") {
+  if (event.payload["method"] !== "thread/goal/updated") {
     return null;
   }
-  const params = unknownRecord(event.payload.params);
-  const threadId = nonEmptyString(params?.threadId);
-  if (threadId === null || !hasBlockedStatus(params?.goal)) {
+  const params = unknownRecord(event.payload["params"]);
+  const threadId = nonEmptyString(params?.["threadId"]);
+  if (threadId === null || !hasBlockedStatus(params?.["goal"])) {
     return null;
   }
   return {
@@ -284,7 +284,7 @@ function blockedGoalAttention(
     sourceCursor: event.cursor,
     summary: "Worker chat reported a blocker.",
     threadId,
-    turnId: nonEmptyString(params?.turnId),
+    turnId: nonEmptyString(params?.["turnId"]),
   };
 }
 
@@ -297,13 +297,13 @@ function systemErrorAttention(
       readonly threadId: string;
     })
   | null {
-  if (event.payload.method !== "thread/status/changed") {
+  if (event.payload["method"] !== "thread/status/changed") {
     return null;
   }
-  const params = unknownRecord(event.payload.params);
-  const status = unknownRecord(params?.status);
-  const threadId = typeof params?.threadId === "string" ? params.threadId : null;
-  if (threadId === null || status?.type !== "systemError") {
+  const params = unknownRecord(event.payload["params"]);
+  const status = unknownRecord(params?.["status"]);
+  const threadId = typeof params?.["threadId"] === "string" ? params["threadId"] : null;
+  if (threadId === null || status?.["type"] !== "systemError") {
     return null;
   }
   return {
@@ -322,13 +322,13 @@ function eventThreadId(event: SyncEvent): string | null {
   if (projected !== undefined) {
     return projected;
   }
-  const params = unknownRecord(event.payload.params);
-  return typeof params?.threadId === "string" ? params.threadId : null;
+  const params = unknownRecord(event.payload["params"]);
+  return typeof params?.["threadId"] === "string" ? params["threadId"] : null;
 }
 
 function completedAt(turn: Readonly<Record<string, unknown>>): number | null {
-  return typeof turn.completedAt === "number" && Number.isFinite(turn.completedAt)
-    ? turn.completedAt * MILLISECONDS_PER_SECOND
+  return typeof turn["completedAt"] === "number" && Number.isFinite(turn["completedAt"])
+    ? turn["completedAt"] * MILLISECONDS_PER_SECOND
     : null;
 }
 
@@ -390,37 +390,37 @@ function markPendingSupervisorChanged(
 function creatingThreadFromEvent(
   event: SyncEvent,
 ): { readonly id: string; readonly source: string } | null {
-  if (event.payload.method !== "thread/started") {
+  if (event.payload["method"] !== "thread/started") {
     return null;
   }
-  const params = unknownRecord(event.payload.params);
-  const thread = unknownRecord(params?.thread);
-  return typeof thread?.id === "string" &&
-    typeof thread.threadSource === "string" &&
-    thread.id.length > 0
-    ? { id: thread.id, source: thread.threadSource }
+  const params = unknownRecord(event.payload["params"]);
+  const thread = unknownRecord(params?.["thread"]);
+  return typeof thread?.["id"] === "string" &&
+    typeof thread["threadSource"] === "string" &&
+    thread["id"].length > 0
+    ? { id: thread["id"], source: thread["threadSource"] }
     : null;
 }
 
 function startedThreadId(event: SyncEvent): string | null {
-  if (event.payload.method !== "thread/started") {
+  if (event.payload["method"] !== "thread/started") {
     return null;
   }
-  const params = unknownRecord(event.payload.params);
-  return nonEmptyString(unknownRecord(params?.thread)?.id);
+  const params = unknownRecord(event.payload["params"]);
+  return nonEmptyString(unknownRecord(params?.["thread"])?.["id"]);
 }
 
 function isClosingEvent(event: SyncEvent): boolean {
-  return event.payload.method === "thread/deleted";
+  return event.payload["method"] === "thread/deleted";
 }
 
 function startedThreadHasParent(event: SyncEvent): boolean {
-  if (event.payload.method !== "thread/started") {
+  if (event.payload["method"] !== "thread/started") {
     return false;
   }
-  const params = unknownRecord(event.payload.params);
-  const thread = unknownRecord(params?.thread);
-  return thread?.parentThreadId !== null && thread?.parentThreadId !== undefined;
+  const params = unknownRecord(event.payload["params"]);
+  const thread = unknownRecord(params?.["thread"]);
+  return thread?.["parentThreadId"] !== null && thread?.["parentThreadId"] !== undefined;
 }
 
 function relationForActive(
@@ -503,7 +503,7 @@ function requestEvent(
     return null;
   }
   const params = unknownRecord(request.params);
-  const threadId = nonEmptyString(params?.threadId);
+  const threadId = nonEmptyString(params?.["threadId"]);
   if (threadId === null) {
     return null;
   }
@@ -517,7 +517,7 @@ function requestEvent(
       observedAt,
       sourceCursor: null,
       summary,
-      turnId: typeof params?.turnId === "string" ? params.turnId : null,
+      turnId: typeof params?.["turnId"] === "string" ? params["turnId"] : null,
     },
     threadId,
   };
@@ -682,7 +682,7 @@ function addEventAttention(input: {
   if (isCatalogExcluded(event.payload) || ineligibleWorkers.has(qualifiedKey(worker))) {
     return attentionDiagnostic({ candidate, matchedRelations: 0, pendingRowsAdded: 0, worker });
   }
-  const turn = unknownRecord(unknownRecord(event.payload.params)?.turn);
+  const turn = unknownRecord(unknownRecord(event.payload["params"])?.["turn"]);
   return appendCandidateAttention({
     batch,
     candidate,
@@ -706,7 +706,7 @@ function updateAutomaticWorkerEligibility(
     ineligibleWorkers.add(key);
     return;
   }
-  if (event.payload.method === "thread/started") {
+  if (event.payload["method"] === "thread/started") {
     ineligibleWorkers.delete(key);
   }
 }
@@ -1387,7 +1387,7 @@ export function createGlobalSupervisorAttentionOwner(options: {
           if (
             thread === null ||
             isCatalogExcluded(thread) ||
-            (thread.parentThreadId !== null && thread.parentThreadId !== undefined)
+            (thread["parentThreadId"] !== null && thread["parentThreadId"] !== undefined)
           ) {
             ineligibleWorkers.add(qualifiedKey(worker));
             continue;

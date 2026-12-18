@@ -37,7 +37,9 @@ describe("native Compose icon catalog", () => {
   it("bundles supported flat vector paths instead of unsupported group transforms", () => {
     const assets = new URL("../assets/compose-icons/", import.meta.url);
     for (const filename of readdirSync(assets)) {
-      if (!filename.endsWith(".xml")) continue;
+      if (!filename.endsWith(".xml")) {
+        continue;
+      }
       expect(isComposeIconName(filename.slice(0, -4))).toBe(true);
     }
   });

@@ -102,13 +102,13 @@ function hasGeometry(
   input: Record<string, unknown>,
 ): input is Record<string, unknown> & NativeScrollGeometry {
   return (
-    nonnegative(input.contentHeightPx) &&
-    nonnegative(input.elapsedMs) &&
-    input.elapsedMs <= MAX_JUMP_ELAPSED_MS &&
-    finite(input.fromOffsetPx) &&
-    finite(input.toOffsetPx) &&
-    nonnegative(input.unixMs) &&
-    nonnegative(input.viewportHeightPx)
+    nonnegative(input["contentHeightPx"]) &&
+    nonnegative(input["elapsedMs"]) &&
+    input["elapsedMs"] <= MAX_JUMP_ELAPSED_MS &&
+    finite(input["fromOffsetPx"]) &&
+    finite(input["toOffsetPx"]) &&
+    nonnegative(input["unixMs"]) &&
+    nonnegative(input["viewportHeightPx"])
   );
 }
 
@@ -116,9 +116,9 @@ function parseIncident(input: unknown): NativeScrollIncident | null {
   if (
     !record(input) ||
     !hasGeometry(input) ||
-    !source(input.source) ||
-    !frameworkStack(input.stack) ||
-    !nonnegativeInteger(input.viewTag)
+    !source(input["source"]) ||
+    !frameworkStack(input["stack"]) ||
+    !nonnegativeInteger(input["viewTag"])
   ) {
     return null;
   }
@@ -126,12 +126,12 @@ function parseIncident(input: unknown): NativeScrollIncident | null {
     contentHeightPx: input.contentHeightPx,
     elapsedMs: input.elapsedMs,
     fromOffsetPx: input.fromOffsetPx,
-    source: input.source,
-    stack: input.stack,
+    source: input["source"],
+    stack: input["stack"],
     toOffsetPx: input.toOffsetPx,
     unixMs: input.unixMs,
     viewportHeightPx: input.viewportHeightPx,
-    viewTag: input.viewTag,
+    viewTag: input["viewTag"],
   };
 }
 
@@ -139,21 +139,21 @@ function parseIncident(input: unknown): NativeScrollIncident | null {
 export function parseNativeTimelineScrollReport(input: unknown): NativeTimelineScrollReport | null {
   if (
     !record(input) ||
-    !supportedVersion(input.version) ||
-    !nonnegativeInteger(input.evicted) ||
-    !Array.isArray(input.incidents)
+    !supportedVersion(input["version"]) ||
+    !nonnegativeInteger(input["evicted"]) ||
+    !Array.isArray(input["incidents"])
   ) {
     return null;
   }
-  const incidents = parseIncidents(input.incidents);
+  const incidents = parseIncidents(input["incidents"]);
   if (incidents === null) {
     return null;
   }
-  if (input.version === DETAILED_REPORT_VERSION) {
-    return parseDetailedReport(input, incidents, input.evicted);
+  if (input["version"] === DETAILED_REPORT_VERSION) {
+    return parseDetailedReport(input, incidents, input["evicted"]);
   }
   return {
-    evicted: input.evicted,
+    evicted: input["evicted"],
     incidents,
     version: 1,
   };
@@ -192,28 +192,28 @@ function parseDetailedReport(
   evicted: number,
 ): NativeTimelineScrollReport | null {
   if (
-    !nonnegativeInteger(input.appBuild) ||
-    !buildVersion(input.appVersion) ||
-    !nonnegative(input.density) ||
-    typeof input.listening !== "boolean" ||
-    !nonnegativeInteger(input.trackedViews) ||
-    input.trackedViews > MAX_TRACKED_VIEWS
+    !nonnegativeInteger(input["appBuild"]) ||
+    !buildVersion(input["appVersion"]) ||
+    !nonnegative(input["density"]) ||
+    typeof input["listening"] !== "boolean" ||
+    !nonnegativeInteger(input["trackedViews"]) ||
+    input["trackedViews"] > MAX_TRACKED_VIEWS
   ) {
     return null;
   }
-  const trace = parseNativeTimelineScrollTrace(input.trace);
+  const trace = parseNativeTimelineScrollTrace(input["trace"]);
   if (trace === null) {
     return null;
   }
   return {
-    appBuild: input.appBuild,
-    appVersion: input.appVersion,
-    density: input.density,
+    appBuild: input["appBuild"],
+    appVersion: input["appVersion"],
+    density: input["density"],
     evicted,
     incidents,
-    listening: input.listening,
+    listening: input["listening"],
     trace,
-    trackedViews: input.trackedViews,
+    trackedViews: input["trackedViews"],
     version: DETAILED_REPORT_VERSION,
   };
 }

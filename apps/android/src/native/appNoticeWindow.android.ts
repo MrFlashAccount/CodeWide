@@ -27,5 +27,5 @@ export function isAppNoticeWindowAvailable(): boolean {
 }
 
 function getAppNoticeWindowBridge(): unknown {
-  return NativeModules.AppNoticeWindow;
+  return NativeModules["AppNoticeWindow"];
 }

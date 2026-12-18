@@ -18,13 +18,13 @@ type RealtimeContextSignal = {
 };
 
 function completedCompactionThreadId(event: SyncEvent): string | null {
-  if (event.payload.method !== "item/completed") {
+  if (event.payload["method"] !== "item/completed") {
     return null;
   }
-  const params = unknownRecord(event.payload.params);
-  const item = unknownRecord(params?.item);
-  return item?.type === "contextCompaction" && typeof params?.threadId === "string"
-    ? params.threadId
+  const params = unknownRecord(event.payload["params"]);
+  const item = unknownRecord(params?.["item"]);
+  return item?.["type"] === "contextCompaction" && typeof params?.["threadId"] === "string"
+    ? params["threadId"]
     : null;
 }
 

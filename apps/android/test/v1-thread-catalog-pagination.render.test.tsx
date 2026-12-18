@@ -33,12 +33,12 @@ jest.mock("../src/features/threadList/ThreadRow", () => ({
 const noop = () => undefined;
 const done = async () => undefined;
 function ThreadList({
-  database,
   archived = false,
+  database,
   project = false,
 }: {
-  database: ThreadSummaryDatabase;
   archived?: boolean;
+  database: ThreadSummaryDatabase;
   project?: boolean;
 }) {
   const [projectLimit, setProjectLimit] = useState(36);
@@ -54,39 +54,27 @@ function ThreadList({
   return (
     <MobileThreads
       archivedThreads={list.archivedThreads}
-      threads={list.serverThreads}
       catalogState={{ status: "empty" }}
       filter="all"
-      globalVoice={{ state: "idle", orbState: "idle", onToggle: noop }}
+      globalVoice={{ onToggle: noop, orbState: "idle", state: "idle" }}
       initialOffset={0}
       mode={mode}
       onArchive={done}
+      onBackToProjects={noop}
       onFilterChange={noop}
       onLoadMore={list.loadMoreThreads}
       onLoadMoreProject={setProjectLimit}
+      onManageProjects={noop}
       onManageTerminals={noop}
-      onToggleRead={done}
       onModeChange={noop}
-      onNewThread={noop}
       onOffsetChange={noop}
       onOpenProject={noop}
       onOpenSearch={noop}
-      onBackToProjects={noop}
-      onManageProjects={noop}
       onQueryChange={noop}
       onSelectServer={noop}
-      threadNavigation={{
-        getThreadLink: (thread) => ({
-          dismissTo: false,
-          href: {
-            pathname: "/threads/[connectionId]/[threadId]",
-            params: { connectionId: thread.serverId, threadId: thread.id },
-          },
-        }),
-        prepareThreadLink: noop,
-      }}
       onSettings={noop}
       onTogglePin={done}
+      onToggleRead={done}
       onUnarchive={done}
       project={
         project
@@ -110,6 +98,17 @@ function ThreadList({
       searchContent={null}
       servers={[]}
       serverScope={{ kind: "all" }}
+      threadNavigation={{
+        getThreadLink: (thread) => ({
+          dismissTo: false,
+          href: {
+            params: { connectionId: thread.serverId, threadId: thread.id },
+            pathname: "/threads/[connectionId]/[threadId]",
+          },
+        }),
+        prepareThreadLink: noop,
+      }}
+      threads={list.serverThreads}
     />
   );
 }
@@ -128,12 +127,12 @@ afterEach(async () => {
 
 async function setup(
   options: {
-    count?: number;
-    cached?: boolean;
     archived?: boolean;
-    project?: boolean;
+    cached?: boolean;
     connections?: number;
+    count?: number;
     gate?: (cursor: string | null) => Promise<void>;
+    project?: boolean;
   } = {},
 ) {
   const database = createThreadSummaryDatabase(testListStream().options);
@@ -142,11 +141,13 @@ async function setup(
   const rpc = jest.fn(
     async (
       _method: string,
-      params: { cursor: string | null; archived: boolean },
+      params: { archived: boolean; cursor: string | null },
       connectionId: string,
     ) => {
       await options.gate?.(params.cursor);
-      if (params.archived !== (options.archived ?? false)) return { data: [], nextCursor: null };
+      if (params.archived !== (options.archived ?? false)) {
+        return { data: [], nextCursor: null };
+      }
       const start = params.cursor === null ? 0 : Number(params.cursor);
       return {
         data: threads
@@ -167,7 +168,7 @@ async function setup(
   // this fixture's complete DTO at the wire boundary, as it does an actual RPC reply.
   const session = (connectionId: string) =>
     ({
-      rpc: (method: string, params: { cursor: string | null; archived: boolean }) =>
+      rpc: (method: string, params: { archived: boolean; cursor: string | null }) =>
         method === "companion/thread/pins/list"
           ? Promise.resolve({ archivedThreadIds: [], cursor: 0, threadIds: [] })
           : rpc(method, params, connectionId),
@@ -183,16 +184,19 @@ async function setup(
   });
   runtime.bindSummaryDemand(database);
   await database.prepare();
-  if (options.cached)
+  if (options.cached) {
     await database.mergeSnapshots("server", [{ archived: false, thread: catalogThread(0) }]);
+  }
   const view = render(
     <Suspense fallback={<Text>Loading</Text>}>
-      <ThreadList database={database} archived={options.archived} project={options.project} />
+      <ThreadList archived={options.archived} database={database} project={options.project} />
     </Suspense>,
   );
   dispose = () => {
     view.unmount();
-    for (const id of connections) runtime.closeCatalogWindows(id);
+    for (const id of connections) {
+      runtime.closeCatalogWindows(id);
+    }
     database.close();
   };
   await act(async () => {
@@ -219,22 +223,26 @@ it.each([
   "merges the next cursor and renders older rows during an active drag (archived=%s, project=%s)",
   async (archived, project) => {
     const test = await setup({ archived, project });
-    await waitFor(() => expect(test.view.getByText("Chat 35")).toBeVisible());
+    await waitFor(() => {
+      expect(test.view.getByText("Chat 35")).toBeVisible();
+    });
     fireEvent(test.list(), "scrollBeginDrag");
     await act(async () => {
       fireEvent(test.list(), "endReached");
     });
-    await waitFor(() =>
+    await waitFor(() => {
       expect(test.rpc).toHaveBeenCalledWith(
         "thread/list",
-        expect.objectContaining({ cursor: "36", archived, ...(project ? { cwd: "/repo" } : {}) }),
+        expect.objectContaining({ archived, cursor: "36", ...(project ? { cwd: "/repo" } : {}) }),
         "server",
-      ),
-    );
-    await waitFor(async () =>
-      expect(await test.database.get("server", "thread-71")).not.toBeNull(),
-    );
-    await waitFor(() => expect(test.view.getByText("Chat 71")).toBeVisible());
+      );
+    });
+    await waitFor(async () => {
+      expect(await test.database.get("server", "thread-71")).not.toBeNull();
+    });
+    await waitFor(() => {
+      expect(test.view.getByText("Chat 71")).toBeVisible();
+    });
   },
 );
 
@@ -244,21 +252,62 @@ it("retains an end intent received while the cached first page is still refreshi
     cached: true,
     gate: (cursor) => (cursor === null ? head.promise : Promise.resolve()),
   });
-  await waitFor(() => expect(test.view.getByText("Chat 0")).toBeVisible());
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 0")).toBeVisible();
+  });
   await act(async () => {
     fireEvent(test.list(), "endReached");
   });
-  await act(async () => head.resolve());
-  await waitFor(() => expect(test.view.getByText("Chat 71")).toBeVisible());
+  await act(async () => {
+    head.resolve();
+  });
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 71")).toBeVisible();
+  });
+});
+
+it("retains another end intent while the preceding continuation is still loading", async () => {
+  const tail = deferred();
+  const test = await setup({
+    gate: (cursor) => (cursor === "36" ? tail.promise : Promise.resolve()),
+  });
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 35")).toBeVisible();
+  });
+  await act(async () => {
+    fireEvent(test.list(), "endReached");
+  });
+  await waitFor(() => {
+    expect(test.rpc).toHaveBeenCalledWith(
+      "thread/list",
+      expect.objectContaining({ cursor: "36" }),
+      "server",
+    );
+  });
+  fireEvent(test.list(), "endReached");
+  await act(async () => {
+    tail.resolve();
+  });
+  await waitFor(() => {
+    expect(test.rpc).toHaveBeenCalledWith(
+      "thread/list",
+      expect.objectContaining({ cursor: "72" }),
+      "server",
+    );
+  });
 });
 
 it("fills an undersized viewport without requiring a second end callback, and stops at exhaustion", async () => {
   const test = await setup({ count: 80 });
-  await waitFor(() => expect(test.view.getByText("Chat 35")).toBeVisible());
-  fireEvent(test.list(), "layout", { nativeEvent: { layout: { height: 10000 } } });
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 35")).toBeVisible();
+  });
+  fireEvent(test.list(), "layout", { nativeEvent: { layout: { height: 10_000 } } });
   fireEvent(test.list(), "contentSizeChange", 400, 2880);
   // No onEndReached: native measurements alone express an unfilled viewport.
-  await waitFor(() => expect(test.view.getByText("Chat 79")).toBeVisible());
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 79")).toBeVisible();
+  });
   fireEvent(test.list(), "contentSizeChange", 400, 6400);
   await act(async () => {
     await new Promise((done) => setTimeout(done, 40));
@@ -272,34 +321,50 @@ it("publishes a requested tail before a concurrent background refresh can restar
   let heads = 0;
   const test = await setup({
     gate: (cursor) => {
-      if (cursor === "36") return tail.promise;
-      if (cursor === null && ++heads > 1) return refreshedHead.promise;
+      if (cursor === "36") {
+        return tail.promise;
+      }
+      if (cursor === null && ++heads > 1) {
+        return refreshedHead.promise;
+      }
       return Promise.resolve();
     },
   });
-  await waitFor(() => expect(test.view.getByText("Chat 35")).toBeVisible());
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 35")).toBeVisible();
+  });
   await act(async () => {
     fireEvent(test.list(), "endReached");
   });
-  await waitFor(() =>
+  await waitFor(() => {
     expect(test.rpc).toHaveBeenCalledWith(
       "thread/list",
       expect.objectContaining({ cursor: "36" }),
       "server",
-    ),
-  );
+    );
+  });
   act(() => {
     void test.runtime.refreshThreadCatalog("server");
   });
-  await act(async () => tail.resolve());
-  await waitFor(() => expect(test.view.getByText("Chat 71")).toBeVisible());
-  await act(async () => refreshedHead.resolve());
+  await act(async () => {
+    tail.resolve();
+  });
+  await waitFor(() => {
+    expect(test.view.getByText("Chat 71")).toBeVisible();
+  });
+  await act(async () => {
+    refreshedHead.resolve();
+  });
 });
 
 it("reveals the remaining merged local range when every server cursor is already exhausted", async () => {
-  const test = await setup({ count: 25, connections: 2 });
-  await waitFor(async () => expect(await test.database.get("second", "thread-24")).not.toBeNull());
-  await waitFor(() => expect(test.view.getAllByText(/Chat /)).toHaveLength(36));
+  const test = await setup({ connections: 2, count: 25 });
+  await waitFor(async () => {
+    expect(await test.database.get("second", "thread-24")).not.toBeNull();
+  });
+  await waitFor(() => {
+    expect(test.view.getAllByText(/Chat /)).toHaveLength(36);
+  });
   expect(
     await test.database.ensureCatalog({
       archivedLimit: 0,
@@ -315,6 +380,8 @@ it("reveals the remaining merged local range when every server cursor is already
     fireEvent(test.list(), "endReached");
     await mockSqlite.settled();
   });
-  await waitFor(() => expect(test.view.getAllByText(/Chat /)).toHaveLength(50));
+  await waitFor(() => {
+    expect(test.view.getAllByText(/Chat /)).toHaveLength(50);
+  });
   expect(test.rpc).toHaveBeenCalledTimes(2);
 });

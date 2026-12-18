@@ -3,10 +3,12 @@ import { BrowserAddressBar } from "../src/features/browser/BrowserAddressBar";
 
 it("keeps typed text during redirects and resolves it against the latest page on Go", () => {
   const navigate = jest.fn();
-  const view = render(<BrowserAddressBar url="http://127.0.0.1:43210/start" onNavigate={navigate} />);
+  const view = render(
+    <BrowserAddressBar onNavigate={navigate} url="http://127.0.0.1:43210/start" />,
+  );
   fireEvent(view.getByLabelText("Browser address"), "focus");
   fireEvent.changeText(view.getByLabelText("Browser address"), "/settings");
-  view.rerender(<BrowserAddressBar url="http://127.0.0.1:43210/redirect" onNavigate={navigate} />);
+  view.rerender(<BrowserAddressBar onNavigate={navigate} url="http://127.0.0.1:43210/redirect" />);
   expect(view.getByDisplayValue("/settings")).toBeTruthy();
   fireEvent.press(view.getByLabelText("Go to address"));
   expect(navigate).toHaveBeenCalledWith("http://127.0.0.1:43210/settings");
@@ -14,8 +16,8 @@ it("keeps typed text during redirects and resolves it against the latest page on
 
 it("tracks back/forward URLs outside editing and cancels a draft", () => {
   const navigate = jest.fn();
-  const view = render(<BrowserAddressBar url="https://example.com/first" onNavigate={navigate} />);
-  view.rerender(<BrowserAddressBar url="https://example.com/second" onNavigate={navigate} />);
+  const view = render(<BrowserAddressBar onNavigate={navigate} url="https://example.com/first" />);
+  view.rerender(<BrowserAddressBar onNavigate={navigate} url="https://example.com/second" />);
   expect(view.getByDisplayValue("example.com")).toBeTruthy();
   fireEvent.changeText(view.getByLabelText("Browser address"), "wrong address");
   fireEvent.press(view.getByLabelText("Cancel address editing"));
@@ -25,7 +27,7 @@ it("tracks back/forward URLs outside editing and cancels a draft", () => {
 
 it("displays the site and port while retaining the complete address for editing", () => {
   const url = "http://127.0.0.1:43000/preview?token=private#section";
-  const view = render(<BrowserAddressBar url={url} onNavigate={jest.fn()} />);
+  const view = render(<BrowserAddressBar onNavigate={jest.fn()} url={url} />);
   expect(view.getByDisplayValue("127.0.0.1:43000")).toBeTruthy();
   fireEvent(view.getByLabelText("Browser address"), "focus");
   expect(view.getByDisplayValue(url)).toBeTruthy();
@@ -35,7 +37,7 @@ it("displays the site and port while retaining the complete address for editing"
 
 it("keeps invalid text for correction and submits valid text with the keyboard", () => {
   const navigate = jest.fn();
-  const view = render(<BrowserAddressBar url="https://example.com" onNavigate={navigate} />);
+  const view = render(<BrowserAddressBar onNavigate={navigate} url="https://example.com" />);
   fireEvent.changeText(view.getByLabelText("Browser address"), "javascript:alert(1)");
   fireEvent(view.getByLabelText("Browser address"), "submitEditing");
   expect(view.getByRole("alert")).toHaveTextContent(/valid HTTP or HTTPS/u);
@@ -49,9 +51,9 @@ it("reports editing while the address field owns the browser toolbar", () => {
   const editing = jest.fn();
   const view = render(
     <BrowserAddressBar
-      url="https://example.com"
       onEditingChange={editing}
       onNavigate={jest.fn()}
+      url="https://example.com"
     />,
   );
 

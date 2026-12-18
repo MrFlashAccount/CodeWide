@@ -1,4 +1,4 @@
-import { isProtocolRecord } from "./protocolValue";
+import { isProtocolRecord, recordValue } from "./protocolValue";
 import { renderToolImage } from "./toolImages";
 /** V1 ToolContent owner, extracted without changing interaction or resource lifetime. */
 import { Linking, Pressable, View } from "react-native";
@@ -8,7 +8,6 @@ import { RichMarkdown } from "../../../rendering/RichMarkdown";
 import { colors } from "../../../theme";
 import { InlineIcon } from "../../../ui/InlineIcon";
 import { AppText as Text } from "../../../ui/Typography";
-import { recordValue } from "./protocolValue";
 import { toolRichItemIdentity } from "./protocolItemIdentity";
 import { styles } from "./ToolContent.styles";
 
@@ -51,12 +50,12 @@ export function renderToolRichItems(
           );
         }
         const item = raw;
-        const type = typeof item.type === "string" ? item.type : "unknown";
-        if (type === "text" && typeof item.text === "string") {
-          const terminal = containsTerminalControlSequences(item.text);
-          return terminal || toolTextNeedsCodeViewport(item.text) ? (
+        const type = typeof item["type"] === "string" ? item["type"] : "unknown";
+        if (type === "text" && typeof item["text"] === "string") {
+          const terminal = containsTerminalControlSequences(item["text"]);
+          return terminal || toolTextNeedsCodeViewport(item["text"]) ? (
             <ProtocolBody
-              body={item.text}
+              body={item["text"]}
               code
               collapsible
               expandedMaxHeight={maxHeight}
@@ -66,14 +65,14 @@ export function renderToolRichItems(
             />
           ) : (
             <View key={key} style={styles.toolMarkdownResult}>
-              <RichMarkdown source={item.text} />
+              <RichMarkdown source={item["text"]} />
             </View>
           );
         }
-        if ((type === "inputText" || type === "input_text") && typeof item.text === "string") {
+        if ((type === "inputText" || type === "input_text") && typeof item["text"] === "string") {
           return (
             <ProtocolBody
-              body={item.text}
+              body={item["text"]}
               code
               collapsible
               expandedMaxHeight={maxHeight}
@@ -88,32 +87,32 @@ export function renderToolRichItems(
         if (image !== null) {
           return image;
         }
-        if (type === "resource_link" && typeof item.uri === "string") {
+        if (type === "resource_link" && typeof item["uri"] === "string") {
           return (
             <ToolResourceLink
               key={key}
               label={
-                typeof item.title === "string"
-                  ? item.title
-                  : typeof item.name === "string"
-                    ? item.name
+                typeof item["title"] === "string"
+                  ? item["title"]
+                  : typeof item["name"] === "string"
+                    ? item["name"]
                     : "Resource"
               }
-              uri={item.uri}
+              uri={item["uri"]}
             />
           );
         }
         if (type === "resource") {
-          const resource = recordValue(item.resource);
-          if (typeof resource.text === "string") {
-            return <RichMarkdown key={key} source={resource.text} />;
+          const resource = recordValue(item["resource"]);
+          if (typeof resource["text"] === "string") {
+            return <RichMarkdown key={key} source={resource["text"]} />;
           }
-          if (typeof resource.uri === "string") {
-            return <ToolResourceLink key={key} label="Embedded resource" uri={resource.uri} />;
+          if (typeof resource["uri"] === "string") {
+            return <ToolResourceLink key={key} label="Embedded resource" uri={resource["uri"]} />;
           }
         }
         if (type === "inputAudio" || type === "audio") {
-          const uri = typeof item.audioUrl === "string" ? item.audioUrl : null;
+          const uri = typeof item["audioUrl"] === "string" ? item["audioUrl"] : null;
           const canOpen = uri !== null && isSafeHttpUrl(uri);
           return (
             <Pressable

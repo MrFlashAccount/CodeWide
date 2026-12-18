@@ -1,13 +1,16 @@
+import type { Observable } from "@legendapp/state";
+import { useObservable, useSelector } from "@legendapp/state/react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import type { ComponentProps } from "react";
 import type { GestureResponderEvent, StyleProp, ViewStyle } from "react-native";
 import { Pressable, StyleSheet } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
 import Reanimated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  type SharedValue,
   withSpring,
 } from "react-native-reanimated";
 
@@ -69,24 +72,10 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
   const dragStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translationX.get() }, { translateY: translationY.get() }],
   }));
-  const targetStyle = useAnimatedStyle(() => {
-    const reveal =
-      direction.get() === "discard" ? Math.min(1, -translationX.get() / COMPOSER_SWIPE_TARGET) : 0;
-    return {
-      backgroundColor: armed.get() ? colors.red : colors.surfaceContainerHigh,
-      opacity: reveal,
-      transform: [
-        { translateX: -COMPOSER_SWIPE_TARGET },
-        { scale: 0.78 + reveal * 0.22 + (armed.get() ? 0.1 : 0) },
-      ],
-    };
+  const target$ = useObservable<ComposerSwipeDirection>("none");
+  const showTarget = useEvent((next: ComposerSwipeDirection) => {
+    target$.set(next);
   });
-  const steerTargetStyle = useAnimatedStyle(() => ({
-    backgroundColor: armed.get() ? colors.primary : colors.surfaceContainerHigh,
-    opacity:
-      direction.get() === "steer" ? Math.min(1, -translationY.get() / COMPOSER_SWIPE_TARGET) : 0,
-    transform: [{ translateY: -COMPOSER_SWIPE_TARGET }],
-  }));
   const pan = Gesture.Pan()
     .withTestId("composer-send-pan")
     .enabled(discardEnabled || (steerEnabled && !disabled))
@@ -101,6 +90,9 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
     })
     .onUpdate((event) => {
       if (event.numberOfPointers !== 1) {
+        if (direction.get() === "discard" || direction.get() === "steer") {
+          scheduleOnRN(showTarget, "none");
+        }
         direction.set("none");
       }
       // Android resets translation when the pan activates, so onStart cannot
@@ -116,8 +108,10 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
         const intent = composerSwipeDirection(event.translationX, event.translationY);
         if (intent === "discard" && discardEnabled) {
           direction.set("discard");
+          scheduleOnRN(showTarget, "discard");
         } else if (intent === "steer" && steerEnabled && !disabled) {
           direction.set("steer");
+          scheduleOnRN(showTarget, "steer");
         } else {
           direction.set("none");
         }
@@ -132,7 +126,7 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
       armed.set(nextArmed);
       if (nextArmed && !hapticPlayed.get()) {
         hapticPlayed.set(true);
-        runOnJS(playSwipeTargetHaptic)();
+        scheduleOnRN(playSwipeTargetHaptic);
       }
     })
     .onEnd((_event, success) => {
@@ -140,13 +134,16 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
         return;
       }
       if (direction.get() === "discard" && discardEnabled) {
-        runOnJS(discard)();
+        scheduleOnRN(discard);
       }
       if (direction.get() === "steer" && steerEnabled && !disabled) {
-        runOnJS(steer)();
+        scheduleOnRN(steer);
       }
     })
     .onFinalize(() => {
+      if (direction.get() === "discard" || direction.get() === "steer") {
+        scheduleOnRN(showTarget, "none");
+      }
       translationX.set(withSpring(0, { damping: 18, mass: 0.6, stiffness: 260 }));
       translationY.set(withSpring(0, { damping: 18, mass: 0.6, stiffness: 260 }));
       armed.set(false);
@@ -156,12 +153,12 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
 
   return (
     <Reanimated.View pointerEvents="box-none" style={styles.root}>
-      <Reanimated.View pointerEvents="none" style={[styles.target, targetStyle]}>
-        <Ionicons color={colors.text} name="trash-outline" size={iconSize.action} />
-      </Reanimated.View>
-      <Reanimated.View pointerEvents="none" style={[styles.target, steerTargetStyle]}>
-        <Ionicons color={colors.text} name="navigate-outline" size={iconSize.action} />
-      </Reanimated.View>
+      <SwipeTarget
+        armed={armed}
+        target$={target$}
+        translationX={translationX}
+        translationY={translationY}
+      />
       <GestureDetector gesture={pan}>
         <Reanimated.View style={[styles.dragLayer, dragStyle]}>
           <Pressable
@@ -197,6 +194,60 @@ export function SwipeDiscardAction(props: SwipeDiscardActionProps) {
           </Pressable>
         </Reanimated.View>
       </GestureDetector>
+    </Reanimated.View>
+  );
+}
+
+type SwipeTargetProps = {
+  readonly armed: SharedValue<boolean>;
+  readonly target$: Observable<ComposerSwipeDirection>;
+  readonly translationX: SharedValue<number>;
+  readonly translationY: SharedValue<number>;
+};
+
+function SwipeTarget(props: SwipeTargetProps) {
+  const target = useSelector(props.target$);
+  if (target === "none") {
+    return null;
+  }
+  return (
+    <ActiveSwipeTarget
+      armed={props.armed}
+      discard={target === "discard"}
+      translation={target === "discard" ? props.translationX : props.translationY}
+    />
+  );
+}
+
+type ActiveSwipeTargetProps = {
+  readonly armed: SharedValue<boolean>;
+  readonly discard: boolean;
+  readonly translation: SharedValue<number>;
+};
+
+function ActiveSwipeTarget(props: ActiveSwipeTargetProps) {
+  const { armed, discard, translation } = props;
+  const style = useAnimatedStyle(() => {
+    const reveal = Math.min(1, -translation.get() / COMPOSER_SWIPE_TARGET);
+    const activeColor = discard ? colors.red : colors.primary;
+    return {
+      backgroundColor: armed.get() ? activeColor : colors.surfaceContainerHigh,
+      opacity: reveal,
+      transform: discard
+        ? [
+            { translateX: -COMPOSER_SWIPE_TARGET },
+            { scale: 0.78 + reveal * 0.22 + (armed.get() ? 0.1 : 0) },
+          ]
+        : [{ translateY: -COMPOSER_SWIPE_TARGET }],
+    };
+  });
+  return (
+    <Reanimated.View pointerEvents="none" style={[styles.target, style]}>
+      <Ionicons
+        color={colors.text}
+        name={discard ? "trash-outline" : "navigate-outline"}
+        size={iconSize.action}
+      />
     </Reanimated.View>
   );
 }

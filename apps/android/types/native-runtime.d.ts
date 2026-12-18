@@ -9,7 +9,7 @@ declare global {
 
   // Hermes supplies the UTF-8 encoder; Expo winter/TextDecoder supplies decoding.
   class TextEncoder {
-    readonly encoding: "utf-8";
+    readonly encoding: "utf8";
     encode(input?: string): Uint8Array<ArrayBuffer>;
   }
   class TextDecoder {

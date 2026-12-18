@@ -32,16 +32,16 @@ function parseIds(value: unknown): readonly string[] {
 
 function parseSnapshot(value: unknown): PinSnapshot {
   const response = unknownRecord(value);
-  if (response === null || !validPinCursor(response.cursor)) {
+  if (response === null || !validPinCursor(response["cursor"])) {
     throw new Error("Companion returned an invalid pin snapshot");
   }
-  const threadIds = parseIds(response.threadIds);
-  const archivedThreadIds = parseIds(response.archivedThreadIds);
+  const threadIds = parseIds(response["threadIds"]);
+  const archivedThreadIds = parseIds(response["archivedThreadIds"]);
   const pins = new Set(threadIds);
   if (archivedThreadIds.some((id) => !pins.has(id))) {
     throw new Error("Companion returned an invalid pinned archive");
   }
-  return { archivedThreadIds, cursor: response.cursor, threadIds };
+  return { archivedThreadIds, cursor: response["cursor"], threadIds };
 }
 
 async function migratePins(
@@ -56,7 +56,7 @@ async function migratePins(
   const response = unknownRecord(
     await session.rpc<unknown>("companion/thread/pins/import", { threadIds }),
   );
-  if (response === null || !validPinCursor(response.cursor)) {
+  if (response === null || !validPinCursor(response["cursor"])) {
     throw new Error("Companion returned an invalid pin import acknowledgement");
   }
   await summaries.acknowledgePinMigration(connectionId, threadIds);
@@ -78,10 +78,10 @@ async function refreshPins(
     const response = unknownRecord(
       await session.rpc<unknown>("thread/read", { includeTurns: false, threadId: id }),
     );
-    if (!isThread(response?.thread) || response.thread.id !== id) {
+    if (!isThread(response?.["thread"]) || response["thread"].id !== id) {
       throw new Error("Companion returned invalid pinned thread metadata");
     }
-    missing.push({ archived: archived.has(id), thread: response.thread });
+    missing.push({ archived: archived.has(id), thread: response["thread"] });
   }
   // These reads cover no known event cursor: a row that a live event created or changed
   // after the presence check above is newer and must not be replaced by them.

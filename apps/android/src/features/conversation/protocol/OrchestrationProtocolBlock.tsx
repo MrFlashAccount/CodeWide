@@ -1,5 +1,5 @@
 /** Compact timeline row of an agent orchestration tool call, linking to the child agent. */
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useContext, type ReactElement } from "react";
 import { Pressable, View } from "react-native";
 import { useInsideBubbleSurface } from "../../../rendering/Bubble";

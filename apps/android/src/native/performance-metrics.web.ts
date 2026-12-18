@@ -37,6 +37,11 @@ export function subscribePerformanceMetrics(_listener: () => void): () => void {
   return () => undefined;
 }
 
+/** Browser builds do not subscribe to Android window frames. */
+export function useHudFrameTimes(): readonly number[] | undefined {
+  return undefined;
+}
+
 export function usePerformanceMetrics(): PerformanceMetricsSnapshot {
   return useSyncExternalStore(
     subscribePerformanceMetrics,

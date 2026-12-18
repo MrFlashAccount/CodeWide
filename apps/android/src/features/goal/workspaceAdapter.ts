@@ -8,62 +8,36 @@ import type {
   ThreadGoalInput,
   WorkspaceResourceDatabase,
 } from "../../data/workspace-resource-database";
-import { threadResourceKey } from "../../data/workspace-resource-keys";
 import type { WorkspaceSyncSession, createWorkspaceSession } from "../../data/workspace-session";
 
 import type { GoalWorkspaceCapabilities } from "./workspaceCapabilities";
+
+const MAX_OBJECTIVE_LENGTH = 100_000;
+
+type GoalAuthority = {
+  getResources: () => WorkspaceResourceDatabase;
+  getSession: (connectionId: string) => WorkspaceSyncSession | undefined;
+  rpcAfterAttach: ReturnType<typeof createWorkspaceSession>["rpcAfterAttach"];
+};
+
 /** Converts goal intents using retained lower authorities. */
 export function createGoalWorkspaceAdapter({
   getResources,
   getSession,
   rpcAfterAttach,
-}: {
-  getResources: () => WorkspaceResourceDatabase;
-  getSession: (connectionId: string) => WorkspaceSyncSession | undefined;
-  rpcAfterAttach: ReturnType<typeof createWorkspaceSession>["rpcAfterAttach"];
-}): GoalWorkspaceCapabilities {
+}: GoalAuthority): GoalWorkspaceCapabilities {
   const getThreadGoal = async (
     connectionId: string,
     threadId: string,
   ): Promise<ThreadGoal | null> => {
-    const key = threadResourceKey(connectionId, threadId);
-    const previous = getResources().threadGoals.get(key);
-    getResources().putThreadGoal({
-      connectionId,
-      error: null,
-      goal: previous?.goal ?? null,
-      id: key,
-      status: "loading",
+    const session = getSession(connectionId);
+    if (session === undefined) {
+      throw new Error("Connection is not enabled");
+    }
+    const response = await rpcAfterAttach<ThreadGoalGetResponse>(session, "thread/goal/get", {
       threadId,
     });
-    const session = getSession(connectionId);
-    try {
-      if (session === undefined) {
-        throw new Error("Connection is not enabled");
-      }
-      const response = await rpcAfterAttach<ThreadGoalGetResponse>(session, "thread/goal/get", {
-        threadId,
-      });
-      getResources().putThreadGoal({
-        connectionId,
-        error: null,
-        goal: response.goal,
-        id: key,
-        status: "ready",
-        threadId,
-      });
-      return response.goal;
-    } catch (error) {
-      getResources().putThreadGoal({
-        connectionId,
-        error: errorMessage(error),
-        goal: previous?.goal ?? null,
-        id: key,
-        status: "error",
-        threadId,
-      });
-      throw error;
-    }
+    return response.goal === null ? null : requireMatchingGoal(response.goal, threadId);
   };
 
   const setThreadGoal = async (
@@ -72,7 +46,7 @@ export function createGoalWorkspaceAdapter({
     input: ThreadGoalInput,
   ): Promise<ThreadGoal> => {
     const objective = input.objective.trim();
-    if (objective.length < 1 || objective.length > 100_000) {
+    if (objective.length < 1 || objective.length > MAX_OBJECTIVE_LENGTH) {
       throw new Error("Goal objective must be 1–100000 characters");
     }
     if (
@@ -93,15 +67,9 @@ export function createGoalWorkspaceAdapter({
       // JSON transport omits undefined (keep) while preserving null (clear).
       tokenBudget: input.tokenBudget,
     });
-    getResources().putThreadGoal({
-      connectionId,
-      error: null,
-      goal: response.goal,
-      id: threadResourceKey(connectionId, threadId),
-      status: "ready",
-      threadId,
-    });
-    return response.goal;
+    const goal = requireMatchingGoal(response.goal, threadId);
+    getResources().threadGoals.publish(connectionId, threadId, goal);
+    return goal;
   };
 
   const setThreadGoalStatus = async (
@@ -117,15 +85,9 @@ export function createGoalWorkspaceAdapter({
       status,
       threadId,
     });
-    getResources().putThreadGoal({
-      connectionId,
-      error: null,
-      goal: response.goal,
-      id: threadResourceKey(connectionId, threadId),
-      status: "ready",
-      threadId,
-    });
-    return response.goal;
+    const goal = requireMatchingGoal(response.goal, threadId);
+    getResources().threadGoals.publish(connectionId, threadId, goal);
+    return goal;
   };
 
   const clearThreadGoal = async (connectionId: string, threadId: string): Promise<boolean> => {
@@ -137,19 +99,16 @@ export function createGoalWorkspaceAdapter({
       threadId,
     });
     if (response.cleared) {
-      getResources().putThreadGoal({
-        connectionId,
-        error: null,
-        goal: null,
-        id: threadResourceKey(connectionId, threadId),
-        status: "ready",
-        threadId,
-      });
+      getResources().threadGoals.publish(connectionId, threadId, null);
     }
     return response.cleared;
   };
   return { clearThreadGoal, getThreadGoal, setThreadGoal, setThreadGoalStatus };
 }
-function errorMessage(cause: unknown): string {
-  return cause instanceof Error ? cause.message : "Remote operation failed";
+
+function requireMatchingGoal(goal: ThreadGoal, threadId: string): ThreadGoal {
+  if (goal.threadId !== threadId) {
+    throw new Error("Goal belongs to another thread");
+  }
+  return goal;
 }

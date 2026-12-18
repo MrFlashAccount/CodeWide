@@ -12,8 +12,8 @@ export function normalizeFileChangeKind(value: unknown): FileChangeKind {
   const candidate =
     typeof value === "string"
       ? value
-      : isRecord(value) && typeof value.type === "string"
-        ? value.type
+      : isRecord(value) && typeof value["type"] === "string"
+        ? value["type"]
         : "update";
   if (candidate === "add" || candidate === "delete") {
     return candidate;

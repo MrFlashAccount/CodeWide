@@ -7,7 +7,11 @@ export function timelineTailModeThreshold(viewportHeightPx: number): number {
   return Math.max(0, viewportHeightPx) * TIMELINE_TAIL_MODE_THRESHOLD_RATIO;
 }
 
-import { useConversationRef, useConversationState } from "../../../ui/use-conversation-scope";
+import {
+  useConversationRef,
+  useConversationState,
+  useConversationCleanup,
+} from "../../../ui/use-conversation-scope";
 
 export function useHistoryAnchorState(
   composerScope: string,
@@ -59,7 +63,6 @@ import {
   recordThreadNavigationVisualEvent,
 } from "../../../data/thread-navigation-metrics";
 import { useEvent } from "../../../react/useEvent";
-import { useConversationCleanup } from "../../../ui/use-conversation-scope";
 import type { useTimelineSearchState } from "./timelineSearch";
 import type { TimelineItem } from "./timelineTypes";
 import type { useTimelineViewportState } from "./timelineViewport";

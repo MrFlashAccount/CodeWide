@@ -14,7 +14,7 @@ export function attachmentMetadata(
   range: string | null,
 ): AttachmentMetadata | null {
   const length = headers.get("content-length");
-  const totalBytes = length === null ? NaN : Number(length);
+  const totalBytes = length === null ? Number.NaN : Number(length);
   if (!Number.isSafeInteger(totalBytes) || totalBytes < 0) {
     return null;
   }

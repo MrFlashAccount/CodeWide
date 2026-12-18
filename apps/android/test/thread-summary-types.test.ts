@@ -1,27 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { normalizeStoredThreadSummary, normalizeThreadStatus } from "../src/data/thread-summary-types";
+import {
+  normalizeStoredThreadSummary,
+  normalizeThreadStatus,
+} from "../src/data/thread-summary-types";
 import type { StoredThreadSummary } from "../src/data/thread-summary-types";
 
 function summary(): StoredThreadSummary {
   return {
-    connectionId: "server",
-    remoteThreadId: "thread",
-    parentThreadId: null,
-    name: "Thread",
-    preview: "Preview",
-    cwd: "/repo",
-    updatedAt: 1,
-    recencyAt: 1,
-    status: { type: "idle" },
-    pinned: false,
     archived: false,
-    pendingRequestCount: 0,
-    latestActivityCursor: 0,
-    lastSeenCursor: 0,
-    unread: 0,
-    provisionalThread: null,
+    connectionId: "server",
+    cwd: "/repo",
     deleteCommandId: null,
+    lastSeenCursor: 0,
+    latestActivityCursor: 0,
+    name: "Thread",
+    parentThreadId: null,
+    pendingRequestCount: 0,
+    pinned: false,
+    preview: "Preview",
+    provisionalThread: null,
+    recencyAt: 1,
+    remoteThreadId: "thread",
+    status: { type: "idle" },
+    unread: 0,
+    updatedAt: 1,
   };
 }
 
@@ -33,6 +36,6 @@ describe("thread summary normalization", () => {
   });
 
   it("normalizes malformed active status flags", () => {
-    expect(normalizeThreadStatus({ type: "active" })).toEqual({ type: "active", activeFlags: [] });
+    expect(normalizeThreadStatus({ type: "active" })).toEqual({ activeFlags: [], type: "active" });
   });
 });

@@ -30,10 +30,13 @@ export function decodeGlobalVoicePreference(value: string | null | undefined): G
   }
   try {
     const parsed = unknownRecord(JSON.parse(value));
-    if (parsed === null || (parsed.schemaVersion !== undefined && parsed.schemaVersion !== 1)) {
+    if (
+      parsed === null ||
+      (parsed["schemaVersion"] !== undefined && parsed["schemaVersion"] !== 1)
+    ) {
       return DEFAULT_GLOBAL_VOICE;
     }
-    return isGlobalVoiceName(parsed.voice) ? parsed.voice : DEFAULT_GLOBAL_VOICE;
+    return isGlobalVoiceName(parsed["voice"]) ? parsed["voice"] : DEFAULT_GLOBAL_VOICE;
   } catch {
     return DEFAULT_GLOBAL_VOICE;
   }
@@ -63,9 +66,9 @@ function validServerVoiceList(value: unknown): value is string[] {
 /** Validates live voice availability and falls back to the server default when needed. */
 export function resolveAvailableGlobalVoice(value: unknown, preferred: GlobalVoiceName): string {
   const response = unknownRecord(value);
-  const voices = unknownRecord(response?.voices);
-  const selected = voices?.defaultV1;
-  const supported = voices?.v1;
+  const voices = unknownRecord(response?.["voices"]);
+  const selected = voices?.["defaultV1"];
+  const supported = voices?.["v1"];
   if (
     !validServerVoice(selected) ||
     !validServerVoiceList(supported) ||

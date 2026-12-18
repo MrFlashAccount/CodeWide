@@ -40,6 +40,7 @@ import {
   compactCompletedTurnForStorage,
   authoritativeTimelineRowId,
   materializeThreadDetail,
+  mergeBackgroundCommandStates,
   mergePendingTimelineOverlays,
   mergePendingTimelineEntry,
   normalizeConversationTurn,
@@ -63,6 +64,7 @@ import {
   type ThreadDetailRow,
 } from "./thread-detail-projection";
 import { cloneProtocolValue } from "./clone-protocol-value";
+import { resolveAnchoredThreadWindow, windowContainsRequestedTurn } from "./anchoredThreadWindow";
 import { residentThreadWindow } from "./resident-thread-window";
 import { unknownRecord } from "./unknownRecord";
 
@@ -93,7 +95,11 @@ import {
   type ThreadDetailSqliteControls,
   type ThreadDetailSqliteDiagnostics,
 } from "./thread-detail-sqlite.native";
-import { THREAD_HISTORY_PAGE_SIZE, THREAD_RESIDENT_TURN_LIMIT } from "./thread-pagination";
+import {
+  THREAD_HISTORY_PAGE_SIZE,
+  THREAD_RESIDENT_TURN_LIMIT,
+  type VisibleHistoryTurns,
+} from "./thread-pagination";
 import {
   advanceThreadUsage,
   latestThreadUsage,
@@ -256,12 +262,12 @@ class ThreadDetailSource extends Map<string, ThreadDetailRow> {
     );
     for (const patch of patches) {
       const operation = patch.operation;
-      if (typeof operation.turnId === "string") {
-        selectedTurnIds.add(operation.turnId);
+      if (typeof operation["turnId"] === "string") {
+        selectedTurnIds.add(operation["turnId"]);
       }
-      const turn = unknownRecord(operation.turn);
-      if (typeof turn?.id === "string") {
-        selectedTurnIds.add(turn.id);
+      const turn = unknownRecord(operation["turn"]);
+      if (typeof turn?.["id"] === "string") {
+        selectedTurnIds.add(turn["id"]);
       }
     }
     const rows: ThreadDetailRow[] = [];
@@ -420,6 +426,37 @@ class ThreadDetailSource extends Map<string, ThreadDetailRow> {
       this.mutableTurnIdsByThreadEpoch.delete(epochScope);
     }
   }
+}
+
+type AnchorLookupPage = {
+  connectionId: string;
+  persist: () => Promise<number>;
+  rangePersistenceScopes: Set<string>;
+  resident: readonly ThreadDetailRow[];
+  source: ThreadDetailSource;
+  threadId: string;
+};
+
+/** Stage a bookmark lookup in SQLite without installing its intermediate rows in the chat. */
+async function persistAnchorLookupPage(input: AnchorLookupPage): Promise<number> {
+  const { connectionId, rangePersistenceScopes, source, threadId } = input;
+  const scope = threadChatScope(connectionId, threadId);
+  const retained = new Set(input.resident.map((row) => row.id));
+  rangePersistenceScopes.add(scope);
+  let checkpoint: Promise<number>;
+  try {
+    // The logical commit publishes synchronously. Release the scope and evict
+    // newly staged history before yielding to live writes during its disk checkpoint.
+    checkpoint = input.persist();
+  } finally {
+    rangePersistenceScopes.delete(scope);
+    for (const row of source.rowsForThread(connectionId, threadId)) {
+      if (row.sealed && !retained.has(row.id)) {
+        source.delete(row.id);
+      }
+    }
+  }
+  return checkpoint;
 }
 
 type ThreadDetailTransactionResult<T> = {
@@ -818,7 +855,16 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
     // A sealed turn is one immutable fact family: content, metadata and
     // ordinal must all come from the same commit. When reconciliation keeps
     // the previous sealed content, its existing metadata row stays untouched.
-    const metadata = content === previous ? null : projectedTurnMetadata(turn);
+    // Background command states are the exception: they live in the mutable
+    // metadata row, which every write reconciles with the states it carries,
+    // so a read repairs a sealed turn's chip after a lost live event.
+    const metadata = mergeBackgroundCommandStates({
+      authority: input.authority,
+      metadata: content === previous ? null : projectedTurnMetadata(turn),
+      stored:
+        source.get(turnMetaKey(input.connectionId, input.threadId, turn.id))?.turnMetadata ?? null,
+      turn,
+    });
     if (metadata !== null) {
       const row = turnMetaRow(
         input.connectionId,
@@ -1163,15 +1209,23 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
       await persistPendingMutation({ deletes: [current.id], upserts: [] });
       return;
     }
-    // Edit, move, and retry receipts describe completion of the management
+    if (
+      (delivery.method === "companion/queue/put" &&
+        current.pending.companionUpdatedAt !== undefined) ||
+      delivery.method === "companion/queue/retry"
+    ) {
+      // The RPC receipt settles this button press. Only the queue snapshot can
+      // say whether the target prompt is still failed, queued again, or delivered.
+      return;
+    }
+    // Edit and move receipts describe completion of the management
     // command, not delivery of the queued prompt itself. The Companion queue
     // snapshot remains authoritative for that prompt, so a successful
     // non-consuming mutation must leave it queued.
     const preservesQueuedItem =
       delivery.method === "companion/queue/put" ||
       delivery.method === "companion/queue/edit" ||
-      delivery.method === "companion/queue/move" ||
-      delivery.method === "companion/queue/retry";
+      delivery.method === "companion/queue/move";
     const state: PendingTimelineEntry["state"] =
       delivery.state === "delivered" && preservesQueuedItem ? "queued" : delivery.state;
     await persistPendingRow({
@@ -1505,6 +1559,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
         }
       }
       let historyCursor = metadata.historyCursor;
+      let confirmedOldest = false;
       if (input.direction === "older") {
         const minimum = await detailStorage.loadBoundary(
           input.connectionId,
@@ -1517,16 +1572,25 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
         }
         if (!input.hasMore && (minimum === null || base <= minimum.ordinal)) {
           historyCursor = null;
+          confirmedOldest = true;
         }
       }
+      const coverage =
+        input.turns.length === 0 && confirmedOldest
+          ? mergeAdjacentCoverage(metadataCoverage(metadata), {
+              max: anchor.ordinal,
+              min: anchor.ordinal,
+            })
+          : extendAuthoritativeCoverage(metadata, input.turns, ordinals);
       if (
         input.turns.length === 0 &&
         historyCursor === metadata.historyCursor &&
+        coverage.min === metadata.historyCoverageMinOrdinal &&
+        coverage.max === metadata.historyCoverageMaxOrdinal &&
         input.sourceWitness === metadata.historySourceWitness
       ) {
         return { accepted: true, historyEpoch: input.historyEpoch };
       }
-      const coverage = extendAuthoritativeCoverage(metadata, input.turns, ordinals);
       const mutableRepositions: ThreadDetailRow[] = [];
       const sealedMaximum = facts.reduce(
         (maximum, row) =>
@@ -1570,7 +1634,11 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
         return rejected();
       }
       const scope = threadChatScope(input.connectionId, input.threadId);
-      rangePersistenceScopes.add(scope);
+      // An empty page can still close the existing oldest turn. With no new
+      // members to admit, publish the committed cursor to the installed window.
+      if (input.turns.length > 0) {
+        rangePersistenceScopes.add(scope);
+      }
       try {
         await commitThreadProjection({
           authority: "authoritative",
@@ -1801,7 +1869,8 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
         materializedCache !== null && (materializedCache.turns.length > 0 || coverage.complete)
           ? materializedCache
           : null;
-      hadUsableCachedThread = cachedThread !== null;
+      hadUsableCachedThread =
+        cachedThread !== null && windowContainsRequestedTurn(cachedWindow, request.anchorTurnId);
       // Observing only attaches future live events. Every newly opened window
       // therefore performs one bounded head read even when local coverage is
       // complete: the thread may have moved while another chat was observed or
@@ -1824,9 +1893,19 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
               request,
               requireAuthoritative: true,
             });
-            const refreshedWindow = await writes.run(async () =>
-              readStoredWindow(request, requestedAt),
-            );
+            const refreshedWindow = await resolveAnchoredThreadWindow({
+              isCurrent: () => chat.isCurrentWindow(request, generation),
+              loadOlder: async (cursor, historyEpoch) =>
+                loader.loadOlder({
+                  connectionId: request.connectionId,
+                  cursor,
+                  historyEpoch,
+                  publication: "locate-anchor",
+                  threadId: request.threadId,
+                }),
+              read: async () => writes.run(async () => readStoredWindow(request, requestedAt)),
+              turnId: request.anchorTurnId,
+            });
             const refreshedCoverage = threadWindowCoverage(request, refreshedWindow);
             const refreshedTurnCount = [
               ...refreshedWindow.turnRows,
@@ -1857,7 +1936,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           }
         };
 
-        if (cachedThread !== null && resolvedWindowHasTimelineRows(cachedWindow)) {
+        if (hadUsableCachedThread && resolvedWindowHasTimelineRows(cachedWindow)) {
           // A materializable SQLite window with timeline rows is immediately
           // usable even when its coverage cursor says that an authoritative repair is desirable.
           // Resolve the navigation resource from local data; the background
@@ -2125,7 +2204,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           if (next !== current.thread) {
             let startedTurnId: string | null = null;
             for (const { operation } of patches) {
-              const value = operation.turn;
+              const value = operation["turn"];
               if (
                 operation.kind === "turnStarted" &&
                 typeof value === "object" &&
@@ -2395,6 +2474,16 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
         );
       });
     },
+    needsHostQueueSnapshot(connectionId, threadId) {
+      return source
+        .rowsForThread(connectionId, threadId)
+        .some(
+          (row) =>
+            row.kind === "pending" &&
+            row.pending?.method === "turn/start" &&
+            row.pending.state !== "appServerAccepted",
+        );
+    },
     planQueuedEdit(connectionId, commandId, text, attachments) {
       return planQueuedEditMutation(source.pendingRow(connectionId, commandId), text, attachments);
     },
@@ -2418,6 +2507,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
       turns,
       nextCursor,
       isCurrent = () => true,
+      publication = "extend-window",
     ) {
       const startedAt = performance.now();
       recordThreadHistoryTelemetry(connectionId, threadId, "chat.history.prepend_started", {
@@ -2454,15 +2544,16 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
               historyEpoch: source.historyEpoch(connectionId, threadId),
             };
           }
+          const resident = source.rowsForThread(connectionId, threadId);
           const prependedOrdinals = projectPrependedTurnOrdinals(
-            mergeHistoryFacts(facts, source.rowsForThread(connectionId, threadId)),
+            mergeHistoryFacts(facts, resident),
             historyEpoch,
             turns.map((turn) => turn.id),
           );
           const metadata = source.get(threadMetaKey(connectionId, threadId));
           const prependedCoverage = extendAuthoritativeCoverage(metadata, turns, prependedOrdinals);
-          await commitThreadProjection({
-            authority: "authoritative",
+          const projection = {
+            authority: "authoritative" as const,
             connectionId,
             historyEpoch,
             ordinals: prependedOrdinals,
@@ -2490,7 +2581,21 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
             ...(metadata?.kind === "thread" ? {} : { historyCursor: { value: nextCursor } }),
             durable: true,
             facts,
-          });
+          };
+          if (publication === "locate-anchor") {
+            // Seeking may cross many pages. Keep the mounted rows until the requested
+            // window is ready, while advancing the durable cursor for the next lookup.
+            await persistAnchorLookupPage({
+              connectionId,
+              persist: async () => commitThreadProjection(projection),
+              rangePersistenceScopes,
+              resident,
+              source,
+              threadId,
+            });
+            return { accepted: true, extendedMinimum: false, historyEpoch };
+          }
+          await commitThreadProjection(projection);
           // Persistence and presentation meet here. The remote page is already
           // in SQLite; publish one atomic Legend range without trimming the
           // opposite edge while the list is still moving.
@@ -2708,12 +2813,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           );
           const rows = mergePendingTimelineOverlays(
             direction === "latest"
-              ? trimExpandedRangeRows(
-                  expandedRows,
-                  snapshot.historyEpoch,
-                  "newer",
-                  THREAD_RESIDENT_TURN_LIMIT,
-                )
+              ? trimExpandedRangeRows(expandedRows, snapshot.historyEpoch, { kind: "latest" })
               : expandedRows,
             [...stagedPendingOverlays.values()],
             connectionId,
@@ -2783,7 +2883,13 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           if (typeof cursor !== "string") {
             return false;
           }
-          await remoteLoader.loadOlder({ connectionId, cursor, historyEpoch, threadId });
+          await remoteLoader.loadOlder({
+            connectionId,
+            cursor,
+            historyEpoch,
+            publication: "extend-window",
+            threadId,
+          });
         } else if (
           direction === "newer" &&
           (noOpReason === "newer_boundary" || noOpReason === "newer_gap") &&
@@ -2978,9 +3084,14 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           .filter((command) => command.remoteThreadId === threadId)
           .flatMap((command) => {
             const existing = source.pendingRow(connectionId, command.commandId)?.pending;
-            // Non-terminal receipts may advance an optimistic row created by
-            // this app, but must never reconstruct historical direct messages.
-            if (command.presentation === "delivery" && existing?.presentation !== "delivery") {
+            // An unresolved rejection belongs in the open chat even if the
+            // phone missed the enqueue. Historical success receipts cannot
+            // recreate authored rows outside the loaded history window.
+            if (
+              command.presentation === "delivery" &&
+              existing?.presentation !== "delivery" &&
+              !(command.state === "failed" && source.has(threadMetaKey(connectionId, threadId)))
+            ) {
               return [];
             }
             // Once Companion has forwarded an explicit queue entry to App Server,
@@ -3001,6 +3112,7 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
               attachments: queuedInput.attachments,
               attempts: existing?.attempts ?? 0,
               commandId: command.commandId,
+              companionUpdatedAt: command.updatedAt,
               createdAt: command.createdAt,
               lastError: command.lastError,
               method: "turn/start",
@@ -3237,23 +3349,24 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
         );
       });
     },
-    async trimRange(connectionId, threadId, direction) {
+    async trimRange(connectionId, threadId, request) {
       return writes.run(async () => {
         const trimmed = await Promise.resolve().then(() => {
-          if (disposed) {
+          if (disposed || request.signal.aborted) {
             return false;
           }
           const snapshot = chat.window$(connectionId, threadId).peek();
-          if (!threadLoadHasResidentSnapshot(snapshot.status)) {
+          if (
+            !threadLoadHasResidentSnapshot(snapshot.status) ||
+            snapshot.turnRowIds.length <= THREAD_RESIDENT_TURN_LIMIT
+          ) {
             return false;
           }
           const residentRows = source.rowsForThread(connectionId, threadId);
-          const rows = trimExpandedRangeRows(
-            residentRows,
-            snapshot.historyEpoch,
-            direction,
-            THREAD_RESIDENT_TURN_LIMIT,
-          );
+          const rows = trimExpandedRangeRows(residentRows, snapshot.historyEpoch, {
+            kind: "visible",
+            visible: request.visible,
+          });
           if (rows.length === residentRows.length) {
             return false;
           }
@@ -3281,7 +3394,6 @@ export function createThreadDetailDatabase(): ThreadDetailDatabase {
           }
           source.replaceThreadLoaded(connectionId, threadId, rows);
           recordThreadHistoryTelemetry(connectionId, threadId, "chat.history.range_trimmed", {
-            tags: { direction },
             values: {
               afterTurnCount: membership.turnRowIds.length,
               beforeTurnCount: snapshot.turnRowIds.length,
@@ -3739,12 +3851,15 @@ function composeExpandedRangeRows(
 }
 
 /** Drops only the page farthest from the completed gesture direction. */
+type HistoryTrimTarget =
+  | { readonly kind: "latest" }
+  | { readonly kind: "visible"; readonly visible: VisibleHistoryTurns };
+
 function trimExpandedRangeRows(
   residentRows: readonly ThreadDetailRow[],
   historyEpoch: number,
-  direction: "older" | "newer",
-  residentTurnLimit: number,
-): ThreadDetailRow[] {
+  target: HistoryTrimTarget,
+): readonly ThreadDetailRow[] {
   const combined = new Map<string, ThreadDetailRow>();
   for (const row of residentRows) {
     combined.set(row.id, row);
@@ -3755,8 +3870,10 @@ function trimExpandedRangeRows(
       const ordinalOrder = left.ordinal - right.ordinal;
       return ordinalOrder !== 0 ? ordinalOrder : left.id.localeCompare(right.id);
     });
-  const selectedTurns =
-    direction === "older" ? turns.slice(0, residentTurnLimit) : turns.slice(-residentTurnLimit);
+  const selectedTurns = selectResidentTurns(turns, residentRows, target);
+  if (target.kind === "visible" && selectedTurns.length === turns.length) {
+    return residentRows;
+  }
   const selectedTurnIds = new Set(selectedTurns.map(({ id }) => id));
   const selectedOrdinals = new Set(selectedTurns.map(({ ordinal }) => ordinal));
   return [...combined.values()].filter((row) => {
@@ -3771,6 +3888,41 @@ function trimExpandedRangeRows(
     }
     return selectedOrdinals.has(row.ordinal);
   });
+}
+
+const CENTER_FRACTION = 0.5;
+
+// Keep both ends of a tall viewport, even if it displays more than the normal budget.
+function selectResidentTurns(
+  turns: readonly ThreadDetailRow[],
+  rows: readonly ThreadDetailRow[],
+  target: HistoryTrimTarget,
+): readonly ThreadDetailRow[] {
+  const limit = THREAD_RESIDENT_TURN_LIMIT;
+  if (target.kind === "latest") {
+    return turns.slice(-limit);
+  }
+  const indexOfTurn = (id: string) => {
+    const index = turns.findIndex((turn) => turn.remoteTurnId === id);
+    if (index >= 0) {
+      return index;
+    }
+    // The active head follows sealed history and is never evicted with it.
+    return rows.some((row) => row.kind === "turn" && !row.sealed && row.remoteTurnId === id)
+      ? turns.length
+      : -1;
+  };
+  const first = indexOfTurn(target.visible.firstTurnId);
+  const last = indexOfTurn(target.visible.lastTurnId);
+  if (first < 0 || last < first) {
+    return turns;
+  }
+  const length = Math.max(limit, last - first + 1);
+  const start = Math.max(
+    0,
+    Math.min(turns.length - length, Math.floor((first + last + 1 - length) * CENTER_FRACTION)),
+  );
+  return turns.slice(start, start + length);
 }
 
 function rangeMembership(
@@ -3997,6 +4149,7 @@ function samePendingTimelineEntry(
 ): boolean {
   return (
     left.commandId === right.commandId &&
+    left.companionUpdatedAt === right.companionUpdatedAt &&
     left.method === right.method &&
     left.presentation === right.presentation &&
     left.workspaceRequestId === right.workspaceRequestId &&

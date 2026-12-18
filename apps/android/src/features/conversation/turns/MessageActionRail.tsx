@@ -1,12 +1,15 @@
-/** V1 MessageActionRail owner, extracted without changing interaction or resource lifetime. */
-import { Ionicons } from "@expo/vector-icons";
+import type { RenderContentReference } from "@codewide/renderers";
+import type { GetTransferAccess } from "../../../data/private-transfer";
+import { useEvent } from "../../../react/useEvent";
+import { useMessageText, type MessageSource } from "../content/useMessageText";
 import * as Clipboard from "expo-clipboard";
 import { useRef } from "react";
 import { Pressable, View } from "react-native";
-import { colors, controlHitSlop, iconSize } from "../../../theme";
+import { colors, controlHitSlop } from "../../../theme";
 import { InlineIcon } from "../../../ui/InlineIcon";
 import { useMessageActionMenu } from "../../../ui/MessageActionMenu";
 import type { MessageActionMenuRequest } from "../../../ui/MessageActionMenu.types";
+import { OverflowMenuButton } from "../../../ui/OverflowMenuButton";
 import { styles } from "./MessageActionRail.styles";
 
 export function CopyButton({
@@ -31,30 +34,57 @@ export function CopyButton({
 }
 
 export interface MessageActionRailProps {
+  readonly getTransferAccess: GetTransferAccess | undefined;
+  readonly reference: RenderContentReference | undefined;
   readonly request: MessageActionMenuRequest;
 }
 
+/** Copy never receives a transport preview, even while the message is loading. */
 export function MessageActionRail(props: MessageActionRailProps) {
+  const { getTransferAccess, reference, request } = props;
+  return reference === undefined ? (
+    <MessageActions request={request} />
+  ) : (
+    <ReferencedActions
+      getTransferAccess={getTransferAccess}
+      reference={reference}
+      request={request}
+    />
+  );
+}
+
+function ReferencedActions(props: MessageActionRailProps & MessageSource) {
+  const { data } = useMessageText(props);
+  return <MessageActions copyText={data ?? ""} request={props.request} />;
+}
+
+interface MessageActionsProps {
+  readonly copyText?: string;
+  readonly request: MessageActionMenuRequest;
+}
+
+function MessageActions(props: MessageActionsProps) {
   const openMessageActions = useMessageActionMenu();
   const actionButtonRef = useRef<View>(null);
-  const openActions = () => {
+  const openActions = useEvent(() => {
     actionButtonRef.current?.measureInWindow((pageX, pageY, width, height) => {
-      openMessageActions(props.request, { height, pageX, pageY, width });
+      const request =
+        props.copyText === undefined
+          ? props.request
+          : { ...props.request, copyText: props.copyText };
+      openMessageActions(request, { height, pageX, pageY, width });
     });
-  };
+  });
   return (
     <View style={styles.messageActionRail}>
-      <Pressable
+      <OverflowMenuButton
         accessibilityLabel="Message actions"
-        accessibilityRole="button"
-        collapsable={false}
-        hitSlop={controlHitSlop.compact}
         onPress={openActions}
         ref={actionButtonRef}
-        style={({ pressed }) => [styles.messageActionButton, pressed && styles.pressed]}
-      >
-        <Ionicons color={colors.textDim} name="ellipsis-vertical" size={iconSize.action} />
-      </Pressable>
+        size="compact"
+        style={styles.messageActionButton}
+        tone="dim"
+      />
     </View>
   );
 }

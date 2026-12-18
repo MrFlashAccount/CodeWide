@@ -4,19 +4,36 @@ import { describe, expect, it } from "vitest";
 import { reconcileActiveTurnItems, reconcileTurnItems } from "../src/thread-items";
 
 function user(id: string, clientId: string | null): ThreadItem {
-  return { type: "userMessage", id, clientId, content: [{ type: "text", text: "Hello", text_elements: [] }] };
+  return {
+    clientId,
+    content: [{ text: "Hello", text_elements: [], type: "text" }],
+    id,
+    type: "userMessage",
+  };
 }
 
 function agent(id: string, text = "Done"): ThreadItem {
-  return { delivery: null, questions: null, type: "agentMessage", id, text, phase: "final_answer", memoryCitation: null };
+  return {
+    delivery: null,
+    id,
+    memoryCitation: null,
+    phase: "final_answer",
+    questions: null,
+    text,
+    type: "agentMessage",
+  };
 }
 
 describe("turn item reconciliation", () => {
   it("retains async questions separately from final answers and replayed questions", () => {
     const question: ThreadItem = {
-      type: "agentMessage", id: "question", text: "Which environment?",
-      phase: "final_answer", memoryCitation: null, delivery: "async",
-      questions: [{ title: "Which environment?", options: ["Test", "Production"] }],
+      delivery: "async",
+      id: "question",
+      memoryCitation: null,
+      phase: "final_answer",
+      questions: [{ options: ["Test", "Production"], title: "Which environment?" }],
+      text: "Which environment?",
+      type: "agentMessage",
     };
     const repeatedQuestion: ThreadItem = { ...question, id: "second-question" };
     const finalAnswer = agent("final", "Ready");
@@ -34,8 +51,12 @@ describe("turn item reconciliation", () => {
     );
 
     expect(result).toHaveLength(2);
-    expect(result[0]).toMatchObject({ id: "history-user", type: "userMessage", clientId: "command" });
-    expect(result[1]).toMatchObject({ id: "history-agent", type: "agentMessage", text: "Done" });
+    expect(result[0]).toMatchObject({
+      clientId: "command",
+      id: "history-user",
+      type: "userMessage",
+    });
+    expect(result[1]).toMatchObject({ id: "history-agent", text: "Done", type: "agentMessage" });
   });
 
   it("preserves the multiplicity of legitimate repeated agent messages", () => {
@@ -49,32 +70,43 @@ describe("turn item reconciliation", () => {
 
   it("matches compactions by their order when projections give them different ids", () => {
     const result = reconcileTurnItems(
-      [user("user", null), { type: "contextCompaction", id: "live-1" }, { type: "contextCompaction", id: "live-2" }],
-      [{ type: "contextCompaction", id: "generated:1" }, { type: "contextCompaction", id: "generated:2" }],
+      [
+        user("user", null),
+        { id: "live-1", type: "contextCompaction" },
+        { id: "live-2", type: "contextCompaction" },
+      ],
+      [
+        { id: "generated:1", type: "contextCompaction" },
+        { id: "generated:2", type: "contextCompaction" },
+      ],
     );
 
     expect(result.map((item) => item.id)).toEqual(["user", "generated:1", "generated:2"]);
   });
 
   it("preserves the pre-turn marker when canonical history replaces a live item", () => {
-    const cached = Object.assign(
-      { type: "contextCompaction", id: "compaction" } as const,
-      { codewidePreTurn: true, codewideLifecyclePhase: "started" as const },
-    );
-    const incoming: ThreadItem = { type: "contextCompaction", id: "compaction" };
+    const cached = {
+      ...({ id: "compaction", type: "contextCompaction" } as const),
+      codewideLifecyclePhase: "started" as const,
+      codewidePreTurn: true,
+    };
+    const incoming: ThreadItem = { id: "compaction", type: "contextCompaction" };
 
     expect(reconcileTurnItems([cached], [incoming])).toEqual([
       expect.objectContaining({ codewidePreTurn: true }),
     ]);
-    expect(reconcileTurnItems([cached], [incoming])[0]).not.toHaveProperty("codewideLifecyclePhase");
+    expect(reconcileTurnItems([cached], [incoming])[0]).not.toHaveProperty(
+      "codewideLifecyclePhase",
+    );
   });
 
   it("preserves lifecycle phase when an active snapshot replaces a live item", () => {
-    const cached = Object.assign(
-      { type: "contextCompaction", id: "compaction" } as const,
-      { codewidePreTurn: true, codewideLifecyclePhase: "started" as const },
-    );
-    const incoming: ThreadItem = { type: "contextCompaction", id: "compaction" };
+    const cached = {
+      ...({ id: "compaction", type: "contextCompaction" } as const),
+      codewideLifecyclePhase: "started" as const,
+      codewidePreTurn: true,
+    };
+    const incoming: ThreadItem = { id: "compaction", type: "contextCompaction" };
 
     expect(reconcileActiveTurnItems([cached], [incoming])).toEqual([
       expect.objectContaining({

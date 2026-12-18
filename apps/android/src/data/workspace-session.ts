@@ -108,10 +108,11 @@ export function createWorkspaceSession({
     }
     const paramsRecord = asRecord(params);
     const requestId =
-      typeof paramsRecord?.requestId === "string" && paramsRecord.requestId.length > 0
-        ? paramsRecord.requestId
+      typeof paramsRecord?.["requestId"] === "string" && paramsRecord["requestId"].length > 0
+        ? paramsRecord["requestId"]
         : `rpc-${randomUUID()}`;
-    const threadId = typeof paramsRecord?.threadId === "string" ? paramsRecord.threadId : undefined;
+    const threadId =
+      typeof paramsRecord?.["threadId"] === "string" ? paramsRecord["threadId"] : undefined;
     const startedAt = performance.now();
     recordTelemetryEvent(connectionId, {
       name: "rpc.lifecycle",

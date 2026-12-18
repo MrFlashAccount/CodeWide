@@ -37,10 +37,10 @@ function harness(initial: readonly StoredThreadSummary[]) {
   const summaries = new ThreadListProjection();
   const items = new ThreadListItemProjection();
   return {
+    initial: items.project(summaries.project(initial, [])),
     project(rows: readonly StoredThreadSummary[], requests: readonly PendingServerRequest[] = []) {
       return items.project(summaries.project(rows, requests));
     },
-    initial: items.project(summaries.project(initial, [])),
   };
 }
 

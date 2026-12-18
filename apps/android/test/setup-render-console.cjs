@@ -7,7 +7,9 @@ beforeEach(() => {
 afterEach(() => {
   const calls = consoleError.mock.calls;
   consoleError.mockRestore();
-  if (calls.length === 0) return;
+  if (calls.length === 0) {
+    return;
+  }
   const details = calls
     .map((call) =>
       call.map((value) => (value instanceof Error ? value.stack : String(value))).join(" "),

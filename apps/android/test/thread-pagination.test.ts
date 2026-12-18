@@ -27,5 +27,4 @@ describe("thread history transport", () => {
     expect(threadResumePageLimit(15)).toBe(6);
     expect(threadResumePageLimit(36)).toBe(6);
   });
-
 });

@@ -5,19 +5,21 @@ import { unknownRecord } from "./unknownRecord";
 export function hasAsyncQuestions(value: unknown): boolean {
   const item = unknownRecord(value);
   return (
-    item?.type === "agentMessage" &&
-    item.delivery === "async" &&
-    Array.isArray(item.questions) &&
-    item.questions.length > 0 &&
-    item.questions.every((value) => {
+    item?.["type"] === "agentMessage" &&
+    item["delivery"] === "async" &&
+    Array.isArray(item["questions"]) &&
+    item["questions"].length > 0 &&
+    item["questions"].every((value) => {
       const question = unknownRecord(value);
       return (
-        typeof question?.title === "string" &&
-        question.title.trim() !== "" &&
-        (question.options === undefined ||
-          question.options === null ||
-          (Array.isArray(question.options) &&
-            question.options.every((option) => typeof option === "string" && option.trim() !== "")))
+        typeof question?.["title"] === "string" &&
+        question["title"].trim() !== "" &&
+        (question["options"] === undefined ||
+          question["options"] === null ||
+          (Array.isArray(question["options"]) &&
+            question["options"].every(
+              (option) => typeof option === "string" && option.trim() !== "",
+            )))
       );
     })
   );
@@ -52,13 +54,15 @@ export function currentAsyncQuestions(turns: Iterable<Thread["turns"][number]>):
 /** User input or a normal final answer ends the async question opportunity. */
 export function closesAsyncQuestions(value: unknown): boolean {
   const item = unknownRecord(value);
-  return item?.type === "userMessage" || isFinalQuestionTurnMessage(value);
+  return item?.["type"] === "userMessage" || isFinalQuestionTurnMessage(value);
 }
 
 /** A normal final answer closes every question in its turn, including late replays. */
 export function isFinalQuestionTurnMessage(value: unknown): boolean {
   const item = unknownRecord(value);
   return (
-    item?.type === "agentMessage" && item.phase === "final_answer" && item.delivery !== "async"
+    item?.["type"] === "agentMessage" &&
+    item["phase"] === "final_answer" &&
+    item["delivery"] !== "async"
   );
 }

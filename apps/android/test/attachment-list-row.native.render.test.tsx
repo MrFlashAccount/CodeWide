@@ -7,20 +7,20 @@ it("keeps fixed cell geometry, synchronous icons and a labelled action", () => {
   const onPress = jest.fn();
   const view = render(
     <AttachmentListRow
-      title="photo.png"
-      description="You · image"
       accessibilityLabel="Open attachment photo.png"
+      description="You · image"
       leading="image"
-      trailing="open"
-      position="only"
       onPress={onPress}
+      position="only"
+      title="photo.png"
+      trailing="open"
     />,
   );
   expect(view.getByRole("button", { name: "Open attachment photo.png" })).toHaveStyle({
     height: listRowHeight.double,
   });
-  expect(view.getByText("photo.png").props.numberOfLines).toBe(1);
-  expect(view.getByText("You · image").props.numberOfLines).toBe(1);
+  expect(view.getByText("photo.png").props["numberOfLines"]).toBe(1);
+  expect(view.getByText("You · image").props["numberOfLines"]).toBe(1);
   expect(view.getByText("image-outline")).toBeVisible();
   expect(view.getByText("open-outline")).toBeVisible();
   fireEvent.press(view.getByText("photo.png"));
@@ -33,24 +33,24 @@ it("rebinds the action and all display data when LegendList recycles a cell", ()
   const second = jest.fn();
   const view = render(
     <AttachmentListRow
-      title="first.png"
-      description="You · image"
       accessibilityLabel="First"
+      description="You · image"
       leading="image"
-      trailing="open"
-      position="first"
       onPress={first}
+      position="first"
+      title="first.png"
+      trailing="open"
     />,
   );
   fireEvent.press(view.getByRole("button", { name: "First" }));
   view.rerender(
     <AttachmentListRow
-      title="second.mp3"
-      description="Codex · audio"
       accessibilityLabel="Second"
+      description="Codex · audio"
       leading="audio"
-      position="last"
       onPress={second}
+      position="last"
+      title="second.mp3"
     />,
   );
   expect(view.queryByText("first.png")).toBeNull();

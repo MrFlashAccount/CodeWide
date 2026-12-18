@@ -72,6 +72,7 @@ function turnView(turn: TurnItem, virtualized: boolean) {
         parts={row.parts}
         placement={row.placement}
         presentation={projectTurnPresentation(turn, null, false, false)}
+        trailingTasks={row.trailingTasks}
       />
     ) : (
       <TurnTimelineItem {...props} />
@@ -80,23 +81,27 @@ function turnView(turn: TurnItem, virtualized: boolean) {
 }
 
 afterEach(() => {
-  act(() => resetPerformanceExperiments());
+  act(() => {
+    resetPerformanceExperiments();
+  });
 });
 
 describe.each([false, true])("thinking handoff (virtualized: %s)", (virtualized) => {
   it.each([false, true])(
     "reserves the real thinking row geometry before the first reasoning item (reduced motion: %s)",
     (reducedMotion) => {
-      act(() => setPerformanceExperiment("reduceCustomMotion", reducedMotion));
+      act(() => {
+        setPerformanceExperiment("reduceCustomMotion", reducedMotion);
+      });
       const pending = pendingTurn();
       const view = render(turnView(pending, virtualized));
       const bubble = view.getByTestId("codex-bubble");
       const placeholder = view.getByTestId("turn-thinking-placeholder");
       const label = within(placeholder).getByText("Thinking", { includeHiddenElements: true });
       const icon = within(placeholder).getByTestId("inline-icon-slot");
-      const placeholderStyle = StyleSheet.flatten(placeholder.props.style);
-      const labelStyle = StyleSheet.flatten(label.props.style);
-      const iconStyle = StyleSheet.flatten(icon.props.style);
+      const placeholderStyle = StyleSheet.flatten(placeholder.props["style"]);
+      const labelStyle = StyleSheet.flatten(label.props["style"]);
+      const iconStyle = StyleSheet.flatten(icon.props["style"]);
 
       // These are native layout inputs, not simulated onLayout results: replacing a
       // pending label must not introduce a new icon, font, gap, or minimum row height.
@@ -115,8 +120,8 @@ describe.each([false, true])("thinking handoff (virtualized: %s)", (virtualized)
         lineHeight: typeScale.label.lineHeight,
         ...productFontStyle({ fontWeight: typeWeight.semibold }),
       });
-      expect(label.props.allowFontScaling).toBe(true);
-      expect(label.props.numberOfLines).toBe(1);
+      expect(label.props["allowFontScaling"]).toBe(true);
+      expect(label.props["numberOfLines"]).toBe(1);
       expect(bubble).toHaveStyle({
         paddingBottom: spacing.sm,
         paddingHorizontal: spacing.md,
@@ -129,13 +134,13 @@ describe.each([false, true])("thinking handoff (virtualized: %s)", (virtualized)
       const thinking = view.getByTestId("thinking-status");
       expect(view.queryByTestId("turn-thinking-placeholder")).toBeNull();
       expect(view.getByTestId("codex-bubble") === bubble).toBe(true);
-      expect(StyleSheet.flatten(thinking.props.style)).toEqual(placeholderStyle);
+      expect(StyleSheet.flatten(thinking.props["style"])).toEqual(placeholderStyle);
       expect(
-        StyleSheet.flatten(within(thinking).getByTestId("inline-icon-slot").props.style),
+        StyleSheet.flatten(within(thinking).getByTestId("inline-icon-slot").props["style"]),
       ).toEqual(iconStyle);
       expect(
         StyleSheet.flatten(
-          within(thinking).getByText("Thinking", { includeHiddenElements: true }).props.style,
+          within(thinking).getByText("Thinking", { includeHiddenElements: true }).props["style"],
         ),
       ).toEqual(labelStyle);
       expect(view.getByTestId("agent-bubble-frame")).not.toHaveStyle({ flexGrow: 1 });
@@ -147,8 +152,8 @@ describe.each([false, true])("thinking handoff (virtualized: %s)", (virtualized)
         "Checking the measured layout",
         { includeHiddenElements: true },
       );
-      expect(summary.props.numberOfLines).toBe(1);
-      expect(StyleSheet.flatten(summary.props.style)).toEqual(labelStyle);
+      expect(summary.props["numberOfLines"]).toBe(1);
+      expect(StyleSheet.flatten(summary.props["style"])).toEqual(labelStyle);
       expect(view.queryByTestId("turn-thinking-placeholder")).toBeNull();
     },
   );

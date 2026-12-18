@@ -9,21 +9,23 @@ export function ComposerDeliveryMenu(props: ComposerDeliveryMenuProps) {
   const [expanded, setExpanded] = useState(false);
   return (
     <View style={styles.root}>
-      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        <CodeWideMenu
-          actions={props.actions}
-          expanded={expanded}
-          onDismiss={() => {
-            setExpanded(false);
-          }}
-          onSelect={(id) => {
-            setExpanded(false);
-            props.onSelect(id);
-          }}
-        >
-          <View pointerEvents="none" style={styles.anchor} />
-        </CodeWideMenu>
-      </View>
+      {expanded && (
+        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <CodeWideMenu
+            actions={props.actions}
+            expanded
+            onDismiss={() => {
+              setExpanded(false);
+            }}
+            onSelect={(id) => {
+              setExpanded(false);
+              props.onSelect(id);
+            }}
+          >
+            <View pointerEvents="none" style={styles.anchor} />
+          </CodeWideMenu>
+        </View>
+      )}
       {cloneElement(props.children, {
         onLongPress: (event) => {
           props.children.props.onLongPress?.(event);

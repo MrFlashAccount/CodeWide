@@ -1,5 +1,5 @@
 import { fromByteArray } from "base64-js";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -113,17 +113,17 @@ export function SpeedscopeProfileViewer({
     if (message === null) {
       return;
     }
-    if (message.type === "speedscope-ready") {
+    if (message["type"] === "speedscope-ready") {
       loadProfile();
     }
-    if (message.type === "speedscope-profile-loaded") {
+    if (message["type"] === "speedscope-profile-loaded") {
       setStatus("ready");
     }
-    if (message.type === "speedscope-error") {
+    if (message["type"] === "speedscope-error") {
       setStatus("error");
       setError(
-        typeof message.message === "string"
-          ? message.message
+        typeof message["message"] === "string"
+          ? message["message"]
           : "Speedscope failed to load the profile",
       );
     }

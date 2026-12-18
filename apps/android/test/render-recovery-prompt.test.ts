@@ -7,11 +7,11 @@ describe("render recovery prompt", () => {
     const error = new Error("Cannot read property layout of null");
     error.stack = "WaveText at render";
     const prompt = renderRecoveryPrompt({
-      scope: "bubble",
-      label: "Agent message",
-      error,
       componentStack: "at WaveText\nat ProtocolBlock",
       context: "Thread: thread-1\nTurn: turn-2",
+      error,
+      label: "Agent message",
+      scope: "bubble",
     });
 
     expect(prompt).toContain("Surface: bubble / Agent message");

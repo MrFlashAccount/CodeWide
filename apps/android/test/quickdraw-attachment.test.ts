@@ -10,12 +10,22 @@ import {
 
 describe("QuickDraw composer attachment", () => {
   it("replaces the exact draft attachment rather than matching its name or making another card", () => {
-    const first = { id: "first", rootId: "attachments", path: "first.png", name: "photo.png", kind: "image" as const };
+    const first = {
+      id: "first",
+      kind: "image" as const,
+      name: "photo.png",
+      path: "first.png",
+      rootId: "attachments",
+    };
     const second = { ...first, id: "second", path: "second.png" };
-    const target = { scope: "server/thread", attachmentId: second.id };
+    const target = { attachmentId: second.id, scope: "server/thread" };
     expect(imageAnnotationAttachment(target, target.scope, [first, second])).toBe(second);
-    expect(() => imageAnnotationAttachment(target, "another/thread", [second])).toThrow("different draft");
-    expect(() => imageAnnotationAttachment(target, target.scope, [first])).toThrow("no longer attached");
+    expect(() => imageAnnotationAttachment(target, "another/thread", [second])).toThrow(
+      "different draft",
+    );
+    expect(() => imageAnnotationAttachment(target, target.scope, [first])).toThrow(
+      "no longer attached",
+    );
   });
   it("decodes the exported PNG data URL", () => {
     expect([...quickdrawPngBytes("data:image/png;base64,iVBORw==")]).toEqual([137, 80, 78, 71]);
@@ -27,25 +37,32 @@ describe("QuickDraw composer attachment", () => {
 
   it("keeps editor state local when projecting the remote attachment", () => {
     const attachment = {
+      editor: {
+        kind: "quickdraw" as const,
+        mode: "drawing" as const,
+        revision: 42,
+        snapshot: { document: { store: {} } },
+      },
       id: "drawing-1",
-      rootId: "attachments",
-      path: "sessions/thread/files/drawing.png",
-      name: "drawing.png",
       kind: "image" as const,
-      editor: { kind: "quickdraw" as const, mode: "drawing" as const, snapshot: { document: { store: {} } }, revision: 42 },
+      name: "drawing.png",
+      path: "sessions/thread/files/drawing.png",
+      rootId: "attachments",
     };
 
     expect(isQuickdrawDraftAttachment(attachment)).toBe(true);
     expect(remoteAttachment(attachment)).toEqual({
       id: "drawing-1",
-      rootId: "attachments",
-      path: "sessions/thread/files/drawing.png",
-      name: "drawing.png",
       kind: "image",
+      name: "drawing.png",
+      path: "sessions/thread/files/drawing.png",
+      rootId: "attachments",
     });
   });
 
   it("uses a stable filesystem-safe drawing name", () => {
-    expect(quickdrawAttachmentName(new Date("2026-08-27T10:11:12.345Z"))).toBe("drawing-2026-08-27T10-11-12-345Z.png");
+    expect(quickdrawAttachmentName(new Date("2026-08-27T10:11:12.345Z"))).toBe(
+      "drawing-2026-08-27T10-11-12-345Z.png",
+    );
   });
 });

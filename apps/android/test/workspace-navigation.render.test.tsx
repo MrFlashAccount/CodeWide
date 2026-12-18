@@ -1,9 +1,12 @@
+import { DownloadManagerProvider } from "../src/data/DownloadManagerProvider";
+import { createTestDownloadManager } from "./downloads.fixture";
 import * as summaryView from "../src/data/use-thread-summary-view";
 import { summary } from "./fixtures/thread-summary";
 import { MobileThreads } from "../src/features/threadList/MobileThreads";
 import { ThreadSidebar } from "../src/features/threadList/ThreadSidebar";
+import { NewThreadFloatingButton } from "../src/features/projects/NewThreadFloatingButton";
 import { useSelector } from "@legendapp/state/react";
-import { useIsFocused } from "expo-router";
+import { useIsFocused, useNavigationContainerRef } from "expo-router";
 import {
   act,
   fireEvent,
@@ -37,25 +40,20 @@ import { WorkspaceRouteComposition } from "../src/routeComposition/WorkspaceRout
 import { MountedV1Workspace } from "../app/(workspace)/_layout";
 import V1DrawingRoute from "../app/(workspace)/drawing/[sessionId]";
 import UnmatchedRoute from "../app/+not-found";
-import V1ListLayout from "../app/(workspace)/(lists)/_layout";
-import V1AllRoute from "../app/(workspace)/(lists)/index";
-import V1SearchRoute from "../app/(workspace)/search";
-import V1ProjectListRoute from "../app/(workspace)/(lists)/project/[sessionId]";
+import V1AllRoute from "../app/(workspace)/(tabs)/(threads)/(lists)/index";
+import V1ProjectListRoute from "../app/(workspace)/(tabs)/(threads)/(lists)/project/[sessionId]";
 import { projectListRouteSessions } from "../src/services/projects/projectListRouteSession";
 import { useWorkspaceListRouteResources } from "../src/routeComposition/workspaceListRouteResources";
-import V1DraftContentRoute from "../app/(workspace)/new/content/[sessionId]";
-import V1DraftModelRoute from "../app/(workspace)/new/controls/model";
-import V1AgentThreadRoute from "../app/(workspace)/threads/[connectionId]/[threadId]/agents/[agentThreadId]";
-import V1ThreadLayout from "../app/(workspace)/threads/[connectionId]/[threadId]/_layout";
-import V1ThreadRoute from "../app/(workspace)/threads/[connectionId]/[threadId]/index";
+import V1DraftContentRoute from "../app/(workspace)/(tabs)/(threads)/new/content/[sessionId]";
+import V1DraftModelRoute from "../app/(workspace)/(tabs)/(threads)/new/controls/model";
+import V1AgentThreadRoute from "../app/(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/agents/[agentThreadId]";
+import V1ThreadRoute from "../app/(workspace)/(tabs)/(threads)/threads/[connectionId]/[threadId]/index";
 import { useThreadRouteNavigation } from "../src/routeComposition/threadRouteNavigation";
 import {
   ensureV1NewThreadRoute,
   useWorkspaceRouteModel,
 } from "../src/routeComposition/WorkspaceRouteModel";
 import { recoverUnavailableRoute } from "../src/components/navigation/routeRecovery";
-import { workspaceRuntime } from "../src/data/workspace-runtime";
-import { useConversationRouteNavigation } from "../src/features/conversation/conversationRouteNavigation";
 import { createNewChatSubmission } from "../src/features/projects/newChatSubmission";
 import { radii } from "../src/theme";
 import {
@@ -85,18 +83,21 @@ import {
   clearMockRoutes,
   mockRouterHistory,
   registerMockRoute,
-  registerMockLayout,
   resetMockRouter,
   router,
-  setMockLocalSearchParams,
 } from "./mocks/ExpoRouter";
-
+import { registerThreadsRouteHarness } from "./mocks/registerThreadsRouteHarness";
+jest.mock("../src/routeComposition/CatalogModeBarHost", () => ({ CatalogModeBarHost: () => null }));
 const remote: ThreadNavigationReadCapability = {
   observeThread: async () => undefined,
   searchConversation: async () => ({ messages: [], newer: null, older: null, turns: [] }),
 };
-
 const testNotice = { show: jest.fn() };
+
+/** The catalog header title; the bottom mode bar also shows a "Threads" tab label. */
+function catalogTitle(view: Pick<ReturnType<typeof render>, "getByTestId">) {
+  return within(view.getByTestId("thread-list-header-row")).getByText("Threads");
+}
 
 function useMountedThreadNavigation(readCapability: ThreadNavigationReadCapability = remote) {
   const route = useWorkspaceRouteModel();
@@ -121,10 +122,7 @@ const threadSearchTarget = {
 
 beforeEach(() => {
   jest.mocked(useIsFocused).mockReturnValue(true);
-  registerMockLayout("lists", ["/", "/project/[sessionId]"], V1ListLayout);
-  registerMockRoute("/", V1AllRoute);
-  registerMockRoute("/search", V1SearchRoute);
-  registerMockRoute("/project/[sessionId]", V1ProjectListRoute);
+  registerThreadsRouteHarness();
 });
 
 afterEach(() => {
@@ -137,6 +135,8 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+const testDownloads = createTestDownloadManager();
+
 function V1RouteTree({ layout = false }: { readonly layout?: boolean }): React.JSX.Element {
   return (
     <SafeAreaProvider
@@ -145,12 +145,14 @@ function V1RouteTree({ layout = false }: { readonly layout?: boolean }): React.J
         insets: { bottom: 0, left: 0, right: 0, top: 0 },
       }}
     >
-      <AppNoticeContext.Provider value={testNotice}>
-        <AppFullscreenOverlayProvider>
-          {layout ? <MountedV1Workspace /> : <WorkspaceRouteComposition />}
-          <AppFullscreenOverlayHost />
-        </AppFullscreenOverlayProvider>
-      </AppNoticeContext.Provider>
+      <DownloadManagerProvider manager={testDownloads}>
+        <AppNoticeContext.Provider value={testNotice}>
+          <AppFullscreenOverlayProvider>
+            {layout ? <MountedV1Workspace /> : <WorkspaceRouteComposition />}
+            <AppFullscreenOverlayHost />
+          </AppFullscreenOverlayProvider>
+        </AppNoticeContext.Provider>
+      </DownloadManagerProvider>
     </SafeAreaProvider>
   );
 }
@@ -174,6 +176,38 @@ function registerV1NavigationRoutes(): void {
   registerMockRoute("/threads/[connectionId]/[threadId]", V1ThreadRoute);
 }
 
+it("uses the mounted workspace width even when Android still reports the cover display", () => {
+  holdInitialDeepLink();
+  registerV1NavigationRoutes();
+  setWindowSize(411, 800);
+  resetMockRouter("/");
+  act(() => {
+    router.push({
+      params: { connectionId: "server", threadId: "selected" },
+      pathname: "/threads/[connectionId]/[threadId]",
+    });
+  });
+  const view = render(<V1RouteTree />);
+  const shell = view.getByTestId("v1-workspace-shell");
+  const route = mockRouterHistory();
+  const resizeWorkspace = (width: number) => {
+    fireEvent(shell, "layout", { nativeEvent: { layout: { height: 800, width, x: 0, y: 0 } } });
+  };
+  const hasSidebar = () => view.queryByLabelText("Search threads and messages") !== null;
+  expect(hasSidebar()).toBe(false);
+  resizeWorkspace(841);
+  expect(hasSidebar()).toBe(true);
+  // A late cover event or a hidden root must not undo the measured wide layout.
+  setWindowSize(400, 800);
+  resizeWorkspace(0);
+  expect(hasSidebar()).toBe(true);
+  resizeWorkspace(411);
+  expect(hasSidebar()).toBe(false);
+  expect(mockRouterHistory()).toEqual(route);
+  expect(view.getByTestId("v1-workspace-shell")).toBe(shell);
+  view.unmount();
+});
+
 it("presents an asynchronous Global Voice failure through the application notice", async () => {
   holdInitialDeepLink();
   const previous = workspaceFeatures.globalSupervisor.render$.peek();
@@ -191,13 +225,13 @@ it("presents an asynchronous Global Voice failure through the application notice
   let view: ReturnType<typeof render> | null = null;
   try {
     view = render(<V1RouteTree />);
-    await waitFor(() =>
+    await waitFor(() => {
       expect(testNotice.show).toHaveBeenCalledWith({
         duration: 3000,
         label: "The live voice session ended unexpectedly.",
         variant: "error",
-      }),
-    );
+      });
+    });
   } finally {
     view?.unmount();
     act(() => {
@@ -224,37 +258,6 @@ function BrowserLauncher(): React.JSX.Element {
   );
 }
 
-function AttachmentLauncher(): React.JSX.Element {
-  const navigation = useConversationRouteNavigation();
-  return <Text onPress={navigation.openAttachments}>Open attachments</Text>;
-}
-
-it("opens thread children for the current URL when the retained layout has stale local params", () => {
-  try {
-    const pathname = "/threads/[connectionId]/[threadId]";
-    registerMockRoute(pathname, AttachmentLauncher);
-    resetMockRouter({
-      params: { connectionId: "server", threadId: "current" },
-      pathname,
-    });
-    setMockLocalSearchParams({ connectionId: "server", threadId: "first" });
-
-    const view = render(<V1ThreadLayout />);
-    fireEvent.press(view.getByText("Open attachments"));
-
-    expect(mockRouterHistory().at(-1)).toEqual({
-      params: {
-        connectionId: "server",
-        sessionId: expect.stringMatching(/^attachments-/u),
-        threadId: "current",
-      },
-      pathname: "/threads/[connectionId]/[threadId]/attachments",
-    });
-    view.unmount();
-  } finally {
-  }
-});
-
 it("retains the route-owned draft across view remounts and closes it explicitly", () => {
   const service = new NewThreadService();
   const view = render(<DraftView service={service} />);
@@ -267,7 +270,9 @@ it("retains the route-owned draft across view remounts and closes it explicitly"
   view.unmount();
   const remounted = render(<DraftView service={service} />);
   expect(remounted.getByText(`draft:${draftId}:none`)).toBeTruthy();
-  act(() => service.close(draftId));
+  act(() => {
+    service.close(draftId);
+  });
   expect(remounted.getByText("Threads")).toBeTruthy();
 });
 
@@ -297,7 +302,7 @@ it("shows a chat-selection placeholder in an empty desktop destination", () => {
   registerV1NavigationRoutes();
   resetMockRouter("/");
   const view = render(<V1RouteTree />);
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
 
   expect(view.getByTestId("conversation-selection-placeholder")).toBeVisible();
   expect(view.getByText("Select a chat")).toBeVisible();
@@ -312,9 +317,9 @@ it("clips the desktop chat destination to its rounded left boundary", () => {
   registerV1NavigationRoutes();
   resetMockRouter("/");
   const view = render(<V1RouteTree />);
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
 
-  expect(StyleSheet.flatten(view.getByTestId("v1-workspace-destination").props.style)).toEqual(
+  expect(StyleSheet.flatten(view.getByTestId("v1-workspace-destination").props["style"])).toEqual(
     expect.objectContaining({
       borderBottomLeftRadius: radii.composer,
       borderTopLeftRadius: radii.composer,
@@ -325,7 +330,7 @@ it("clips the desktop chat destination to its rounded left boundary", () => {
   setWindowSize(400, 800);
   expect(
     StyleSheet.flatten(
-      view.getByTestId("v1-workspace-destination", { includeHiddenElements: true }).props.style,
+      view.getByTestId("v1-workspace-destination", { includeHiddenElements: true }).props["style"],
     ),
   ).not.toEqual(
     expect.objectContaining({
@@ -355,7 +360,7 @@ it("keeps the selected route mounted while phone rotation opens the two-pane wor
 
   setWindowSize(800, 360);
 
-  expect(view.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(view)).toBeVisible();
   expect(view.getByText("Server unavailable")).toBeVisible();
   expect(view.getByTestId("v1-workspace-destination")).toBe(destination);
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/threads/[connectionId]/[threadId]");
@@ -387,8 +392,8 @@ it("shows a retained live Search beside its result chat after rotation", () => {
   setWindowSize(800, 360);
 
   expect(view.getByTestId("sidebar-search")).toBeVisible();
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session.session);
-  expect(mockRouterHistory().at(-1)?.params.globalSearchSessionId).toBe(session.id);
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session.session);
+  expect(mockRouterHistory().at(-1)?.params["globalSearchSessionId"]).toBe(session.id);
 
   setWindowSize(400, 800);
   view.unmount();
@@ -401,7 +406,7 @@ it("preserves mobile Search through result navigation, rotation, and Back", () =
   resetMockRouter("/");
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const sessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const sessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   if (sessionId === undefined) {
     throw new Error("Expected Search session");
   }
@@ -420,12 +425,14 @@ it("preserves mobile Search through result navigation, rotation, and Back", () =
   setWindowSize(800, 360);
 
   expect(view.getByTestId("sidebar-search")).toBeVisible();
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session);
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session);
 
   setWindowSize(400, 800);
-  act(() => router.back());
+  act(() => {
+    router.back();
+  });
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/search");
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session);
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session);
   view.unmount();
 });
 
@@ -436,7 +443,7 @@ it("does not restore explicitly closed Search from a stale result route on rotat
   resetMockRouter("/");
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const sessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const sessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   if (sessionId === undefined) {
     throw new Error("Expected Search session");
   }
@@ -459,7 +466,7 @@ it("does not restore explicitly closed Search from a stale result route on rotat
   const restored = render(<V1RouteTree />);
   setWindowSize(800, 360);
 
-  expect(restored.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(restored)).toBeVisible();
   expect(restored.queryByTestId("sidebar-search")).toBeNull();
   expect(restored.queryByText("Search expired")).toBeNull();
 
@@ -480,23 +487,25 @@ it("keeps desktop sidebar Search through a result and Back, then keeps its close
   });
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const session = view.UNSAFE_getByType(GlobalSearchScreen).props.session;
+  const session = view.UNSAFE_getByType(GlobalSearchScreen).props["session"];
 
   act(() => {
-    view.UNSAFE_getByType(GlobalSearchScreen).props.onOpenThread(threadSearchTarget, "query");
+    view.UNSAFE_getByType(GlobalSearchScreen).props["onOpenThread"](threadSearchTarget, "query");
   });
-  expect(mockRouterHistory().at(-1)?.params.threadId).toBe("search-result");
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session);
+  expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("search-result");
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session);
 
-  act(() => router.back());
-  expect(mockRouterHistory().at(-1)?.params.threadId).toBe("selected");
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session);
+  act(() => {
+    router.back();
+  });
+  expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("selected");
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session);
 
   fireEvent.press(view.getByLabelText("Back to threads"));
   expect(searchRouteSessions.get(session.id, workspaceRouteSessionOwner)).toBeNull();
   setWindowSize(400, 800);
   setWindowSize(800, 360);
-  expect(view.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(view)).toBeVisible();
   expect(view.queryByTestId("sidebar-search")).toBeNull();
 
   setWindowSize(400, 800);
@@ -506,7 +515,7 @@ it("keeps desktop sidebar Search through a result and Back, then keeps its close
 it("restores desktop Search after it folds and its mobile result opens", () => {
   holdInitialDeepLink();
   registerV1NavigationRoutes();
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   resetMockRouter("/");
   act(() => {
     router.push({
@@ -521,7 +530,7 @@ it("restores desktop Search after it folds and its mobile result opens", () => {
   setWindowSize(400, 800);
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/search");
   act(() => {
-    view.UNSAFE_getByType(GlobalSearchScreen).props.onOpenThread(threadSearchTarget, "query");
+    view.UNSAFE_getByType(GlobalSearchScreen).props["onOpenThread"](threadSearchTarget, "query");
   });
   expect(view.queryByTestId("sidebar-search")).toBeNull();
 
@@ -538,11 +547,11 @@ it("keeps an explicitly open mobile Search visible after rotation", () => {
   resetMockRouter("/");
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const session = view.UNSAFE_getByType(GlobalSearchScreen).props.session;
+  const session = view.UNSAFE_getByType(GlobalSearchScreen).props["session"];
 
   setWindowSize(800, 360);
 
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session);
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session);
   expect(view.getByTestId("sidebar-search")).toBeVisible();
 
   setWindowSize(400, 800);
@@ -559,13 +568,15 @@ it("does not restore mobile Search after system Back and rotation", () => {
     return {
       remove: () => {
         const index = listeners.indexOf(listener);
-        if (index !== -1) listeners.splice(index, 1);
+        if (index !== -1) {
+          listeners.splice(index, 1);
+        }
       },
     };
   });
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const sessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const sessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   if (sessionId === undefined) {
     throw new Error("Expected Search session");
   }
@@ -584,7 +595,7 @@ it("does not restore mobile Search after system Back and rotation", () => {
   expect(searchRouteSessions.get(sessionId, workspaceRouteSessionOwner)).toBeNull();
 
   setWindowSize(800, 360);
-  expect(view.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(view)).toBeVisible();
   expect(view.queryByTestId("sidebar-search")).toBeNull();
 
   setWindowSize(400, 800);
@@ -598,11 +609,12 @@ it("stretches the single-column workspace across compact phone landscape", () =>
   setWindowSize(700, 360);
   const view = render(<V1RouteTree />);
   const list = view.getByTestId("v1-workspace-destination");
-  const listStyle = StyleSheet.flatten(list.props.style);
+  const listStyle = StyleSheet.flatten(list.props["style"]);
 
-  expect(listStyle).toEqual(expect.objectContaining({ flex: 1 }));
+  // The single column spans the whole compact landscape frame, whatever width Yoga gives it.
+  expect(listStyle).toMatchObject({ left: 0, position: "absolute", width: "100%" });
   expect(listStyle).not.toHaveProperty("maxWidth");
-  expect(view.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(view)).toBeVisible();
 
   const { result } = renderHook(useMountedThreadNavigation);
   act(() => {
@@ -611,10 +623,10 @@ it("stretches the single-column workspace across compact phone landscape", () =>
     );
   });
   const destinationStyle = StyleSheet.flatten(
-    view.getByTestId("v1-workspace-destination").props.style,
+    view.getByTestId("v1-workspace-destination").props["style"],
   );
 
-  expect(destinationStyle).toEqual(expect.objectContaining({ flex: 1 }));
+  expect(destinationStyle).toMatchObject({ left: 0, position: "absolute", width: "100%" });
   expect(destinationStyle).not.toHaveProperty("maxWidth");
   expect(view.getByText("Server unavailable")).toBeVisible();
 
@@ -654,7 +666,7 @@ it("replaces the mobile thread list with global search instead of the conversati
 
   expect(view.getByTestId("sidebar-search")).toBeTruthy();
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/search");
-  const searchSessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const searchSessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   if (searchSessionId === undefined) {
     throw new Error("Expected global search session id");
   }
@@ -678,16 +690,23 @@ it("replaces the mobile thread list with global search instead of the conversati
 
 it.each([
   ["mobile", 400],
-  ["desktop", 1_400],
+  ["desktop", 1400],
 ] as const)("keeps %s search below the fixed Threads header", (_mode, width) => {
   holdInitialDeepLink();
   resetMockRouter("/");
   setWindowSize(width, 800);
   const view = render(<V1RouteTree />);
   const threadsHeader = view.getByTestId("thread-list-header-row");
-  const threadsHeaderStyle = StyleSheet.flatten(threadsHeader.props.style);
+  const threadsHeaderStyle = StyleSheet.flatten(threadsHeader.props["style"]);
   const orbSlot = view.getByTestId("global-voice-slot");
 
+  // The voice orb is the floating mini action above New thread, never a header control.
+  expect(
+    within(threadsHeader).queryByTestId("global-voice-slot", { includeHiddenElements: true }),
+  ).toBeNull();
+  expect(within(view.getByTestId("global-voice-fab-slot")).getByTestId("global-voice-slot")).toBe(
+    orbSlot,
+  );
   expect(within(threadsHeader).getByText("Threads")).toBeTruthy();
   expect(within(threadsHeader).queryByLabelText("Search threads and messages")).toBeNull();
   expect(within(threadsHeader).getByLabelText(/Thread filters/u)).toBeTruthy();
@@ -702,7 +721,7 @@ it.each([
   expect(
     within(searchHeader).queryByTestId("global-voice-orb", { includeHiddenElements: true }),
   ).toBeNull();
-  expect(StyleSheet.flatten(searchHeader.props.style)).toEqual(threadsHeaderStyle);
+  expect(StyleSheet.flatten(searchHeader.props["style"])).toEqual(threadsHeaderStyle);
   expect(view.getByTestId("search-overlay-panel")).toBeTruthy();
   expect(within(searchHeader).getByLabelText("Back to threads")).toBeTruthy();
   expect(within(searchHeader).getByLabelText("Search filters")).toBeTruthy();
@@ -725,7 +744,7 @@ it.each([400, 1400])(
     setWindowSize(width, 800);
     const view = render(<V1RouteTree />);
     const list = view.UNSAFE_getByType(LegendList);
-    const scrollView = list.props.renderScrollComponent?.({});
+    const scrollView = list.props["renderScrollComponent"]?.({});
     expect(scrollView?.type).toBe(GestureDetector);
     expect(scrollView?.props.children.type).toBe(Animated.ScrollView);
     const pullGesture = scrollView?.props.gesture.gestures[0];
@@ -733,7 +752,7 @@ it.each([400, 1400])(
     expect(pullGesture.config.activeOffsetYEnd).toBe(8);
     expect(pullGesture.config.failOffsetYStart).toBe(-8);
     expect(pullGesture.config.minDist).toBe(32);
-    expect(typeof list.props.onScroll).toBe("function");
+    expect(typeof list.props["onScroll"]).toBe("function");
     expect(view.getByTestId("thread-list-pull-backdrop")).toBeTruthy();
     setWindowSize(400, 800);
     view.unmount();
@@ -763,28 +782,30 @@ it.each([400, 1400])(
       );
     });
 
-    act(() => openWorkspaceSearch());
+    act(() => {
+      openWorkspaceSearch();
+    });
 
     expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual(
-      width === 1_400
+      width === 1400
         ? ["/", "/threads/[connectionId]/[threadId]"]
         : ["/", "/threads/[connectionId]/[threadId]", "/search"],
     );
-    expect(mockRouterHistory().at(-1)?.params.threadId).toBe("selected");
+    expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("selected");
     expect(view.getByTestId("sidebar-search")).toBeTruthy();
-    if (width === 1_400) {
-      expect(view.getByTestId("v1-workspace-destination").props.pointerEvents).toBe("auto");
+    if (width === 1400) {
+      expect(view.getByTestId("v1-workspace-destination").props["pointerEvents"]).toBe("auto");
     }
 
     let closeControl = view.getByLabelText("Back to threads");
-    while (typeof closeControl.props.onPress !== "function") {
+    while (typeof closeControl.props["onPress"] !== "function") {
       const parent = closeControl.parent;
       if (parent === null) {
         throw new Error("Expected the mobile search close control to expose its press action");
       }
       closeControl = parent;
     }
-    act(closeControl.props.onPress);
+    act(closeControl.props["onPress"]);
 
     expect(mockRouterHistory()).toEqual([
       { params: {}, pathname: "/" },
@@ -801,10 +822,10 @@ it("closes desktop search without reverting the chat selected from its results",
   holdInitialDeepLink();
   resetMockRouter("/");
   const view = render(<V1RouteTree />);
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
 
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const searchSessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const searchSessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   if (searchSessionId === undefined) {
     throw new Error("Expected global search session id");
   }
@@ -831,7 +852,7 @@ it("closes desktop search without reverting the chat selected from its results",
 it("keeps the desktop chat route interactive while search opens and a result is selected", () => {
   holdInitialDeepLink();
   resetMockRouter("/");
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   let openWorkspaceSearch = (): void => {
     throw new Error("Search capability unavailable");
   };
@@ -841,7 +862,9 @@ it("keeps the desktop chat route interactive while search opens and a result is 
   function ConversationSearchProbe(): React.JSX.Element {
     const resources = useWorkspaceListRouteResources();
     openWorkspaceSearch = resources.openGlobalSearch;
-    selectSearchResult = () => resources.list.openSearchThread(threadSearchTarget, "query");
+    selectSearchResult = () => {
+      resources.list.openSearchThread(threadSearchTarget, "query");
+    };
     return <Text>Selected conversation</Text>;
   }
   registerMockRoute("/threads/[connectionId]/[threadId]", ConversationSearchProbe);
@@ -854,10 +877,10 @@ it("keeps the desktop chat route interactive while search opens and a result is 
   });
 
   act(openWorkspaceSearch);
-  const searchSessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const searchSessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   expect(searchSessionId).toEqual(expect.any(String));
   expect(mockRouterHistory()).toHaveLength(2);
-  expect(view.getByTestId("v1-workspace-destination").props.pointerEvents).toBe("auto");
+  expect(view.getByTestId("v1-workspace-destination").props["pointerEvents"]).toBe("auto");
 
   act(selectSearchResult);
   expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual([
@@ -865,12 +888,12 @@ it("keeps the desktop chat route interactive while search opens and a result is 
     "/threads/[connectionId]/[threadId]",
     "/threads/[connectionId]/[threadId]",
   ]);
-  expect(mockRouterHistory()[1]?.params.globalSearchSessionId).toBeUndefined();
-  expect(mockRouterHistory().at(-1)?.params.globalSearchSessionId).toBe(searchSessionId);
+  expect(mockRouterHistory()[1]?.params["globalSearchSessionId"]).toBeUndefined();
+  expect(mockRouterHistory().at(-1)?.params["globalSearchSessionId"]).toBe(searchSessionId);
   expect(searchRouteSessions.get(searchSessionId, workspaceRouteSessionOwner)).not.toBeNull();
-  act(() => view.UNSAFE_getByType(GlobalSearchScreen).props.onClose());
-  expect(mockRouterHistory().at(-1)?.params.globalSearchSessionId).toBeUndefined();
-  expect(mockRouterHistory().at(-1)?.params.threadId).toBe("search-result");
+  act(() => view.UNSAFE_getByType(GlobalSearchScreen).props["onClose"]());
+  expect(mockRouterHistory().at(-1)?.params["globalSearchSessionId"]).toBeUndefined();
+  expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("search-result");
   setWindowSize(400, 800);
   view.unmount();
 });
@@ -878,7 +901,7 @@ it("keeps the desktop chat route interactive while search opens and a result is 
 it("retains desktop Search when result navigation commits route parameters separately", () => {
   holdInitialDeepLink();
   resetMockRouter("/");
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   let openWorkspaceSearch = (): void => {
     throw new Error("Search capability unavailable");
   };
@@ -895,7 +918,7 @@ it("retains desktop Search when result navigation commits route parameters separ
     );
   });
   act(openWorkspaceSearch);
-  const sessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const sessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   if (sessionId === undefined) {
     throw new Error("Expected desktop search session");
   }
@@ -903,9 +926,13 @@ it("retains desktop Search when result navigation commits route parameters separ
   if (session === undefined) {
     throw new Error("Expected retained desktop search");
   }
-  act(() => session.changeText("selected result"));
+  act(() => {
+    session.changeText("selected result");
+  });
 
-  act(() => router.setParams({ globalSearchSessionId: undefined }));
+  act(() => {
+    router.setParams({ globalSearchSessionId: undefined });
+  });
   expect(searchRouteSessions.get(sessionId, workspaceRouteSessionOwner)?.session).toBe(session);
   act(() => {
     router.push({
@@ -913,7 +940,7 @@ it("retains desktop Search when result navigation commits route parameters separ
       pathname: "/threads/[connectionId]/[threadId]",
     });
   });
-  expect(view.UNSAFE_getByType(GlobalSearchScreen).props.session).toBe(session);
+  expect(view.UNSAFE_getByType(GlobalSearchScreen).props["session"]).toBe(session);
   expect(session.text$.peek()).toBe("selected result");
   setWindowSize(400, 800);
   view.unmount();
@@ -921,7 +948,7 @@ it("retains desktop Search when result navigation commits route parameters separ
 
 it("keeps the desktop Search component mounted while the right chat changes", () => {
   holdInitialDeepLink();
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   registerMockRoute("/threads/[connectionId]/[threadId]", () => <Text>Selected conversation</Text>);
   resetMockRouter({
     params: { connectionId: "server", threadId: "first" },
@@ -931,9 +958,11 @@ it("keeps the desktop Search component mounted while the right chat changes", ()
   fireEvent.press(view.getByLabelText("Search threads and messages"));
   const search = view.UNSAFE_getByType(GlobalSearchScreen);
   fireEvent.press(view.getByLabelText("Search filters"));
-  expect(view.getByLabelText("Search filters").props.accessibilityState.expanded).toBe(true);
+  expect(view.getByLabelText("Search filters").props["accessibilityState"].expanded).toBe(true);
 
-  act(() => router.setParams({ globalSearchSessionId: undefined }));
+  act(() => {
+    router.setParams({ globalSearchSessionId: undefined });
+  });
   act(() => {
     router.push({
       params: { connectionId: "server", threadId: "second" },
@@ -942,7 +971,7 @@ it("keeps the desktop Search component mounted while the right chat changes", ()
   });
 
   expect(view.UNSAFE_getByType(GlobalSearchScreen)).toBe(search);
-  expect(view.getByLabelText("Search filters").props.accessibilityState.expanded).toBe(true);
+  expect(view.getByLabelText("Search filters").props["accessibilityState"].expanded).toBe(true);
   expect(view.queryByText("Search expired")).toBeNull();
   setWindowSize(400, 800);
   view.unmount();
@@ -950,7 +979,7 @@ it("keeps the desktop Search component mounted while the right chat changes", ()
 
 it("does not resurrect a closed desktop Search after Back and a thread switch", () => {
   holdInitialDeepLink();
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   registerMockRoute("/threads/[connectionId]/[threadId]", () => <Text>Selected conversation</Text>);
   resetMockRouter("/");
   act(() => {
@@ -961,10 +990,12 @@ it("does not resurrect a closed desktop Search after Back and a thread switch", 
   });
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByLabelText("Search threads and messages"));
-  const sessionId = view.UNSAFE_getByType(GlobalSearchScreen).props.session.id;
-  act(() => view.UNSAFE_getByType(GlobalSearchScreen).props.onClose());
+  const sessionId = view.UNSAFE_getByType(GlobalSearchScreen).props["session"].id;
+  act(() => view.UNSAFE_getByType(GlobalSearchScreen).props["onClose"]());
   expect(searchRouteSessions.get(sessionId, workspaceRouteSessionOwner)).toBeNull();
-  act(() => router.back());
+  act(() => {
+    router.back();
+  });
   act(() => {
     router.push({
       params: { connectionId: "server", globalSearchSessionId: sessionId, threadId: "second" },
@@ -981,7 +1012,7 @@ it("does not resurrect a closed desktop Search after Back and a thread switch", 
 it("keeps the search session and chat origin while folding and unfolding", () => {
   holdInitialDeepLink();
   resetMockRouter("/");
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   let openWorkspaceSearch = (): void => {
     throw new Error("Search capability unavailable");
   };
@@ -998,22 +1029,22 @@ it("keeps the search session and chat origin while folding and unfolding", () =>
     );
   });
   act(openWorkspaceSearch);
-  const searchSessionId = mockRouterHistory().at(-1)?.params.globalSearchSessionId;
+  const searchSessionId = mockRouterHistory().at(-1)?.params["globalSearchSessionId"];
   expect(searchSessionId).toEqual(expect.any(String));
 
   setWindowSize(400, 800);
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/search");
-  expect(mockRouterHistory()[1]?.params.globalSearchSessionId).toBeUndefined();
+  expect(mockRouterHistory()[1]?.params["globalSearchSessionId"]).toBeUndefined();
   expect(view.getByTestId("sidebar-search")).toBeTruthy();
   expect(searchRouteSessions.get(searchSessionId, workspaceRouteSessionOwner)).not.toBeNull();
 
-  setWindowSize(1_400, 800);
+  setWindowSize(1400, 800);
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/threads/[connectionId]/[threadId]");
-  expect(mockRouterHistory().at(-1)?.params.globalSearchSessionId).toBe(searchSessionId);
+  expect(mockRouterHistory().at(-1)?.params["globalSearchSessionId"]).toBe(searchSessionId);
   expect(view.getByTestId("sidebar-search")).toBeTruthy();
-  act(() => view.UNSAFE_getByType(GlobalSearchScreen).props.onClose());
-  expect(mockRouterHistory().at(-1)?.params.globalSearchSessionId).toBeUndefined();
-  expect(mockRouterHistory().at(-1)?.params.threadId).toBe("selected");
+  act(() => view.UNSAFE_getByType(GlobalSearchScreen).props["onClose"]());
+  expect(mockRouterHistory().at(-1)?.params["globalSearchSessionId"]).toBeUndefined();
+  expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("selected");
   setWindowSize(400, 800);
   view.unmount();
 });
@@ -1164,7 +1195,9 @@ it.each([
   });
   const view = render(<V1RouteTree />);
 
-  await waitFor(() => expect(view.getByText("Subagents unavailable")).toBeTruthy());
+  await waitFor(() => {
+    expect(view.getByText("Subagents unavailable")).toBeTruthy();
+  });
   fireEvent.press(view.getByText("Back"));
 
   expect(mockRouterHistory()).toEqual([
@@ -1176,14 +1209,14 @@ it.each([
   view.unmount();
 });
 
-it("disposes owner work exactly once when the real V1 layout unmounts", () => {
+it("disposes owner work exactly once when the real V1 layout unmounts", async () => {
   holdInitialDeepLink();
   resetMockRouter("/");
   const session = searchRouteSessions.open(workspaceRouteSessionOwner);
   const cancelPending = jest.spyOn(session.session, "cancelPending");
-  const view = render(<V1RouteTree layout />);
+  const view = await renderAsync(<V1RouteTree layout />);
 
-  view.unmount();
+  await view.unmountAsync();
 
   expect(searchRouteSessions.get(session.id, workspaceRouteSessionOwner)).toBeNull();
   expect(cancelPending).toHaveBeenCalledTimes(1);
@@ -1239,7 +1272,7 @@ function RetainedDraftProbe(): React.JSX.Element {
   const change = useEvent((value: string): void => {
     setDraft(value);
   });
-  return <TextInput accessibilityLabel="Retained draft" value={draft} onChangeText={change} />;
+  return <TextInput accessibilityLabel="Retained draft" onChangeText={change} value={draft} />;
 }
 
 function ThreadLinkProbe({
@@ -1252,13 +1285,15 @@ function ThreadLinkProbe({
   const { navigation } = useMountedThreadNavigation(readCapability);
   const thread = {
     id: "selected",
+    pinned: false,
+    preview: "",
     serverId: connectionId,
     title: "Selected thread",
-    preview: "",
-    pinned: false,
     unread: 0,
   };
-  const prepare = useEvent(() => navigation.prepareThreadLink(threadSelectionKey(thread)));
+  const prepare = useEvent(() => {
+    navigation.prepareThreadLink(threadSelectionKey(thread));
+  });
   return (
     <AppNoticeContext.Provider value={testNotice}>
       <ThreadRow
@@ -1298,7 +1333,7 @@ it.each(["server", "server/with space"])(
     const dismiss = jest.spyOn(KeyboardController, "dismiss");
     dismiss.mockClear();
     const link = view.getByRole("link", { name: "Thread actions" });
-    expect(link.props.href).toBe(`/threads/${encodeURIComponent(connectionId)}/selected`);
+    expect(link.props["href"]).toBe(`/threads/${encodeURIComponent(connectionId)}/selected`);
     await fireEventAsync.press(link);
     await fireEventAsync.press(link);
     expect(view.getByDisplayValue("Keep this draft")).toBe(input);
@@ -1319,7 +1354,7 @@ it.each(["/threads/[connectionId]/[threadId]/queue", "/drawing/[sessionId]", "/s
       pathname: "/threads/[connectionId]/[threadId]",
     });
     router.push({
-      params: { connectionId: "server", threadId: "selected", sessionId: "child" },
+      params: { connectionId: "server", sessionId: "child", threadId: "selected" },
       pathname,
     });
     const view = await renderAsync(
@@ -1336,13 +1371,13 @@ it.each(["/threads/[connectionId]/[threadId]/queue", "/drawing/[sessionId]", "/s
 
 it("preserves the visible search window on reselection without leaking it to another thread", async () => {
   resetMockRouter({
-    pathname: "/threads/[connectionId]/[threadId]",
     params: {
       connectionId: "first",
-      threadId: "selected",
       globalSearchSessionId: "search",
       searchWindowId: "window",
+      threadId: "selected",
     },
+    pathname: "/threads/[connectionId]/[threadId]",
   });
   const view = await renderAsync(<ThreadLinkProbe connectionId="first" readCapability={remote} />);
   await fireEventAsync.press(view.getByRole("link"));
@@ -1354,8 +1389,8 @@ it("preserves the visible search window on reselection without leaking it to ano
   await fireEventAsync.press(view.getByRole("link"));
   expect(mockRouterHistory().at(-1)?.params).toEqual({
     connectionId: "second",
-    threadId: "selected",
     globalSearchSessionId: "search",
+    threadId: "selected",
   });
   await view.unmountAsync();
 });
@@ -1423,7 +1458,7 @@ it.each(["system", "header"] as const)(
       includeHiddenElements: true,
     });
 
-    expect(view.getByText("Threads")).toBeTruthy();
+    expect(catalogTitle(view)).toBeTruthy();
     await act(async () => {
       result.current.navigation.selectThread(
         threadSelectionKey({ id: "selected", serverId: "server" }),
@@ -1438,11 +1473,14 @@ it.each(["system", "header"] as const)(
     expect(view.getByTestId("v1-workspace-destination")).toBe(destination);
 
     await act(async () => {
-      if (backKind === "system") router.back();
-      else result.current.navigation.closeActiveThread();
+      if (backKind === "system") {
+        router.back();
+      } else {
+        result.current.navigation.closeActiveThread();
+      }
     });
     expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual(["/"]);
-    expect(view.getByText("Threads")).toBeTruthy();
+    expect(catalogTitle(view)).toBeTruthy();
     expect(view.queryByText("Server unavailable")).toBeNull();
     expect(view.getByTestId("v1-workspace-destination", { includeHiddenElements: true })).toBe(
       destination,
@@ -1691,25 +1729,29 @@ it.each([400, 1400])(
       pathname: "/search",
     });
     const { result } = renderHook(useMountedThreadNavigation);
-    act(() => result.current.navigation.openSearchThread(threadSearchTarget, "query"));
-    act(() =>
+    act(() => {
+      result.current.navigation.openSearchThread(threadSearchTarget, "query");
+    });
+    act(() => {
       result.current.navigation.openSearchThread(
         {
           ...threadSearchTarget,
           hit: { ...threadSearchTarget.hit, threadId: "second-result" },
         },
         "query",
-      ),
-    );
+      );
+    });
     expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual([
       "/",
       "/threads/[connectionId]/[threadId]",
       "/search",
       "/threads/[connectionId]/[threadId]",
     ]);
-    expect(mockRouterHistory().at(-1)?.params.threadId).toBe("second-result");
+    expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("second-result");
     setWindowSize(width === 400 ? 1400 : 400, 800);
-    act(() => result.current.navigation.closeActiveThread());
+    act(() => {
+      result.current.navigation.closeActiveThread();
+    });
     expect(mockRouterHistory().at(-1)?.pathname).toBe("/search");
     expect(result.current.route.globalSearchSessionId).toBe(session.id);
     expect(searchRouteSessions.get(session.id, workspaceRouteSessionOwner)?.session).toBe(
@@ -1717,8 +1759,10 @@ it.each([400, 1400])(
     );
     expect(session.session.text$.peek()).toBe("retained query");
     expect(session.session.scrollOffset).toBe(180);
-    act(() => router.back());
-    expect(mockRouterHistory().at(-1)?.params.threadId).toBe("previous");
+    act(() => {
+      router.back();
+    });
+    expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("previous");
   },
 );
 
@@ -1764,6 +1808,7 @@ it("captures the original V1 subagent workspace before opening its route", () =>
   act(() => {
     view.result.current.openAgents({
       initialThreadId: null,
+      parentLabel: "Agent A",
       parentThreadId: "agent-a",
       summaries,
     });
@@ -1777,7 +1822,7 @@ it("captures the original V1 subagent workspace before opening its route", () =>
     },
     pathname: "/threads/[connectionId]/[threadId]/agents",
   });
-  const sessionId = destination?.params?.sessionId;
+  const sessionId = destination?.params?.["sessionId"];
   expect(typeof sessionId).toBe("string");
   if (typeof sessionId !== "string") {
     throw new Error("Expected an agent route session id");
@@ -1785,6 +1830,7 @@ it("captures the original V1 subagent workspace before opening its route", () =>
   expect(agentRouteSessions.get(sessionId, threadRouteSessionOwner(parsed.value))?.request).toEqual(
     {
       initialThreadId: null,
+      parentLabel: "Agent A",
       parentThreadId: "agent-a",
       summaries,
     },
@@ -1821,6 +1867,38 @@ it("carries the owning thread into the root drawing modal", () => {
   });
 });
 
+it.each([
+  ["openAttachments", { openCodeDocument: () => undefined }, "attachments"],
+  ["openChanges", { kind: "current" }, "changes"],
+  ["openCodeDocument", { kind: "codeDocument" }, "documents/[sessionId]"],
+  ["openContent", { kind: "command", threadId: "root" }, "content/[sessionId]"],
+  ["openDocument", { kind: "text", name: "notes.md", path: "/notes.md" }, "documents/[sessionId]"],
+  ["openTaskOutput", { taskId: "task" }, "task-output/[sessionId]"],
+  ["openTerminal", { connectionId: "server", cwd: null, threadId: "root" }, "terminal"],
+  ["openTool", { kind: "queue" }, "queue"],
+  ["openTurnChanges", { kind: "turn", target: { turnId: "turn" } }, "changes/turns/[turnId]"],
+] as const)("keeps the Threads chat's %s as a thread child route", (intent, request, child) => {
+  const parsed = v1ThreadRouteParams({ connectionId: "server", threadId: "root" });
+  if (parsed.status === "invalid") {
+    throw new Error("Expected valid route parameters");
+  }
+  resetMockRouter({
+    params: { connectionId: "server", threadId: "root" },
+    pathname: "/threads/[connectionId]/[threadId]",
+  });
+  const view = renderHook(() => useThreadRouteNavigation(router, parsed.value));
+
+  act(() => {
+    const open = view.result.current[intent] as (value: unknown) => void;
+    open(request);
+  });
+
+  expect(mockRouterHistory().at(-1)).toMatchObject({
+    params: { connectionId: "server", threadId: "root" },
+    pathname: `/threads/[connectionId]/[threadId]/${child}`,
+  });
+});
+
 const projectListFixture = {
   connectionId: "project-server",
   key: "project-key",
@@ -1837,13 +1915,37 @@ function ProjectLaunchRoot(): React.JSX.Element {
   const resources = useWorkspaceListRouteResources();
   return (
     <>
-      <Pressable onPress={() => resources.openSidebarProject(projectListFixture)}>
+      <Pressable
+        onPress={() => {
+          resources.openSidebarProject(projectListFixture);
+        }}
+      >
         <Text>Open example project</Text>
       </Pressable>
       <V1AllRoute />
     </>
   );
 }
+
+it("keeps the catalog usable when a project tap arrives before navigation is ready", () => {
+  holdInitialDeepLink();
+  setWindowSize(400, 800);
+  resetMockRouter("/");
+  registerMockRoute("/", ProjectLaunchRoot);
+  const { result } = renderHook(useNavigationContainerRef);
+  const view = render(<V1RouteTree />);
+  const open = jest.spyOn(projectListRouteSessions, "open");
+  const ready = jest.spyOn(result.current, "isReady").mockReturnValue(false);
+  fireEvent.press(view.getByText("Open example project"));
+  ready.mockRestore();
+  expect(testNotice.show).toHaveBeenCalledWith(expect.objectContaining({ variant: "error" }));
+  expect(open).not.toHaveBeenCalled();
+  expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual(["/"]);
+  fireEvent.press(view.getByText("Open example project"));
+  expect(view.getByLabelText("Project Example project")).toBeVisible();
+  expect(open).toHaveBeenCalledTimes(1);
+  view.unmount();
+});
 
 it("opens a project through native-stack history without changing the root sidebar scope", () => {
   holdInitialDeepLink();
@@ -1871,7 +1973,7 @@ it("opens a project through native-stack history without changing the root sideb
   ).toBeNull();
   fireEvent.press(view.getByLabelText("Back to projects"));
   expect(mockRouterHistory().map((route) => route.pathname)).toEqual(["/"]);
-  expect(view.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(view)).toBeVisible();
   expect(view.queryByLabelText("Project Example project")).toBeNull();
   expect(view.getByTestId("thread-list-header-row")).toBe(header);
   expect(view.getByTestId("global-voice-slot")).toBe(orb);
@@ -1882,23 +1984,27 @@ it("opens a project through native-stack history without changing the root sideb
 it("preserves the project destination when opening a chat and closing it through the header", () => {
   const session = projectListRouteSessions.open(projectListFixture);
   resetMockRouter("/");
-  act(() => router.push({ pathname: "/project/[sessionId]", params: { sessionId: session.id } }));
+  act(() => {
+    router.push({ params: { sessionId: session.id }, pathname: "/project/[sessionId]" });
+  });
   const { result } = renderHook(useMountedThreadNavigation);
-  act(() =>
+  act(() => {
     result.current.navigation.selectThread(
       threadSelectionKey({ id: "project-chat", serverId: projectListFixture.connectionId }),
-    ),
-  );
+    );
+  });
   expect(mockRouterHistory().map((route) => route.pathname)).toEqual([
     "/",
     "/project/[sessionId]",
     "/threads/[connectionId]/[threadId]",
   ]);
-  expect(mockRouterHistory().at(-1)?.params.projectListSessionId).toBe(session.id);
-  act(() => result.current.navigation.closeActiveThread());
+  expect(mockRouterHistory().at(-1)?.params["projectListSessionId"]).toBe(session.id);
+  act(() => {
+    result.current.navigation.closeActiveThread();
+  });
   expect(mockRouterHistory().at(-1)).toEqual({
-    pathname: "/project/[sessionId]",
     params: { sessionId: session.id },
+    pathname: "/project/[sessionId]",
   });
 });
 
@@ -1917,8 +2023,8 @@ it("keeps the project below search and returns to it when search closes", () => 
     "/project/[sessionId]",
     "/search",
   ]);
-  expect(mockRouterHistory().at(-1)?.params.projectListSessionId).toBe(
-    projectEntry?.params.sessionId,
+  expect(mockRouterHistory().at(-1)?.params["projectListSessionId"]).toBe(
+    projectEntry?.params["sessionId"],
   );
   fireEvent.press(view.getByLabelText("Back to threads"));
   expect(mockRouterHistory().at(-1)).toEqual(projectEntry);
@@ -1928,7 +2034,7 @@ it("keeps the project below search and returns to it when search closes", () => 
 
 it("pushes a draft above the project and keeps project paths out of draft route parameters", () => {
   resetMockRouter("/");
-  router.push({ pathname: "/project/[sessionId]", params: { sessionId: "project-session" } });
+  router.push({ params: { sessionId: "project-session" }, pathname: "/project/[sessionId]" });
   ensureV1NewThreadRoute(router, "/project/project-session");
   expect(mockRouterHistory().map((route) => route.pathname)).toEqual([
     "/",
@@ -1936,26 +2042,28 @@ it("pushes a draft above the project and keeps project paths out of draft route 
     "/new",
   ]);
   router.back();
-  expect(mockRouterHistory().at(-1)?.params.sessionId).toBe("project-session");
+  expect(mockRouterHistory().at(-1)?.params["sessionId"]).toBe("project-session");
 });
 
 it("replaces the admitted draft while preserving its project parent", () => {
   resetMockRouter("/");
-  router.push({ pathname: "/project/[sessionId]", params: { sessionId: "project-session" } });
+  router.push({ params: { sessionId: "project-session" }, pathname: "/project/[sessionId]" });
   ensureV1NewThreadRoute(router, "/project/project-session", "project-session");
   const { result } = renderHook(useMountedThreadNavigation);
-  act(() =>
+  act(() => {
     result.current.navigation.selectThread(
       threadSelectionKey({ id: "admitted", serverId: "project-server" }),
-    ),
-  );
+    );
+  });
   expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual([
     "/",
     "/project/[sessionId]",
     "/threads/[connectionId]/[threadId]",
   ]);
-  act(() => result.current.navigation.closeActiveThread());
-  expect(mockRouterHistory().at(-1)?.params.sessionId).toBe("project-session");
+  act(() => {
+    result.current.navigation.closeActiveThread();
+  });
+  expect(mockRouterHistory().at(-1)?.params["sessionId"]).toBe("project-session");
 });
 
 it("recovers an unmatched URL to the rendered thread list without leaving the bad URL in history", async () => {
@@ -1965,7 +2073,7 @@ it("recovers an unmatched URL to the rendered thread list without leaving the ba
   resetMockRouter("/missing/deep/link");
   const view = await renderAsync(<V1RouteTree />);
   await waitFor(() => {
-    expect(view.getByText("Threads")).toBeTruthy();
+    expect(catalogTitle(view)).toBeTruthy();
   });
   expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual(["/"]);
   expect(view.queryByText("Page unavailable")).toBeNull();
@@ -2003,8 +2111,8 @@ it("retains the wide conversation through project and filter changes", () => {
   holdInitialDeepLink();
   setWindowSize(1400, 800);
   resetMockRouter({
-    pathname: "/threads/[connectionId]/[threadId]",
     params: { connectionId: "server", threadId: "selected" },
+    pathname: "/threads/[connectionId]/[threadId]",
   });
   registerMockRoute("/threads/[connectionId]/[threadId]", () => (
     <Text testID="retained-conversation">Selected chat</Text>
@@ -2012,13 +2120,13 @@ it("retains the wide conversation through project and filter changes", () => {
   const view = render(<V1RouteTree />);
   const conversation = view.getByTestId("retained-conversation");
   const threadEntry = mockRouterHistory().at(-1);
-  act(() => view.UNSAFE_getByType(ThreadSidebar).props.onOpenProject(projectListFixture));
+  act(() => view.UNSAFE_getByType(ThreadSidebar).props["onOpenProject"](projectListFixture));
   expect(view.getByLabelText("Project Example project")).toBeVisible();
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onFilterChange("unread"));
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onModeChange("archived"));
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onFilterChange"]("unread"));
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onModeChange"]("archived"));
   expect(mockRouterHistory().at(-1)).toEqual(threadEntry);
   expect(view.getByTestId("retained-conversation")).toBe(conversation);
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onBackToProjects());
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onBackToProjects"]());
   expect(mockRouterHistory().at(-1)).toEqual(threadEntry);
   expect(view.getByTestId("retained-conversation")).toBe(conversation);
   view.unmount();
@@ -2031,27 +2139,32 @@ it("restores the same project page and offset in either list presentation", () =
   registerMockRoute("/", ProjectLaunchRoot);
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByText("Open example project"));
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onLoadMoreProject(84));
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onOffsetChange(260));
-  act(() => router.back());
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onLoadMoreProject"](84));
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onOffsetChange"](260));
+  act(() => {
+    router.back();
+  });
   setWindowSize(1400, 800);
-  act(() => view.UNSAFE_getByType(ThreadSidebar).props.onOpenProject(projectListFixture));
-  expect(view.UNSAFE_getByType(MobileThreads).props.projectLimit).toBe(84);
-  expect(view.UNSAFE_getByType(MobileThreads).props.initialOffset).toBe(260);
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onLoadMoreProject(120));
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onOffsetChange(400));
+  act(() => view.UNSAFE_getByType(ThreadSidebar).props["onOpenProject"](projectListFixture));
+  expect(view.UNSAFE_getByType(MobileThreads).props["projectLimit"]).toBe(84);
+  expect(view.UNSAFE_getByType(MobileThreads).props["initialOffset"]).toBe(260);
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onLoadMoreProject"](120));
+  act(() => view.UNSAFE_getByType(MobileThreads).props["onOffsetChange"](400));
   act(() =>
-    view
-      .UNSAFE_getByType(MobileThreads)
-      .props.onOpenProject({ ...projectListFixture, key: "other", path: "/other", name: "Other" }),
+    view.UNSAFE_getByType(MobileThreads).props["onOpenProject"]({
+      ...projectListFixture,
+      key: "other",
+      name: "Other",
+      path: "/other",
+    }),
   );
-  expect(view.UNSAFE_getByType(MobileThreads).props.projectLimit).not.toBe(120);
-  expect(view.UNSAFE_getByType(MobileThreads).props.initialOffset).toBe(0);
+  expect(view.UNSAFE_getByType(MobileThreads).props["projectLimit"]).not.toBe(120);
+  expect(view.UNSAFE_getByType(MobileThreads).props["initialOffset"]).toBe(0);
   fireEvent.press(view.getByLabelText("Back to projects"));
   setWindowSize(400, 800);
   fireEvent.press(view.getByText("Open example project"));
-  expect(view.UNSAFE_getByType(MobileThreads).props.projectLimit).toBe(120);
-  expect(view.UNSAFE_getByType(MobileThreads).props.initialOffset).toBe(400);
+  expect(view.UNSAFE_getByType(MobileThreads).props["projectLimit"]).toBe(120);
+  expect(view.UNSAFE_getByType(MobileThreads).props["initialOffset"]).toBe(400);
   view.unmount();
 });
 
@@ -2079,7 +2192,64 @@ it.each([400, 1400])(
     fireEvent.press(view.getByLabelText("Back to projects"));
     expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual(["/"]);
     expect(view.queryByLabelText("Project Example project")).toBeNull();
-    expect(view.getByText("Threads")).toBeVisible();
+    expect(catalogTitle(view)).toBeVisible();
+    view.unmount();
+  },
+);
+
+it.each([400, 1400])(
+  "keeps one catalog New thread action through project and archived navigation at width %s",
+  (width) => {
+    holdInitialDeepLink();
+    setWindowSize(width, 800);
+    resetMockRouter("/");
+    registerMockRoute("/", ProjectLaunchRoot);
+    const view = render(<V1RouteTree />);
+    const fab = view.getByTestId("new-thread-fab-slot");
+    const orb = view.getByTestId("global-voice-slot");
+    expect(view.getAllByTestId("new-thread-fab-slot")).toHaveLength(1);
+    expect(within(fab).getByLabelText("New thread")).toBeTruthy();
+    expect(
+      within(view.getByTestId("workspace-list-scenes")).queryByTestId("new-thread-fab-slot", {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
+
+    fireEvent.press(view.getByText("Open example project"));
+    expect(view.getByLabelText("Project Example project")).toBeVisible();
+    expect(view.getAllByTestId("new-thread-fab-slot")).toHaveLength(1);
+    expect(view.getByTestId("new-thread-fab-slot")).toBe(fab);
+    expect(within(fab).getByLabelText("New thread in Example project")).toBeTruthy();
+
+    fireEvent.press(within(fab).getByLabelText("New thread in Example project"));
+    expect(newThreadService.current()?.cwd).toBe(projectListFixture.path);
+    expect(newThreadService.current()?.connectionId).toBe(projectListFixture.connectionId);
+    expect(mockRouterHistory().map((entry) => entry.pathname)).toEqual([
+      "/",
+      "/project/[sessionId]",
+      "/new",
+    ]);
+    act(() => {
+      router.back();
+    });
+    expect(view.getByTestId("new-thread-fab-slot")).toBe(fab);
+
+    fireEvent.press(view.getByLabelText("Back to projects"));
+    expect(catalogTitle(view)).toBeVisible();
+    expect(view.getByTestId("new-thread-fab-slot")).toBe(fab);
+    expect(within(fab).getByLabelText("New thread")).toBeTruthy();
+    expect(view.getByTestId("global-voice-slot")).toBe(orb);
+    setWindowSize(width === 400 ? 1400 : 400, 800);
+    expect(view.getByTestId("new-thread-fab-slot")).toBe(fab);
+
+    // The archived view has no New thread; the voice action takes its slot.
+    fireEvent.press(view.getByText("Open example project"));
+    act(() => view.UNSAFE_getByType(MobileThreads).props["onModeChange"]("archived"));
+    expect(view.queryByTestId("new-thread-fab-slot", { includeHiddenElements: true })).toBeNull();
+    expect(view.getAllByTestId("global-voice-slot")).toHaveLength(1);
+    act(() => view.UNSAFE_getByType(MobileThreads).props["onModeChange"]("active"));
+    expect(view.getAllByLabelText("New thread in Example project")).toHaveLength(1);
+    setWindowSize(400, 800);
     view.unmount();
   },
 );
@@ -2095,24 +2265,29 @@ it("returns to the project browsed beside a retained chat after folding", () => 
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByText("Open example project"));
   const { result } = renderHook(useMountedThreadNavigation);
-  act(() =>
+  act(() => {
     result.current.navigation.selectThread(
-      threadSelectionKey({ serverId: "server", id: "selected" }),
-    ),
-  );
+      threadSelectionKey({ id: "selected", serverId: "server" }),
+    );
+  });
   const chat = view.getByTestId("retained-chat");
   setWindowSize(1400, 800);
   act(() =>
-    view
-      .UNSAFE_getByType(MobileThreads)
-      .props.onOpenProject({ ...projectListFixture, key: "other", path: "/other", name: "Other" }),
+    view.UNSAFE_getByType(MobileThreads).props["onOpenProject"]({
+      ...projectListFixture,
+      key: "other",
+      name: "Other",
+      path: "/other",
+    }),
   );
   expect(view.getByLabelText("Project Other")).toBeVisible();
   expect(view.getByTestId("retained-chat")).toBe(chat);
-  expect(mockRouterHistory().at(-1)?.params.threadId).toBe("selected");
+  expect(mockRouterHistory().at(-1)?.params["threadId"]).toBe("selected");
   setWindowSize(400, 800);
   expect(view.getByTestId("retained-chat")).toBe(chat);
-  act(() => result.current.navigation.closeActiveThread());
+  act(() => {
+    result.current.navigation.closeActiveThread();
+  });
   expect(view.getByLabelText("Project Other")).toBeVisible();
   expect(view.queryByLabelText("Project Example project")).toBeNull();
   view.unmount();
@@ -2125,7 +2300,9 @@ it("keeps wide project chrome mounted while its catalog suspends", () => {
   registerMockRoute("/", ProjectLaunchRoot);
   const loading = new Promise<never>(() => undefined);
   jest.spyOn(summaryView, "useThreadSummaryView").mockImplementation((_database, request) => {
-    if (request?.projectCwd === projectListFixture.path) throw loading;
+    if (request?.projectCwd === projectListFixture.path) {
+      throw loading;
+    }
     return null;
   });
   const view = render(<V1RouteTree />);
@@ -2136,7 +2313,7 @@ it("keeps wide project chrome mounted while its catalog suspends", () => {
   expect(view.getByTestId("thread-list-header-row")).toBe(header);
   expect(view.getByTestId("global-voice-slot")).toBe(orb);
   fireEvent.press(view.getByLabelText("Back to projects"));
-  expect(view.getByText("Threads")).toBeVisible();
+  expect(catalogTitle(view)).toBeVisible();
   view.unmount();
 });
 
@@ -2149,12 +2326,12 @@ it("opens a project draft above the selected catalog while a wide conversation i
   const view = render(<V1RouteTree />);
   fireEvent.press(view.getByText("Open example project"));
   const { result } = renderHook(useMountedThreadNavigation);
-  act(() =>
+  act(() => {
     result.current.navigation.selectThread(
-      threadSelectionKey({ serverId: "server", id: "selected" }),
-    ),
-  );
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onNewThread());
+      threadSelectionKey({ id: "selected", serverId: "server" }),
+    );
+  });
+  act(() => view.UNSAFE_getByType(NewThreadFloatingButton).props["onPress"]());
   const draft = newThreadService.current();
   expect(draft?.cwd).toBe(projectListFixture.path);
   expect(draft?.connectionId).toBe(projectListFixture.connectionId);
@@ -2163,14 +2340,16 @@ it("opens a project draft above the selected catalog while a wide conversation i
     "/project/[sessionId]",
     "/new",
   ]);
-  act(() => router.back());
+  act(() => {
+    router.back();
+  });
   expect(view.getByLabelText("Project Example project")).toBeVisible();
-  act(() =>
+  act(() => {
     result.current.navigation.selectThread(
-      threadSelectionKey({ serverId: "server", id: "selected" }),
-    ),
-  );
-  act(() => view.UNSAFE_getByType(MobileThreads).props.onNewThread());
+      threadSelectionKey({ id: "selected", serverId: "server" }),
+    );
+  });
+  act(() => view.UNSAFE_getByType(NewThreadFloatingButton).props["onPress"]());
   expect(newThreadService.current()).toBe(draft);
   expect(mockRouterHistory().at(-1)?.pathname).toBe("/new");
   view.unmount();

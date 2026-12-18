@@ -28,8 +28,8 @@ export function createThreadSyncRemoteLoader(
     async loadNewer({ afterTurnId, connectionId, historyEpoch, threadId }) {
       return sync.loadNewerTurns(connectionId, threadId, afterTurnId, historyEpoch);
     },
-    async loadOlder({ connectionId, cursor, historyEpoch, threadId }) {
-      await sync.loadOlderTurns(connectionId, threadId, cursor, historyEpoch);
+    async loadOlder(input) {
+      await sync.loadOlderTurns(input);
     },
     observe({ connectionId, threadId }) {
       return sync.retainObservedThread(connectionId, threadId);

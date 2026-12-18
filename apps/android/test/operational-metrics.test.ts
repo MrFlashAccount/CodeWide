@@ -22,11 +22,13 @@ describe("privacy-safe operational metrics", () => {
   });
 
   it("keeps bounded aggregate percentiles without accepting arbitrary labels", () => {
-    for (let value = 0; value < 300; value += 1) recordTiming("live_reducer_ms", value);
+    for (let value = 0; value < 300; value += 1) {
+      recordTiming("live_reducer_ms", value);
+    }
     incrementMetric("live_events", 3);
 
     expect(operationalMetricsSnapshot()).toMatchObject({
-      timings: { live_reducer_ms: { count: 256, totalCount: 300, totalMs: 44_850, maxMs: 299 } },
+      timings: { live_reducer_ms: { count: 256, maxMs: 299, totalCount: 300, totalMs: 44_850 } },
       counters: { live_events: 3 },
     });
   });
@@ -44,9 +46,9 @@ describe("privacy-safe operational metrics", () => {
       timings: {},
       counters: {},
       gauges: {
-        livePendingStreams: 0,
-        livePendingChars: 0,
         liveOldestPendingMs: 0,
+        livePendingChars: 0,
+        livePendingStreams: 0,
         sqliteSubsetLastRows: 0,
         sqliteSubsetMaxRows: 0,
         threadDetailResidentRows: 0,
@@ -77,9 +79,9 @@ describe("privacy-safe operational metrics", () => {
     markLiveBatchDelivered(streamKey!, 3);
     markLiveBatchDelivered(streamKey!, 5);
     expect(operationalMetricsSnapshot().gauges).toEqual({
-      livePendingStreams: 1,
-      livePendingChars: 8,
       liveOldestPendingMs: 24,
+      livePendingChars: 8,
+      livePendingStreams: 1,
       sqliteSubsetLastRows: 0,
       sqliteSubsetMaxRows: 0,
       threadDetailResidentRows: 0,
@@ -87,20 +89,22 @@ describe("privacy-safe operational metrics", () => {
     recordLiveRenderCommit(streamKey!);
     recordLiveRenderCommit(streamKey!);
     expect(operationalMetricsSnapshot()).toMatchObject({
-      timings: { live_delta_to_commit_ms: {
-        totalCount: 1,
-        totalMs: 30,
-      } },
+      timings: {
+        live_delta_to_commit_ms: {
+          totalCount: 1,
+          totalMs: 30,
+        },
+      },
       counters: {
         live_projected_batches: 2,
         live_projected_chars: 8,
-        live_render_commits: 1,
         live_render_chars: 8,
+        live_render_commits: 1,
         live_render_projection_batches: 2,
       },
       gauges: {
-        livePendingStreams: 0,
         livePendingChars: 0,
+        livePendingStreams: 0,
       },
     });
   });

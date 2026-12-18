@@ -12,17 +12,15 @@ const htmlDestination = path.join(destinationDirectory, "code-review-editor.html
 
 await mkdir(destinationDirectory, { recursive: true });
 const buildResult = await build({
-  entryPoints: [
-    path.join(androidRoot, "src/features/review/editor/webview/entry.web.ts"),
-  ],
-  outfile: javascriptDestination,
   bundle: true,
-  minify: true,
+  entryPoints: [path.join(androidRoot, "src/features/review/editor/webview/entry.web.ts")],
   format: "iife",
-  platform: "browser",
-  target: ["chrome100"],
   legalComments: "eof",
   metafile: true,
+  minify: true,
+  outfile: javascriptDestination,
+  platform: "browser",
+  target: ["chrome100"],
 });
 const javascript = await readFile(javascriptDestination);
 const assetVersion = createHash("sha256").update(javascript).digest("hex").slice(0, 16);
@@ -34,7 +32,9 @@ const html = htmlTemplate.replace(
   'src="code-review-editor.js"',
   `src="code-review-editor.js?v=${assetVersion}"`,
 );
-if (html === htmlTemplate) throw new Error("Code review script tag was not found");
+if (html === htmlTemplate) {
+  throw new Error("Code review script tag was not found");
+}
 await writeFile(htmlDestination, html, "utf8");
 await Promise.all([chmod(javascriptDestination, 0o644), chmod(htmlDestination, 0o644)]);
 

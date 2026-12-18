@@ -11,16 +11,16 @@ const native = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/native/native-transport", () => ({
+  discoverNativePorts: native.discover,
+  listNativePortForwards: native.list,
+  removeNativePortForward: native.remove,
+  startNativePortForward: native.start,
+  stopNativePortForward: native.stop,
   subscribeNativePortForwards: (listener: (event: unknown) => void) => {
     native.listeners.push(listener);
     return () => {};
   },
-  listNativePortForwards: native.list,
   upsertNativePortForward: native.upsert,
-  startNativePortForward: native.start,
-  stopNativePortForward: native.stop,
-  removeNativePortForward: native.remove,
-  discoverNativePorts: native.discover,
 }));
 
 import { nativePortForwardingStore } from "../src/data/native-port-forwarding-store";
@@ -32,19 +32,19 @@ function profile(
   overrides: Record<string, unknown> = {},
 ) {
   return {
-    id: `forward-${connectionId}`,
     connectionId,
+    enabled: status !== "stopped",
+    error: null,
+    id: `forward-${connectionId}`,
     label: "localhost:43191",
+    localPort,
+    preference: "included" as const,
+    preferredLocalPort: null,
+    previewUrl: localPort === null ? null : `http://127.0.0.1:${localPort}/`,
     remoteHost: "127.0.0.1" as const,
     remotePort: 43_191,
-    preferredLocalPort: null,
     serviceKey: null,
-    preference: "included" as const,
-    localPort,
-    enabled: status !== "stopped",
     status,
-    previewUrl: localPort === null ? null : `http://127.0.0.1:${localPort}/`,
-    error: null,
     updatedAt: 1,
     ...overrides,
   };
@@ -52,7 +52,7 @@ function profile(
 
 function discoveredPort(defaultForwardingEnabled: boolean) {
   return {
-    port: 4_173,
+    port: 4173,
     name: "Vite",
     group: "/workspace/app",
     details: "vite --port 4173",
@@ -86,13 +86,14 @@ describe("native port forwarding store", () => {
     native.start.mockImplementation(async () => {
       const connecting = profile(connectionId, "connecting", null);
       queueMicrotask(() => {
-        for (const listener of native.listeners)
-          listener({ type: "profile", profile: profile(connectionId, "live", 46_210) });
+        for (const listener of native.listeners) {
+          listener({ profile: profile(connectionId, "live", 46_210), type: "profile" });
+        }
       });
       return connecting;
     });
 
-    const input = { connectionId, remotePort: 43_191, label: "localhost:43191" };
+    const input = { connectionId, label: "localhost:43191", remotePort: 43_191 };
     const [first, second] = await Promise.all([
       nativePortForwardingStore.ensureStarted(input),
       nativePortForwardingStore.ensureStarted(input),
@@ -110,8 +111,8 @@ describe("native port forwarding store", () => {
 
     const result = await nativePortForwardingStore.ensureStarted({
       connectionId,
-      remotePort: 43_191,
       label: "localhost:43191",
+      remotePort: 43_191,
     });
 
     expect(result.localPort).toBe(46_211);
@@ -125,9 +126,9 @@ describe("native port forwarding store", () => {
     native.discover.mockResolvedValue({ ports: [candidate], scannedAt: Date.now() });
     const forwarded = profile(connectionId, "live", 46_212, {
       label: candidate.name,
+      preference: "automatic",
       remotePort: candidate.port,
       serviceKey: candidate.forwardingKey,
-      preference: "automatic",
     });
     native.list.mockResolvedValue([forwarded]);
 
@@ -151,6 +152,24 @@ describe("native port forwarding store", () => {
     expect(native.start).not.toHaveBeenCalled();
   });
 
+  it("keeps a failed pushed inventory as an error instead of an endless scan", async () => {
+    // Regression: the Companion resends only on change, so an inventory the
+    // phone failed to apply left the sheet "Looking for open ports" forever.
+    const connectionId = "failed-inventory-server";
+    native.list.mockResolvedValue([]);
+    native.discover.mockResolvedValue({ ports: [], scannedAt: 0 });
+    const scope = nativePortForwardingStore.scope(connectionId);
+
+    scope.inventoryFailed();
+    await scope.refreshDiscovery();
+    expect(scope.getSnapshot().discoveryStatus).toBe("error");
+
+    native.discover.mockResolvedValue({ ports: [discoveredPort(false)], scannedAt: Date.now() });
+    await scope.refreshDiscovery();
+    expect(scope.getSnapshot().discoveryStatus).toBe("ready");
+    expect(scope.getSnapshot().discoveryError).toBeNull();
+  });
+
   it("publishes profile loading until the initial native list settles", async () => {
     const connectionId = "loading-chip-server";
     const list = Promise.withResolvers<ReturnType<typeof profile>[]>();
@@ -172,14 +191,15 @@ describe("native port forwarding store", () => {
     native.start.mockImplementation(async () => {
       const connecting = profile(connectionId, "connecting", null);
       queueMicrotask(() => {
-        for (const listener of native.listeners)
+        for (const listener of native.listeners) {
           listener({
-            type: "profile",
             profile: profile(connectionId, "unavailable", 46_213, {
-              previewUrl: null,
               error: "Nothing is listening on remote localhost:43191",
+              previewUrl: null,
             }),
+            type: "profile",
           });
+        }
       });
       return connecting;
     });
