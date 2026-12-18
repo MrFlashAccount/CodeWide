@@ -1,9 +1,10 @@
 import { render as renderComponent } from "@testing-library/react-native";
-import { SvgXml } from "react-native-svg";
+import Svg, { G, Path, Rect, SvgXml, Text } from "react-native-svg";
 
 import { MAX_INLINE_DIAGRAM_SOURCE_CHARS } from "../src/rendering/inlineMediaGeometry";
 import { renderPeleDiagramSvg } from "../src/rendering/peleDiagramRenderer";
 import { parsePeleDiagramSvg } from "../src/rendering/peleDiagramSvg";
+import { colors } from "../src/theme";
 
 const fixtures = [
   {
@@ -177,6 +178,86 @@ describe("Pele native diagram contract", () => {
     },
   );
 
+  it("keeps all eight series distinct and legible with their labels on both diagram surfaces", () => {
+    const slices = Array.from("ABCDEFGH", (name) => ` "${name}" : 1`);
+    const chart = renderNativeDiagram(["pie", ...slices].join("\n"));
+    const fills = chart.UNSAFE_getAllByType(Path).map((slice) => slice.props.fill);
+    const labels = chart.UNSAFE_getAllByType(G).find(
+      (group) => group.props.className === "pele-slice-labels",
+    );
+    expect(new Set(fills).size).toBe(8);
+    expect(chart.UNSAFE_getAllByType(Rect).map((swatch) => swatch.props.fill)).toEqual(fills);
+    for (const fill of fills) {
+      expect(contrast(fill, labels?.props.fill)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fill, colors.surfaceRaised)).toBeGreaterThanOrEqual(3);
+      expect(contrast(fill, colors.background)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("keeps the critical task label legible on a solid Gantt bar", () => {
+    const chart = renderNativeDiagram("gantt\n dateFormat YYYY-MM-DD\n Deploy: crit, 2026-01-02, 6d");
+    const bar = chart.UNSAFE_getAllByType(Rect).find((rect) => rect.props.stroke);
+    const label = chart.UNSAFE_getAllByType(Text).find(
+      (text) => text.props.className === "pele-label",
+    );
+    expect(contrast(bar?.props.fill, label?.props.fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("preserves explicit Mermaid colors and literal CSS in labels", () => {
+    const label = "var(--pele-series-1,#4c78a8)";
+    const chart = renderNativeDiagram(
+      `flowchart LR\n A["${label}"] --> B[End]\n style B fill:#f58518,stroke:#4c78a8`,
+    );
+    expect(chart.UNSAFE_getAllByType(Text).flatMap((text) => text.props.children)).toContain(label);
+    expect(chart.UNSAFE_getAllByType(Rect).map((rect) => rect.props.style)).toContainEqual(
+      expect.objectContaining({ fill: "#f58518", stroke: "#4c78a8" }),
+    );
+  });
+
+  it.each([colors.background, colors.surfaceRaised])(
+    "keeps dark labels readable on transparent shapes and edges over %s",
+    (surface) => {
+      const chart = renderNativeDiagram(
+        `flowchart LR
+          A[Request] --> |Read| B[Cache] --> C[Result]
+          classDef clear fill:transparent,color:blue
+          class A clear
+          style B fill:none,color:#000
+          style C fill:#ffffff1a,color:#000
+          linkStyle 0 color:#0000aa`,
+        surface,
+      );
+      const labels = chart.UNSAFE_getAllByType(Text);
+      expect(labels).toHaveLength(4);
+      for (const label of labels) {
+        expect(contrast(label.props.fill, surface)).toBeGreaterThanOrEqual(4.5);
+      }
+      const fills = chart.UNSAFE_getAllByType(Rect).map((shape) => shape.props.fill);
+      expect(fills).toEqual(expect.arrayContaining(["transparent", "none", "#ffffff1a"]));
+    },
+  );
+
+  it("uses each node's painted background and preserves legible authored colors", () => {
+    const chart = renderNativeDiagram(`flowchart LR
+      A[Light] --> B[Transparent] --> C[Dark]
+      style A fill:#dbeafe,color:#1e40af
+      style B fill:#fff,fill-opacity:0,color:black
+      style C fill:#111,color:#66ccff`);
+    const labels = chart.UNSAFE_getAllByType(Text);
+    const shapes = chart.UNSAFE_getAllByType(Rect);
+    expect(shapes.map((shape) => shape.props.fill)).toEqual(["#dbeafe", "#fff", "#111"]);
+    expect(labels.map((label) => label.props.fill)).toEqual(["#1e40af", colors.text, "#66ccff"]);
+  });
+
+  it("only replaces a borderline label on the lighter preview surface", () => {
+    const source = "flowchart LR\n A[Text]\n style A fill:transparent,color:#808080";
+    const fullscreen = renderNativeDiagram(source, colors.background);
+    expect(fullscreen.UNSAFE_getByType(Text).props.fill).toBe("#808080");
+    const preview = renderNativeDiagram(source, colors.surfaceRaised);
+    expect(contrast(preview.UNSAFE_getByType(Text).props.fill, colors.surfaceRaised))
+      .toBeGreaterThanOrEqual(4.5);
+  });
+
   it("returns a source-safe parse error and remains usable", () => {
     const invalid = renderDiagram("sequenceDiagram\nthis is not valid");
     expect(invalid).toEqual({
@@ -197,4 +278,29 @@ describe("Pele native diagram contract", () => {
 
 function renderDiagram(source: string) {
   return renderPeleDiagramSvg(source, MAX_INLINE_DIAGRAM_SOURCE_CHARS);
+}
+
+function renderNativeDiagram(source: string, background: string = colors.background) {
+  const result = renderDiagram(source);
+  if (result.status !== "ready") {
+    throw new Error(result.message);
+  }
+  return renderComponent(<Svg {...parsePeleDiagramSvg(result.svg, background)} />);
+}
+
+function contrast(first: unknown, second: unknown) {
+  const a = luminance(first);
+  const b = luminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+function luminance(color: unknown) {
+  if (typeof color !== "string" || !/^#[\da-f]{6}$/iu.test(color)) {
+    throw new Error("Expected an opaque RGB fill");
+  }
+  const channel = (offset: number) => {
+    const value = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }

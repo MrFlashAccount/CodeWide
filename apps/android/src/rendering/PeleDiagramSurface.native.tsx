@@ -8,7 +8,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { SvgXml } from "react-native-svg";
+import Svg from "react-native-svg";
 import { scheduleOnUI } from "react-native-worklets";
 
 import { useEvent } from "../react/useEvent";
@@ -110,7 +110,8 @@ function PeleDiagramPreviewContent({
       />
     );
   }
-  return <SvgXml height="100%" preserveAspectRatio="xMidYMid meet" width="100%" xml={result.svg} />;
+  const content = parsePeleDiagramSvg(result.svg, colors.surfaceRaised);
+  return <Svg {...content} height="100%" preserveAspectRatio="xMidYMid meet" width="100%" />;
 }
 
 export function PeleDiagramFullscreenSurface({

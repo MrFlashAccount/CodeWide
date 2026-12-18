@@ -1,34 +1,37 @@
 import { PeleError, render } from "pele";
 
+import { colors } from "../theme";
+
 const MAX_PELE_OUTPUT_CHARS = 4_000_000;
 const MAX_PELE_EDGES = 5000;
 
-const PELE_COLOR_REPLACEMENTS: readonly (readonly [string, string])[] = [
-  ["var(--pele-bg,#fff)", "#202020"],
-  ["var(--pele-fg,#1f1f1f)", "#F2F2F2"],
-  ["var(--pele-muted,#6e6e6e)", "#B8B8B8"],
-  ["var(--pele-line,#1f1f1f)", "#B8B8B8"],
-  ["var(--pele-surface,#f3f3f3)", "#272727"],
-  ["var(--pele-surface-alt,#e6e6e6)", "#202020"],
-  ["var(--pele-border,#8a8a8a)", "#858585"],
-  ["var(--pele-accent,#5b7bd5)", "#E6E6E6"],
-  ["var(--pele-radius,4px)", "8px"],
-  ["var(--pele-font-mono,monospace)", "monospace"],
-  ["var(--pele-font,sans-serif)", "sans-serif"],
-  ["var(--_bg)", "#202020"],
-  ["var(--_fg)", "#F2F2F2"],
-  ["var(--_m)", "#B8B8B8"],
-  ["var(--_l)", "#B8B8B8"],
-  ["var(--_s)", "#272727"],
-  ["var(--_a)", "#202020"],
-  ["var(--_b)", "#858585"],
-  ["var(--_c)", "#E6E6E6"],
-  ["var(--_r)", "8px"],
-  ["var(--_fm)", "monospace"],
-  ["var(--_hw)", "bold"],
-  ["var(--_tw)", "bold"],
-  ["var(--_w)", "bold"],
-];
+// Pele aliases the neutral roles on the SVG root, but references chart colors directly.
+// Solid series and critical bars also carry labels in the background color (--_bg).
+const PELE_THEME: Readonly<Record<string, string>> = {
+  "--_a": colors.surfaceRaised,
+  "--_b": colors.textDim,
+  "--_bg": colors.surfaceRaised,
+  "--_c": colors.textMuted,
+  "--_fg": colors.text,
+  "--_fm": "monospace",
+  "--_hw": "bold",
+  "--_l": colors.textMuted,
+  "--_m": colors.textMuted,
+  "--_r": "8px",
+  "--_s": colors.surfaceContainerHigh,
+  "--_tw": "bold",
+  "--_w": "bold",
+  "--pele-critical": "#E08C85",
+  "--pele-fg-on-light": colors.onPrimary,
+  "--pele-series-1": "#88ADD4",
+  "--pele-series-2": "#DBA178",
+  "--pele-series-3": "#96BE92",
+  "--pele-series-4": "#D68B9D",
+  "--pele-series-5": "#70BCB8",
+  "--pele-series-6": "#D3BD78",
+  "--pele-series-7": "#B29DD8",
+  "--pele-series-8": "#B69A86",
+};
 
 const FORBIDDEN_SVG_FRAGMENTS = [
   "<foreignObject",
@@ -51,24 +54,36 @@ export type PeleDiagramRenderResult =
       readonly status: "error";
     };
 
+function resolvePeleStyle(attribute: string): string {
+  "worklet";
+  const resolved = attribute.replaceAll(
+    /var\((--[\w-]+)(?:,([^)]+))?\)/g,
+    (match: string, name: string, fallback: string | undefined) =>
+      PELE_THEME[name] ?? fallback ?? match,
+  );
+  if (resolved.includes("var(")) {
+    throw new Error("Pele SVG contains unresolved CSS variables");
+  }
+  return resolved;
+}
+
 function makeReactNativeSvg(source: string): string {
   "worklet";
-  let svg = source.replaceAll(/var\(--[^,)]+,([^)]+)\)/g, "$1");
-  for (const [variable, value] of PELE_COLOR_REPLACEMENTS) {
-    svg = svg.split(variable).join(value);
-  }
-  const rootEnd = svg.indexOf(">");
-  if (rootEnd < 0 || !svg.startsWith("<svg")) {
+  const rootEnd = source.indexOf(">");
+  if (rootEnd < 0 || !source.startsWith("<svg")) {
     throw new Error("Pele returned malformed SVG");
   }
-  const root = svg.slice(0, rootEnd);
+  const root = source.slice(0, rootEnd);
   const portableRoot = root
     .replace(/\sstyle="[^"]*"/, "")
     .concat(' font-family="sans-serif" font-size="16"');
-  svg = portableRoot.concat(svg.slice(rootEnd));
-  if (svg.includes("var(")) {
-    throw new Error("Pele SVG contains unresolved CSS variables");
-  }
+  // Labels and data IDs may contain literal CSS examples.
+  const svg = portableRoot
+    .concat(source.slice(rootEnd))
+    .replaceAll(
+      /\s(?:fill|stroke|font-family|font-weight|rx|ry|style)="[^"]*var\([^"]*"/g,
+      resolvePeleStyle,
+    );
   const lower = svg.toLowerCase();
   if (/javascript:/i.test(svg)) {
     throw new Error("Pele SVG contains an executable URL");

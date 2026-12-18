@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 
+import { colors } from "../src/theme";
+
 const appRoot = join(__dirname, "..");
 const appRequire = createRequire(join(appRoot, "package.json"));
 const babelRequire = createRequire(appRequire.resolve("babel-jest"));
@@ -87,6 +89,9 @@ function loadGeneratedWorklet(moduleName: string): Record<string, unknown> {
 it("executes the PR flowchart after the Android Bundle Mode transfer", () => {
   const transformed = transformRenderer();
   const rendererModule = executeCommonJs(transformed, (moduleName) => {
+    if (moduleName === "../theme") {
+      return { colors };
+    }
     if (moduleName === "pele") {
       return appRequire(moduleName);
     }
